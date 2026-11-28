@@ -4643,13 +4643,26 @@ async function adminRegalos(env) {
   let bolsa = null;
   try {
     const b = (await env.DB.prepare(
-      "SELECT ref, via, moneda, total_cop, total_usd, total_eur, bolsa_usado FROM regalo_pedidos " +
-      "WHERE campana_id = ? AND bolsa = 1 AND estado = 'pagado'"
+      "SELECT ref, via, canal, moneda, total_cop, total_usd, total_eur, bolsa_usado, nombre, guia, pagado_en FROM regalo_pedidos " +
+      "WHERE campana_id = ? AND bolsa = 1 AND estado = 'pagado' ORDER BY pagado_en, ref"
     ).bind(REGALOS_CAMPANA).all()).results || [];
     const acc = { COP: { aportes: 0, aportado: 0, usado: 0 }, USD: { aportes: 0, aportado: 0, usado: 0 }, EUR: { aportes: 0, aportado: 0, usado: 0 } };
     for (const x of b) { const m = monedaPedido(x); acc[m].aportes++; acc[m].aportado += Number(totalPedido(x)) || 0; acc[m].usado += Number(x.bolsa_usado) || 0; }
     const regalos = (await env.DB.prepare("SELECT COUNT(DISTINCT regalo_id) AS n FROM regalo_bolsa_usos").first()) || { n: 0 };
-    bolsa = { monedas: acc, regalos: regalos.n };
+    /* Cada aporte, del más viejo al más nuevo (el orden en que la bolsa los
+       toma), con los niños a los que ya llegó su dinero. */
+    const usos = (await env.DB.prepare(
+      "SELECT u.pedido_ref, r.codigo FROM regalo_bolsa_usos u JOIN regalos r ON r.id = u.regalo_id ORDER BY u.id"
+    ).all()).results || [];
+    const llego = {};
+    for (const u of usos) (llego[u.pedido_ref] = llego[u.pedido_ref] || []).push(u.codigo);
+    const aportes = b.map((x) => ({
+      ref: x.ref, guia: x.guia || null, nombre: x.nombre, moneda: monedaPedido(x),
+      canal: x.canal === "banco" ? "al banco" : x.canal === "paypal" ? "PayPal" : x.via === "usd" ? "vía aliada" : "Wompi",
+      aportado: Number(totalPedido(x)) || 0, usado: Number(x.bolsa_usado) || 0,
+      pagado_en: x.pagado_en ? selloCO(x.pagado_en).slice(0, 16) : null, ninos: llego[x.ref] || []
+    }));
+    bolsa = { monedas: acc, regalos: regalos.n, aportes };
   } catch { bolsa = null; }
   return json({
     embajadores, bolsa, origen: ORIGIN,
@@ -5500,6 +5513,12 @@ function paginaRegalosAdmin() {
         <button class="b" id="bolsa-asignar">Financiar desde la bolsa</button>
       </div>
       <span class="msg" id="m-bolsa" role="status"></span>
+      <p class="mu">Cada aporte pagado, del más viejo al más nuevo (el orden en que la bolsa los usa). Los pendientes están en
+      la tabla de abajo, y una compra directa de un regalo no es un aporte a la bolsa.</p>
+      <div class="tabla"><table>
+        <thead><tr><th>Aporte</th><th>Aportante</th><th>Aportó</th><th>Usado</th><th>Disponible</th><th>Llegó a</th><th>Pagado</th></tr></thead>
+        <tbody id="tb-bolsa"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
+      </table></div>
     </div>
     <p class="mu">En pesos, el pago lo confirma Wompi. En dólares lo recibe la aliada: cuando ella reporte la donación
     (con el número de pedido en la nota), se confirma aquí y los regalos quedan financiados.</p>
@@ -5649,13 +5668,28 @@ function pintar(){
 
 function pintarBolsa(){
   var B = D.bolsa;
-  if (!B) { $("bolsa-saldos").textContent = "Falta aplicar la migración 0072."; return; }
+  if (!B) {
+    $("bolsa-saldos").textContent = "Falta aplicar la migración 0072.";
+    $("tb-bolsa").innerHTML = "<tr><td colspan='7' class='vacio'>Falta aplicar la migración 0072.</td></tr>";
+    return;
+  }
   var nom = { COP: "Pesos", USD: "Dólares", EUR: "Euros" };
-  var fmt = function(m, n){ return m === "EUR" ? n + " €" : m === "USD" ? usd(n) : cop(n); };
+  var fmt = function(m, n){ return m === "EUR" ? esc(Math.round(n * 100) / 100) + " €" : m === "USD" ? usd(n) : cop(n); };
   $("bolsa-saldos").innerHTML = ["COP", "USD", "EUR"].map(function(m){
     var x = B.monedas[m];
     return "<strong>" + nom[m] + ":</strong> saldo " + fmt(m, x.aportado - x.usado) + " · " + x.aportes + " aporte(s) por " + fmt(m, x.aportado);
   }).join("<br>") + "<br>Regalos financiados desde la bolsa: " + B.regalos;
+  var A = B.aportes || [];
+  if (!A.length) { $("tb-bolsa").innerHTML = "<tr><td colspan='7' class='vacio'>Todavía no hay aportes pagados a la bolsa.</td></tr>"; return; }
+  $("tb-bolsa").innerHTML = A.map(function(a){
+    return "<tr><td class='num'>" + esc(a.ref) + (a.guia ? "<br><span class='mu'>" + esc(a.guia) + "</span>" : "") + "</td>" +
+      "<td>" + esc(a.nombre) + "</td>" +
+      "<td>" + fmt(a.moneda, a.aportado) + "<br><span class='mu'>" + esc(a.canal) + "</span></td>" +
+      "<td class='num'>" + fmt(a.moneda, a.usado) + "</td>" +
+      "<td class='num'>" + fmt(a.moneda, a.aportado - a.usado) + "</td>" +
+      "<td>" + (a.ninos.length ? a.ninos.map(esc).join(", ") : "<span class='mu'>todavía a ninguno</span>") + "</td>" +
+      "<td class='mu'>" + esc(a.pagado_en || "") + "</td></tr>";
+  }).join("");
 }
 
 function pintarEmbajadores(){
