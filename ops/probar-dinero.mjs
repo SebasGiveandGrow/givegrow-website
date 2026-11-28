@@ -87,6 +87,7 @@ const BATERIAS = [
   { nombre: "tarjetas", archivo: "ops/probar-tarjetas.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "indicadores", archivo: "ops/probar-indicadores.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "tema-portal", archivo: "ops/probar-tema-portal.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
+  { nombre: "bolsa-lista", peso: 10, archivo: "ops/probar-bolsa-lista.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
 ];
 
 const AYUDA = [
