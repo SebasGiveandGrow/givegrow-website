@@ -2243,7 +2243,9 @@ var I18N = {
     "calc.cur.aria":"Moneda",
     "calc.freq.et":"Frecuencia",
     "calc.cur.et":"Moneda",
+    "calc.gg.nombre":"Proyectos de Give&Grow",
     "calc.gg.frase":"Fondo general de la red y atención a emergencias.",
+    "calc.camp.est":"Campaña en curso · cierra el {f}",
     "pay.correo":"Tu correo",
     "pay.correo.h":"Ahí te llegan el recibo y el certificado. Wompi lo recibe ya escrito.",
     "pay.correo.err":"Escribe tu correo: ahí te llegan el recibo y el certificado.",
@@ -3968,7 +3970,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "3b5d2f68", impacto: "59c96b4d", regalos: "78ef9d82", apadrinamiento: "808641b5", proyectos: "7c7d1a68" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "3b5d2f68", impacto: "59c96b4d", regalos: "42c0558d", apadrinamiento: "808641b5", proyectos: "7c7d1a68" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
@@ -4537,7 +4539,7 @@ function cinfLogoPrograma(p, u){
 }
 function cinfDestinos(){
   var d = [], gg = "/img/icon/gg-192.png";
-  CALC_GRUPOS = [{ id:"gg", nombre:"Give&Grow", frase:t("calc.gg.frase"), logo:gg }];
+  CALC_GRUPOS = [{ id:"gg", nombre:t("calc.gg.nombre"), frase:t("calc.gg.frase"), logo:gg }];
   d.push({ id:"general", grupo:"gg", logo:gg, tema:null, nombre:t("calc.dest.general"), sub:t("calc.dest.general.desc"), para:t("calc.para.general"), partner:"" });
   d.push({ id:BRIGADA.id, grupo:"gg", logo:gg, tema:"emergencias", nombre:t("calc.dest.brigada"), sub:t("calc.dest.brigada.desc"), para:t("calc.para.brigada"), partner:"" });
   d.push({ id:MMC_DESTINO.id, grupo:"gg", logo:"/img/icon/mmc-192.png", tema:"emergencias", nombre:t("calc.dest.mmc"), sub:t("calc.dest.mmc.desc"), para:t("calc.para.mmc"), partner:"", sinCosto:t("calc.mmc.sincosto") });
@@ -4566,6 +4568,72 @@ function cinfIndice(cont, temas, actual, todosKey, alElegir){
   });
   cont.innerHTML = h;
   cont.onclick = function(e){ var b = e.target.closest("button[data-t]"); if (b) alElegir(b.getAttribute("data-t")); };
+}
+/* LAS CAMPAÑAS DE GIVE&GROW EN LA CALCULADORA (1 dic 2026, pedido de Sebas).
+   Salen de data/proyectos.json, la misma fuente de «Nuestros proyectos»: una
+   campaña ACTIVA (y con su `hasta` sin pasar) que trae `calculadora` se pinta
+   como un bloque dentro del grupo de Give&Grow, arriba de los destinos.
+
+   NO ES UN DESTINO DE PAGO, a propósito. Regalos tiene su propio flujo —se
+   escoge a un niño, o se aporta a la bolsa común— con su pedido, su guía y su
+   seguimiento; meterlo en el cobro de la calculadora sería un segundo camino
+   para el mismo dinero. El bloque lleva a la página de la campaña, y el botón
+   con `monto_param` se lleva el monto en pesos ya escrito. */
+var PROY_DATA = null, PROY_PROMISE = null;
+function loadProyectos(){
+  if (PROY_DATA) return Promise.resolve(PROY_DATA);
+  if (PROY_PROMISE) return PROY_PROMISE;
+  PROY_PROMISE = fetch("/data/proyectos.json").then(function(r){ if (!r.ok) throw 0; return r.json(); })
+    .then(function(j){ PROY_DATA = (j && j.proyectos) || []; return PROY_DATA; })
+    .catch(function(){ PROY_PROMISE = null; return null; });
+  return PROY_PROMISE;
+}
+function cinfHoyCO(){ return new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10); }
+function cinfCampanas(led){
+  if (!PROY_DATA){
+    loadProyectos().then(function(P){ if (P) cinfCampanas(document.getElementById("calc-ledger")); });
+    return;
+  }
+  if (!led) return;
+  var viejo = led.querySelector(".cinf-camps"); if (viejo) viejo.parentNode.removeChild(viejo);
+  var cab = led.querySelector('.cinf-gr[data-grupo="gg"] .cinf-gr-cab');
+  if (!cab) return;
+  var hoy = cinfHoyCO(), txt = function(o){ return o ? (o[lang] || o.es || "") : ""; };
+  var activas = PROY_DATA.filter(function(p){
+    return p.publicado !== false && p.estado === "activa" && p.hasta && hoy <= p.hasta &&
+           p.calculadora && p.calculadora.botones && p.calculadora.botones.length;
+  });
+  if (!activas.length) return;
+  var h = '<div class="cinf-camps">';
+  activas.forEach(function(p){
+    var f = new Date(p.hasta + "T12:00:00Z").toLocaleDateString(lang === "en" ? "en-US" : "es-CO", { day:"numeric", month:"long", timeZone:"UTC" });
+    h += '<div class="cinf-camp"><p class="cinf-camp-est">' + escapeHtml(t("calc.camp.est").replace("{f}", f)) + '</p>'
+      + '<p class="cinf-camp-t"><b>' + escapeHtml(txt(p.nombre)) + '</b><span>' + escapeHtml(txt(p.calculadora.texto)) + '</span></p>'
+      + '<p class="cinf-camp-acc">';
+    p.calculadora.botones.forEach(function(b, i){
+      var href = String(b.href || "");
+      if (!/^\/[a-z0-9-]/.test(href)) return;      // solo páginas del sitio
+      h += '<button type="button" class="' + (i === 0 ? "btn btn-g" : "btn btn-o") + ' cinf-camp-b" data-camp-href="' + escapeHtml(href) + '"'
+        + (b.monto_param ? ' data-camp-monto="' + escapeHtml(String(b.monto_param).replace(/[^a-z_]/g, "")) + '"' : "") + '>'
+        + escapeHtml(txt(b.texto)) + '</button>';
+    });
+    h += '</p></div>';
+  });
+  h += '</div>';
+  cab.insertAdjacentHTML("afterend", h);
+  var bloque = led.querySelector(".cinf-camps");
+  bloque.onclick = function(e){
+    var b = e.target.closest("[data-camp-href]"); if (!b) return;
+    e.stopPropagation();
+    var url = b.getAttribute("data-camp-href"), prm = b.getAttribute("data-camp-monto");
+    if (prm){
+      /* Solo el monto en pesos: la bolsa de Regalos cobra en pesos por Wompi; si
+         la calculadora está en dólares, se abre la bolsa sin monto y se elige allá. */
+      var m = (calc.cur === "COP" && calc.val > 0) ? Math.round(calc.val) : 0;
+      url += (url.indexOf("?") >= 0 ? "&" : "?") + prm + "=" + m;
+    }
+    location.assign(url);
+  };
 }
 function buildProjectSelect(){
   /* La membresía se repinta en el mismo momento que la calculadora: las dos
@@ -4601,6 +4669,7 @@ function buildProjectSelect(){
     h += '</div>';
   });
   led.innerHTML = h;
+  cinfCampanas(led);
   led.onchange = function(e){ if (e.target && e.target.name === "calc-destino") setProject(e.target.value); };
   /* Elegir con el dedo o el ratón pliega la lista; con flechas no (detail 0), para no romper el teclado. */
   led.onclick = function(e){

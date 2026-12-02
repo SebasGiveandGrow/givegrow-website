@@ -122,12 +122,21 @@ function rgEntrar(){
   var emb = String(q.get("emb") || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
   if (emb) { try { sessionStorage.setItem("rg-emb", emb); } catch (e) {} }
   /* El enlace de una ficha compartida (?n=URI-0001): esa tarjeta va primero. */
+  /* Desde la calculadora (1 dic 2026): ?bolsa=<pesos> abre la bolsa común con
+     ese monto escrito. Una sola vez por visita, y se quita de la dirección para
+     que recargar no vuelva a abrirla. */
+  var bq = q.get("bolsa");
+  if (bq !== null && !RG.bolsaVisto) {
+    RG.bolsaVisto = true;
+    RG.bolsaIr = { monto: /^\d{1,9}$/.test(bq) ? Number(bq) : 0 };
+    try { q.delete("bolsa"); history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q.toString() : "") + location.hash); } catch (e) {}
+  }
   var foco = String(q.get("n") || "").toUpperCase();
   if (/^[A-Z]{3}-\d{4}$/.test(foco) && !RG.focoVisto) RG.foco = foco;
-  if (RG.datos) rgPinta();
+  if (RG.datos) { rgPinta(); rgAbreBolsaIr(); }
   if (RG.pidiendo) return;
   RG.pidiendo = fetch("/api/regalos").then(function(r){ if (!r.ok) throw 0; return r.json(); })
-    .then(function(d){ RG.datos = d; RG.pidiendo = null; rgLimpiaLista(); rgPreparaFoco(); rgPinta(); rgMuestraFoco(); })
+    .then(function(d){ RG.datos = d; RG.pidiendo = null; rgLimpiaLista(); rgPreparaFoco(); rgPinta(); rgMuestraFoco(); rgAbreBolsaIr(); })
     .catch(function(){
       RG.pidiendo = null;
       var c = rgEl("rg-cuenta");
@@ -573,6 +582,18 @@ function rgVia(v){
   rgPintaLista();
 }
 function rgCert(){ rgEl("rg-cert-datos").hidden = !rgEl("rg-cert").checked; }
+/* La bolsa pedida desde la calculadora, cuando ya se sabe si la campaña recibe.
+   Con la campaña cerrada no se abre nada: la página dice por sí sola que cerró. */
+function rgAbreBolsaIr(){
+  var ir = RG.bolsaIr;
+  if (!ir || !RG.datos) return;
+  RG.bolsaIr = null;
+  var cta = rgEl("rg-bolsa-cta");
+  if (!cta || cta.hidden) return;
+  rgBolsa(true);
+  var m = rgEl("rg-monto");
+  if (m && ir.monto > 0 && rgMoneda() === "COP") m.value = String(ir.monto);
+}
 function rgBolsa(on){
   RG.bolsa = !!on;
   rgPintaLista();
