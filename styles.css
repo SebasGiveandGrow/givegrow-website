@@ -1416,8 +1416,10 @@ html[data-theme="dark"] .prog-logo{background:#000}
 .skip-link:focus{left:0}
 main.page:focus{outline:none}
 
-/* nav compacto en anchos intermedios: evita quiebres y desproporción */
-@media(max-width:1360px){
+/* nav compacto en anchos intermedios: evita quiebres y desproporción.
+   Hasta 1439 px (antes 1360): entre 1361 y 1439 la barra sigue en 1120 px y,
+   con «Proyectos», el padding normal la desbordaba 41 px (medido 1 dic 2026). */
+@media(max-width:1439px){
   .nlink{padding:8px 8px;font-size:var(--fs-14)}
   .nlinks{gap:2px}
   .nav-actions{gap:8px}
@@ -3532,6 +3534,33 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 .apu-u-alc.si{color:var(--acc)}
 .apu-u-btn{margin-top:auto;align-self:flex-start}
 .apu-nota{margin-top:20px;font-size:var(--fs-14);max-width:70ch}
+
+/* ---------- #proyectos: Nuestros proyectos (1 dic 2026) ----------
+   Una tarjeta por proyecto propio, con UNA cifra en Unbounded: la evidencia
+   es el elemento firma. El estado va como etiqueta de texto (no de color
+   solo): «En curso» con el acento, «Permanente» en filete, «Cerrado» callado.
+   Solo tokens existentes; --acc y no --g para el texto, porque --acc es el
+   que se aclara de noche. */
+/* El enlace de la barra: corto mientras está el botón de Navidad (no cabe el
+   nombre entero), completo cuando Navidad sale. */
+.np-corto{display:none}
+.nlinks:has(.nlink-navidad) .np-largo{display:none}
+.nlinks:has(.nlink-navidad) .np-corto{display:inline}
+.pry-lista{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:18px}
+.pry-p{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--bd);border-radius:12px;padding:22px}
+.pry-cab{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 10px}
+.pry-est{font-size:var(--fs-12);font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:2px 10px;border-radius:99px;border:1px solid var(--bd);color:var(--mu)}
+.pry-activa .pry-est{border-color:var(--acc);color:var(--acc)}
+.pry-permanente .pry-est{color:var(--ink-soft)}
+.pry-cuando{font-size:var(--fs-13);color:var(--mu)}
+.pry-t{font-size:var(--fs-h4);line-height:1.25;margin:0 0 12px}
+.pry-cifra{display:flex;flex-direction:column;gap:2px;margin:0 0 12px;padding-left:12px;border-left:2px solid var(--acc)}
+.pry-cifra strong{font-family:"Unbounded",system-ui,sans-serif;font-size:var(--fs-h2);font-weight:600;line-height:1.05;color:var(--ink);font-variant-numeric:tabular-nums}
+.pry-cifra span{font-size:var(--fs-14);color:var(--ink-soft)}
+.pry-cerrada .pry-cifra{border-left-color:var(--bd)}
+.pry-r{margin:0 0 14px;color:var(--ink-soft)}
+.pry-acc{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:auto 0 0}
+.pry-nota{margin-top:20px;font-size:var(--fs-14);max-width:70ch}
 .apu-mod{margin-top:18px}
 .apu-form{max-width:560px;margin-top:18px}
 .apu-trampa{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}

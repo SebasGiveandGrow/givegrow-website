@@ -53,7 +53,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "c269ce04";
+const STYLES_V = "3b6bdd3c";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -3420,7 +3420,7 @@ async function regalosZonas(env) {
    «muy pronto» y nada más, aunque /admin ya haya cargado niños. Se cachea 20 s
    en el borde: la disponibilidad que importa la decide el UPDATE de la reserva,
    no esta lista, así que un dato de hace unos segundos no hace daño. */
-async function apiRegalos(env) {
+async function apiRegalos(env, url) {
   const cache = { "cache-control": "public, max-age=20" };
   const c = await regalosCampana(env);
   if (!c) return json({ campana: null, zonas: [], categorias: [], regalos: [] }, 200, cache);
@@ -3437,6 +3437,9 @@ async function apiRegalos(env) {
       : null
   };
   const zonas = await regalosZonas(env);
+  /* ?resumen=1 (Nuestros proyectos, 1 dic 2026): solo la campaña y el avance
+     por zona. Esa página no muestra niños, así que no tiene por qué recibirlos. */
+  if (url && url.searchParams.get("resumen") === "1") return json({ campana, zonas }, 200, cache);
   const cats = await env.DB.prepare(
     "SELECT id, nombre_es, nombre_en, valor_cop, valor_usd, valor_eur, con_talla FROM regalo_categorias " +
     "WHERE valor_cop IS NOT NULL AND valor_usd IS NOT NULL ORDER BY orden"
@@ -50156,6 +50159,14 @@ function paginaPrivacidad(lang, tema) {
    el sitemap, que lee esta misma lista. El gate también exige que los textos
    sean los de ROUTE_META sin cambiar una coma. */
 const RUTAS_INDEXABLES = {
+  proyectos: {
+    t: "Nuestros proyectos · Give&Grow International",
+    d: "Los proyectos propios de Give&Grow: las campañas en curso, los programas permanentes y lo que ya cerramos, con su evidencia.",
+    en: {
+      t: "Our projects · Give&Grow International",
+      d: "Give&Grow's own projects: the campaigns under way, the ongoing programmes and what we have already closed, with its evidence."
+    }
+  },
   transparencia: {
     t: "Transparencia · Give&Grow International",
     d: "Registro oficial, gobernanza, estados financieros y documentos públicos de Fundación Give&Grow International.",
@@ -52674,7 +52685,7 @@ export default {
         if (ruta === "/api/wompi/eventos")  return await apiEventos(request, env);
         if (ruta === "/api/gracias")        return await apiGracias(env, url);
         /* Regalos de diciembre (0048) */
-        if (ruta === "/api/regalos")        return await apiRegalos(env);
+        if (ruta === "/api/regalos")        return await apiRegalos(env, url);
         if (ruta === "/api/regalos/pedido") return await apiRegalosPedido(request, env, url);
         const rgm = ruta.match(/^\/api\/regalos\/pedido\/(RG-\d{4}-\d{6})\/(mensaje|video)$/i);
         if (rgm) return rgm[2].toLowerCase() === "video"

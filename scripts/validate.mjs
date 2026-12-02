@@ -2489,4 +2489,52 @@ try {
           " baterías, cada una en un solo fragmento para n de 1 a 12; --indice y los argumentos malos, bien");
 } catch (e) { err("check #29 · no se pudo revisar el reparto del job dinero: " + e.message); }
 
+/* ════════════════════════════════════════════════════════════════════════════
+   CHECK #30 · data/proyectos.json, la fuente de «Nuestros proyectos» (1 dic 2026)
+   Un proyecto mal escrito no debe llegar a la página: sin su otro idioma, con
+   una fecha imposible, una campaña sin cierre, un enlace raro o una cifra fija
+   sin decir de dónde sale. Como el #22 con los aliados: dice qué arreglar y dónde.
+   ════════════════════════════════════════════════════════════════════════════ */
+try {
+  const P = JSON.parse(readFileSync("data/proyectos.json", "utf8"));
+  const L = Array.isArray(P.proyectos) ? P.proyectos : null;
+  const fallos = [];
+  const fecha = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !isNaN(Date.parse(f + "T00:00:00Z"));
+  const bil = (o) => o && typeof o.es === "string" && o.es.trim() && typeof o.en === "string" && o.en.trim();
+  const FUENTES = ["regalos", "casas", "apadrinamiento", "red"];
+  if (!L || !L.length) fallos.push("no hay arreglo `proyectos`");
+  const vistos = new Set();
+  for (const p of L || []) {
+    const q = "«" + (p.id || "?") + "»";
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p.id || "")) fallos.push(q + ": id sin forma de slug");
+    if (vistos.has(p.id)) fallos.push(q + ": id repetido");
+    vistos.add(p.id);
+    if (!["campana", "programa"].includes(p.tipo)) fallos.push(q + ": tipo debe ser campana o programa");
+    if (!["activa", "permanente", "cerrada", "borrador"].includes(p.estado)) fallos.push(q + ": estado debe ser activa, permanente, cerrada o borrador");
+    if (!bil(p.nombre)) fallos.push(q + ": falta el nombre en es o en en");
+    if (!bil(p.resumen)) fallos.push(q + ": falta el resumen en es o en en");
+    const visible = p.publicado !== false && p.estado !== "borrador";
+    if (!visible) continue;                       // un borrador puede estar incompleto: no sale en ninguna parte
+    if (p.desde && !fecha(p.desde)) fallos.push(q + ": desde no es AAAA-MM-DD");
+    if (p.hasta && !fecha(p.hasta)) fallos.push(q + ": hasta no es AAAA-MM-DD");
+    if (p.desde && p.hasta && p.desde > p.hasta) fallos.push(q + ": desde es posterior a hasta");
+    if (p.tipo === "campana" && !p.hasta) fallos.push(q + ": una campaña necesita fecha de cierre (hasta)");
+    if (p.tipo === "programa" && (p.estado === "activa")) fallos.push(q + ": un programa es permanente o cerrado, no activa");
+    const enlace = (h) => typeof h === "string" && /^(\/[a-z0-9#][a-z0-9#/?=&.-]*|https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"'<>]*)?)$/i.test(h);
+    if (!enlace(p.pagina)) fallos.push(q + ": pagina debe ser una ruta del sitio (/algo) o una URL https");
+    if (p.ayudar || p.ayudar_href) {
+      if (!bil(p.ayudar)) fallos.push(q + ": el botón ayudar necesita texto en es y en");
+      if (!enlace(p.ayudar_href)) fallos.push(q + ": ayudar_href debe ser una ruta del sitio o una URL https");
+    }
+    const a = p.avance;
+    if (a) {
+      if (a.fuente && !FUENTES.includes(a.fuente)) fallos.push(q + ": avance.fuente debe ser una de " + FUENTES.join(", "));
+      if (!a.fuente && !(a.cifra && bil(a.texto))) fallos.push(q + ": un avance fijo necesita cifra y texto{es,en} (y solo si ya está publicado y verificado)");
+    }
+    if (/@[a-z0-9-]+\.[a-z]/i.test(JSON.stringify(p))) fallos.push(q + ": parece llevar un correo; este archivo es público");
+  }
+  if (fallos.length) err("check #30 · data/proyectos.json: " + fallos.join(" · "));
+  else ok("data/proyectos.json: " + L.length + " proyecto(s), " + L.filter((p) => p.publicado !== false && p.estado !== "borrador").length + " visibles, todos completos y bilingües");
+} catch (e) { err("check #30 · no se pudo leer data/proyectos.json: " + e.message); }
+
 process.exit(fail);

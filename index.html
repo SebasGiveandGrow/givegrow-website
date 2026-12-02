@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=c269ce04">
+<link rel="stylesheet" href="/styles.css?v=3b6bdd3c">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=50092182" defer></script>
+<script src="/app.js?v=55af303f" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -74,7 +74,14 @@
            brigada vive en «Nosotros». Un regalo envuelto con su moño (la
            estrella dorada sobre rojo se leía como una bandera, 12 nov 2026).
            Después de la campaña se quita (o vuelve a lo que haga falta). -->
-      <a class="nlink nlink-navidad" href="/regalos"><svg class="nn-regalo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12"/><path class="nn-mono" d="M12 8.5c-1.6-3.6-5.5-4-5.5-1.6 0 1.6 3.2 1.6 5.5 1.6zM12 8.5c1.6-3.6 5.5-4 5.5-1.6 0 1.6-3.2 1.6-5.5 1.6z"/></svg><span data-i18n="nav.regalos">Regalos</span></a>
+      <a class="nlink nlink-navidad" href="/regalos" data-evento-hasta="2026-12-07"><svg class="nn-regalo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12"/><path class="nn-mono" d="M12 8.5c-1.6-3.6-5.5-4-5.5-1.6 0 1.6 3.2 1.6 5.5 1.6zM12 8.5c1.6-3.6 5.5-4 5.5-1.6 0 1.6-3.2 1.6-5.5 1.6z"/></svg><span data-i18n="nav.regalos">Regalos</span></a>
+      <!-- NUESTROS PROYECTOS (1 dic 2026): la puerta estable a las campañas y los
+           programas propios. Las campañas pasan; esta entrada se queda. Mientras
+           está el botón de Navidad, la barra no alcanza para el nombre entero
+           (medido: 33 a 105 px de más entre 1100 y 1440): dice «Proyectos», y
+           cuando Navidad sale sola el 8 dic (data-evento-hasta), vuelve el
+           nombre completo. Ver `.nlinks:has(.nlink-navidad)` en styles.css. -->
+      <a class="nlink" href="/proyectos"><span class="np-largo" data-i18n="nav.proyectos">Nuestros proyectos</span><span class="np-corto" data-i18n="nav.proyectos.c">Proyectos</span></a>
       <!-- Nav propia de Mira Mi Casa. Oculta salvo cuando el Worker marca el
            <html> con data-marca="mmc" — ver la piel al final de styles.css. -->
       <a class="nlink mmc-nav" href="#proyecto" data-i18n="mmc.nav.que">Qué es esto</a>
@@ -163,8 +170,10 @@
   <a class="mmc-nav" href="#ingenieros" data-i18n="mmc.nav.ing">Ingenieros</a>
   <a class="mmc-nav" href="#apadrinar" data-i18n="mmc.nav.apad">Apadrinar</a>
   <!-- Navidad: el mismo enlace de la barra, con su regalo. -->
-  <span class="mnav-g" data-i18n="nav.g.navidad">Navidad</span>
-  <a class="mnav-navidad" href="/regalos"><svg class="nn-regalo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12"/><path class="nn-mono" d="M12 8.5c-1.6-3.6-5.5-4-5.5-1.6 0 1.6 3.2 1.6 5.5 1.6zM12 8.5c1.6-3.6 5.5-4 5.5-1.6 0 1.6-3.2 1.6-5.5 1.6z"/></svg><span data-i18n="nav.regalos.m">Mil regalos de Navidad</span></a>
+  <span class="mnav-g" data-i18n="nav.g.navidad" data-evento-hasta="2026-12-07">Navidad</span>
+  <a class="mnav-navidad" href="/regalos" data-evento-hasta="2026-12-07"><svg class="nn-regalo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12"/><path class="nn-mono" d="M12 8.5c-1.6-3.6-5.5-4-5.5-1.6 0 1.6 3.2 1.6 5.5 1.6zM12 8.5c1.6-3.6 5.5-4 5.5-1.6 0 1.6-3.2 1.6-5.5 1.6z"/></svg><span data-i18n="nav.regalos.m">Mil regalos de Navidad</span></a>
+  <span class="mnav-g" data-i18n="nav.g.proyectos">Proyectos</span>
+  <a href="/proyectos" data-i18n="nav.proyectos">Nuestros proyectos</a>
   <!-- Grupo propio: sin esta etiqueta, HUB SOCIAL y Fundaciones se leían como
        parte del grupo de arriba. En la barra de escritorio son enlaces sueltos. -->
   <span class="mnav-g" data-i18n="nav.g.red">Red</span>
@@ -1798,6 +1807,43 @@
       <h2 class="h-comp3" data-i18n="apu.fund.h">¿Eres una fundación del HUB?</h2>
       <p data-i18n="apu.fund.p">Propón desde tu portal las unidades que la gente puede apadrinar: qué son, cuánto cuestan al mes con su soporte y cómo vas a mostrar cada mes lo entregado.</p>
       <p class="mt-s"><a class="card-link" href="/portal" data-i18n="apu.fund.btn">Ir al portal de fundaciones →</a></p>
+    </div>
+  </section>
+</main>
+
+<!-- ============ NUESTROS PROYECTOS (1 dic 2026, pedido de Sebas) ============
+     Los proyectos PROPIOS de Give&Grow, de data/proyectos.json: campañas con
+     cierre, programas permanentes y lo que ya cerramos con su evidencia. Lo
+     pinta js/proyectos.js; las cifras salen en vivo de las mismas API públicas
+     que alimentan cada página, y si una no carga, la tarjeta va sin número. -->
+<main id="page-proyectos" class="page">
+  <section>
+    <div class="wrap">
+      <span class="ey rv" data-i18n="pry.ey">Nuestros proyectos</span>
+      <h1 class="h-sec rv" data-i18n="pry.h1">Lo que tenemos en marcha, y lo que ya entregamos.</h1>
+      <p class="lead rv d1" data-i18n="pry.lead">Estos son los proyectos propios de la Fundación: campañas con fecha de cierre, programas que no se detienen y lo que ya cerramos, con su evidencia. Los programas de las fundaciones aliadas están en el HUB SOCIAL, con su nombre: el crédito es de ellas.</p>
+    </div>
+  </section>
+
+  <section id="pry-sec-curso">
+    <div class="wrap">
+      <h2 class="h-comp3" data-i18n="pry.curso.h">En curso</h2>
+      <div class="pry-lista" id="pry-curso" aria-live="polite"><p class="mu" data-i18n="pry.cargando">Cargando los proyectos…</p></div>
+    </div>
+  </section>
+
+  <section class="cream" id="pry-sec-perm">
+    <div class="wrap">
+      <h2 class="h-comp3" data-i18n="pry.perm.h">Programas permanentes</h2>
+      <div class="pry-lista" id="pry-perm"></div>
+    </div>
+  </section>
+
+  <section id="pry-sec-cerr">
+    <div class="wrap">
+      <h2 class="h-comp3" data-i18n="pry.cerr.h">Lo que ya cerramos</h2>
+      <div class="pry-lista" id="pry-cerr"></div>
+      <p class="mu pry-nota" data-i18n="pry.nota">Evidencia, no promesas: cada cifra sale en vivo de los mismos registros que ves en la página del proyecto. Si una no carga, no la reemplazamos por un número a ojo.</p>
     </div>
   </section>
 </main>
@@ -4754,6 +4800,7 @@
         <a href="/estandares" data-i18n="nav.estandares">Marco de actuación</a>
         <a href="/medicion" data-i18n="nav.medicion">Cómo medimos</a>
         <a href="/quejas" data-i18n="nav.quejas">Quejas y sugerencias</a>
+        <a href="/proyectos" data-i18n="nav.proyectos">Nuestros proyectos</a>
         <a href="/regalos" data-i18n="foot.regalos">Regalos de diciembre</a>
         <a href="/apadrinamiento" data-i18n="foot.apadrinamiento">Apadrinamiento</a>
         <a href="#privacidad" data-i18n="foot.privacy">Privacidad y datos</a>
