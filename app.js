@@ -422,6 +422,35 @@ var I18N = {
     "nav.regalos":"Regalos",
     "nav.regalos.m":"Mil regalos de Navidad",
     "nav.g.navidad":"Navidad",
+    "nav.proyectos":"Nuestros proyectos",
+    "nav.proyectos.c":"Proyectos",
+    "nav.g.proyectos":"Proyectos",
+    "pry.ey":"Nuestros proyectos",
+    "pry.h1":"Lo que tenemos en marcha, y lo que ya entregamos.",
+    "pry.lead":"Estos son los proyectos propios de la Fundación: campañas con fecha de cierre, programas que no se detienen y lo que ya cerramos, con su evidencia. Los programas de las fundaciones aliadas están en el HUB SOCIAL, con su nombre: el crédito es de ellas.",
+    "pry.curso.h":"En curso",
+    "pry.perm.h":"Programas permanentes",
+    "pry.cerr.h":"Lo que ya cerramos",
+    "pry.cargando":"Cargando los proyectos…",
+    "pry.error":"No pudimos cargar los proyectos. Revisa tu conexión y vuelve a intentarlo.",
+    "pry.nota":"Evidencia, no promesas: cada cifra sale en vivo de los mismos registros que ves en la página del proyecto. Si una no carga, no la reemplazamos por un número a ojo.",
+    "pry.vacio.curso":"Ahora mismo no hay una campaña abierta. La próxima aparece aquí.",
+    "pry.est.activa":"En curso",
+    "pry.est.permanente":"Permanente",
+    "pry.est.cerrada":"Cerrado",
+    "pry.hasta":"Cierra el {f}",
+    "pry.hoy":"Cierra hoy",
+    "pry.quedan":"Quedan {n} días",
+    "pry.queda1":"Queda 1 día",
+    "pry.cerro":"Del {a} al {b}",
+    "pry.a":"al",
+    "pry.ver":"Ver el proyecto",
+    "pry.av.regalos":"de {m} regalos ya tienen quien los regale",
+    "pry.av.casas":"casas revisadas por ingenieros voluntarios",
+    "pry.av.apu1":"unidad con su costo verificado, lista para apadrinar",
+    "pry.av.apun":"unidades con su costo verificado, listas para apadrinar",
+    "pry.av.red1":"fundación de base verificada en la red",
+    "pry.av.redn":"fundaciones de base verificadas en la red",
     "nav.g.red":"Red",
     "nav.brigada":"Brigada del sismo, agosto 2026",
     "nav.d.brigada":"El informe: qué se llevó y cómo se entregó",
@@ -2965,6 +2994,7 @@ var ROUTE_META = {
   gracias:{t:{es:"Gracias por tu aporte · Give&Grow International",en:"Thank you for your gift · Give&Grow International"},d:{es:"Recibimos tu aporte y lo estamos confirmando. Guarda tu número de guía: con él puedes seguirlo hasta la entrega.",en:"We received your gift and we are confirming it. Keep your tracking number: it lets you follow the gift through to delivery."}},
   aliados:{t:{es:"Alía tu empresa · Give&Grow International",en:"Partner your company · Give&Grow International"},d:{es:"Formulario de alianza empresarial: elige tu modalidad de aporte y súmate al HUB SOCIAL. Sin costo y sin exclusividad.",en:"Corporate partnership form: choose how your company contributes and join the Social Hub. No cost, no exclusivity."}},
   apadrinamiento:{t:{es:"Apadrinamiento · Give&Grow International",en:"Sponsorship · Give&Grow International"},d:{es:"Apadrina cada mes una unidad de impacto verificable de una fundación del HUB: un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol.",en:"Sponsor, every month, a verifiable unit of impact from a Hub foundation: a child in a programme, a water filter for a family, a dance or football scholarship."}},
+  proyectos:{t:{es:"Nuestros proyectos · Give&Grow International",en:"Our projects · Give&Grow International"},d:{es:"Los proyectos propios de Give&Grow: las campañas en curso, los programas permanentes y lo que ya cerramos, con su evidencia.",en:"Give&Grow's own projects: the campaigns under way, the ongoing programmes and what we have already closed, with its evidence."}},
   regalos:{t:{es:"Regalos de diciembre · Give&Grow International",en:"December Gifts · Give&Grow International",sv:"Julklappar i december · Give&Grow International"},d:{es:"Mil regalos para niñas y niños de Uribia (La Guajira), Medellín (Antioquia) y Leticia (Amazonas). Escoge uno o varios, págalo en pesos o en dólares y sigue cada regalo hasta su entrega con acta.",en:"A thousand gifts for children in Uribia (La Guajira), Medellín (Antioquia) and Leticia (Amazonas). Choose one or several, pay in pesos or US dollars, and follow each gift until it is delivered and recorded.",sv:"Tusen julklappar till barn i Uribia (La Guajira), Medellín (Antioquia) och Leticia (Amazonas). Välj en eller flera, betala i pesos eller amerikanska dollar och följ varje julklapp tills den har lämnats över och protokollförts."}},
   socialfest:{t:{es:"Social Fest 2026 · Give&Grow International",en:"Social Fest 2026 · Give&Grow International"},d:{es:"Impact Journey para empresas —voluntariado en doble vía, piloto sin cuota de participación— y el HUB SOCIAL para fundaciones y profesionales. Give&Grow en Social Fest 2026, Ruta N, Medellín.",en:"Impact Journey for companies —two-way volunteering, a pilot with no participation fee— and the HUB SOCIAL for foundations and professionals. Give&Grow at Social Fest 2026, Ruta N, Medellín."}},
   comercio:{t:{es:"Comercio aliado · Give&Grow International",en:"Partner business · Give&Grow International"},d:{es:"Comercios del Programa de Gratitud: qué beneficio ofrecen y a quiénes reconocen por hacer posible el impacto.",en:"Businesses in the Gratitude Program: the benefit they offer and who they recognise for making impact possible."}}
@@ -2974,7 +3004,7 @@ var ROUTE_META = {
    su título, su canonical y su hreflang; el check #28 del gate exige que las
    dos listas digan lo mismo. /socialfest también tiene dirección, pero va
    aparte en el Worker por su tarjeta propia. */
-var RUTAS_PATH = ["transparencia", "empresas", "donar", "membresias", "voluntariado", "fundaciones", "hub", "teoria-de-cambio", "impacto", "medicion", "estandares", "origen", "regalos", "apadrinamiento", "brigada", "gratitud", "quejas", "faq", "contacto", "impactos"];
+var RUTAS_PATH = ["transparencia", "empresas", "donar", "membresias", "voluntariado", "fundaciones", "hub", "teoria-de-cambio", "impacto", "medicion", "estandares", "origen", "regalos", "apadrinamiento", "brigada", "gratitud", "quejas", "faq", "contacto", "impactos", "proyectos"];
 function mmcTitulo(){
   document.title = String(document.title).replace(/Give&Grow International/g, "Mira Mi Casa");
 }
@@ -3359,6 +3389,7 @@ function postLang(l){
   if (currentRoute==="gratitud") renderGratitudComercios();
   if (currentRoute==="regalos" && moduloListo("regalos")){ rgPinta(); rgPintaSeg(); }
   if (currentRoute==="apadrinamiento" && moduloListo("apadrinamiento")) apuPinta();
+  if (currentRoute==="proyectos" && moduloListo("proyectos")) pryPinta();
   if (currentRoute==="hub") odsRedPinta();
   document.querySelectorAll(".faq-a").forEach(function(a){ if(a.parentElement.classList.contains("open")) a.style.maxHeight = a.scrollHeight + "px"; });
   /* El nombre de la region sale del diccionario, asi que hay que volver a
@@ -3937,10 +3968,11 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "3b5d2f68", impacto: "59c96b4d", regalos: "78ef9d82", apadrinamiento: "808641b5" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "3b5d2f68", impacto: "59c96b4d", regalos: "78ef9d82", apadrinamiento: "808641b5", proyectos: "7c7d1a68" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
-                     impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento" };
+                     impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
+                     proyectos: "proyectos" };
 var MODULOS_LISTOS = {};
 var MODULOS_PIDIENDO = {};
 function moduloListo(n){ return MODULOS_LISTOS[n] === true; }
@@ -4036,6 +4068,7 @@ function alEntrarRuta(id){
     else if (id === "membresias"){ try { miCalcula(); } catch(e){} }
     else if (id === "regalos") rgEntrar();
     else if (id === "apadrinamiento") apuEntrar();
+    else if (id === "proyectos") pryEntrar();
   });
 }
 

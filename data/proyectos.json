@@ -1,0 +1,123 @@
+{
+  "_doc": "Fuente única de los PROYECTOS PROPIOS de Give&Grow (campañas y programas de la Fundación; los programas de las fundaciones aliadas viven en partners.json y su crédito es de ellas). De aquí salen la página «Nuestros proyectos» (/proyectos) y, más adelante, el grupo de la calculadora. Alta de un proyecto = agregar un objeto y correr el gate (check #30). Campos: id (slug, único); tipo = campana (tiene fecha de cierre) | programa (permanente); estado = activa | permanente | cerrada | borrador. Una campaña ACTIVA cuya fecha `hasta` ya pasó se pinta sola como cerrada: no hace falta desplegar el día del cierre. `publicado: false` (o estado borrador) = no sale en ninguna parte; sirve para preparar una campaña sin publicarla. desde/hasta = AAAA-MM-DD, solo en las campañas (un programa permanente no lleva fechas que no estén verificadas). nombre{es,en} y resumen{es,en} obligatorios. pagina = ruta del sitio (/regalos) o URL https del proyecto. avance = de dónde sale la cifra: {fuente: regalos | casas | apadrinamiento | red} se lee EN VIVO de la API pública que ya alimenta esa página; {cifra, texto{es,en}} es un dato fijo, solo si ya está publicado y verificado en el sitio (por ejemplo, el inventario de carga de la brigada). Sin avance, la tarjeta no muestra número: EVIDENCIA, NO PROMESAS, nunca una cifra a ojo. ayudar{es,en} + ayudar_href = el botón de acción (opcional). Ningún dato personal aquí: este archivo es público.",
+  "proyectos": [
+    {
+      "id": "regalos-2026",
+      "tipo": "campana",
+      "estado": "activa",
+      "desde": "2026-11-09",
+      "hasta": "2026-12-07",
+      "nombre": {
+        "es": "Regalos de diciembre",
+        "en": "December gifts"
+      },
+      "resumen": {
+        "es": "Mil regalos de Navidad para niñas y niños de Uribia, Medellín y Leticia. Cada regalo lo pidió un niño real, y se sigue hasta que llega a sus manos, con acta de entrega.",
+        "en": "A thousand Christmas gifts for girls and boys in Uribia, Medellín and Leticia. Each gift was asked for by a real child, and it is tracked until it reaches their hands, with a signed delivery record."
+      },
+      "pagina": "/regalos",
+      "avance": {
+        "fuente": "regalos"
+      },
+      "ayudar": {
+        "es": "Regalar",
+        "en": "Give a gift"
+      },
+      "ayudar_href": "/regalos"
+    },
+    {
+      "id": "mira-mi-casa",
+      "tipo": "programa",
+      "estado": "permanente",
+      "nombre": {
+        "es": "Mira Mi Casa",
+        "en": "Mira Mi Casa"
+      },
+      "resumen": {
+        "es": "Después del sismo de agosto, ingenieros voluntarios con matrícula miran las fotos de las casas afectadas y escriben qué hacer con cada una: si hay señales para no permanecer, qué precauciones tomar y con qué reparar. Gratis y a distancia.",
+        "en": "After the August earthquake, licensed volunteer engineers look at photos of damaged homes and write what to do with each one: whether there are signs not to stay, what precautions to take and what to repair with. Free and remote."
+      },
+      "pagina": "https://miramicasa.org",
+      "avance": {
+        "fuente": "casas"
+      },
+      "ayudar": {
+        "es": "Apadrinar una reparación",
+        "en": "Sponsor a repair"
+      },
+      "ayudar_href": "https://miramicasa.org/#apadrinar"
+    },
+    {
+      "id": "apadrinamiento",
+      "tipo": "programa",
+      "estado": "permanente",
+      "nombre": {
+        "es": "Apadrinamiento",
+        "en": "Sponsorship"
+      },
+      "resumen": {
+        "es": "Un aporte mensual que sostiene una unidad concreta de una fundación del HUB —un niño en un programa, un filtro de agua para una familia—, con su costo verificado y lo entregado reportado cada mes.",
+        "en": "A monthly gift that supports a concrete unit from a Hub foundation —a child in a programme, a water filter for a family—, with its cost verified and what was delivered reported every month."
+      },
+      "pagina": "/apadrinamiento",
+      "avance": {
+        "fuente": "apadrinamiento"
+      }
+    },
+    {
+      "id": "hub-social",
+      "tipo": "programa",
+      "estado": "permanente",
+      "nombre": {
+        "es": "HUB SOCIAL",
+        "en": "Social Hub"
+      },
+      "resumen": {
+        "es": "El puente entre quien da y quien ya trabaja en terreno: conectamos a donantes y empresas con fundaciones de base, verificadas una a una. Cada entrega se documenta con acta y se sigue con número de guía.",
+        "en": "The bridge between those who give and those already working on the ground: we connect donors and companies with grassroots foundations, verified one by one. Every delivery is documented with a signed record and followed with a tracking number."
+      },
+      "pagina": "/hub",
+      "avance": {
+        "fuente": "red"
+      }
+    },
+    {
+      "id": "brigada-sismo-2026",
+      "tipo": "campana",
+      "estado": "cerrada",
+      "desde": "2026-08-24",
+      "hasta": "2026-08-27",
+      "nombre": {
+        "es": "Brigada del sismo",
+        "en": "Earthquake brigade"
+      },
+      "resumen": {
+        "es": "Tras el terremoto del 10 de agosto de 2026, la brigada de Give&Grow entregó en Guática, Armenia, Cartago, Ansermanuevo y la vereda Maracaibo (Argelia). Seguimos entregando y acompañando.",
+        "en": "After the 10 August 2026 earthquake, Give&Grow's brigade delivered in Guática, Armenia, Cartago, Ansermanuevo and the village of Maracaibo (Argelia). We keep delivering and accompanying."
+      },
+      "pagina": "/brigada",
+      "avance": {
+        "cifra": "12,5 t",
+        "cifra_en": "12.5 t",
+        "texto": {
+          "es": "despachadas, según el inventario de carga",
+          "en": "dispatched, according to the cargo inventory"
+        }
+      }
+    },
+    {
+      "id": "ninos-al-mar",
+      "tipo": "campana",
+      "estado": "borrador",
+      "publicado": false,
+      "nombre": {
+        "es": "Niños al mar",
+        "en": "Children to the sea"
+      },
+      "resumen": {
+        "es": "Campaña en preparación. No se publica hasta tener sus datos completos.",
+        "en": "Campaign in preparation. Not published until its details are complete."
+      }
+    }
+  ]
+}
