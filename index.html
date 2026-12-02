@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=6d06158c">
+<link rel="stylesheet" href="/styles.css?v=bfb516bc">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=d0f43b38" defer></script>
+<script src="/app.js?v=c574fc4a" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -1822,6 +1822,10 @@
       <span class="ey rv" data-i18n="pry.ey">Nuestros proyectos</span>
       <h1 class="h-sec rv" data-i18n="pry.h1">Lo que tenemos en marcha, y lo que ya entregamos.</h1>
       <p class="lead rv d1" data-i18n="pry.lead">Estos son los proyectos propios de la Fundación: campañas con fecha de cierre, programas que no se detienen y lo que ya cerramos, con su evidencia. Los programas de las fundaciones aliadas están en el HUB SOCIAL, con su nombre: el crédito es de ellas.</p>
+      <figure class="pry-banda rv d2"><picture>
+        <source media="(max-width:640px)" type="image/webp" srcset="/img/jornadas/guajira_territorio_banda_800.webp">
+        <img src="/img/jornadas/guajira_territorio_banda_1400.webp" alt="Territorio wayuu en la Alta Guajira, con burros de carga bajo los árboles" data-i18n="pry.banda.alt" data-i18n-attr="alt" loading="lazy" decoding="async">
+      </picture></figure>
     </div>
   </section>
 
@@ -2261,92 +2265,17 @@
     </div>
   </section>
 
+  <!-- APORTES CERRADOS (1 dic 2026, decisión de Sebas: «ya no recibo más»).
+       Aquí estaban las cuatro vías —transferencia, pago en línea, el enlace
+       de Wompi del QR y en especie—. Salieron la sección, el destino de la
+       calculadora y la opción del reporte de transferencias. El enlace de Wompi
+       del QR impreso NO se apaga desde aquí: se desactiva en el panel de Wompi. -->
   <section>
     <div class="wrap prose">
-      <span class="ey rv" data-i18n="brig.dar.ey">Cómo aportar</span>
-      <h2 class="h-sec rv" data-i18n="brig.dar.t">En dinero o en especie. Las dos cuentan.</h2>
-
-      <div class="brig-via rv d1">
-        <p class="rec-cap" data-i18n="brig.dar.dinero.k">En dinero · transferencia</p>
-        <p class="brig-via-v"><span data-i18n="brig.dar.dinero.v">Bancolombia · Ahorros 31000009221</span>
-          <button class="copy" data-act="copyAccount()" data-i18n="copy">Copiar</button></p>
-        <p style="margin:2px 0 10px"><a href="#reportar" data-nav="reportar" class="rep-link" data-i18n="rep.link">¿Ya transferiste? Repórtalo aquí</a></p>
-        <p class="brig-via-p" data-i18n="brig.dar.dinero.p">Si prefieres el banco de siempre, esta es la cuenta: Fundación Give&amp;Grow International, NIT 901.948.930-2. Cuando transfieras, repórtalo en el sitio y te damos tu número de guía al instante — así no queda dependiendo de que alguien vea un correo.</p>
-      </div>
-
-      <div class="brig-via rv d1">
-        <p class="rec-cap" data-i18n="brig.dar.linea.k">En dinero · en línea</p>
-        <p class="brig-via-p" data-i18n="brig.dar.linea.p">Tarjeta o botón Bancolombia, en dos minutos. Vuelves con un número de guía y con eso puedes seguir tu aporte hasta la foto del acta que firma quien recibe.</p>
-        <button type="button" class="btn btn-g" data-act="donarBrigada()" data-i18n="brig.dar.linea.btn">Aportar a la brigada</button>
-        <div class="tira-papel" data-tira></div>
-      </div>
-
-      <!-- Enlace de pago propio de Wompi, creado por Sebas para la campaña. Va
-           DESPUÉS del checkout del sitio y sin botón, a propósito: cobra igual
-           pero se salta la guía, el recibo y el certificado. Quien llega por el
-           QR nunca ve esta página; quien sí la ve merece saber la diferencia. -->
-      <div class="brig-via rv d1">
-        <p class="rec-cap" data-i18n="brig.dar.qr.k">En dinero · pago directo (QR de la campaña)</p>
-        <p class="brig-via-v"><a href="https://checkout.wompi.co/l/c5Ym2E" target="_blank" rel="noopener" data-i18n="brig.dar.qr.v">checkout.wompi.co/l/c5Ym2E</a></p>
-        <p class="brig-via-p" data-i18n="brig.dar.qr.p">El QR impreso y este enlace llevan a la misma cuenta y a la misma pasarela. Es más directo, pero no genera número de guía: no podrías seguir tu aporte, y para el certificado tendrías que escribirnos con el comprobante. Si ya estás aquí, el botón de arriba te deja mejor acompañado.</p>
-      </div>
-
-      <div class="brig-via rv d2">
-        <p class="rec-cap" data-i18n="brig.dar.especie.k">En especie</p>
-        <p class="brig-via-p" data-i18n="brig.dar.especie.p">Escríbenos antes de comprar: te decimos si hace falta y en qué presentación sirve. Con la brigada cerrada, cada ofrecimiento se coordina caso por caso.</p>
-        <h3 class="h-comp4 of-t" data-i18n="of.t">O déjanos los datos y te escribimos</h3>
-        <p class="brig-via-p" data-i18n="of.p">Si prefieres no escribir por WhatsApp. Lo importante es lo mismo: cuéntanos antes de comprar.</p>
-        <form id="of" class="ally-form" data-submit="ofSubmit(event)">
-          <div class="field"><label for="of-cat" data-i18n="of.cat">¿De qué categoría?</label>
-            <select id="of-cat" required><option value="">—</option>
-            <option value="agua" data-i18n="of.cat.agua">Agua segura</option>
-            <option value="alimento" data-i18n="of.cat.alimento">Comida que no necesita cocina</option>
-            <option value="higiene" data-i18n="of.cat.higiene">Higiene y dignidad</option>
-            <option value="panales" data-i18n="of.cat.panales">Pañales, de bebé y de adulto</option>
-            <option value="descanso" data-i18n="of.cat.descanso">Dormir sin piso frío</option>
-            <option value="energia" data-i18n="of.cat.energia">Luz y carga de celular</option>
-            <option value="brigada" data-i18n="of.cat.brigada">Lo que sostiene a la brigada</option>
-            <option value="otra" data-i18n="of.cat.otra">Otra cosa</option>
-            </select></div>
-          <div class="field"><label for="of-detalle" data-i18n="of.detalle">¿Qué exactamente?</label>
-            <input type="text" id="of-detalle" data-i18n="of.detalle.ph" data-i18n-attr="placeholder" placeholder="Colchonetas de espuma, atún en lata con abre fácil, pañales talla M…" required></div>
-          <div class="field"><label for="of-cantidad" data-i18n="of.cantidad">¿Cuánto? (opcional)</label>
-            <input type="text" id="of-cantidad" data-i18n="of.cantidad.ph" data-i18n-attr="placeholder" placeholder="50 unidades, 3 cajas, un bulto…"></div>
-          <div class="field"><label for="of-disp" data-i18n="of.disponible">¿Cuándo y cómo lo entregas? (opcional)</label>
-            <input type="text" id="of-disp" data-i18n="of.disponible.ph" data-i18n-attr="placeholder" placeholder="Esta semana, puedo llevarlo al acopio; o necesito que lo recojan."></div>
-
-          <fieldset class="vf-set">
-            <legend data-i18n="of.quien">Aportas como</legend>
-            <label class="ally-check"><input type="radio" name="of-quien" value="persona" checked><span data-i18n="of.quien.persona">Persona</span></label>
-            <label class="ally-check"><input type="radio" name="of-quien" value="empresa"><span data-i18n="of.quien.empresa">Empresa</span></label>
-          </fieldset>
-
-          <div class="field"><label for="of-nombre" data-i18n="of.nombre">Nombre o razón social</label>
-            <input type="text" id="of-nombre" autocomplete="name" required></div>
-          <div class="field"><label for="of-email" data-i18n="of.email">Correo</label>
-            <input type="email" id="of-email" autocomplete="email" required></div>
-          <div class="field"><label for="of-tel" data-i18n="of.tel">Celular o WhatsApp</label>
-            <input type="tel" id="of-tel" maxlength="40" autocomplete="tel" required></div>
-          <div class="field"><label for="of-ciudad" data-i18n="of.ciudad">Ciudad (opcional)</label>
-            <input type="text" id="of-ciudad" autocomplete="address-level2"></div>
-
-          <!-- Honeypot: invisible para personas, irresistible para bots. Mismo
-               patrón que el del formulario de voluntariado: fuera de pantalla y
-               con aria-hidden, no display:none — algunos bots ignoran lo oculto
-               por display pero sí llenan lo que está posicionado fuera. -->
-          <input type="text" id="of-web2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
-
-          <label class="ally-check"><input type="checkbox" id="of-datos"><span data-i18n="of.datos">Autorizo el tratamiento de mis datos para coordinar este aporte, conforme a la Política de Privacidad.</span></label>
-          <button class="btn btn-g" id="of-btn" type="submit" data-i18n="of.btn">Enviar el ofrecimiento</button>
-          <p class="ally-note" id="of-note" role="status" aria-live="polite"></p>
-        </form>
-
-      </div>
-
-      <div class="card rv d2 brig-cert">
-        <h2 data-i18n="brig.dar.cert.t" class="h-comp3">Certificado de donación</h2>
-        <p data-i18n="brig.dar.cert.p">Somos una entidad sin ánimo de lucro vigente en el Régimen Tributario Especial. Tu donación puede darte derecho a un descuento en renta equivalente al 25% del valor donado (Art. 257 ET), con el límite del Art. 258. Aplica a contribuyentes de renta en Colombia, depende de tu situación tributaria y requiere el certificado de donación, que expedimos firmado por el Representante Legal y la Revisora Fiscal.</p>
-      </div>
+      <span class="ey rv" data-i18n="brig.cerr.ey">Aportes cerrados</span>
+      <h2 class="h-sec rv" data-i18n="brig.cerr.t">La brigada ya no recibe aportes.</h2>
+      <p class="lead rv d1" data-i18n="brig.cerr.p">Gracias a quienes aportaron. Lo recibido se sigue entregando y reportando: quien aportó con número de guía ve en el rastreo el acta firmada cuando está revisada. Si quieres ayudar ahora, mira lo que tenemos en curso.</p>
+      <p class="rv d1"><a class="btn btn-g" href="/proyectos" data-i18n="brig.cerr.btn">Ver nuestros proyectos</a></p>
     </div>
   </section>
 
@@ -2398,7 +2327,7 @@
         <div class="field"><label for="rep-dest" data-i18n="rep.dest">¿A dónde va?</label>
           <select id="rep-dest">
             <option value="fondo" data-i18n="rep.dest.fondo">Donde más se necesite (fondo general)</option>
-            <option value="brigada" data-i18n="rep.dest.brigada">Brigada de atención a emergencia · 5 sectores</option>
+            <option value="sonrisas" data-evento-hasta="2026-12-18" data-i18n="rep.dest.sonrisas">Sonrisas al Mar 2 · 80 niños al mar</option>
             <option value="miramicasa" data-i18n="rep.dest.mmc">Mira Mi Casa · reparación de viviendas</option>
           </select></div>
         <div class="field"><label for="rep-nombre" data-i18n="rep.nombre">Nombre o razón social</label>

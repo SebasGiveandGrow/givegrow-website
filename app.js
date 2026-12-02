@@ -2244,6 +2244,20 @@ var I18N = {
     "calc.freq.et":"Frecuencia",
     "calc.cur.et":"Moneda",
     "calc.gg.nombre":"Proyectos de Give&Grow",
+    "calc.camp.unico":"Aporte único: la campaña recibe aportes hasta el {f}.",
+    "rep.dest.sonrisas":"Sonrisas al Mar 2 · 80 niños al mar",
+    "pry.aportar":"Aportar",
+    "pry.m.instagram.t":"Ver el video de la campaña",
+    "pry.m.instagram.n":"Se carga desde Instagram cuando lo tocas.",
+    "pry.m.instagram.titulo":"Video de {p} en Instagram",
+    "pry.m.vaki.t":"Aportar por Vaki",
+    "pry.m.vaki.n":"La colecta de la campaña, en Vaki. Se carga cuando la tocas; ese aporte no genera número de guía de Give&Grow.",
+    "pry.m.vaki.titulo":"Colecta de {p} en Vaki",
+    "pry.banda.alt":"Territorio wayuu en la Alta Guajira, con burros de carga bajo los árboles",
+    "brig.cerr.ey":"Aportes cerrados",
+    "brig.cerr.t":"La brigada ya no recibe aportes.",
+    "brig.cerr.p":"Gracias a quienes aportaron. Lo recibido se sigue entregando y reportando: quien aportó con número de guía ve en el rastreo el acta firmada cuando está revisada. Si quieres ayudar ahora, mira lo que tenemos en curso.",
+    "brig.cerr.btn":"Ver nuestros proyectos",
     "calc.gg.frase":"Fondo general de la red y atención a emergencias.",
     "calc.camp.est":"Campaña en curso · cierra el {f}",
     "pay.correo":"Tu correo",
@@ -3970,7 +3984,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "3b5d2f68", impacto: "59c96b4d", regalos: "42c0558d", apadrinamiento: "808641b5", proyectos: "7c7d1a68" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "9329e112", impacto: "59c96b4d", regalos: "42c0558d", apadrinamiento: "808641b5", proyectos: "2e2828e7" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
@@ -4460,6 +4474,7 @@ function esMMC(id){ return id === MMC_DESTINO.id; }
    el fondo general. */
 function destinoNoAliado(id){
   if (esBrigada(id)) return BRIGADA.destino;
+  if (CAMP_DEST[id]) return CAMP_DEST[id].destino;
   if (esMMC(id)) return MMC_DESTINO.destino;
   return null;
 }
@@ -4479,7 +4494,6 @@ function opcionesDestino(conBrigada){
        entre los programas de las fundaciones la escondería. `general` sigue siendo
        el valor por defecto — quien llama lo fija con sel.value. */
     html = '<optgroup label="'+escapeHtml(t("calc.dest.emergencia"))+'">' +
-           '<option value="'+BRIGADA.id+'" data-partner="">'+escapeHtml(t("brigada.opcion"))+'</option>' +
            '<option value="'+MMC_DESTINO.id+'" data-partner="">'+escapeHtml(t("mmc.donar.opcion"))+'</option>' +
            '</optgroup>' + general;
   } else {
@@ -4541,7 +4555,16 @@ function cinfDestinos(){
   var d = [], gg = "/img/icon/gg-192.png";
   CALC_GRUPOS = [{ id:"gg", nombre:t("calc.gg.nombre"), frase:t("calc.gg.frase"), logo:gg }];
   d.push({ id:"general", grupo:"gg", logo:gg, tema:null, nombre:t("calc.dest.general"), sub:t("calc.dest.general.desc"), para:t("calc.para.general"), partner:"" });
-  d.push({ id:BRIGADA.id, grupo:"gg", logo:gg, tema:"emergencias", nombre:t("calc.dest.brigada"), sub:t("calc.dest.brigada.desc"), para:t("calc.para.brigada"), partner:"" });
+  /* La brigada YA NO RECIBE APORTES (1 dic 2026, decisión de Sebas): salió de
+     aquí, del botón de su página y del reporte de transferencias. `BRIGADA` y
+     `esBrigada` se quedan porque su página sigue mostrando sus actas.
+     En su lugar, las CAMPAÑAS de data/proyectos.json con `calculadora.destino`:
+     destino de pago real, aporte único, y se van solas al pasar su `hasta`. */
+  CAMP_DEST = {};
+  cinfCampanasDestino().forEach(function(c){
+    CAMP_DEST[c.id] = c;
+    d.push({ id:c.id, grupo:"gg", logo:gg, tema:null, nombre:c.nombre, sub:c.sub, partner:"" });
+  });
   d.push({ id:MMC_DESTINO.id, grupo:"gg", logo:"/img/icon/mmc-192.png", tema:"emergencias", nombre:t("calc.dest.mmc"), sub:t("calc.dest.mmc.desc"), para:t("calc.para.mmc"), partner:"", sinCosto:t("calc.mmc.sincosto") });
   var ps = (PARTNERS_DATA || PARTNERS_FALLBACK || []).filter(function(p){ return p.type==="foundation" && p.impactUnits && p.impactUnits.length; })
              .sort(function(a,b){ return String(a.name).localeCompare(String(b.name), "es"); });
@@ -4579,7 +4602,20 @@ function cinfIndice(cont, temas, actual, todosKey, alElegir){
    seguimiento; meterlo en el cobro de la calculadora sería un segundo camino
    para el mismo dinero. El bloque lleva a la página de la campaña, y el botón
    con `monto_param` se lleva el monto en pesos ya escrito. */
-var PROY_DATA = null, PROY_PROMISE = null;
+var PROY_DATA = null, PROY_PROMISE = null, CAMP_DEST = {};
+/* Las campañas activas que son DESTINO de pago en la calculadora. */
+function cinfCampanasDestino(){
+  if (!PROY_DATA) return [];
+  var hoy = cinfHoyCO(), txt = function(o){ return o ? (o[lang] || o.es || "") : ""; };
+  return PROY_DATA.filter(function(p){
+    return p.publicado !== false && p.estado === "activa" && p.hasta && hoy <= p.hasta &&
+           p.calculadora && /^[a-z0-9][a-z0-9-]{2,59}$/.test(p.calculadora.destino || "");
+  }).map(function(p){
+    return { id:p.calculadora.destino, destino:p.calculadora.destino, nombre:txt(p.calculadora.nombre) || txt(p.nombre),
+             sub:txt(p.calculadora.texto), hasta:p.hasta };
+  });
+}
+function esCampanaCalc(id){ return esBrigada(id) || !!CAMP_DEST[id]; }
 function loadProyectos(){
   if (PROY_DATA) return Promise.resolve(PROY_DATA);
   if (PROY_PROMISE) return PROY_PROMISE;
@@ -4591,7 +4627,7 @@ function loadProyectos(){
 function cinfHoyCO(){ return new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10); }
 function cinfCampanas(led){
   if (!PROY_DATA){
-    loadProyectos().then(function(P){ if (P) cinfCampanas(document.getElementById("calc-ledger")); });
+    loadProyectos().then(function(P){ if (P) buildProjectSelect(); });
     return;
   }
   if (!led) return;
@@ -4601,7 +4637,7 @@ function cinfCampanas(led){
   var hoy = cinfHoyCO(), txt = function(o){ return o ? (o[lang] || o.es || "") : ""; };
   var activas = PROY_DATA.filter(function(p){
     return p.publicado !== false && p.estado === "activa" && p.hasta && hoy <= p.hasta &&
-           p.calculadora && p.calculadora.botones && p.calculadora.botones.length;
+           p.calculadora && !p.calculadora.destino && p.calculadora.botones && p.calculadora.botones.length;
   });
   if (!activas.length) return;
   var h = '<div class="cinf-camps">';
@@ -4725,7 +4761,7 @@ function setProject(unitId){
   cinfPintarLedger();
   CINF.sugDe = null;
   /* setFreq ya llama a calcUpdate; llamarlo dos veces solo repinta de más. */
-  if (esBrigada(unitId) && calc.freq !== "u"){ setFreq("u"); return; }
+  if (esCampanaCalc(unitId) && calc.freq !== "u"){ setFreq("u"); return; }
   calcUpdate(true);
 }
 /* CTA de la ficha y de la red: abre la calculadora con ESE destino elegido.
@@ -4733,7 +4769,7 @@ function setProject(unitId){
    que ya estaba escrito se respeta. */
 function donarA(unitId, cop){
   go("donar");
-  loadPartners().then(function(){
+  Promise.all([loadPartners(), loadProyectos()]).then(function(){
     try { buildProjectSelect(); } catch(e){}
     if (cop > 0){
       calc.val = cop; cinfPonerMonto();
@@ -4751,6 +4787,7 @@ function donarA(unitId, cop){
 function etiquetaDestino(){
   if (!calc.projectId || calc.projectId === "general") return null;
   if (esBrigada(calc.projectId)) return t("brigada.opcion");
+  if (CAMP_DEST[calc.projectId]) return CAMP_DEST[calc.projectId].nombre;
   if (esMMC(calc.projectId)) return t("mmc.donar.opcion");
   var d = CALC_POR_ID[calc.projectId];
   if (d && d.u) return d.nombre;
@@ -5035,10 +5072,15 @@ function calcUpdate(animar){
 
   /* La campaña (brigada) es una operación puntual, no una membresía: fuerza
      aporte único y esconde la frecuencia. */
-  var campana = esBrigada(calc.projectId);
+  var campana = esCampanaCalc(calc.projectId), cd = CAMP_DEST[calc.projectId];
   var fq = document.getElementById("calc-freq-g"); if (fq) fq.hidden = campana;
   var cn = document.getElementById("calc-campana-nota");
-  if (cn){ cn.hidden = !campana; cn.textContent = campana ? t("calc.brigada.unico") : ""; }
+  if (cn){
+    cn.hidden = !campana;
+    cn.textContent = !campana ? "" : cd
+      ? t("calc.camp.unico").replace("{f}", new Date(cd.hasta + "T12:00:00Z").toLocaleDateString(lang === "en" ? "en-US" : "es-CO", { day:"numeric", month:"long", timeZone:"UTC" }))
+      : t("calc.brigada.unico");
+  }
 
   /* Validación: el aviso sale en la franja y en 02; el botón de pagar se apaga. */
   var txt = CINF.aviso || (m && m < CINF_MIN ? t("calc.minimo") : (m > CINF_MAX ? t("calc.maximo") : ""));
@@ -5091,7 +5133,7 @@ function calcUpdate(animar){
     var aj = document.getElementById("calc-ajustar"); if (aj) aj.onclick = function(){ setQuick(R.ajustar); };
   }
   /* Sin equivalencia no se calla: la brigada dice qué se ha entregado. */
-  if (campana && valido) R.notas.push(t("calc.brigada.nota"));
+  if (campana && valido && esBrigada(calc.projectId)) R.notas.push(t("calc.brigada.nota"));
   setText("calc-firma-nota", R.notas.join(" "));
   if (CINF.toco){ clearTimeout(CINF.tAnuncio); CINF.tAnuncio = setTimeout(function(){ setText("calc-anuncio", R.plano || R.linea); }, 600); }
 
@@ -6476,7 +6518,8 @@ function init(){
   var qDest = (new URLSearchParams(location.search).get("d") || "").trim();
   if (qDest){
     setTimeout(function(){
-      loadPartners().then(function(){
+      /* Y proyectos.json: un destino de campaña (Sonrisas al Mar 2) sale de ahí. */
+      Promise.all([loadPartners(), loadProyectos()]).then(function(){
         try { buildProjectSelect(); } catch(e){}
         if (CALC_POR_ID[qDest]){ CINF.plegado = true; setProject(qDest); }
       });
@@ -7480,11 +7523,11 @@ function repSubmit(ev){
   if (!telOk(val("rep-tel"))) return allyMal(note, "rep-tel", "form.err.tel");
   if (!chk("rep-datos")) return allyMal(note, "rep-datos", "rep.err.datos");
 
-  var brigada = val("rep-dest") === "brigada";
+  var brigada = false;   // la brigada ya no recibe aportes (1 dic 2026); su opción salió del formulario
   /* Mira Mi Casa por el mismo camino que la brigada: es un destino real que no
      es una fundación aliada. `etiquetaDestino()` NO sirve aquí —lee el selector
      de la calculadora, que es otro— así que la etiqueta se toma de su clave. */
-  var repDestino = val("rep-dest") === "miramicasa" ? MMC_DESTINO.destino : null;
+  var repDestino = val("rep-dest") === "miramicasa" ? MMC_DESTINO.destino : val("rep-dest") === "sonrisas" ? "sonrisas-al-mar-2" : null;
   btn.disabled = true;
   allyMsg(note, t("rep.sending"), true);
 
@@ -7496,7 +7539,7 @@ function repSubmit(ev){
       referencia: val("rep-ref"),
       modo: (brigada || repDestino) ? "dirigida" : "fondo",
       destino: repDestino || (brigada ? BRIGADA.destino : null),
-      proyecto: repDestino ? t("mmc.donar.opcion") : (brigada ? t("brigada.opcion") : null),
+      proyecto: repDestino === "sonrisas-al-mar-2" ? t("rep.dest.sonrisas") : repDestino ? t("mmc.donar.opcion") : (brigada ? t("brigada.opcion") : null),
       nombre: val("rep-nombre"),
       email: val("rep-email"),
       telefono: val("rep-tel"),

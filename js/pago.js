@@ -114,7 +114,7 @@ function irAPagar(){
        valor del <option>, que es lo que /pago/metodo valida contra
        partners.json. La brigada no llega aqui: fuerza aporte unico. */
     var q = "monto=" + encodeURIComponent(String(monto));
-    if (calc.projectId && calc.projectId !== "general" && !esBrigada(calc.projectId)) {
+    if (calc.projectId && calc.projectId !== "general" && !esCampanaCalc(calc.projectId)) {
       q += "&destino=" + encodeURIComponent(calc.projectId);
     }
     if (lang === "en") q += "&lang=en";

@@ -12,7 +12,7 @@
    UNA CAMPAÑA SE CIERRA SOLA: si su `hasta` ya pasó (día colombiano), se pinta
    en «Lo que ya cerramos» aunque el JSON todavía diga `activa`. Así nadie
    tiene que desplegar el día del cierre. */
-var PRY = { datos: null, pidiendo: null, cifras: {}, fuentesPedidas: false };
+var PRY = { datos: null, pidiendo: null, cifras: {}, fuentesPedidas: false, cargados: {} };
 
 function pryEl(id){ return document.getElementById(id); }
 function pryTxt(o){ return o ? (o[lang] || o.es || "") : ""; }
@@ -90,6 +90,8 @@ function pryFuentes(){
 /* La cifra de una tarjeta: [número grande, lo que significa] o null. */
 function pryCifra(p){
   var a = p.avance;
+  /* La META de una campaña (80 niños al mar) no es evidencia: su texto lo dice. */
+  if (!a && p.meta && p.meta.cifra) return [p.meta.cifra, pryTxt(p.meta.texto)];
   if (!a) return null;
   if (a.cifra) return [lang === "en" && a.cifra_en ? a.cifra_en : a.cifra, pryTxt(a.texto)];
   var c = PRY.cifras[a.fuente];
@@ -133,26 +135,103 @@ function pryEnlace(href, texto, clase){
   return '<a class="' + clase + '" href="' + escapeHtml(h) + '"' + (fuera ? ' target="_blank" rel="noopener"' : "") + ">" + escapeHtml(texto) + "</a>";
 }
 
+/* LA FOTO DE LA TARJETA. Solo fotos del registro de consentimientos (el gate
+   lo exige), arriba de la tarjeta y NUNCA con texto encima: varias son de
+   niñas y niños. La versión de celular pesa la tercera parte. */
+function pryFoto(p){
+  var f = p.imagen;
+  if (!f || !/^\/img\//.test(f.src || "")) return "";
+  var movil = /^\/img\//.test(f.movil || "") ? '<source media="(max-width:640px)" type="image/webp" srcset="' + escapeHtml(f.movil) + '">' : "";
+  return '<figure class="pry-foto"><picture>' + movil +
+    '<img src="' + escapeHtml(f.src) + '" alt="' + escapeHtml(pryTxt(f.alt)) + '" loading="lazy" decoding="async"></picture></figure>';
+}
+
+/* VIDEO Y COLECTA DE LA CAMPAÑA (Sonrisas al Mar 2, pedido de Sebas el 1 dic).
+   «Clic para cargar»: hasta que la persona toca, no se descarga nada de
+   Instagram ni de Vaki —ni sus scripts ni sus cookies—. La URL la arma este
+   código desde un id validado; el JSON nunca trae una URL que se incruste tal
+   cual. La CSP solo deja enmarcar esos dos orígenes (frame-src en _headers). */
+var PRY_MEDIOS = {
+  instagram: { re: /^[A-Za-z0-9_-]{5,20}$/, url: function(id){ return "https://www.instagram.com/reel/" + id + "/embed/"; },
+               sandbox: "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox", clase: "pry-if-ig" },
+  vaki:      { re: /^[A-Za-z0-9]{10,40}$/, url: function(id){ return "https://vaki.co/iframe/" + id; },
+               sandbox: "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms", clase: "pry-if-vaki" }
+};
+function pryMarco(m, p){
+  var M = PRY_MEDIOS[m.tipo];
+  return '<iframe class="pry-if ' + M.clase + '" src="' + escapeHtml(M.url(m.id)) + '" title="' +
+    escapeHtml(t("pry.m." + m.tipo + ".titulo").replace("{p}", pryTxt(p.nombre))) + '" loading="lazy" sandbox="' + M.sandbox +
+    '" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen"></iframe>';
+}
+function pryMedios(p){
+  var L = (p.medios || []).filter(function(m){ return m && PRY_MEDIOS[m.tipo] && PRY_MEDIOS[m.tipo].re.test(m.id || ""); });
+  if (!L.length) return "";
+  return '<div class="pry-medios">' + L.map(function(m){
+    var clave = m.tipo + ":" + m.id;
+    var dentro = PRY.cargados[clave] ? pryMarco(m, p) :
+      '<button type="button" class="pry-medio-b" data-pry-cargar="' + escapeHtml(clave) + '" data-pry-de="' + escapeHtml(p.id) + '">' +
+        '<span class="pry-medio-ic" aria-hidden="true">' + (m.tipo === "instagram"
+          ? '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>'
+          : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5.4 5.4 0 0 1 12 6.6 5.4 5.4 0 0 1 21.3 12c-2.3 4.6-9.3 9-9.3 9z"/></svg>') +
+        '</span><span class="pry-medio-t">' + escapeHtml(t("pry.m." + m.tipo + ".t")) + '</span>' +
+        '<span class="pry-medio-n">' + escapeHtml(t("pry.m." + m.tipo + ".n")) + "</span></button>";
+    return '<div class="pry-medio pry-medio-' + m.tipo + '" data-pry-medio="' + escapeHtml(clave) + '">' + dentro + "</div>";
+  }).join("") + "</div>";
+}
+
 function pryTarjeta(p){
   var est = pryEstado(p);
   var cifra = pryCifra(p);
   var cuando = pryCuando(p, est);
-  return '<article class="pry-p pry-' + est + '">' +
+  var medios = est === "cerrada" ? "" : pryMedios(p);
+  var dest = p.calculadora && p.calculadora.destino && est === "activa" ? String(p.calculadora.destino) : "";
+  var accion = est === "cerrada" ? "" :
+    dest ? '<button type="button" class="btn btn-g" data-pry-donar="' + escapeHtml(dest) + '">' + escapeHtml(pryTxt(p.ayudar) || t("pry.aportar")) + "</button>" :
+    (p.ayudar && p.ayudar_href ? pryEnlace(p.ayudar_href, pryTxt(p.ayudar), "btn btn-g") : "");
+  return '<article class="pry-p pry-' + est + (medios ? " pry-destacada" : "") + '">' +
+    pryFoto(p) +
+    '<div class="pry-cuerpo">' +
     '<p class="pry-cab"><span class="pry-est">' + escapeHtml(t("pry.est." + est)) + "</span>" +
       (cuando ? '<span class="pry-cuando">' + escapeHtml(cuando) + "</span>" : "") + "</p>" +
     '<h3 class="pry-t">' + escapeHtml(pryTxt(p.nombre)) + "</h3>" +
     (cifra ? '<p class="pry-cifra"><strong>' + escapeHtml(cifra[0]) + "</strong><span>" + escapeHtml(cifra[1]) + "</span></p>" : "") +
     '<p class="pry-r">' + escapeHtml(pryTxt(p.resumen)) + "</p>" +
-    '<p class="pry-acc">' +
-      (est === "cerrada" ? "" : (p.ayudar && p.ayudar_href ? pryEnlace(p.ayudar_href, pryTxt(p.ayudar), "btn btn-g pry-btn") : "")) +
-      pryEnlace(p.pagina, t("pry.ver") + " →", "card-link") +
-    "</p></article>";
+    '<p class="pry-acc">' + accion + (p.pagina ? pryEnlace(p.pagina, t("pry.ver") + " →", "card-link") : "") + "</p>" +
+    "</div>" + medios + "</article>";
 }
+
+/* Un solo oyente para toda la página: cargar un video o la colecta, o abrir la
+   calculadora con el destino de la campaña ya elegido. */
+function pryClic(ev){
+  var b = ev.target.closest && ev.target.closest("[data-pry-cargar],[data-pry-donar]");
+  if (!b) return;
+  if (b.hasAttribute("data-pry-donar")) {
+    /* Servida en /proyectos, la página trae solo su <main>: la calculadora no
+       está y `go` recargaría perdiendo el destino. Ahí va por `?d=`, que /donar
+       ya sabe leer; dentro del sitio completo, sin recargar. */
+    var d = b.getAttribute("data-pry-donar");
+    if (document.getElementById("page-donar")) donarA(d);
+    else location.assign("/donar?d=" + encodeURIComponent(d));
+    return;
+  }
+  var clave = b.getAttribute("data-pry-cargar"), de = b.getAttribute("data-pry-de");
+  var p = (PRY.datos || []).filter(function(x){ return x.id === de; })[0];
+  var m = p && (p.medios || []).filter(function(x){ return x.tipo + ":" + x.id === clave; })[0];
+  if (!m || !PRY_MEDIOS[m.tipo] || !PRY_MEDIOS[m.tipo].re.test(m.id)) return;
+  PRY.cargados[clave] = true;
+  var caja = b.parentNode;
+  caja.innerHTML = pryMarco(m, p);
+  var f = caja.querySelector("iframe"); if (f) f.focus();
+}
+(function(){ var pg = document.getElementById("page-proyectos"); if (pg) pg.addEventListener("click", pryClic); })();
 
 function pryPinta(){
   if (!PRY.datos) return;
   var grupos = { activa: [], permanente: [], cerrada: [] };
   PRY.datos.forEach(function(p){ var e = pryEstado(p); if (grupos[e]) grupos[e].push(p); });
+  /* En curso, la campaña destacada (con video o colecta) va primero: ocupa la
+     fila entera y, detrás, las demás llenan la grilla sin dejar un hueco. */
+  grupos.activa.sort(function(a, b){ return (b.medios && b.medios.length ? 1 : 0) - (a.medios && a.medios.length ? 1 : 0); });
   /* Lo cerrado, de lo más reciente a lo más viejo. */
   grupos.cerrada.sort(function(a, b){ return String(b.hasta || "").localeCompare(String(a.hasta || "")); });
   var pinta = function(id, lista, vacio){

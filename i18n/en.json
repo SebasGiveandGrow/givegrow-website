@@ -2879,5 +2879,19 @@
   "nav.proyectos.c": "Projects",
   "pry.a": "to",
   "calc.gg.nombre": "Give&Grow projects",
-  "calc.camp.est": "Campaign under way · closes on {f}"
+  "calc.camp.est": "Campaign under way · closes on {f}",
+  "calc.camp.unico": "One-off gift: the campaign takes donations until {f}.",
+  "rep.dest.sonrisas": "Sonrisas al Mar 2 · 80 children to the sea",
+  "pry.aportar": "Give",
+  "pry.m.instagram.t": "Watch the campaign video",
+  "pry.m.instagram.n": "It loads from Instagram when you tap it.",
+  "pry.m.instagram.titulo": "{p} video on Instagram",
+  "pry.m.vaki.t": "Give through Vaki",
+  "pry.m.vaki.n": "The campaign's fundraiser, on Vaki. It loads when you tap it; that gift doesn't get a Give&Grow tracking number.",
+  "pry.m.vaki.titulo": "{p} fundraiser on Vaki",
+  "pry.banda.alt": "Wayuu territory in the Alta Guajira, with pack donkeys under the trees",
+  "brig.cerr.ey": "Donations closed",
+  "brig.cerr.t": "The brigade no longer takes donations.",
+  "brig.cerr.p": "Thank you to everyone who gave. What was received is still being delivered and reported: anyone who gave with a tracking number sees the signed record on the tracking page once it has been reviewed. If you want to help now, see what we have under way.",
+  "brig.cerr.btn": "See our projects"
 }
