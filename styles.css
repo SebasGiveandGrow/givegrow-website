@@ -2267,16 +2267,7 @@ html[data-theme="dark"] .map-fchip.on{background:var(--gm);border-color:var(--gm
   color:var(--acc);margin-bottom:10px}
 .brig-d{font-size:var(--fs-15);line-height:1.55;color:var(--ink-soft)}
 
-/* Vías de aporte */
-.brig-via{padding:20px 0;border-top:1px solid var(--bd)}
-.brig-via-v{font-family:var(--font-display);font-weight:700;font-size:var(--fs-h4);
-  letter-spacing:-.01em;margin:6px 0 8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;
-  font-variant-numeric:tabular-nums}
-.brig-via-v a{border-bottom:1px solid var(--bd)}
-.brig-via-v a:hover{border-color:var(--acc);color:var(--acc)}
-.brig-via-p{font-size:var(--fs-15);line-height:1.6;color:var(--ink-soft);max-width:62ch;margin-bottom:14px}
-
-.brig-cert{margin-top:26px}
+/* Las vías de aporte (.brig-via*) salieron el 1 dic 2026: la brigada ya no recibe aportes. */
 
 /* Reglas. Lo que NO se hace genera más confianza que cualquier promesa. */
 .brig-nos{margin-top:24px}
@@ -2311,8 +2302,6 @@ html[data-theme="dark"] .map-fchip.on{background:var(--gm);border-color:var(--gm
 
 /* Formulario de ofrecimiento en especie: vive dentro del bloque de acopios, así
    que se separa con una regla en vez de con una tarjeta. */
-.of-t{font-family:var(--font-display);font-weight:700;font-size:var(--fs-h4);
-  letter-spacing:-.01em;margin:26px 0 6px;padding-top:22px;border-top:1px solid var(--bd)}
 #of{margin-top:16px;max-width:560px}
 /* 16px y no 15 (auditoría 28 sep 2026): por debajo de 16px iOS Safari hace zoom
    al enfocar el campo, y este formulario se llena desde el teléfono. Es el mismo
@@ -3561,6 +3550,33 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 .pry-r{margin:0 0 14px;color:var(--ink-soft)}
 .pry-acc{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:auto 0 0}
 .pry-nota{margin-top:20px;font-size:var(--fs-14);max-width:70ch}
+/* Más visual (1 dic 2026, pedido de Sebas). La foto va ARRIBA de la tarjeta,
+   nunca con texto encima: varias son de niñas y niños. La banda del encabezado
+   es territorio, sin personas identificables. */
+.pry-banda{margin:28px 0 0;border-radius:12px;overflow:hidden;aspect-ratio:1400/420;background:var(--surface-2)}
+.pry-banda img{display:block;width:100%;height:100%;object-fit:cover}
+.pry-p{padding:0;overflow:hidden}
+.pry-cuerpo{display:flex;flex-direction:column;flex:1;padding:22px}
+.pry-foto{margin:0;aspect-ratio:4/3;overflow:hidden;background:var(--surface-2)}
+.pry-foto img{display:block;width:100%;height:100%;object-fit:cover}
+.pry-cerrada .pry-foto img{filter:saturate(.85)}
+/* La campaña con video y colecta ocupa la fila entera: texto a un lado, medios al otro. */
+.pry-destacada{grid-column:1/-1}
+.pry-medios{display:grid;gap:14px;padding:0 22px 22px}
+@media (min-width:900px){
+  .pry-destacada{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start}
+  .pry-destacada .pry-medios{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));padding:22px 22px 22px 0}
+}
+.pry-medio{min-width:0}
+.pry-medio-b{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:6px;width:100%;min-height:240px;padding:20px;border:1px solid var(--bd);border-radius:12px;background:var(--surface-2);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background-color .15s}
+.pry-medio-b:hover{border-color:var(--acc)}
+.pry-medio-b:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pry-medio-ic{display:grid;place-items:center;width:48px;height:48px;margin-bottom:auto;border-radius:50%;background:var(--acc);color:var(--surface)}
+.pry-medio-t{font-weight:700;font-size:var(--fs-16)}
+.pry-medio-n{font-size:var(--fs-13);line-height:1.45;color:var(--mu)}
+.pry-if{display:block;width:100%;border:0;border-radius:12px;background:var(--surface-2)}
+.pry-if-ig{height:640px;max-width:420px}
+.pry-if-vaki{height:440px;max-width:400px}
 .apu-mod{margin-top:18px}
 .apu-form{max-width:560px;margin-top:18px}
 .apu-trampa{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}

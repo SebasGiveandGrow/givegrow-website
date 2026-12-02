@@ -2497,6 +2497,11 @@ try {
    ════════════════════════════════════════════════════════════════════════════ */
 try {
   const P = JSON.parse(readFileSync("data/proyectos.json", "utf8"));
+  const CONSENTIDAS = new Set();
+  for (const j of JSON.parse(readFileSync("ops/consentimientos-medios.json", "utf8")).jornadas || []) {
+    if (j.publicado === false) continue;
+    for (const a of j.archivos || []) CONSENTIDAS.add(String(a).split("/").pop().replace(/(_\d+)?\.(webp|jpe?g|png)$/i, ""));
+  }
   const L = Array.isArray(P.proyectos) ? P.proyectos : null;
   const fallos = [];
   const fecha = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !isNaN(Date.parse(f + "T00:00:00Z"));
@@ -2521,8 +2526,27 @@ try {
     if (p.tipo === "campana" && !p.hasta) fallos.push(q + ": una campaña necesita fecha de cierre (hasta)");
     if (p.tipo === "programa" && (p.estado === "activa")) fallos.push(q + ": un programa es permanente o cerrado, no activa");
     const enlace = (h) => typeof h === "string" && /^(\/[a-z0-9#][a-z0-9#/?=&.-]*|https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"'<>]*)?)$/i.test(h);
-    if (!enlace(p.pagina)) fallos.push(q + ": pagina debe ser una ruta del sitio (/algo) o una URL https");
-    if (p.ayudar || p.ayudar_href) {
+    if (p.pagina !== undefined && !enlace(p.pagina)) fallos.push(q + ": pagina debe ser una ruta del sitio (/algo) o una URL https");
+    /* La foto: que exista y que esté en el registro de consentimientos (#25).
+       Una foto sin autorización registrada no sale, aunque esté en img/. */
+    if (p.imagen) {
+      const im = p.imagen;
+      for (const k of ["src", "movil"]) {
+        if (im[k] === undefined) continue;
+        if (!/^\/img\/[a-z0-9_/.-]+\.(webp|jpe?g|png)$/i.test(im[k] || "")) fallos.push(q + ": imagen." + k + " debe ser una ruta /img/…");
+        else if (!existsSync(im[k].slice(1))) fallos.push(q + ": imagen." + k + " no existe: " + im[k]);
+        else if (!CONSENTIDAS.has(im[k].split("/").pop().replace(/(_\d+)?\.(webp|jpe?g|png)$/i, ""))) fallos.push(q + ": la foto " + im[k] + " no está en ops/consentimientos-medios.json");
+      }
+      if (!im.src) fallos.push(q + ": imagen sin src");
+      if (!bil(im.alt)) fallos.push(q + ": imagen.alt necesita es y en");
+    }
+    if (p.meta && !(typeof p.meta.cifra === "string" && p.meta.cifra && bil(p.meta.texto))) fallos.push(q + ": meta necesita cifra y texto{es,en}");
+    for (const m of p.medios || []) {
+      if (m.tipo === "instagram" ? !/^[A-Za-z0-9_-]{5,20}$/.test(m.id || "") : m.tipo === "vaki" ? !/^[A-Za-z0-9]{10,40}$/.test(m.id || "") : true) {
+        fallos.push(q + ": medio «" + (m.tipo || "?") + "» desconocido o con id inválido (solo instagram y vaki, por id; la URL la arma el código)");
+      }
+    }
+    if (p.ayudar_href || (p.ayudar && !(p.calculadora && p.calculadora.destino))) {
       if (!bil(p.ayudar)) fallos.push(q + ": el botón ayudar necesita texto en es y en");
       if (!enlace(p.ayudar_href)) fallos.push(q + ": ayudar_href debe ser una ruta del sitio o una URL https");
     }
@@ -2535,7 +2559,10 @@ try {
     if (cal) {
       if (p.tipo !== "campana") fallos.push(q + ": solo una campaña va en la calculadora");
       if (!bil(cal.texto)) fallos.push(q + ": calculadora.texto necesita es y en");
-      if (!Array.isArray(cal.botones) || !cal.botones.length) fallos.push(q + ": calculadora.botones vacío");
+      if (cal.destino !== undefined) {
+        if (!/^[a-z0-9][a-z0-9-]{2,59}$/.test(cal.destino)) fallos.push(q + ": calculadora.destino con forma de slug (es lo que queda escrito en el aporte)");
+        if (cal.nombre !== undefined && !bil(cal.nombre)) fallos.push(q + ": calculadora.nombre necesita es y en");
+      } else if (!Array.isArray(cal.botones) || !cal.botones.length) fallos.push(q + ": calculadora necesita destino o botones");
       for (const b of cal.botones || []) {
         if (!bil(b.texto)) fallos.push(q + ": un botón de la calculadora sin texto en es o en");
         if (!/^\/[a-z0-9-][a-z0-9/-]*$/.test(b.href || "")) fallos.push(q + ": el botón de la calculadora debe llevar a una página del sitio, sin ?…");
