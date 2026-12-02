@@ -3662,6 +3662,19 @@ html[data-theme="dark"] .cinf-gr-logo:not([src^="/img/icon/"]),html[data-theme="
 .cinf-fila.sel .cinf-alc b{color:var(--acc)}
 .cinf-alc b.cinf-cambia{animation:cinfSube .32s var(--ease)}
 .cinf-aviso-l{margin:14px 0 0;font-size:var(--fs-15);color:var(--ink-soft)}
+/* Las campañas de Give&Grow (1 dic 2026): un bloque dentro del grupo, arriba de
+   los destinos. No es una línea elegible —lleva a la página de la campaña—, así
+   que no imita a .cinf-fila: filete de acento a la izquierda y sus botones.
+   Plegada la lista (ya hay destino elegido), no estorba. */
+.cinf-camps{padding:14px 12px;border-bottom:1px solid var(--bd)}
+.cinf-camp{padding-left:14px;border-left:2px solid var(--acc)}
+.cinf-camp + .cinf-camp{margin-top:16px}
+.cinf-camp-est{margin:0 0 4px;font-size:var(--fs-12);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+.cinf-camp-t{margin:0;line-height:1.35}
+.cinf-camp-t b{display:block;font-weight:600;color:var(--ink)}
+.cinf-camp-t span{display:block;margin-top:2px;font-size:var(--fs-14);line-height:1.45;color:var(--mu);max-width:62ch}
+.cinf-camp-acc{display:flex;flex-wrap:wrap;gap:8px 10px;margin:12px 0 0}
+.plegado .cinf-camps{display:none}
 .cinf-aviso-l[hidden]{display:none}
 .cinf-cambiar{display:none;margin:14px 0 0;font-size:var(--fs-15)}
 .plegado .cinf-ver,.plegado .cinf-fila:not(.sel),.plegado .cinf-aviso-l{display:none}

@@ -2531,6 +2531,17 @@ try {
       if (a.fuente && !FUENTES.includes(a.fuente)) fallos.push(q + ": avance.fuente debe ser una de " + FUENTES.join(", "));
       if (!a.fuente && !(a.cifra && bil(a.texto))) fallos.push(q + ": un avance fijo necesita cifra y texto{es,en} (y solo si ya está publicado y verificado)");
     }
+    const cal = p.calculadora;
+    if (cal) {
+      if (p.tipo !== "campana") fallos.push(q + ": solo una campaña va en la calculadora");
+      if (!bil(cal.texto)) fallos.push(q + ": calculadora.texto necesita es y en");
+      if (!Array.isArray(cal.botones) || !cal.botones.length) fallos.push(q + ": calculadora.botones vacío");
+      for (const b of cal.botones || []) {
+        if (!bil(b.texto)) fallos.push(q + ": un botón de la calculadora sin texto en es o en");
+        if (!/^\/[a-z0-9-][a-z0-9/-]*$/.test(b.href || "")) fallos.push(q + ": el botón de la calculadora debe llevar a una página del sitio, sin ?…");
+        if (b.monto_param !== undefined && !/^[a-z_]+$/.test(b.monto_param)) fallos.push(q + ": monto_param solo letras minúsculas y _");
+      }
+    }
     if (/@[a-z0-9-]+\.[a-z]/i.test(JSON.stringify(p))) fallos.push(q + ": parece llevar un correo; este archivo es público");
   }
   if (fallos.length) err("check #30 · data/proyectos.json: " + fallos.join(" · "));

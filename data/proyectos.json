@@ -1,5 +1,5 @@
 {
-  "_doc": "Fuente única de los PROYECTOS PROPIOS de Give&Grow (campañas y programas de la Fundación; los programas de las fundaciones aliadas viven en partners.json y su crédito es de ellas). De aquí salen la página «Nuestros proyectos» (/proyectos) y, más adelante, el grupo de la calculadora. Alta de un proyecto = agregar un objeto y correr el gate (check #30). Campos: id (slug, único); tipo = campana (tiene fecha de cierre) | programa (permanente); estado = activa | permanente | cerrada | borrador. Una campaña ACTIVA cuya fecha `hasta` ya pasó se pinta sola como cerrada: no hace falta desplegar el día del cierre. `publicado: false` (o estado borrador) = no sale en ninguna parte; sirve para preparar una campaña sin publicarla. desde/hasta = AAAA-MM-DD, solo en las campañas (un programa permanente no lleva fechas que no estén verificadas). nombre{es,en} y resumen{es,en} obligatorios. pagina = ruta del sitio (/regalos) o URL https del proyecto. avance = de dónde sale la cifra: {fuente: regalos | casas | apadrinamiento | red} se lee EN VIVO de la API pública que ya alimenta esa página; {cifra, texto{es,en}} es un dato fijo, solo si ya está publicado y verificado en el sitio (por ejemplo, el inventario de carga de la brigada). Sin avance, la tarjeta no muestra número: EVIDENCIA, NO PROMESAS, nunca una cifra a ojo. ayudar{es,en} + ayudar_href = el botón de acción (opcional). Ningún dato personal aquí: este archivo es público.",
+  "_doc": "Fuente única de los PROYECTOS PROPIOS de Give&Grow (campañas y programas de la Fundación; los programas de las fundaciones aliadas viven en partners.json y su crédito es de ellas). De aquí salen la página «Nuestros proyectos» (/proyectos) y, más adelante, el grupo de la calculadora. Alta de un proyecto = agregar un objeto y correr el gate (check #30). Campos: id (slug, único); tipo = campana (tiene fecha de cierre) | programa (permanente); estado = activa | permanente | cerrada | borrador. Una campaña ACTIVA cuya fecha `hasta` ya pasó se pinta sola como cerrada: no hace falta desplegar el día del cierre. `publicado: false` (o estado borrador) = no sale en ninguna parte; sirve para preparar una campaña sin publicarla. desde/hasta = AAAA-MM-DD, solo en las campañas (un programa permanente no lleva fechas que no estén verificadas). nombre{es,en} y resumen{es,en} obligatorios. pagina = ruta del sitio (/regalos) o URL https del proyecto. avance = de dónde sale la cifra: {fuente: regalos | casas | apadrinamiento | red} se lee EN VIVO de la API pública que ya alimenta esa página; {cifra, texto{es,en}} es un dato fijo, solo si ya está publicado y verificado en el sitio (por ejemplo, el inventario de carga de la brigada). Sin avance, la tarjeta no muestra número: EVIDENCIA, NO PROMESAS, nunca una cifra a ojo. ayudar{es,en} + ayudar_href = el botón de acción (opcional). calculadora = {texto{es,en}, botones:[{texto{es,en}, href, monto_param?}]}: mientras la campaña está activa, sale como un bloque en el grupo «Proyectos de Give&Grow» de la calculadora (/donar) con esos botones; no es un destino de pago, lleva a la página de la campaña. Con `monto_param`, el botón añade ?<param>=<monto en pesos de la calculadora> (por ejemplo, la bolsa común de Regalos abre con ese monto escrito). Al cerrar la campaña, el bloque desaparece solo. Ningún dato personal aquí: este archivo es público.",
   "proyectos": [
     {
       "id": "regalos-2026",
@@ -23,7 +23,30 @@
         "es": "Regalar",
         "en": "Give a gift"
       },
-      "ayudar_href": "/regalos"
+      "ayudar_href": "/regalos",
+      "calculadora": {
+        "texto": {
+          "es": "Cada regalo lo pidió un niño real. Escoge a quién regalar, o suma lo que puedas a la bolsa común: cuando alcanza un regalo, llega a un niño que sigue esperando.",
+          "en": "Each gift was asked for by a real child. Choose who to give to, or add what you can to the common pool: when it covers a gift, it goes to a child who is still waiting."
+        },
+        "botones": [
+          {
+            "texto": {
+              "es": "Escoger a un niño",
+              "en": "Choose a child"
+            },
+            "href": "/regalos"
+          },
+          {
+            "texto": {
+              "es": "Aportar a la bolsa común",
+              "en": "Give to the common pool"
+            },
+            "href": "/regalos",
+            "monto_param": "bolsa"
+          }
+        ]
+      }
     },
     {
       "id": "mira-mi-casa",
