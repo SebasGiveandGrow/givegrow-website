@@ -38,7 +38,18 @@ function irAPagarPaypal(){
 
   /* UN APORTE UNICO NO ES UNA SUSCRIPCION. Para eso esta el enlace alojado de
      PayPal, que acepta el monto que la persona escriba alli. */
-  if (calc.freq === "u"){ aviso(t("pay.pp.unico"), false); location.href = PAYPAL_ENLACE; return; }
+  if (calc.freq === "u"){
+    /* El botón alojado de PayPal no acepta destino (ni monto ni referencia). Si
+       la persona eligió uno —Sonrisas, una aliada, Mira Mi Casa—, se lo decimos
+       ANTES de mandarla: el primer toque avisa, el segundo sigue. */
+    var dirigido = calc.projectId && calc.projectId !== "general";
+    if (dirigido && PP_AVISADO !== calc.projectId){
+      PP_AVISADO = calc.projectId;
+      aviso(t("pay.pp.sindestino").split("{p}").join(etiquetaDestino() || ""), true);
+      return;
+    }
+    aviso(t("pay.pp.unico"), false); location.href = PAYPAL_ENLACE; return;
+  }
 
   var usd = pagoUsdMensual();
   if (!(usd >= 5)){ aviso(t("pay.pp.min").replace("{cop}", fmtCOP(5 * USD_RATE)), true); return; }
@@ -200,6 +211,9 @@ function irAPagar(){
       var texto = codigo === "pasarela_no_configurada" ? t("pay.now.cerrado")
                 : codigo === "monto_invalido"          ? t("pay.now.monto")
                 : codigo === "certificado_datos_invalidos" ? t("pay.cert.err")
+                /* Desde el 3 dic el servidor rechaza una campaña cerrada (o la
+                   brigada) y la recurrencia hacia una campaña. */
+                : (codigo === "campana_cerrada" || codigo === "campana_unico") ? t("pay.now.campcerrada")
                 : t("pay.now.err");
       if (msg){ msg.style.display=""; msg.className="pay-now-msg err"; msg.textContent = texto; }
     });
@@ -209,6 +223,8 @@ function irAPagar(){
 /* ---------- retorno del checkout: /gracias ----------
    Wompi vuelve con SU id, no con nuestra guía. El Worker traduce uno en otra y
    devuelve NUESTRO estado, que es el que trae el webhook. */
+/* El destino para el que ya se avisó que PayPal no lo marca (ver irAPagarPaypal). */
+var PP_AVISADO = null;
 var GRACIAS = { id:null, guia:null, intentos:0, timer:null };
 /* La membresia de PayPal que vuelve por `?sub=`: lo que respondio el servidor
    (`d`), si ya se pidio, y cuantas veces. Se guarda para repintarla al cambiar

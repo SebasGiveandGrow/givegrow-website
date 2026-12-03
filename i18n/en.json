@@ -2893,5 +2893,8 @@
   "brig.cerr.ey": "Donations closed",
   "brig.cerr.t": "The brigade no longer takes donations.",
   "brig.cerr.p": "Thank you to everyone who gave. What was received is still being delivered and reported: anyone who gave with a tracking number sees the signed record on the tracking page once it has been reviewed. If you want to help now, see what we have under way.",
-  "brig.cerr.btn": "See our projects"
+  "brig.cerr.btn": "See our projects",
+  "calc.d.cerrado": "That destination no longer takes donations: the campaign closed or the link is old. Choose another; if you don't, your gift goes to the general fund.",
+  "pay.pp.sindestino": "Through PayPal your gift isn't tagged for “{p}”: PayPal doesn't let us pass the destination. To tag it, pay with Bancolombia (Wompi); if you prefer PayPal, write “{p}” in the payment note and tap the button again.",
+  "pay.now.campcerrada": "That campaign no longer takes donations (or only takes one-off gifts). Choose another destination or the general fund and try again."
 }
