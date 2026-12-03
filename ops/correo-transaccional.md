@@ -37,14 +37,16 @@ propios registros, DMARC se evalúa sobre el dominio del remitente, y pasa —
 aunque el principal siga mal. Además separa reputaciones: un problema del correo
 automático no arrastra al correo humano de la fundación.
 
-> ⚠️ **PERO HOY SOLO PUBLICA EL DKIM.** Comprobado por DNS el 12 sep 2026 contra
-> 1.1.1.1 y 8.8.8.8: `notificaciones.thegiveandgrowproject.org` **no tiene NINGÚN
-> registro TXT** —o sea, sin SPF— **ni MX**. El DKIM de Resend sí está. Ver
+> ~~PERO HOY SOLO PUBLICA EL DKIM~~ — **falso, corregido el 15 sep 2026.** El
+> SPF y el MX de rebotes viven en `send.notificaciones.…`, no en
+> `notificaciones.…`; la consulta del 12 sep preguntaba en el host equivocado.
+> Las tres patas están publicadas (comprobado otra vez el 3 dic 2026). Ver
 > «Lo que falta en el DNS» al final de este archivo.
 
-> Esto **no** arregla `sebas@` ni `contabilidad@`. Ese arreglo sigue pendiente y
-> es el mismo de siempre: publicar el DKIM de Workspace, corregir el SPF a
-> `include:_spf.google.com`, y bajar DMARC a `p=none` hasta que ambos pasen.
+> ~~Esto no arregla `sebas@` ni `contabilidad@`~~ — ese arreglo ya está hecho
+> (ver arriba, 11 ago 2026). Comprobado por DNS el 3 dic 2026: el ápex publica
+> `v=spf1 include:_spf.google.com ~all`, el DKIM de Workspace (selector
+> `google`) y DMARC `p=reject; sp=reject`, con el MX en Google.
 
 ---
 
@@ -62,13 +64,23 @@ notificaciones.thegiveandgrowproject.org
 ```
 
 Resend entrega 2 o 3 registros DNS (un DKIM tipo TXT, un SPF tipo TXT y a veces
-un MX para rebotes). Copiarlos **tal cual** en el DNS de GoDaddy y esperar la
-verificación.
+un MX para rebotes). Copiarlos **tal cual** en el DNS de **Cloudflare** y esperar
+la verificación.
 
-**Ojo con GoDaddy:** al pegar un registro para `resend._domainkey.notificaciones`,
-GoDaddy añade solo el dominio base. Si el nombre queda duplicado
-(`…notificaciones.thegiveandgrowproject.org.thegiveandgrowproject.org`), la
-verificación nunca pasa. Verificar con:
+**Dónde vive el DNS (corregido el 3 dic 2026; antes decía GoDaddy).** Las zonas
+de `thegiveandgrowproject.org` y de `miramicasa.org` están en Cloudflare: `dig NS`
+devuelve `clark.ns.cloudflare.com` y `tegan.ns.cloudflare.com` para las dos.
+GoDaddy es **solo el registrador** de `thegiveandgrowproject.org` (ahí no se
+pega ningún registro: lo que se escriba en su DNS no lo consulta nadie), y
+`miramicasa.org` está registrado en Cloudflare Registrar. Los registros de Resend
+van en Cloudflare → la zona `thegiveandgrowproject.org` → **DNS → Records → Add
+record**. Los TXT y MX no se pueden proxificar, así que no hay nube naranja que
+cuidar.
+
+**Ojo con el nombre:** en el campo *Name* va el nombre **relativo**
+(`resend._domainkey.notificaciones`); Cloudflare añade la zona sola. Si el nombre
+queda duplicado (`…notificaciones.thegiveandgrowproject.org.thegiveandgrowproject.org`),
+la verificación nunca pasa. Verificar con:
 
 ```bash
 dig +short TXT resend._domainkey.notificaciones.thegiveandgrowproject.org
@@ -89,7 +101,7 @@ npx wrangler secret put RESEND_API_KEY --env sandbox
 |---|---|---|
 | `RESEND_API_KEY` | secreto | lo carga Sebas |
 | `CORREO_DESDE` | remitente | `Give&Grow International <no-responder@notificaciones.thegiveandgrowproject.org>` |
-| `CORREO_AVISOS` | aviso interno de cada aporte | un buzón que **sí reciba hoy**: el Gmail, no el dominio propio, mientras el DNS principal siga roto |
+| `CORREO_AVISOS` | aviso interno de cada aporte | un buzón del dominio propio (así está hoy en `wrangler.toml` de producción; el sandbox usa uno de Gmail) |
 
 ---
 

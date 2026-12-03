@@ -43,10 +43,17 @@ manda el código y se corrige esta guía.
 | Documentos | Sube RUT, Cámara, estatutos, estados financieros, certificación bancaria, logo y otros (PDF o foto, hasta 5 MB, máximo 30). | Atender › Solicitudes a la red › Portal…: cada documento se descarga desde ahí. «Marcar todo revisado». |
 | Apadrinamiento | Propone unidades y reporta cada mes lo entregado. | Revisar y aprobar › Apadrinamiento. Ver `ops/apadrinamiento-unidades.md`. |
 | Indicadores | Define sus indicadores y reporta cada periodo el valor con fuente y corte (#641). | Revisar y aprobar › Indicadores de la red. Ver la sección 4. |
+| Tu tarjeta | Propone en español su ficha pública del HUB: frase, quiénes son, dónde trabajan, a quién acompañan, programas (#706, 0069). | Acompañar la red › Tarjetas del HUB: el equipo escribe el inglés y aprueba o devuelve. |
+| Dar y recibir | Dice lo que ofrece y lo que necesita, y registra aportes a otras fundaciones (#655, #686, #687; 0059, 0065, 0066). Si su rol es aportar, la pestaña se llama «Lo que damos». | Acompañar la red › Dar y recibir: cruzar, dejar nota y confirmar los aportes registrados. |
+| Regalos | Solo la aliada de EE. UU. (la inscripción que marca `regalo_campanas.aliada_inscripcion`, 0067): ve la campaña y confirma o rechaza los pedidos en dólares que pasan por ella (#692). | `/admin/regalos`. |
 
-**Nada de lo que la fundación edita en el portal cambia el sitio público solo.**
-El sitio sale de `data/partners.json`. Si un cambio del perfil tiene que verse
-en la web, se pasa a mano a ese archivo con un PR.
+**Nada de lo que la fundación edita en el portal sale al público sin un clic
+del equipo.** Desde el 19 nov 2026 ese clic ya no es un PR en dos casos: la
+**tarjeta del HUB** aprobada (0069) y la **unidad de impacto** verificada en
+Costos de impacto (0068) se publican solas, porque el Worker sirve
+`/data/partners.json` mezclando sobre el archivo lo aprobado en D1. El resto del
+perfil (lo del cuestionario, los documentos) sigue sin publicarse: si algo de
+eso tiene que verse en la web, va a `data/partners.json` con un PR.
 
 ## 3. Cómo leer «Hoy»
 
@@ -94,7 +101,10 @@ nadie miró.
 
 - **Cobrar el apadrinamiento.** Es la fase 2 y espera la conversación con el
   contador (`preguntas-contador-apadrinamiento.md`, fuera del repo).
-- **Publicar en la web** lo que la fundación escribe. Pasa por
-  `partners.json`.
+- **Publicar en la web** lo que la fundación escribe sin que el equipo lo
+  apruebe. Ni la tarjeta ni las unidades salen antes de ese clic (sección 2).
 - **Ver datos de otra fundación desde un portal.** Cada sesión ve solo lo suyo,
-  y el servidor lo comprueba en cada petición.
+  y el servidor lo comprueba en cada petición. La única excepción (0065, 16 nov
+  2026): una fundación que aporta ve las necesidades que otra marcó **una por
+  una** como visibles para la red (nombre, ciudad y lo escrito), nunca sus
+  datos de contacto; el contacto lo hace el equipo.

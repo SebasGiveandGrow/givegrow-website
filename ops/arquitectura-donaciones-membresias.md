@@ -2,7 +2,7 @@
 
 Plano de diseño para la integración con la pasarela de pago. Documento vivo.
 Principio rector: **evidencia, no promesas.** Cada dato tiene un dueño y un propósito.
-Estado de la pasarela: **Wompi pendiente de confirmación oficial** — este documento es el diseño listo para cuando se confirme.
+Estado de la pasarela: ~~Wompi pendiente de confirmación oficial~~ — **Wompi está en producción** (llave `pub_prod_` en `wrangler.toml`, eventos en `/api/wompi/eventos`; nota del 3 dic 2026). Este documento nació como el diseño previo a esa confirmación; lo que dice del diseño sigue valiendo.
 
 ## 1. Dos formatos de tracking, dos naturalezas
 
@@ -127,10 +127,14 @@ mientras envía es el fallo que no se puede permitir en una ruta que escribe a
 personas. El freno vive en memoria del isolate y sobrevive a la siembra, así que
 la batería exige un `wrangler dev` recién arrancado y lo dice si no lo está.
 
-**Lo que sigue faltando:** no hay pantalla de membresía que lleve a
-`/pago/metodo` ni a `/api/pago/suscribir`, así que hoy nadie llega a este flujo
-por su cuenta. `/pago/listo` enlaza a `/membresia` para que al menos haya una
-puerta.
+~~**Lo que sigue faltando:** no hay pantalla de membresía que lleve a
+`/pago/metodo`~~ — **ya la hay** desde el 23 sep 2026 (commit `3d198ca`,
+«Membresía: cerrar el tramo que faltaba entre la tarjeta y el cobro»): el botón
+«Continuar a registrar tu tarjeta» de la sección `#hazte-miembro`
+(`#mb-ir` en `index.html`) lleva a `/pago/metodo?monto=…`, y registrar la
+tarjeta ahí crea la suscripción en la misma petición (ver el comentario «EL
+NUCLEO DE HACERSE MIEMBRO» en `worker.js`). `/api/pago/suscribir` sigue para
+quien ya tenía su fuente registrada.
 
 ## 8. El cobro mensual: por qué no puede cobrar dos veces
 
