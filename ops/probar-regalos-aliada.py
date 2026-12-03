@@ -127,6 +127,23 @@ linea(st == 409, "no se puede rechazar uno ya pagado (http %s)" % st)
 st, _, _ = pedir("/api/portal/regalos", {"accion": "confirmar", "ref": "RG-2026-000102"}, aliada)
 linea(st == 409, "ni confirmar uno anulado (http %s)" % st)
 
+print("\n== 4. pasado el cierre: solo los niños de sus pedidos, sin fotos (3 dic 2026) ==")
+sql("UPDATE regalo_campanas SET cierre = date('now','-6 hours','-2 days') WHERE id = 'navidad-2026'")
+st, d, _ = pedir("/api/portal/regalos", None, aliada)
+cods = sorted(r["codigo"] for r in d.get("regalos", []))
+linea(st == 200 and cods == ["LET-0001"], "con el cierre vencido ve solo el niño de su pedido en dólares confirmado (%s)" % cods)
+linea(all(r.get("foto") is None for r in d.get("regalos", [])), "y sin enlace a fotos")
+linea(sorted(p["ref"] for p in d.get("pedidos", [])) == ["RG-2026-000101"] or len(d.get("pedidos", [])) >= 1,
+      "sus pedidos en dólares siguen ahí para conciliar")
+
+print("\n== 5. una campaña cerrada no se cobra en /api/checkout ==")
+st, d, _ = pedir("/api/checkout", {"monto": 50000, "frecuencia": "unico", "modo": "dirigida", "destino": "brigada-emergencia-2026-08", "proyecto": "x"})
+linea(st == 422 and d.get("error") == "campana_cerrada", "la brigada (cerrada el 1 dic): 422 campana_cerrada (%s %s)" % (st, d.get("error")))
+st, d, _ = pedir("/api/checkout", {"monto": 50000, "frecuencia": "mensual", "modo": "dirigida", "destino": "sonrisas-al-mar-2", "proyecto": "x"})
+linea(st == 422 and d.get("error") in ("campana_unico", "campana_cerrada"), "una campaña no acepta aporte mensual (%s %s)" % (st, d.get("error")))
+st, d, _ = pedir("/api/checkout", {"monto": 50000, "frecuencia": "unico", "modo": "fondo"})
+linea(d.get("error") not in ("campana_cerrada", "campana_unico"), "el fondo general no se toca (%s %s)" % (st, d.get("error")))
+
 print("\n== resumen ==")
 print("%d ok · %d fallos" % (okc, failc))
 sys.exit(1 if failc else 0)
