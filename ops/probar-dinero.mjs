@@ -88,6 +88,7 @@ const BATERIAS = [
   { nombre: "indicadores", archivo: "ops/probar-indicadores.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "tema-portal", archivo: "ops/probar-tema-portal.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "bolsa-lista", peso: 10, archivo: "ops/probar-bolsa-lista.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
+  { nombre: "respaldo-latido", peso: 8, archivo: "ops/probar-respaldo-latido.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
 ];
 
 const AYUDA = [

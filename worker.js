@@ -1211,6 +1211,13 @@ const TRABAJOS_CRON = ["aviso-septimo-dia", "cobro-mensual", "resumen-diario", "
 /* 26 y no 24: el cron corre una vez al dia a las 14:00 UTC, y Cloudflare no
    garantiza el minuto. Dos horas de holgura evitan una alarma por un retraso. */
 const LATIDO_TOPE_HORAS = 26;
+/* EL RESPALDO DE LA MAC (2 dic 2026). No es del cron: lo corre launchd los
+   lunes y deja su latido «respaldo-mac» (ops/respaldo.mjs). Es semanal, así
+   que su tope es de 8 días. Y solo avisa si ALGUNA VEZ corrió: antes de
+   instalarlo, la Salud dice «sin instalar» pero el correo no insiste a diario
+   por algo que todavía no existe. */
+const RESPALDO_TRABAJO = "respaldo-mac";
+const RESPALDO_TOPE_HORAS = 8 * 24;
 
 /* Lo que el sitio espera tener configurado. SOLO LOS NOMBRES viajan al panel:
    el valor nunca sale de aqui, ni siquiera su largo. */
@@ -1325,6 +1332,17 @@ async function estadoOperacion(env) {
       "ORDER BY id DESC LIMIT 10"
     ).all();
     out.incidentes.recientes = rec.results || [];
+    const rp = por.get(RESPALDO_TRABAJO) || {};
+    const ru = rp.ultimo ? await env.DB.prepare(
+      "SELECT ok, detalle FROM latidos WHERE trabajo = ? ORDER BY id DESC LIMIT 1"
+    ).bind(RESPALDO_TRABAJO).first() : null;
+    const rh = horasDesde(rp.ultimo_ok);
+    out.respaldo = {
+      configurado: !!rp.ultimo, ultimo: rp.ultimo || null, ultimo_ok: rp.ultimo_ok || null,
+      ok: ru ? !!ru.ok : null, detalle: ru ? ru.detalle : null,
+      dias_desde_ok: rh == null ? null : Math.round(rh / 24 * 10) / 10,
+      vencido: rh == null || rh > RESPALDO_TOPE_HORAS
+    };
   } catch (e) {
     out.error = "No se pudieron leer latidos ni incidentes (¿falta aplicar migrations/0032?): " + mensajeSinDatos(e);
   }
@@ -1387,6 +1405,12 @@ function hallazgosOperacion(salud) {
     h.push(["Tarea programada sin éxito en " + LATIDO_TOPE_HORAS + " h", t.trabajo + " · último éxito: " +
       (t.ultimo_ok || "nunca") + (t.ok === false ? " · el último intento falló: " + (t.detalle || "") : "")]);
   }
+  const rs = op.respaldo;
+  if (rs && rs.configurado && rs.vencido) {
+    h.push(["Respaldo fuera de Cloudflare sin éxito en 8 días", "último éxito: " + (rs.ultimo_ok || "nunca") +
+      (rs.ok === false ? " · el último intento falló: " + (rs.detalle || "") : "") +
+      " · ¿la Mac estuvo apagada o sin sesión de wrangler? Ver ops/respaldo.md"]);
+  }
   if (salud && salud.webhooks && salud.webhooks.sin_evidencia_de_cobro) {
     h.push(["Cobro sin evidencia", "Hay intenciones de aporte y ningún evento de Wompi recibido nunca"]);
   }
@@ -1427,7 +1451,10 @@ async function alertaOperacion(env) {
      solo sirven el dia en curso. */
   try {
     await env.DB.batch([
-      env.DB.prepare("DELETE FROM latidos WHERE en < datetime('now','-90 days')"),
+      /* Menos el ÚLTIMO del respaldo: si la Mac lleva más de 90 días sin
+         respaldar, borrarlo haría creer que nunca se instaló y la alerta callaría. */
+      env.DB.prepare("DELETE FROM latidos WHERE en < datetime('now','-90 days') AND NOT (trabajo = ? AND id = " +
+        "(SELECT MAX(id) FROM latidos WHERE trabajo = ?))").bind(RESPALDO_TRABAJO, RESPALDO_TRABAJO),
       env.DB.prepare("DELETE FROM incidentes WHERE en < datetime('now','-90 days')"),
       env.DB.prepare("DELETE FROM topes_ip WHERE dia < date('now','-2 days')")
     ]);
@@ -40016,6 +40043,15 @@ function cargarSalud(){
           "<td><small>" + esc(t.ok === false ? "falló: " + (t.detalle || "") : (t.detalle || "—")) + "</small></td></tr>";
       }).join("");
       h += '</tbody></table></div>';
+    }
+    var rs = op.respaldo;
+    if (rs){
+      var rsMal = !rs.configurado || rs.vencido;
+      h += '<p style="' + (rsMal ? 'border-left:3px solid #A84D00;padding:10px 14px;' : '') + 'margin:12px 0;font-size:14px"><strong>Respaldo fuera de Cloudflare:</strong> ' +
+        (!rs.configurado ? 'sin instalar. Mientras no corra, la base y las fotos viven solo en Cloudflare (ops/respaldo.md).'
+          : (rs.ultimo_ok ? 'último éxito ' + esc(String(rs.ultimo_ok).slice(0,16)) + ' (hace ' + esc(String(rs.dias_desde_ok)) + ' días)' : 'nunca ha salido bien') +
+            (rs.ok === false ? ' · el último intento falló: ' + esc(rs.detalle || '') : (rs.detalle ? ' · ' + esc(rs.detalle) : '')) +
+            (rs.vencido ? ' · <strong>más de 8 días</strong>: revisa la Mac.' : '')) + '</p>';
     }
     var inc = op.incidentes || {};
     var rec = inc.recientes || [];
