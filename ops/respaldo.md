@@ -124,6 +124,24 @@ Para probarlo sin esperar al lunes:
 launchctl start org.givegrow.respaldo
 ```
 
+## Cómo se sabe que sigue corriendo (desde el 2 dic 2026)
+
+Cada respaldo, bueno o fallido, deja una línea «respaldo-mac» en `latidos` de
+producción. Solo lleva números: cuántas tablas, cuántas filas y cuántos archivos
+de R2. Con eso:
+
+- **El panel** (Salud del ecosistema › Operación) dice «Respaldo fuera de
+  Cloudflare: sin instalar» hasta el primer respaldo. Después muestra el último
+  éxito y hace cuántos días fue.
+- **La alerta diaria de operación** avisa por correo si pasan **más de 8 días**
+  sin un respaldo bueno. Solo avisa si alguna vez corrió: antes de instalarlo no
+  insiste.
+- La limpieza de 90 días **no borra el último** latido del respaldo. Así, una Mac
+  apagada por meses no parece «nunca instalada».
+
+Si el latido no se puede escribir (por ejemplo, sin sesión de wrangler), el
+respaldo no falla por eso: lo dice en el registro y sigue.
+
 ## Qué queda en la carpeta
 
 | Archivo | Qué es |
@@ -140,10 +158,9 @@ una carpeta con `r2-nuevos.tar.gge`: esas no se repiten.
 
 ## Lo que NO cubre
 
-- **Si la Mac no está encendida varias semanas,** no hay respaldo y nadie avisa:
-  la notificación solo sale cuando el respaldo corre y falla. Mira
-  `ultimo-ok.txt` de vez en cuando.
+- **Si la Mac no está encendida varias semanas,** no hay respaldo. Desde el 2 dic
+  2026 eso sí avisa: la alerta diaria del sitio lo dice a los 8 días (ver arriba).
 - **Los secretos del Worker** (llaves de Wompi, Resend, etc.) no están en D1 y
   este respaldo no los copia. Se recuperan desde cada proveedor; quién entra a
-  cada uno está en la hoja de acceso de emergencia (ítem 18 de la lista).
+  cada uno está en la hoja de acceso de emergencia, que es privada y no está en este repositorio.
 - **El código** ya tiene su copia en GitHub.

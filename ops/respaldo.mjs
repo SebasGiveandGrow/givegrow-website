@@ -67,6 +67,20 @@ function fallar(msg) {
   }
   process.exit(1);
 }
+/* EL LATIDO (2 dic 2026). Si la Mac deja de respaldar —apagada, sin sesión de
+   wrangler, la tarea de launchd borrada— nadie se entera: la notificación solo
+   sale cuando el respaldo CORRE y falla. Así que cada corrida deja una fila en
+   `latidos` de producción (trabajo «respaldo-mac»), y la alerta diaria del
+   Worker avisa si pasan más de 8 días sin un éxito. Solo números: ni nombres
+   ni rutas. Si el latido no se puede escribir, el respaldo NO falla por eso. */
+function latido(ok, detalle) {
+  if (process.argv.includes("--local") || process.env.GG_RESPALDO_LATIDO === "no") return;
+  const d = String(detalle || "").replace(/'/g, "''").slice(0, 300);
+  const r = spawnSync("npx", ["wrangler", "d1", "execute", BASE, "--remote", "--command",
+    "INSERT INTO latidos (trabajo, ok, detalle) VALUES ('respaldo-mac', " + (ok ? 1 : 0) + ", '" + d + "')"],
+    { encoding: "utf8", cwd: RAIZ, timeout: 120000 });
+  if (r.status !== 0) console.error("· el latido no se pudo anotar (el respaldo sí quedó): " + String(r.stderr || r.error || "").trim().slice(-200));
+}
 function correr(cmd, args, op = {}) {
   const r = spawnSync(cmd, args, { encoding: "utf8", cwd: op.cwd || RAIZ, maxBuffer: 1 << 30 });
   if (r.status !== 0) throw new Error(cmd + " " + args.slice(0, 3).join(" ") + " falló: " + String(r.stderr || r.stdout || r.error).trim().slice(-400));
@@ -233,8 +247,11 @@ async function respaldar() {
     const filas = Object.values(resumen.base).reduce((a, b) => a + b, 0);
     console.log("✔ Respaldo en " + carpeta + ": " + Object.keys(resumen.base).length + " tablas, " + filas + " filas" +
       (resumen.r2.omitido ? "; R2 omitido." : "; R2: " + resumen.r2.nuevos + " archivo(s) nuevo(s) de " + resumen.r2.total + "."));
+    latido(true, Object.keys(resumen.base).length + " tablas, " + filas + " filas; " +
+      (resumen.r2.omitido ? "R2 omitido (sin token)" : "R2 " + resumen.r2.nuevos + " nuevos de " + resumen.r2.total));
   } catch (e) {
     fs.rmSync(carpeta, { recursive: true, force: true });
+    latido(false, "falló: " + String(e && e.message || e).slice(0, 200));
     fallar(String(e && e.message || e));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
