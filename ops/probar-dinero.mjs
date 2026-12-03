@@ -284,7 +284,16 @@ console.log("listo (" + segMig + " s)");
 
    Los assets van en una carpeta mínima y no en la raíz del repo: con la raíz
    entera, wrangler se queda en «Starting local server…» desde un wrangler.toml
-   que no está en ella. */
+   que no está en ella.
+
+   Mínima, pero no coja: hasta el 3 dic 2026 la carpeta solo llevaba index.html,
+   app.js, styles.css, vendor/, i18n/ y data/, y toda ruta con módulo diferido
+   (proyectos, regalos, apadrinamiento, impacto, mmc, pago) pedía /js/<x>.js,
+   recibía 404 y salía vacía; las fotos, también 404. Ahora van js/ e img/
+   (img/ pesaba 15 MB y 148 archivos: se COPIA, no se enlaza, para no depender
+   de cómo trate wrangler un symlink dentro de los assets) y `_headers`, que
+   wrangler dev sí aplica a los assets: así el banco sirve la CSP real y una
+   página que la viole falla aquí igual que en producción. */
 let banco = null;
 function armarBanco() {
   if (banco) return banco;
@@ -303,10 +312,15 @@ function armarBanco() {
   cpSync(join(RAIZ, "data"), join(banco, "data"), { recursive: true });
   symlinkSync(join(RAIZ, "node_modules"), join(banco, "node_modules"));
   if (existsSync(devVars)) cpSync(devVars, join(banco, ".dev.vars"));
-  for (const f of ["index.html", "404.html", "styles.css", "app.js", "favicon.svg", "favicon.ico", "robots.txt"]) {
+  for (const f of ["index.html", "404.html", "styles.css", "app.js", "favicon.svg", "favicon.ico", "robots.txt", "_headers"]) {
     cpSync(join(RAIZ, f), join(sitio, f));
   }
-  for (const d of ["vendor", "i18n", "data"]) cpSync(join(RAIZ, d), join(sitio, d), { recursive: true });
+  // Los que index.html enlaza pero ninguna batería necesita: si un día faltan,
+  // el banco sigue armándose.
+  for (const f of ["favicon-mmc.svg", "apple-touch-icon.png", "manifest.webmanifest"]) {
+    if (existsSync(join(RAIZ, f))) cpSync(join(RAIZ, f), join(sitio, f));
+  }
+  for (const d of ["vendor", "i18n", "data", "js", "img"]) cpSync(join(RAIZ, d), join(sitio, d), { recursive: true });
   // El wrangler.toml del repo sin el entorno sandbox ni el cron, y con los
   // assets apuntando a la carpeta mínima.
   let toml = readFileSync(join(RAIZ, "wrangler.toml"), "utf8");
