@@ -34,6 +34,7 @@
 import { qrSvg } from './qr.js';
 /* La política de privacidad, fuente única con app.js: ver `paginaPrivacidad`. */
 import PRIVACIDAD from './data/privacidad.json';
+import PROYECTOS from './data/proyectos.json';
 import { recibo, certificado, certificadoVoluntariado, informeTriage, inspeccionPDF, comprobanteFirmaConvenio, informeBoard,
          INSPECCION_SECCIONES, INSPECCION_ALCANCE, INSPECCION_CONSENT,
          INSPECCION_AYUDA, INSPECCION_ANCHOS, INSPECCION_GLOSARIO,
@@ -651,6 +652,16 @@ async function urlCheckoutWompi(env, url, guia, centavos, vuelta, cliente) {
   return { url: amb.checkout + "?" + p.toString(), modo: amb.modo };
 }
 
+/* La campaña de data/proyectos.json cuyo destino de pago es `destino`, o null.
+   `abierta` = publicada, en estado «activa» y con su `hasta` sin pasar (día
+   colombiano): la misma regla que usa la calculadora para ofrecerla. */
+function campanaDeDestino(destino) {
+  if (!destino) return null;
+  const p = ((PROYECTOS && PROYECTOS.proyectos) || []).find((x) => x && x.calculadora && x.calculadora.destino === destino);
+  if (!p) return null;
+  return { id: p.id, abierta: p.publicado !== false && p.estado === "activa" && !!p.hasta && fechaCO(new Date().toISOString()) <= p.hasta };
+}
+
 async function apiCheckout(request, env, url) {
   if (request.method !== "POST") return json({ error: "metodo_no_permitido" }, 405);
 
@@ -710,6 +721,15 @@ async function apiCheckout(request, env, url) {
   }
 
   if (modo === "dirigida" && !destino) return json({ error: "destino_requerido" }, 400);
+  /* UNA CAMPAÑA CERRADA NO SE COBRA (revisión del 3 dic 2026). La calculadora
+     ya no la ofrece pasada su fecha, pero una pestaña abierta desde antes, o
+     una llamada directa, sí podía pagarla. La brigada dejó de recibir el 1 dic.
+     Y una campaña vigente es de aporte único: nada de recurrencia hacia ella. */
+  const campana = modo === "dirigida" ? campanaDeDestino(destino) : null;
+  if (modo === "dirigida" && (/^brigada-/.test(destino) || (campana && !campana.abierta))) {
+    return json({ error: "campana_cerrada", ayuda: "Esa campaña ya no recibe aportes. Elige otro destino o el fondo general." }, 422);
+  }
+  if (campana && frecuencia !== "unico") return json({ error: "campana_unico", ayuda: "Una campaña recibe aportes únicos." }, 422);
 
   const pub = env.WOMPI_PUBLIC_KEY;
   const secretoIntegridad = env.WOMPI_INTEGRITY_SECRET;
@@ -1451,10 +1471,12 @@ async function alertaOperacion(env) {
      solo sirven el dia en curso. */
   try {
     await env.DB.batch([
-      /* Menos el ÚLTIMO del respaldo: si la Mac lleva más de 90 días sin
-         respaldar, borrarlo haría creer que nunca se instaló y la alerta callaría. */
-      env.DB.prepare("DELETE FROM latidos WHERE en < datetime('now','-90 days') AND NOT (trabajo = ? AND id = " +
-        "(SELECT MAX(id) FROM latidos WHERE trabajo = ?))").bind(RESPALDO_TRABAJO, RESPALDO_TRABAJO),
+      /* Menos el ÚLTIMO del respaldo y su ÚLTIMO ÉXITO: si la Mac lleva más de
+         90 días sin respaldar, borrarlos haría creer que nunca se instaló (y la
+         alerta callaría) o que nunca salió bien. */
+      env.DB.prepare("DELETE FROM latidos WHERE en < datetime('now','-90 days') AND NOT (trabajo = ? AND id IN (" +
+        "(SELECT MAX(id) FROM latidos WHERE trabajo = ?), (SELECT MAX(id) FROM latidos WHERE trabajo = ? AND ok = 1)))")
+        .bind(RESPALDO_TRABAJO, RESPALDO_TRABAJO, RESPALDO_TRABAJO),
       env.DB.prepare("DELETE FROM incidentes WHERE en < datetime('now','-90 days')"),
       env.DB.prepare("DELETE FROM topes_ip WHERE dia < date('now','-2 days')")
     ]);
@@ -22146,6 +22168,10 @@ async function apiPortalRegalos(request, env) {
   }
   if (request.method !== "GET") return json({ error: "metodo_no_permitido" }, 405);
 
+  /* PASADO EL CIERRE (revisión del 3 dic 2026): la aliada deja de ver el
+     catálogo de niños —la misma regla que /api/regalos— y solo conserva los
+     niños de SUS pedidos en dólares, que necesita para conciliar. Sin fotos. */
+  const enVivo = regalosRecibe(await regalosCampana(env));
   const [zonas, regalos, pedidos] = await Promise.all([
     env.DB.prepare(
       "SELECT z.id, z.nombre_es AS nombre, z.meta, z.orden, " +
@@ -22163,8 +22189,11 @@ async function apiPortalRegalos(request, env) {
       "CASE WHEN r.estado = 'publicado' AND r.reservado_hasta >= datetime('now') THEN 1 ELSE 0 END AS reservado, " +
       "CASE WHEN n.autoriza_foto = 1 AND n.foto_key IS NOT NULL THEN 1 ELSE 0 END AS foto " +
       "FROM regalos r JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_categorias k ON k.id = r.categoria_id " +
-      "WHERE r.campana_id = ? AND r.estado NOT IN ('borrador','retirado') AND " + NINO_PUBLICABLE + " ORDER BY r.zona_id, r.codigo"
-    ).bind(REGALOS_CAMPANA).all(),
+      "WHERE r.campana_id = ? AND r.estado NOT IN ('borrador','retirado') AND " + NINO_PUBLICABLE +
+      (enVivo ? "" : " AND (r.pedido_ref IN (SELECT ref FROM regalo_pedidos WHERE campana_id = ? AND via = 'usd' AND canal IS NULL) " +
+                     "OR r.reserva_ref IN (SELECT ref FROM regalo_pedidos WHERE campana_id = ? AND via = 'usd' AND canal IS NULL))") +
+      " ORDER BY r.zona_id, r.codigo"
+    ).bind(...(enVivo ? [REGALOS_CAMPANA] : [REGALOS_CAMPANA, REGALOS_CAMPANA, REGALOS_CAMPANA])).all(),
     /* Los donantes: SOLO los pedidos en dólares, que son los suyos. */
     env.DB.prepare(
       "SELECT p.ref, p.estado, p.total_usd, p.nombre, p.email, p.idioma, p.creado_en, p.pagado_en, p.confirmado_por, " +
@@ -22178,7 +22207,7 @@ async function apiPortalRegalos(request, env) {
   return json({
     ok: true,
     zonas: zonas.results || [],
-    regalos: (regalos.results || []).map((r) => Object.assign(r, { reservado: !!r.reservado, foto: r.foto ? "/api/regalos/foto/" + r.codigo : null })),
+    regalos: (regalos.results || []).map((r) => Object.assign(r, { reservado: !!r.reservado, foto: enVivo && r.foto ? "/api/regalos/foto/" + r.codigo : null })),
     pedidos: (pedidos.results || []).map((p) => {
       let items = [];
       try { items = JSON.parse(p.items || "[]"); } catch (e) { items = []; }

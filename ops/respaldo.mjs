@@ -75,7 +75,10 @@ function fallar(msg) {
    ni rutas. Si el latido no se puede escribir, el respaldo NO falla por eso. */
 function latido(ok, detalle) {
   if (process.argv.includes("--local") || process.env.GG_RESPALDO_LATIDO === "no") return;
-  const d = String(detalle || "").replace(/'/g, "''").slice(0, 300);
+  /* Sin colores de terminal, sin la línea de logs de wrangler y sin la carpeta
+     de usuario: a producción y al correo de alerta solo llega el motivo. */
+  const d = String(detalle || "").replace(/\x1b\[[0-9;]*m/g, "").replace(/^.*Logs were written to.*$/gm, "")
+    .split(os.homedir()).join("~").replace(/\s+/g, " ").trim().replace(/'/g, "''").slice(0, 300);
   const r = spawnSync("npx", ["wrangler", "d1", "execute", BASE, "--remote", "--command",
     "INSERT INTO latidos (trabajo, ok, detalle) VALUES ('respaldo-mac', " + (ok ? 1 : 0) + ", '" + d + "')"],
     { encoding: "utf8", cwd: RAIZ, timeout: 120000 });
