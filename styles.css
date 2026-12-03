@@ -3566,6 +3566,9 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 @media (min-width:900px){
   .pry-destacada{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start}
   .pry-destacada .pry-medios{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));padding:22px 22px 22px 0}
+  /* Con foto son tres hijos: foto y texto en la columna 1, medios en la 2. */
+  .pry-destacada .pry-foto,.pry-destacada .pry-cuerpo{grid-column:1}
+  .pry-destacada .pry-medios{grid-column:2;grid-row:1 / span 2}
 }
 .pry-medio{min-width:0}
 .pry-medio-b{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:6px;width:100%;min-height:240px;padding:20px;border:1px solid var(--bd);border-radius:12px;background:var(--surface-2);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background-color .15s}

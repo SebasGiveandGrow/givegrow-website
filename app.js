@@ -2289,6 +2289,9 @@ var I18N = {
     "calc.b.m":"cada mes",
     "calc.b.a":"cada año",
     "calc.para":"para {p}",
+    "pay.now.campcerrada":"Esa campaña ya no recibe aportes (o solo recibe aportes únicos). Elige otro destino o el fondo general y vuelve a intentarlo.",
+    "calc.d.cerrado":"Ese destino ya no recibe aportes: la campaña cerró o el enlace es viejo. Elige otro; si no eliges, tu aporte va al fondo general.",
+    "pay.pp.sindestino":"Por PayPal tu aporte no queda marcado para «{p}»: PayPal no nos deja pasarle el destino. Para que quede marcado, paga con Bancolombia (Wompi); si prefieres PayPal, escribe «{p}» en la nota del pago y vuelve a tocar el botón.",
     "calc.de":"de la {f}",
     "calc.cada":"Cada {u} cuesta {c}.",
     "calc.costo.verif":"Costo verificado por Give&Grow.",
@@ -3984,7 +3987,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "9329e112", impacto: "59c96b4d", regalos: "42c0558d", apadrinamiento: "808641b5", proyectos: "2e2828e7" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "10f39299", impacto: "59c96b4d", regalos: "7cf1a60c", apadrinamiento: "808641b5", proyectos: "350ce295" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
@@ -4563,7 +4566,7 @@ function cinfDestinos(){
   CAMP_DEST = {};
   cinfCampanasDestino().forEach(function(c){
     CAMP_DEST[c.id] = c;
-    d.push({ id:c.id, grupo:"gg", logo:gg, tema:null, nombre:c.nombre, sub:c.sub, partner:"" });
+    d.push({ id:c.id, grupo:"gg", logo:gg, tema:null, nombre:c.nombre, sub:c.sub, para:t("calc.para").replace("{p}", c.nombre), partner:"" });
   });
   d.push({ id:MMC_DESTINO.id, grupo:"gg", logo:"/img/icon/mmc-192.png", tema:"emergencias", nombre:t("calc.dest.mmc"), sub:t("calc.dest.mmc.desc"), para:t("calc.para.mmc"), partner:"", sinCosto:t("calc.mmc.sincosto") });
   var ps = (PARTNERS_DATA || PARTNERS_FALLBACK || []).filter(function(p){ return p.type==="foundation" && p.impactUnits && p.impactUnits.length; })
@@ -4668,6 +4671,8 @@ function cinfCampanas(led){
       var m = (calc.cur === "COP" && calc.val > 0) ? Math.round(calc.val) : 0;
       url += (url.indexOf("?") >= 0 ? "&" : "?") + prm + "=" + m;
     }
+    /* El idioma de la pantalla viaja: /regalos lo lee de ?lang=. */
+    if (typeof lang !== "undefined" && lang && lang !== "es") url += (url.indexOf("?") >= 0 ? "&" : "?") + "lang=" + encodeURIComponent(lang);
     location.assign(url);
   };
 }
@@ -4748,13 +4753,19 @@ function cinfPintarLedger(){
       av.innerHTML = escapeHtml(t("calc.sigue").replace("{p}", d.nombre)) + ' <button type="button" class="cinf-enlace" id="calc-ver-todos">'+escapeHtml(t("calc.vertodos"))+'</button>';
       av.hidden = false;
       document.getElementById("calc-ver-todos").onclick = function(){ CINF.filtro = "todos"; cinfPintarLedger(); };
-    } else { av.hidden = true; av.textContent = ""; }
+    } else if (CINF.avisoD){ av.textContent = CINF.avisoD; av.hidden = false; }
+    else { av.hidden = true; av.textContent = ""; }
   }
   var paso = document.getElementById("calc-paso-dest");
   if (paso) paso.classList.toggle("plegado", CINF.plegado);
 }
+/* El «para quién» de un destino sin costo por unidad. Un destino nuevo sin
+   `para` (la campaña Sonrisas, 3 dic 2026) pintaba «undefined» justo donde la
+   calculadora confirma a dónde va el dinero: ahora cae en «para <nombre>». */
+function cinfPara(d){ return (d && d.para) || t("calc.para").replace("{p}", (d && d.nombre) || ""); }
 function setProject(unitId){
   if (!CALC_POR_ID[unitId]) return;
+  CINF.avisoD = "";
   calc.projectId = unitId;
   calc.partnerId = CALC_POR_ID[unitId].partner || "";
   CINF.toco = true;
@@ -5044,7 +5055,7 @@ function cinfSug(d){
 function cinfResultado(d, m, valido){
   var r = {tipo:"linea", n:"", u:"", linea:"", notas:[], ajustar:0, plano:""};
   if (!valido){ r.linea = (m || CINF.err) ? t("calc.rango") : t("calc.escribe"); return r; }
-  if (!d.cop){ r.tipo = "cifra"; r.n = cinfFmt(m); r.u = d.para + "."; r.plano = r.n + " " + r.u; return r; }
+  if (!d.cop){ r.tipo = "cifra"; r.n = cinfFmt(m); r.u = cinfPara(d) + "."; r.plano = r.n + " " + r.u; return r; }
   var u = m / d.cop, ent = Math.floor(u + 1e-9);
   var prog = d.nombre, repite = cinfUnidad(d.u,2).toLowerCase().indexOf(String(prog).toLowerCase()) >= 0;
   var cola = (repite ? "" : " " + t("calc.para").replace("{p}", prog)) + ", " + t("calc.de").replace("{f}", d.fund) + ".";
@@ -5090,7 +5101,7 @@ function calcUpdate(animar){
 
   /* La franja: frecuencia y destino en una línea (el monto está en su campo). */
   var bt = document.getElementById("cinf-b-txt");
-  if (bt) bt.innerHTML = escapeHtml(t("calc.b."+fr)) + ' · <b>' + escapeHtml(d.cop ? t("calc.para").replace("{p}", d.nombre) : d.para) + '</b>';
+  if (bt) bt.innerHTML = escapeHtml(t("calc.b."+fr)) + ' · <b>' + escapeHtml(d.cop ? t("calc.para").replace("{p}", d.nombre) : cinfPara(d)) + '</b>';
 
   /* 01 en vivo: cada línea dice lo que alcanza este monto en ese programa. */
   document.querySelectorAll("#calc-ledger .cinf-fila").forEach(function(r){
@@ -5145,7 +5156,7 @@ function calcUpdate(animar){
   }
 
   /* 03 · Resumen: la frase dice destino y aporte; las filas, solo lo que la frase no dice. */
-  var para = d.cop ? t("calc.para").replace("{p}", d.nombre) + ", " + t("calc.de").replace("{f}", d.fund) : d.para;
+  var para = d.cop ? t("calc.para").replace("{p}", d.nombre) + ", " + t("calc.de").replace("{f}", d.fund) : cinfPara(d);
   var fra = document.getElementById("calc-frase");
   if (fra) fra.innerHTML = valido ? '<b class="cinf-num">'+escapeHtml(cinfFmt(m))+'</b>'+escapeHtml(t("calc.tf."+fr)+" "+para+".") : "";
   var monthlyCop = (fr==="a") ? m/12 : m;
@@ -6522,6 +6533,9 @@ function init(){
       Promise.all([loadPartners(), loadProyectos()]).then(function(){
         try { buildProjectSelect(); } catch(e){}
         if (CALC_POR_ID[qDest]){ CINF.plegado = true; setProject(qDest); }
+        /* Un destino que ya no está (una campaña que cerró, un enlace viejo) no
+           cae callado en el fondo general: se dice, y la lista queda abierta. */
+        else if (/^[a-z0-9][a-z0-9-]{2,59}$/.test(qDest)){ CINF.plegado = false; CINF.avisoD = t("calc.d.cerrado"); cinfPintarLedger(); }
       });
     }, 0);
     hash = "donar";

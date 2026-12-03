@@ -576,7 +576,11 @@ function rgPintaLista(){
 }
 
 function rgVia(v){
+  /* Un monto escrito en pesos (a mano o el que trae la calculadora) no puede
+     quedarse en el campo cuando la moneda pasa a dólares o euros. */
+  var antes = rgMoneda();
   RG.via = ["usd", "banco", "paypal"].indexOf(v) >= 0 ? v : "cop";
+  if (rgMoneda() !== antes) { var mm = rgEl("rg-monto"); if (mm) mm.value = ""; }
   RG.viaElegida = true;
   rgPintaGrid();
   rgPintaLista();

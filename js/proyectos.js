@@ -188,7 +188,7 @@ function pryTarjeta(p){
   var accion = est === "cerrada" ? "" :
     dest ? '<button type="button" class="btn btn-g" data-pry-donar="' + escapeHtml(dest) + '">' + escapeHtml(pryTxt(p.ayudar) || t("pry.aportar")) + "</button>" :
     (p.ayudar && p.ayudar_href ? pryEnlace(p.ayudar_href, pryTxt(p.ayudar), "btn btn-g") : "");
-  return '<article class="pry-p pry-' + est + (medios ? " pry-destacada" : "") + '">' +
+  return '<article class="pry-p pry-' + est + (medios ? " pry-destacada" : "") + '" data-pry-id="' + escapeHtml(p.id) + '">' +
     pryFoto(p) +
     '<div class="pry-cuerpo">' +
     '<p class="pry-cab"><span class="pry-est">' + escapeHtml(t("pry.est." + est)) + "</span>" +
@@ -211,7 +211,12 @@ function pryClic(ev){
        ya sabe leer; dentro del sitio completo, sin recargar. */
     var d = b.getAttribute("data-pry-donar");
     if (document.getElementById("page-donar")) donarA(d);
-    else location.assign("/donar?d=" + encodeURIComponent(d));
+    else {
+      /* Se conservan los demás parámetros, ?lang=en incluido. */
+      var q = new URLSearchParams(location.search); q.delete("todo"); q.set("d", d);
+      if (typeof lang !== "undefined" && lang && lang !== "es" && !q.get("lang")) q.set("lang", lang);
+      location.assign("/donar?" + q.toString());
+    }
     return;
   }
   var clave = b.getAttribute("data-pry-cargar"), de = b.getAttribute("data-pry-de");
@@ -234,10 +239,26 @@ function pryPinta(){
   grupos.activa.sort(function(a, b){ return (b.medios && b.medios.length ? 1 : 0) - (a.medios && a.medios.length ? 1 : 0); });
   /* Lo cerrado, de lo más reciente a lo más viejo. */
   grupos.cerrada.sort(function(a, b){ return String(b.hasta || "").localeCompare(String(a.hasta || "")); });
+  /* Cada cifra que llega repinta. Dos cuidados (revisión del 3 dic 2026):
+     - si el HTML no cambió, no se toca el DOM: estas listas son aria-live y el
+       lector de pantalla repetía la página entera con cada llegada;
+     - si ya hay un video o una colecta abiertos y las tarjetas son las mismas,
+       solo se rehace el texto de cada una: rehacer el <iframe> lo recargaba. */
   var pinta = function(id, lista, vacio){
     var el = pryEl(id);
     if (!el) return;
-    el.innerHTML = lista.length ? lista.map(pryTarjeta).join("") : (vacio ? '<p class="mu">' + escapeHtml(t(vacio)) + "</p>" : "");
+    var html = lista.length ? lista.map(pryTarjeta).join("") : (vacio ? '<p class="mu">' + escapeHtml(t(vacio)) + "</p>" : "");
+    if (el._pryHtml === html) return;
+    var viejas = [].slice.call(el.children).filter(function(a){ return a.hasAttribute("data-pry-id"); });
+    var mismas = viejas.length && viejas.map(function(a){ return a.getAttribute("data-pry-id"); }).join("|") === lista.map(function(p){ return p.id; }).join("|");
+    if (mismas && el.querySelector("iframe")) {
+      var tmp = document.createElement("div"); tmp.innerHTML = html;
+      viejas.forEach(function(a, i){
+        var n = tmp.children[i], cv = a.querySelector(".pry-cuerpo"), cn = n && n.querySelector(".pry-cuerpo");
+        if (cv && cn) cv.innerHTML = cn.innerHTML;
+      });
+    } else el.innerHTML = html;
+    el._pryHtml = html;
   };
   pinta("pry-curso", grupos.activa, "pry.vacio.curso");
   pinta("pry-perm", grupos.permanente);
