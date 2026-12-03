@@ -166,6 +166,13 @@ Olvidarlo = los usuarios ven la versión vieja hasta 1 año.
 - `data/partners.json` — fuente única de la red (fundaciones, comercios, hub).
   Leer su campo `_doc` antes de editar. Coordenadas de FUNDACIONES a nivel de
   zona/barrio, nunca direcciones exactas. Comercios sí llevan dirección pública.
+  **Ojo:** desde la 0068/0069 el Worker sirve `/data/partners.json` mezclando
+  encima lo que la bandeja de revisión aprobó en D1 (unidades verificadas y
+  tarjetas del HUB): ver `redPublica` en worker.js. El archivo es la base; lo
+  que ve el público es archivo + D1 aprobado.
+- `data/proyectos.json` — fuente única de los proyectos PROPIOS de Give&Grow
+  (campañas y programas): de ahí salen /proyectos y las campañas de la
+  calculadora. Su `_doc` explica cada campo; el check #30 lo valida.
 - `data/gratitud.json` — comercios del Programa de Gratitud. Un comercio solo
   aparece públicamente si `status === "activa"` (convenio firmado).
 - **Alta de un aliado = copiar un objeto en uno de esos dos archivos, y correr
@@ -185,8 +192,13 @@ Olvidarlo = los usuarios ven la versión vieja hasta 1 año.
   áreas, URLs, labels). Los JSON nacen de formularios públicos vía pipeline de
   Apps Script: sin escape = XSS.
 - CSP estricta en `_headers` (`default-src 'self'`): NO añadir CDNs, scripts
-  externos, ni embeds de terceros (Instagram incluido). Fuentes y librerías se
-  self-hostean en `/vendor/`.
+  externos, ni embeds de terceros. Fuentes y librerías se self-hostean en
+  `/vendor/`. **Única excepción, aprobada por Sebas el 1 dic 2026:** `frame-src`
+  admite `https://www.instagram.com` y `https://vaki.co` para el video y la
+  colecta de una campaña en /proyectos, SIEMPRE con «clic para cargar», en
+  sandbox y con la URL armada por el código desde un id validado
+  (`PRY_MEDIOS` en js/proyectos.js). Nada de scripts de Instagram ni de Vaki,
+  y ningún otro origen sin su aprobación.
 - Deuda declarada (no tarea): migrar onclick inline a addEventListener para
   quitar 'unsafe-inline'. No emprender sin plan aprobado.
 
