@@ -175,9 +175,13 @@ publicadas se reemplazan en R2 con la misma clave (`foto_key`), sin tocar la bas
 Positive Potential (EE. UU., 501(c)(3)) recibe los dólares en
 `positivepotential.org/donate` y le da el recibo para impuestos a quien se lo
 pida directamente. Su formulario no tiene nota ni referencia: los pedidos en
-dólares se asocian **por el correo del donante**. La aliada avisa a Sebas cada
-movimiento o al menos una vez al día, y una persona confirma el pedido en
-`Pedidos`.
+dólares se asocian **por el correo del donante**. ~~La aliada avisa a Sebas y una
+persona confirma el pedido en `Pedidos`~~ — desde el 17 nov 2026 (#692, 0067)
+**la aliada los confirma o rechaza ella misma** en la pestaña «Regalos» de su
+portal (`/portal`). Ve solo lo que ya es público de los niños y, de los
+donantes, solo los de los pedidos que pasan por ella. Qué inscripción es la
+aliada lo dice `regalo_campanas.aliada_inscripcion`, que se pone con un
+`UPDATE` en la consola de D1 (el id no va en el repo).
 
 Además muestra la campaña completa en su sitio: `/regalos?incrustado=1` dentro
 de un marco (bloque listo para pegar en `ops/regalos-incrustar.html`). Ahí la
@@ -186,3 +190,28 @@ pago en pesos se abre en una pestaña nueva. Solo los dominios de
 `REGALOS_MARCOS` (worker.js, y la misma lista en js/regalos.js) pueden
 mostrarla. Los datos bancarios de la aliada no se publican: no hacen falta para
 `/donate` y a la vista invitan al fraude.
+
+## Otras formas de pagar, la bolsa común y los idiomas (nov 2026)
+
+Resumen para ubicarse; el detalle está en las migraciones y en `worker.js`.
+
+- **Directo al banco** (#708, 0070): transferencia a la cuenta de Give&Grow,
+  en pesos. Entra a la bandeja de transferencias por verificar y nadie la da
+  por pagada sin contrastarla contra el extracto.
+- **PayPal** (#708, 0070): en dólares, con la API de pedidos; cada pago lleva el
+  número RG y se confirma solo. `via` dice la moneda y `canal` por dónde
+  (`banco`, `paypal`, o NULL para el camino de siempre: Wompi en pesos, la
+  aliada en dólares).
+- **Bolsa común** (#718, 0072): quien no alcanza un regalo completo aporta
+  desde $20.000, US$5 o 5 € a una bolsa por moneda, sin apartar a ningún niño.
+  Cuando la bolsa alcanza un regalo, el equipo lo financia en
+  `/admin/regalos › Bolsa` con los aportes más viejos primero, y cada
+  aportante recibe el aviso de a qué niño fue (`regalo_bolsa_usos`). La lista
+  de aportes de la bolsa está en `/admin` desde el #724.
+- **Euros** (#718, 0072): la página en francés cobra en euros por PayPal, con un
+  valor fijo y redondo por tipo de regalo (`valor_eur`, no una conversión).
+- **Idiomas**: español, inglés, sueco (#661, `i18n/sv.json`) y francés (#718,
+  `i18n/fr.json`).
+- **Regalo rápido** (#722, #723): botón en la portada de `/regalos`, tres pasos
+  y directo al pago. Escoge a quien lleva más tiempo esperando, con desempate
+  al azar (lo mismo que «escoge por mí»).

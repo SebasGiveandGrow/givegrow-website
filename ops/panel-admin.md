@@ -251,11 +251,24 @@ cabecera —área, título, una línea de para qué sirve, lo que espera en ella
 acción principal— y su propia dirección, que se puede guardar y que respeta el
 botón de atrás. En el teléfono la barra lateral se abre con «Menú».
 
-| área | entrada (dirección) | qué hay dentro |
+> **Menú por tareas desde el 29 oct 2026** (#645–#647). Los grupos dejaron de
+> ser áreas (Finanzas, Alianzas, Personas…) y pasaron a ser lo que se hace con
+> cada cosa. Las direcciones (`#finanzas/banco`…) no cambiaron. Tabla puesta al
+> día con el menú de `worker.js` el 3 dic 2026.
+
+| grupo | entrada (dirección) | qué hay dentro |
 |---|---|---|
 | Inicio | Hoy (`#hoy`) | La bandeja de entrada: todas las colas, en tres franjas |
 | | Tareas (`#tareas`) | Lo que hay que hacer, con o sin alguien; «Esta semana» y la tabla (Fase 5) |
-| Finanzas | Resumen (`#finanzas/resumen`) | El mes o el año: ingresos confirmados por medio, destino y tipo; egresos por categoría y centro; neto; donantes, membresías y certificados; mes a mes |
+| Atender | Solicitudes a la red (`#alianzas/red`) | Quién quiere entrar: fundaciones, empresas, voluntarios, padrinos; desde aquí, el portal de cada solicitud |
+| | Quejas y sugerencias (`#quejas/ordinaria`) · Ruta confidencial (`#quejas/confidencial`) | Lo del formulario público, y aparte, solo para el punto focal de salvaguarda, los reportes de conductas inapropiadas |
+| | Casas de Mira Mi Casa (`#mmc/casas`) | Casos de vivienda |
+| | Ofrecimientos en especie (`#alianzas/ofrecimientos`) | Lo que llega por el formulario de la brigada |
+| | Social Fest (`#alianzas/socialfest`) | Los contactos que llegaron del evento, con su puerta, su estado en Red y su próximo paso (Fase 4) |
+| Revisar y aprobar | Bandeja de revisión (`#revisar`) | Todo lo que espera una decisión del equipo, de lo más viejo a lo más nuevo |
+| | Apadrinamiento (`#alianzas/apadrinamiento`) | Unidades que ofrecen las fundaciones: verificar costo, aprobar y publicar |
+| | Indicadores de la red (`#meal/red`) | Lo que cada fundación mide, con fuente y corte. No se publica |
+| Cuidar el dinero | Resumen (`#finanzas/resumen`) | El mes o el año: ingresos confirmados por medio, destino y tipo; egresos por categoría y centro; neto; donantes, membresías y certificados; mes a mes |
 | | Banco (`#finanzas/banco`) | El extracto de Bancolombia importado: movimientos e importaciones · «Importar un extracto» |
 | | Conciliar (`#finanzas/conciliar`) | Cada movimiento del extracto con lo que lo explica, con sugerencias |
 | | Aportes (`#finanzas/aportes`) | Cifras de los aportes, franja de certificados y la lista |
@@ -266,18 +279,24 @@ botón de atrás. En el teléfono la barra lateral se abre con «Menú».
 | | Egresos (`#finanzas/egresos`) | Registrar egresos, soportes y la descarga para el contador |
 | | Proveedores (`#finanzas/proveedores`) | A quién se le paga |
 | | PayPal (`#finanzas/paypal`) | Donaciones del botón · avisos de PayPal sin registro |
-| Alianzas | Red (`#alianzas/red`) | Quién quiere entrar: fundaciones, empresas, voluntarios, padrinos |
-| | Ofrecimientos en especie (`#alianzas/ofrecimientos`) | Lo que llega por el formulario de la brigada |
-| | Social Fest (`#alianzas/socialfest`) | Los contactos que llegaron del evento, con su puerta, su estado en Red y su próximo paso (Fase 4) |
-| Personas y organizaciones | Contactos (`#personas/contactos`) | Cada persona u organización con su ficha: dinero, carnet, red, voluntariado, correos, banco y notas (Fase 4) |
+| Acompañar la red | Fundaciones (`#alianzas/fundaciones`) | Cada fundación con su estado, contacto, acceso al portal, tema, documentos y donaciones |
+| | Dar y recibir (`#alianzas/dar`) | Lo que cada fundación ofrece y necesita, y los aportes entre fundaciones por confirmar |
+| | Costos de impacto (`#alianzas/costos`) | El costo de una unidad de cada fundación. Al verificarla sale sola en la calculadora (0068) |
+| | Tarjetas del HUB (`#alianzas/tarjetas`) | Lo que la fundación cambia de su ficha pública desde su portal. Al aprobarla, con el inglés, se publica sola (0069) |
+| | Contactos (`#personas/contactos`) | Cada persona u organización con su ficha: dinero, carnet, red, voluntariado, correos, banco y notas (Fase 4) |
 | | Voluntariado (`#personas/voluntariado`) | Jornadas, de la convocatoria al cierre |
 | | Ingenieros (`#personas/ingenieros`) | La bandeja de Red filtrada a ingenieros y su matrícula |
-| Mira Mi Casa | Casas (`#mmc/casas`) · Inspecciones (`#mmc/inspecciones`) | Casos de vivienda · visitas en terreno y el respaldo de un teléfono |
-| Entregas | Actas de entrega (`#entregas`) | Registrar, subir fotos, publicar |
-| Legal y documentos | Documentos (`#legal/documentos`) | El archivo de la fundación con su vencimiento, los huecos de lo que siempre tiene que haber y los convenios firmados en línea (Fase 5) |
-| Reportes | `#reportes/donaciones`, `donantes`, `voluntariado`, `mmc`, `banco` | Cinco informes anuales: pantalla, CSV e impresión (Fase 5) |
+| | Inspecciones en terreno (`#mmc/inspecciones`) | Visitas en terreno y el respaldo de un teléfono |
+| | Actas de entrega (`#entregas`) | Registrar, subir fotos, publicar |
+| Rendir cuentas | `#reportes/donaciones`, `donantes`, `fundaciones`, `voluntariado`, `mmc`, `banco` | Seis informes anuales: pantalla, CSV e impresión (Fase 5; «Por fundación» llegó después) |
+| | Indicadores MEAL (`#meal/indicadores`) · Board de Asesores (`#meal/board`) | Los indicadores de Give&Grow con fuente y corte · lo que se le manda al Board, que recomienda y no aprueba |
+| | Boletín a donantes (`#cuentas/boletin`) | Noticias solo para quien autorizó recibirlas, por tandas y con enlace de baja (0061) |
+| | Documentos legales (`#legal/documentos`) | El archivo de la fundación con su vencimiento, los huecos de lo que siempre tiene que haber y los convenios firmados en línea (Fase 5) |
 | Sistema | Salud (`#sistema/salud`) | Embudo, señales de Wompi y del correo, operación del cron |
 | | Correos (`#sistema/correos`) | Todo lo que el sitio intentó mandar · «Reenviar» lo que no salió (Fase 4) |
+
+Al final del menú, «Otras pantallas» enlaza las que viven fuera del panel:
+`/triaje`, `/admin/ruta`, `/admin/regalos` (ver `ops/regalos.md`) y `/firma`.
 
 Las direcciones viejas (`#dinero`, `#conta/sec-vencimientos`, `#sec-aportes`…)
 siguen abriendo su sección: las llevan correos ya enviados.

@@ -361,11 +361,16 @@ tipografía de documento; la marca la cargan la estructura, el verde y el papel.
 
 *Repasado contra el código el 14 sep 2026. Los dos que había aquí ya no lo eran.*
 
-- **La firma del certificado.** Hoy el bloque de firmas imprime los nombres y el
-  cargo, y nada prueba que esas dos personas lo vieran. El PR #378 —abierto,
-  sin fusionar— añade la firma electrónica de la Revisora Fiscal con su huella
-  SHA-256, su propia aplicación de Access y la migración `0026`. Hasta que entre,
-  un certificado emitido es un documento **sin firmar**.
+- **La firma del certificado.** ~~El PR #378 —abierto, sin fusionar—~~: el
+  #378 **se fusionó el 15 sep 2026** (con los arreglos #404, #405 y #412) y la
+  `0026` está aplicada. El código de la firma electrónica —huella SHA-256 y
+  pantalla `/firma`— está desplegado (su aplicación de Access se configura
+  aparte, en Cloudflare); lo que falta es **encenderlo**: `firmaFirmar` responde 503 mientras falten
+  los secretos `FIRMA_RL_EMAIL` y `FIRMA_RF_EMAIL`, y esos se ponen solo
+  después de comprobar que la Revisora Fiscal entra (orden en
+  `ops/firma-certificados.md`). Mientras no estén, un certificado emitido es
+  un documento **sin firmar** electrónicamente. *(Nota del 3 dic 2026; si los
+  secretos ya están puestos no se comprobó desde aquí.)*
 - **Validación de la contadora** sobre el articulado del certificado. Su texto lo
   suministró ella y el check #10 del gate vigila que `documentos.js` y
   `ops/minutas-certificado.js` no diverjan, pero el visto bueno formal sobre la

@@ -33,7 +33,7 @@ fallan con «No configuration file found») y con el wrangler fijo del proyecto:
 |---|---|---|
 | **Registro de operación** | No se pudieron leer `latidos`/`incidentes`. | Casi siempre: falta aplicar `migrations/0032`. Ver §6. |
 | **Errores del sitio en 24 h** | El Worker respondió 500 al menos una vez. Trae el último: origen, ruta y mensaje. | Salud → Operación lista los 10 últimos. Buscar la ruta en Observability → Logs. Si empezó tras un deploy: §3. |
-| **Tarea programada sin éxito en 26 h** | `aviso-septimo-dia`, `cobro-mensual` o `resumen-diario` lanzó una excepción, o el cron no corrió. | Salud → Operación dice el último error. Si ninguna tarea corrió: Cloudflare → Workers → Settings → Triggers, que el cron `0 14 * * *` siga ahí. Para correrlo a mano no hay botón: se espera al día siguiente o se redespliega. |
+| **Tarea programada sin éxito en 26 h** | `aviso-septimo-dia`, `cobro-mensual`, `resumen-diario`, `autorizaciones-acudiente` o `alerta-operacion` (la lista es `TRABAJOS_CRON` en `worker.js`) lanzó una excepción, o el cron no corrió. | Salud → Operación dice el último error. Si ninguna tarea corrió: Cloudflare → Workers → Settings → Triggers, que el cron `0 14 * * *` siga ahí. Para correrlo a mano no hay botón: se espera al día siguiente o se redespliega. |
 | **Cobro sin evidencia** | Hay intenciones de aporte y cero eventos de Wompi en la historia. | Revisar en el panel de Wompi que los eventos apunten a `/api/wompi/eventos` de producción. |
 | **Eventos de PayPal sin casa** | Entró o salió plata que no se atribuye a nadie, o una firma no cuadra. | Bandeja «Eventos de PayPal sin casa» en `/admin`. |
 | **Firmas inválidas en 24 h** | Llegaron webhooks (Wompi o PayPal) con firma que no cuadra. | O alguien golpea el endpoint, o cambió un secreto (`WOMPI_EVENTS_SECRET`, `PAYPAL_WEBHOOK_ID`). |
@@ -86,31 +86,26 @@ casos de familias, inscripciones. Antes de restaurar:
 
 ---
 
-## 5 · Respaldo semanal (manual, por ahora)
+## 5 · Respaldo semanal (cifrado, en la Mac)
 
-Cada lunes, en la máquina de Sebas y **fuera del repositorio**:
+> Corregido el 3 dic 2026. Esta sección describía un `d1 export` a mano y
+> proponía cifrarlo con `age` en GitHub Actions; lo que se construyó fue
+> otra cosa, y la guía vigente es **`ops/respaldo.md`**.
 
-```bash
-npx wrangler d1 export givegrow-privado --remote --output ~/Respaldos/givegrow-$(date +%F).sql
-```
+`ops/respaldo.mjs` saca la base D1 (y las fotos de R2, cuando esté el token de
+solo lectura) **cifrada** y fuera de Cloudflare, en la Mac; el `launchd` que describe
+`ops/respaldo.md` lo corre los lunes a las 9:00. La llave pública cifra; la privada, con su contraseña, vive fuera de la
+Mac y es la única que abre los respaldos. `node ops/respaldo.mjs restaurar …`
+prueba que una copia se puede abrir.
 
-El archivo tiene **todos los datos personales** (donantes, familias, teléfonos,
-documentos). Por eso:
+Lo que no cambia:
 
-- **No se commitea nunca** y no se sube a ningún servicio sin cifrar. Se guarda
-  fuera del repo porque la carpeta del repo ES la de assets del Worker: un
-  archivo ahí se publica en el próximo deploy. `respaldo-*` está en
+- **Nada de esto se commitea.** La carpeta del repo ES la de assets del
+  Worker: un archivo ahí se publica en el próximo deploy. `respaldo-*` está en
   `.assetsignore` desde el PR #524, pero eso es la segunda red, no la primera.
-- **No se automatiza en GitHub Actions todavía**, a propósito: un artefacto de
-  Actions de un repositorio público con la base en claro es una fuga esperando
-  pasar.
-
-**Siguiente paso propuesto (decide Sebas):** automatizarlo cifrado. Sebas crea un
-par de llaves con [`age`](https://age-encryption.org) (`age-keygen -o clave.txt`),
-guarda la **privada** fuera de línea (no en GitHub, no en Cloudflare) y pone la
-**pública** como secreto de Actions. Un workflow semanal exporta, cifra con la
-pública y guarda el `.age`; sin la llave privada ese archivo no sirve a nadie. Sin
-esa llave creada por él, esto no se construye.
+- **No va a GitHub Actions**: un artefacto de un repositorio público con la
+  base es una fuga esperando pasar.
+- Para un daño reciente, D1 Time Travel (§4) suele bastar sin tocar el respaldo.
 
 ---
 
