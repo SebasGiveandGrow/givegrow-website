@@ -82,6 +82,7 @@ const BATERIAS = [
      simulado (ver `armarBanco`). Para lo que vive detrás del panel. */
   { nombre: "entregas", peso: 69, archivo: "ops/probar-entregas.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "regalos-aliada", peso: 32, archivo: "ops/probar-regalos-aliada.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
+  { nombre: "regalos-cierre", peso: 10, archivo: "ops/probar-regalos-cierre.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "aportes-fundacion", peso: 48, archivo: "ops/probar-aportes-fundacion.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "unidades-vivo", peso: 11, archivo: "ops/probar-unidades-vivo.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "tarjetas", archivo: "ops/probar-tarjetas.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },

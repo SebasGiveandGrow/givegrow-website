@@ -3425,8 +3425,18 @@ async function apiRegalos(env, url) {
   const c = await regalosCampana(env);
   if (!c) return json({ campana: null, zonas: [], categorias: [], regalos: [] }, 200, cache);
 
+  /* LA FECHA DE CIERRE TAMBIÉN CIERRA LO PÚBLICO (3 dic 2026). Hasta hoy, pasado
+     `cierre` la campaña dejaba de recibir pero seguía mostrando las fichas y las
+     fotos de los niños hasta que alguien la ponía en «cerrada» en /admin. La
+     autorización del acudiente dice que al terminar la campaña salen de la
+     página, y eso no puede depender de que alguien se acuerde. Ahora, para el
+     público, una campaña abierta con el cierre vencido ES una campaña cerrada:
+     la página muestra su nota de cierre, los árboles y el seguimiento. En la base
+     sigue «abierta» hasta que /admin la cierre (de eso depende el botón de borrar
+     los datos personales, que no cambia). */
+  const publica = c.estado !== "abierta" || regalosRecibe(c);
   const campana = {
-    id: c.id, nombre_es: c.nombre_es, nombre_en: c.nombre_en, estado: c.estado, cierre: c.cierre,
+    id: c.id, nombre_es: c.nombre_es, nombre_en: c.nombre_en, estado: publica ? c.estado : "cerrada", cierre: c.cierre,
     recibe: regalosRecibe(c), aliada_nombre: c.aliada_nombre || null, usd: !!(c.aliada_nombre && c.aliada_url), paypal: !!paypalConfig(env), banco: true,
     /* Euros (0072): por PayPal y solo si cada tipo de regalo tiene su valor. La bolsa: sus mínimos. */
     eur: !!paypalConfig(env), bolsa_min: REGALOS_BOLSA_MIN,
@@ -3452,7 +3462,7 @@ async function apiRegalos(env, url) {
      deja los árboles y el seguimiento de cada donante: la autorización que
      firmó el acudiente dice que al terminar la campaña la ficha y la foto
      salen de la página. */
-  if (c.estado !== "abierta") return json({ campana, zonas, categorias, regalos: [] }, 200, cache);
+  if (campana.estado !== "abierta") return json({ campana, zonas, categorias, regalos: [] }, 200, cache);
 
   const { results } = await env.DB.prepare(
     "SELECT r.codigo, r.zona_id, r.categoria_id, r.deseo_es, r.deseo_en, r.talla, r.estado, r.publicado_en, " +
@@ -3488,8 +3498,10 @@ async function apiRegaloFoto(env, codigo) {
     "SELECT n.foto_key FROM regalos r JOIN regalo_ninos n ON n.id = r.nino_id " +
     "JOIN regalo_campanas c ON c.id = r.campana_id " +
     "WHERE r.codigo = ? AND r.estado NOT IN ('borrador', 'retirado') AND c.estado = 'abierta' " +
+    /* La misma regla que la lista: pasado el cierre (día colombiano), la foto ya no se sirve. */
+    "AND (c.cierre IS NULL OR c.cierre >= ?) " +
     "AND " + NINO_PUBLICABLE + " AND n.autoriza_foto = 1 AND n.foto_key IS NOT NULL"
-  ).bind(codigo).first();
+  ).bind(codigo, fechaCO(new Date().toISOString())).first();
   if (!f) return json({ error: "no_encontrada" }, 404);
   const obj = await env.MEDIA.get(f.foto_key);
   if (!obj) return json({ error: "no_encontrada" }, 404);
