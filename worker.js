@@ -4666,11 +4666,23 @@ async function adminRegalos(env) {
     "CASE WHEN n.foto_key IS NULL THEN 0 ELSE 1 END AS foto, " +
     "CASE WHEN n.autorizacion_key IS NULL THEN 0 ELSE 1 END AS autorizacion, n.notas, " +
     "r.categoria_id, r.deseo_es, r.deseo_en, r.talla, r.estado, r.pedido_ref, r.via, r.financiado_por, " +
-    "r.egreso, r.entrega, r.evidencia, " +
+    "r.egreso, r.entrega, r.evidencia, dp.nombre AS donante_nombre, dp.email AS donante_email, " +
     "CASE WHEN r.estado = 'publicado' AND r.reservado_hasta >= datetime('now') THEN r.reserva_ref ELSE NULL END AS reserva " +
     "FROM regalo_ninos n LEFT JOIN regalos r ON r.nino_id = n.id " +
+    "LEFT JOIN regalo_pedidos dp ON dp.ref = r.pedido_ref " +
     "WHERE n.campana_id = ? ORDER BY n.codigo"
   ).bind(REGALOS_CAMPANA).all();
+  /* Quién puso la plata de cada regalo que salió de la bolsa común (0072): un
+     regalo puede juntar varios aportes. Es para filtrar por donante en el
+     panel. Sin la migración, ningún regalo tiene aportantes de bolsa. */
+  const bolsaDe = {};
+  try {
+    const bu = (await env.DB.prepare(
+      "SELECT r.codigo, p.ref, p.nombre, p.email FROM regalo_bolsa_usos u JOIN regalos r ON r.id = u.regalo_id " +
+      "JOIN regalo_pedidos p ON p.ref = u.pedido_ref WHERE r.campana_id = ? ORDER BY u.id"
+    ).bind(REGALOS_CAMPANA).all()).results || [];
+    for (const x of bu) (bolsaDe[x.codigo] = bolsaDe[x.codigo] || []).push({ ref: x.ref, nombre: x.nombre, email: x.email });
+  } catch { /* sin la tabla de la bolsa */ }
   const pedidos = await env.DB.prepare(
     "SELECT p.ref, p.via, p.canal, p.moneda, p.bolsa, p.bolsa_usado, p.estado, p.total_cop, p.total_usd, p.total_eur, p.nombre, p.email, p.guia, p.creado_en, p.pagado_en, " +
     "p.confirmado_por, COUNT(i.id) AS items, SUM(CASE WHEN i.resultado = 'sin_cupo' THEN 1 ELSE 0 END) AS sin_cupo, " +
@@ -4736,7 +4748,8 @@ async function adminRegalos(env) {
         const [codigo, nombre, zona, estado] = x.split("|"); return { codigo, nombre, zona, estado }; })
     })),
     noticias: noticias ? noticias.n : 0,
-    campana, zonas, categorias: cats.results || [], ninos: ninos.results || [],
+    campana, zonas, categorias: cats.results || [],
+    ninos: (ninos.results || []).map((n) => bolsaDe[n.codigo] ? Object.assign({}, n, { bolsa_donantes: bolsaDe[n.codigo] }) : n),
     pedidos: (pedidos.results || []).map((p) => Object.assign({}, p, {
       creado_en: p.creado_en ? selloCO(p.creado_en).slice(0, 16) : null,
       pagado_en: p.pagado_en ? selloCO(p.pagado_en).slice(0, 16) : null
@@ -5505,7 +5518,8 @@ function paginaRegalosAdmin() {
     <div class="filtros">
       <label>Zona<select id="f-zona"><option value="">Todas</option><option value="uribia">Uribia</option><option value="medellin">Medellín</option><option value="leticia">Leticia</option></select></label>
       <label>Estado<select id="f-estado"><option value="">Todos</option><option value="borrador">Borrador</option><option value="publicado">Publicado</option><option value="apartado">Apartado ahora</option><option value="financiado">Financiado</option><option value="comprado">Comprado</option><option value="despachado">Despachado</option><option value="entregado">Entregado</option><option value="retirado">Retirado</option></select></label>
-      <label>Buscar<input id="f-q" type="search" placeholder="código, nombre, regalo o pedido"></label>
+      <label>Donante<select id="f-donante"><option value="">Todos</option></select></label>
+      <label>Buscar<input id="f-q" type="search" placeholder="código, nombre, regalo, pedido o donante"></label>
       <button class="b chico" id="b-todos">Seleccionar los filtrados</button>
       <button class="b chico" id="b-ninguno">Ninguno</button>
       <a class="b chico" href="/api/admin/regalos/compras.csv">Lista de compras (CSV)</a>
@@ -5679,7 +5693,7 @@ function regalosAdminJS() {
    interpolaciones: este archivo vive dentro de una plantilla del Worker. */
 var D = null;
 var SEL = {};
-var F = { zona: "", estado: "", q: "" };
+var F = { zona: "", estado: "", q: "", donante: "" };
 var ESTADOS = { borrador: "Borrador", publicado: "Publicado", financiado: "Financiado", comprado: "Comprado",
   despachado: "Despachado", entregado: "Entregado", retirado: "Retirado" };
 var PASOS = { publicar: "Publicar", despublicar: "Volver a borrador", retirar: "Retirar", financiar: "Financiar con fondo o empresa",
@@ -5727,7 +5741,7 @@ function cargar(){
 }
 
 function pintar(){
-  pintarCampana(); pintarZonas(); pintarCategorias(); pintarNinos(); pintarPedidos(); pintarCartas(); pintarEmbajadores(); pintarBolsa();
+  pintarCampana(); pintarZonas(); pintarCategorias(); pintarDonantes(); pintarNinos(); pintarPedidos(); pintarCartas(); pintarEmbajadores(); pintarBolsa();
 }
 
 function pintarBolsa(){
@@ -5924,13 +5938,53 @@ function pintarCategorias(){
   }).join("");
 }
 
+/* Quién financió cada regalo. Un pedido tiene un donante; un regalo que salió
+   de la bolsa común junta a varios; uno financiado por un fondo o una empresa
+   lleva su nombre en financiado_por. Se agrupa por correo (la misma persona
+   puede escribir su nombre distinto en dos pedidos) y, sin correo, por nombre. */
+function donantesDe(n){
+  var out = [], vistos = {};
+  function poner(nombre, email, bolsa){
+    var k = "e:" + String(email || nombre || "").trim().toLowerCase();
+    if (k === "e:" || vistos[k]) return;
+    vistos[k] = 1; out.push({ k: k, nombre: nombre || email, email: email || "", bolsa: !!bolsa });
+  }
+  if (n.pedido_ref) poner(n.donante_nombre, n.donante_email, false);
+  (n.bolsa_donantes || []).forEach(function(b){ poner(b.nombre, b.email, true); });
+  if (!out.length && n.financiado_por && n.financiado_por !== "bolsa") {
+    out.push({ k: "f:" + String(n.financiado_por).trim().toLowerCase(), nombre: n.financiado_por, email: "", fondo: n.via || "" });
+  }
+  return out;
+}
+
+function pintarDonantes(){
+  var m = {};
+  D.ninos.forEach(function(n){
+    donantesDe(n).forEach(function(d){
+      if (!m[d.k]) m[d.k] = { k: d.k, nombre: d.nombre, email: d.email, fondo: d.fondo, n: 0 };
+      m[d.k].n++;
+    });
+  });
+  var lista = Object.keys(m).map(function(k){ return m[k]; }).sort(function(a, b){
+    return b.n - a.n || String(a.nombre).localeCompare(String(b.nombre), "es");
+  });
+  if (F.donante && !m[F.donante]) F.donante = "";
+  $("f-donante").innerHTML = "<option value=''>Todos (" + lista.length + ")</option>" + lista.map(function(d){
+    return "<option value='" + esc(d.k) + "'" + (d.k === F.donante ? " selected" : "") + ">" + esc(d.nombre) +
+      (d.email ? " · " + esc(d.email) : d.fondo ? " · " + esc(d.fondo) : "") + " — " + d.n + (d.n === 1 ? " regalo" : " regalos") + "</option>";
+  }).join("");
+}
+
 function filtrados(){
   var q = F.q.toLowerCase();
   return D.ninos.filter(function(n){
     if (F.zona && n.zona_id !== F.zona) return false;
     if (F.estado === "apartado") { if (!n.reserva) return false; }
     else if (F.estado && n.estado !== F.estado) return false;
-    if (q && (n.codigo + " " + n.nombre + " " + (n.deseo_es || "") + " " + (n.pedido_ref || "")).toLowerCase().indexOf(q) < 0) return false;
+    var dons = donantesDe(n);
+    if (F.donante && !dons.some(function(d){ return d.k === F.donante; })) return false;
+    if (q && (n.codigo + " " + n.nombre + " " + (n.deseo_es || "") + " " + (n.pedido_ref || "") + " " +
+      dons.map(function(d){ return d.nombre + " " + d.email; }).join(" ")).toLowerCase().indexOf(q) < 0) return false;
     return true;
   });
 }
@@ -5938,7 +5992,9 @@ function filtrados(){
 function pintarNinos(){
   var lista = filtrados();
   var cat = {}; D.categorias.forEach(function(k){ cat[k.id] = k.nombre_es; });
-  $("n-cuenta").textContent = lista.length + " de " + D.ninos.length + " niños · " + Object.keys(SEL).length + " seleccionados";
+  var opD = F.donante ? $("f-donante").selectedOptions[0] : null;
+  $("n-cuenta").textContent = lista.length + " de " + D.ninos.length + " niños · " + Object.keys(SEL).length + " seleccionados" +
+    (opD ? " · donante: " + opD.textContent.split(" — ")[0] : "");
   if (!D.ninos.length) { $("tb-ninos").innerHTML = "<tr><td colspan='8' class='vacio'>Todavía no hay niños cargados. Empieza por «Cargar la hoja».</td></tr>"; return; }
   $("tb-ninos").innerHTML = lista.slice(0, 400).map(function(n){
     var faltan = [];
@@ -5957,6 +6013,8 @@ function pintarNinos(){
         (n.reserva ? "<br><span class='mu'>apartado por " + esc(n.reserva) + "</span>" : "") +
         (n.pedido_ref ? "<br><span class='mu'>" + esc(n.pedido_ref) + "</span>" : "") +
         (n.financiado_por ? "<br><span class='mu'>" + esc(n.via) + ": " + esc(n.financiado_por) + "</span>" : "") +
+        (n.pedido_ref || (n.bolsa_donantes && n.bolsa_donantes.length) ? "<br><span class='mu'>donó " +
+          esc(donantesDe(n).map(function(d){ return d.nombre + (d.bolsa ? " (bolsa)" : ""); }).join(", ")) + "</span>" : "") +
         (n.egreso ? "<br><span class='mu'>" + esc(n.egreso) + "</span>" : "") +
         (n.entrega ? "<br><span class='mu'>" + esc(n.entrega) + "</span>" : "") + "</td>" +
       "<td class='avisos'>" + esc(faltan.join(" · ")) + "</td>" +
@@ -6288,7 +6346,9 @@ document.addEventListener("change", function(ev){
   if (t.id === "f-fotos" && t.files && t.files.length) { subirLote(t.files); return; }
   if (t.id === "l-paso") { pintarExtrasPaso(); return; }
   if (t.id === "f-mest") { FM = t.value; pintarCartas(); return; }
-  if (t.id === "f-zona" || t.id === "f-estado") { F.zona = $("f-zona").value; F.estado = $("f-estado").value; pintarNinos(); }
+  if (t.id === "f-zona" || t.id === "f-estado" || t.id === "f-donante") {
+    F.zona = $("f-zona").value; F.estado = $("f-estado").value; F.donante = $("f-donante").value; pintarNinos();
+  }
 });
 document.addEventListener("input", function(ev){
   if (ev.target.id === "f-q") { F.q = ev.target.value; pintarNinos(); }
