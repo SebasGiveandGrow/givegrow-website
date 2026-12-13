@@ -4039,6 +4039,7 @@ async function adminRegalosBolsaAsignar(env, c, quien) {
   const moneda = ["COP", "USD", "EUR"].includes(c.moneda) ? c.moneda : null;
   const codigo = String(c.codigo || "").toUpperCase().trim();
   if (!moneda || !RE_CODIGO_REGALO.test(codigo)) return json({ error: "datos_invalidos", ayuda: "Escribe el código del niño (LET-0001) y la moneda." }, 400);
+  if (await regalosDatosEliminados(env)) return json(REGALOS_YA_BORRADOS, 409);
   const col = moneda === "EUR" ? "valor_eur" : moneda === "USD" ? "valor_usd" : "valor_cop";
   const r = await env.DB.prepare(
     "SELECT r.id, r.codigo, r.deseo_es, r.deseo_en, k." + col + " AS valor, n.nombre_publico, n.edad, z.nombre_es AS zona_es, z.nombre_en AS zona_en, " +
@@ -4120,7 +4121,29 @@ async function regalosPedidoPagado(env, ref, autor) {
     "confirmado_por = CASE WHEN via = 'usd' OR canal = 'banco' THEN ? ELSE confirmado_por END, actualizado_en = datetime('now') " +
     "WHERE ref = ? AND estado IN ('pendiente', 'vencido', 'fallido') RETURNING via, moneda, bolsa"
   ).bind(autor || null, ref).first();
-  if (!cambio) return { ya: true };
+  if (!cambio) {
+    /* Un pago que llega a un pedido ANULADO (la transferencia que entra días
+       después de limpiar los pendientes) no financia nada: que alguien lo vea. */
+    const a = await env.DB.prepare("SELECT estado, guia FROM regalo_pedidos WHERE ref = ?").bind(ref).first();
+    if (a && a.estado === "anulado") {
+      await anotarIncidente(env, "regalos-pago-anulado", ref,
+        "Llegó un pago (" + (autor || "?") + ") al pedido " + ref + ", que estaba anulado: no se financió ningún regalo, revísalo");
+      if (env.CORREO_AVISOS) {
+        try {
+          await enviarCorreo(env, {
+            para: env.CORREO_AVISOS,
+            asunto: "Regalos: llegó un pago al pedido anulado " + ref,
+            texto: "Se confirmó un pago (" + (autor || "?") + (a.guia ? ", guía " + a.guia : "") + ") del pedido " + ref +
+                   ", pero el pedido estaba anulado y no se financió ningún regalo. Decide en /admin/regalos a qué niño va " +
+                   "(o la bolsa común) y avísale al donante.",
+            etiqueta: "regalos-pago-anulado", guia: ref
+          });
+        } catch (e) { console.error("aviso pago anulado", ref, e && e.message); }
+      }
+      return { ya: true, anulado: true };
+    }
+    return { ya: true };
+  }
   const via = cambio.via;
   /* La sustitución compara en la moneda en que se pagó (0072: también euros). */
   const mon = monedaPedido(cambio);
@@ -4417,6 +4440,10 @@ async function regalosPedidoConToken(env, ref, token) {
    regalos se haya entregado: después, la carta ya viajó. */
 async function regalosMensajeEditable(env, p) {
   if (["anulado", "fallido"].includes(p.estado)) return false;
+  /* Después del borrado de datos (0062) no entra nada nuevo: el enlace de
+     seguimiento sigue vivo en los correos, y una carta o un video subidos
+     entonces ya no los borraría nadie (13 dic 2026). */
+  if (await regalosDatosEliminados(env)) return false;
   const e = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM regalos WHERE pedido_ref = ? AND estado = 'entregado'"
   ).bind(p.ref).first();
@@ -4605,6 +4632,15 @@ function generoDe(v) {
   return null;
 }
 
+/* ¿Ya se corrió el borrado de datos personales de la campaña? Desde ahí no se
+   acepta ningún dato personal nuevo: el botón no se puede volver a correr. */
+async function regalosDatosEliminados(env) {
+  const b = await env.DB.prepare("SELECT datos_eliminados_en FROM regalo_campanas WHERE id = ?").bind(REGALOS_CAMPANA).first();
+  return !!(b && b.datos_eliminados_en);
+}
+const REGALOS_YA_BORRADOS = { error: "datos_eliminados",
+  ayuda: "Los datos personales de esta campaña ya se borraron: no se pueden volver a cargar." };
+
 async function adminRegalosAuditar(env, quien, detalle) {
   await env.DB.prepare(
     "INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)"
@@ -4641,18 +4677,29 @@ async function adminRegalosEmbajador(request, env, email) {
   return json({ ok: true, codigo: base, enlace: ORIGIN + "/regalos?emb=" + base });
 }
 
+/* AAAA-MM-DD + seis meses de calendario. Si el día no existe en ese mes
+   (31 de agosto → febrero), el último día del mes: nunca después del plazo. */
+function seisMesesDespues(fecha) {
+  const [a, m, d] = String(fecha).slice(0, 10).split("-").map(Number);
+  const ultimo = new Date(Date.UTC(a, m + 6, 0)).getUTCDate();
+  return new Date(Date.UTC(a, m + 5, Math.min(d, ultimo))).toISOString().slice(0, 10);
+}
+
 async function adminRegalos(env) {
   const campana = await env.DB.prepare(
     "SELECT id, nombre_es, nombre_en, estado, cierre, aliada_nombre, aliada_url, datos_eliminados_en, " +
-    "(SELECT MAX(entregado_en) FROM regalos WHERE campana_id = regalo_campanas.id) AS ultima_entrega " +
+    /* La fecha que cuenta es la del acta (la del papel), no la del clic en
+       «Entregado», que puede llegar semanas después; sin acta, la del clic. */
+    "(SELECT MAX(COALESCE(e.fecha, date(r.entregado_en, '-5 hours'))) FROM regalos r " +
+    "LEFT JOIN entregas e ON e.numero = r.entrega AND e.anulada_en IS NULL " +
+    "WHERE r.campana_id = regalo_campanas.id AND r.entregado_en IS NOT NULL) AS ultima_entrega, " +
+    "(SELECT COUNT(*) FROM regalos WHERE campana_id = regalo_campanas.id AND estado IN ('financiado', 'comprado', 'despachado')) AS por_entregar " +
     "FROM regalo_campanas WHERE id = ?"
   ).bind(REGALOS_CAMPANA).first();
   if (campana) {
     /* El plazo de la Política de Privacidad: seis meses después de la última
        entrega. Se muestra en el panel para que nadie tenga que calcularlo. */
-    campana.borrar_antes_de = campana.ultima_entrega
-      ? new Date(enColombia(campana.ultima_entrega).getTime() + 182 * 864e5).toISOString().slice(0, 10) : null;
-    campana.ultima_entrega = campana.ultima_entrega ? fechaCO(campana.ultima_entrega) : null;
+    campana.borrar_antes_de = campana.ultima_entrega ? seisMesesDespues(campana.ultima_entrega) : null;
     campana.datos_eliminados_en = campana.datos_eliminados_en ? selloCO(campana.datos_eliminados_en).slice(0, 16) : null;
   }
   const zonas = await regalosZonas(env);
@@ -4997,6 +5044,7 @@ async function adminRegalosAccion(request, env, accion, quien) {
   if (accion === "nino") {
     const codigo = String(c.codigo || "").toUpperCase();
     if (!RE_CODIGO_REGALO.test(codigo)) return json({ error: "codigo_invalido" }, 400);
+    if (await regalosDatosEliminados(env)) return json(REGALOS_YA_BORRADOS, 409);
     const r = await env.DB.prepare("SELECT estado FROM regalos WHERE codigo = ?").bind(codigo).first();
     if (!r) return json({ error: "no_encontrado" }, 404);
     const edad = Number(c.edad);
@@ -5089,6 +5137,20 @@ async function adminRegalosEliminarDatos(env, c, quien) {
     ayuda: "Primero cierra la campaña: con ella abierta, las fichas siguen en la página." }, 409);
   if (camp.datos_eliminados_en) return json({ error: "ya_eliminados",
     ayuda: "Los datos de esta campaña ya se borraron: no queda nada que borrar." }, 409);
+  /* LO QUE TODAVÍA NECESITA LOS NOMBRES (13 dic 2026). Un regalo financiado y
+     sin entregar sale en la lista de compras y en la planilla de entrega, que
+     sin deseo, talla, niño ni acudiente ya no sirven; un pedido pendiente es
+     dinero que puede llegar. Se frena y se dice cuántos; si de verdad no se
+     van a entregar (un regalo perdido), se puede seguir a sabiendas. */
+  const pend = await env.DB.prepare(
+    "SELECT (SELECT COUNT(*) FROM regalos WHERE campana_id = ? AND estado IN ('financiado', 'comprado', 'despachado')) AS regalos, " +
+    "(SELECT COUNT(*) FROM regalo_pedidos WHERE campana_id = ? AND estado = 'pendiente') AS pedidos"
+  ).bind(REGALOS_CAMPANA, REGALOS_CAMPANA).first();
+  if (pend && (pend.regalos || pend.pedidos) && c.con_pendientes !== true) {
+    return json({ error: "entregas_pendientes", regalos: pend.regalos, pedidos: pend.pedidos,
+      ayuda: "Faltan " + pend.regalos + " regalo(s) financiados por entregar y " + pend.pedidos + " pedido(s) por confirmar o anular. " +
+        "Borra después de la última entrega: la lista de compras y la planilla de entrega necesitan los nombres." }, 409);
+  }
   const claves = [];
   let huerfanos = 0;
   const n = await env.DB.prepare(
@@ -5134,10 +5196,21 @@ async function adminRegalosEliminarDatos(env, c, quien) {
     env.DB.prepare(
       "UPDATE regalos SET deseo_es = '—', deseo_en = NULL, talla = NULL, actualizado_en = datetime('now') WHERE campana_id = ?"
     ).bind(REGALOS_CAMPANA),
+    /* La bitácora de antes del 13 dic 2026 guardaba el motivo con el que se
+       revisó una carta, que puede citarla: se deja solo «→ aprobado/rechazado». */
+    env.DB.prepare(
+      "UPDATE consentimientos SET detalle = substr(detalle, 1, instr(detalle, ' → aprobado') + 10) " +
+      "WHERE tipo = 'auditoria' AND detalle LIKE 'regalos · carta/video de % → aprobado · %'"
+    ),
+    env.DB.prepare(
+      "UPDATE consentimientos SET detalle = substr(detalle, 1, instr(detalle, ' → rechazado') + 11) " +
+      "WHERE tipo = 'auditoria' AND detalle LIKE 'regalos · carta/video de % → rechazado · %'"
+    ),
     env.DB.prepare("UPDATE regalo_campanas SET datos_eliminados_en = datetime('now') WHERE id = ?").bind(REGALOS_CAMPANA)
   ]);
   await adminRegalosAuditar(env, quien, "eliminó los datos personales de la campaña: " + (n.results || []).length +
-    " niño(s), " + claves.length + " archivo(s) en R2 y " + huerfanos + " archivo(s) sin fila");
+    " niño(s), " + claves.length + " archivo(s) en R2 y " + huerfanos + " archivo(s) sin fila" +
+    (pend && (pend.regalos || pend.pedidos) ? " · a sabiendas, con " + pend.regalos + " regalo(s) sin entregar y " + pend.pedidos + " pedido(s) pendientes" : ""));
   return json({ ok: true, ninos: (n.results || []).length, archivos: claves.length, huerfanos });
 }
 
@@ -5296,6 +5369,7 @@ async function adminRegaloArchivo(request, env, codigo, tipoArchivo, quien) {
   const columna = tipoArchivo === "foto" ? "foto_key" : "autorizacion_key";
   const n = await env.DB.prepare("SELECT id, " + columna + " AS k FROM regalo_ninos WHERE codigo = ?").bind(codigo).first();
   if (!n) return json({ error: "no_encontrado" }, 404);
+  if (request.method !== "GET" && await regalosDatosEliminados(env)) return json(REGALOS_YA_BORRADOS, 409);
 
   if (request.method === "GET") {
     if (!n.k) return json({ error: "no_encontrado" }, 404);
@@ -5349,7 +5423,10 @@ async function adminRegalosMensaje(env, c, quien) {
     "actualizado_en = datetime('now') WHERE pedido_ref = ?"
   ).bind(estado, estado === "rechazado" ? motivo : null, quien || "?", ref).run();
   if (!r.meta || !r.meta.changes) return json({ error: "no_encontrado" }, 404);
-  await adminRegalosAuditar(env, quien, "carta/video de " + ref + " → " + estado + (motivo ? " · " + motivo : ""));
+  /* Solo el estado: el motivo es texto libre que puede citar la carta, y la
+     bitácora no se borra con los datos de la campaña. Queda en
+     regalo_mensajes, que sí se borra, y le llega al donante por correo. */
+  await adminRegalosAuditar(env, quien, "carta/video de " + ref + " → " + estado);
   let correo = false;
   if (estado === "rechazado") {
     try { await correoRegalosMensajeRechazado(env, ref, motivo); correo = true; }
@@ -5439,6 +5516,8 @@ function paginaRegalosAdmin() {
   tr.sel td{background:var(--sel)}
   .num{font-family:ui-monospace,Menlo,monospace;font-size:.82rem}
   .mini{width:44px;height:44px;object-fit:cover;border-radius:8px;display:block}
+  /* .b pone display:inline-flex y le ganaba al atributo hidden. */
+  [hidden]{display:none!important}
   .b{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 14px;border-radius:9px;
      border:1px solid var(--g);color:var(--g);background:transparent;font:inherit;font-size:.88rem;font-weight:600;
      cursor:pointer;text-decoration:none;white-space:nowrap}
@@ -5658,8 +5737,10 @@ function paginaRegalosAdmin() {
       <h2>Datos personales al terminar</h2>
       <p class="mu">La Política de Privacidad dice que los datos de los niños y sus acudientes, las cartas y los
       videos se eliminan a más tardar seis meses después de la última entrega. Las actas se conservan. Con la
-      campaña cerrada, este botón borra las fotos, las autorizaciones, los videos y las cartas, y deja solo el
-      código, la edad, la zona y el regalo de cada niño. No se puede deshacer.</p>
+      campaña cerrada, este botón borra las fotos, las autorizaciones, los videos, las cartas, los nombres, el
+      deseo escrito y la talla, y deja solo el código, la edad, el género, la zona, el tipo de regalo (juguete,
+      ropa…) y su recorrido. No se puede deshacer. Antes, baja lo que necesite el informe de cierre, y borra a
+      mano las copias que viven fuera del sistema (ver ops/regalos.md).</p>
       <p id="c-plazo"></p>
       <button class="b" id="b-eliminar">Eliminar los datos personales de la campaña</button>
       <span class="msg" id="m-eliminar" role="status"></span>
@@ -5913,7 +5994,10 @@ function pintarCampana(){
     ? "Los datos personales se eliminaron el " + c.datos_eliminados_en + "."
     : c.borrar_antes_de
       ? "Última entrega: " + c.ultima_entrega + ". Hay que eliminar los datos a más tardar el " + c.borrar_antes_de + "."
-      : "Todavía no hay entregas registradas.";
+      : c.estado === "cerrada"
+        ? "La campaña está cerrada y no hay entregas marcadas: el plazo se cuenta desde la última entrega, así que márcalas con la fecha de su acta."
+        : "Todavía no hay entregas registradas.";
+  if (c.por_entregar && !c.datos_eliminados_en) $("c-plazo").textContent += " Faltan " + c.por_entregar + " regalo(s) financiados por entregar.";
   $("b-eliminar").hidden = !!c.datos_eliminados_en || c.estado !== "cerrada";
 }
 
@@ -6308,10 +6392,19 @@ document.addEventListener("click", function(ev){
   if ((b = t.closest("[data-rechazar]"))) { revisarCarta(b.getAttribute("data-rechazar"), "rechazado"); return; }
   if (t.id === "b-imprimir") { imprimirCartas(); return; }
   if (t.id === "b-eliminar") {
-    var conf = prompt("Esto borra las fotos, las autorizaciones, los videos, las cartas y los nombres de todos los niños y acudientes de la campaña. No se puede deshacer. Escribe ELIMINAR para confirmar:", "");
+    var conf = prompt("Esto borra las fotos, las autorizaciones, los videos, las cartas, los deseos, las tallas y los nombres de todos los niños y acudientes de la campaña. No se puede deshacer. Escribe ELIMINAR para confirmar:", "");
     if (conf === null) return;
-    enviar("/api/admin/regalos/eliminar-datos", { confirmacion: conf.trim() }).then(function(d){
-      aviso("m-eliminar", "Listo: " + d.ninos + " niño(s) y " + d.archivos + " archivo(s) eliminados.");
+    var borrar = function(aunAsi){
+      return enviar("/api/admin/regalos/eliminar-datos", { confirmacion: conf.trim(), con_pendientes: aunAsi });
+    };
+    borrar(false).catch(function(e){
+      var d = e && e.datos;
+      if (d && d.error === "entregas_pendientes" &&
+          confirm(d.ayuda + " ¿Borrar de todos modos? Solo si esos regalos ya no se van a entregar.")) return borrar(true);
+      throw e;
+    }).then(function(d){
+      if (!d) return;
+      aviso("m-eliminar", "Listo: " + d.ninos + " niño(s) y " + d.archivos + " archivo(s) eliminados. Falta borrar a mano las copias fuera del sistema (ops/regalos.md).");
       return cargar();
     }).catch(function(e){ aviso("m-eliminar", motivo(e), true); });
     return;
