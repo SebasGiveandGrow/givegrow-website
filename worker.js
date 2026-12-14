@@ -560,8 +560,10 @@ async function siguienteGuia(env, anio) {
   return "GG-" + anio + "-" + String(n).padStart(6, "0");
 }
 
-/* Consecutivo propio para certificados: CD-YYYY-NNNNNN. Misma mecánica atómica
-   que la guía, serie aparte — ver el porqué en migrations/0003_documentos.sql. */
+/* Consecutivo propio para certificados: CD-YYYY-NNN (tres dígitos desde el 14
+   dic 2026, igual que el registro de Drive; el CD-2026-000001 viejo conserva su
+   forma). Misma mecánica atómica que la guía, serie aparte — ver el porqué en
+   migrations/0003_documentos.sql y, para Drive, en la 0073. */
 async function siguienteCertificado(env, anio) {
   const { results } = await env.DB.prepare(
     "INSERT INTO numerador_cert (anio, ultimo) VALUES (?, 1) " +
@@ -569,7 +571,7 @@ async function siguienteCertificado(env, anio) {
   ).bind(anio).all();
   const n = results && results[0] ? results[0].ultimo : null;
   if (!n) throw new Error("numerador de certificados no devolvió consecutivo");
-  return "CD-" + anio + "-" + String(n).padStart(6, "0");
+  return "CD-" + anio + "-" + String(n).padStart(3, "0");
 }
 
 /* Consecutivo de egresos: EG-YYYY-NNNNNN. Serie aparte de las otras cuatro
@@ -6473,10 +6475,13 @@ cargar();
    condición: «Hoy» y las insignias por la cola `certificados_por_emitir`, la
    franja de Aportes por `conteoCertificados`, y este resumen igual. Cambiar la
    regla es cambiar esta línea. */
+/* Y un aporte que ya tiene su certificado HECHO EN DRIVE (0073) tampoco está
+   por emitir: emitirle otro sería entregarle dos papeles por la misma plata. */
+const CERT_EN_DRIVE = "EXISTS (SELECT 1 FROM certificados_drive x WHERE x.guia = a.guia)";
 const CERT_POR_EMITIR =
   "FROM aportes a WHERE a.quiere_certificado = 1 " +
   "AND a.estado IN ('aprobada','en_distribucion','entregada') AND NOT EXISTS " +
-  "(SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL)";
+  "(SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) AND NOT " + CERT_EN_DRIVE;
 
 async function adminResumen(env) {
   const porEstado = await env.DB.prepare(
@@ -7473,12 +7478,27 @@ async function conteoCertificados(env) {
     " AND firma_rl_en IS NOT NULL AND firma_rf_en IS NOT NULL) AS sin_salir, " +
     "(SELECT COUNT(*) FROM certificados WHERE anulado_en IS NULL) AS vivos, " +
     "(SELECT COUNT(*) FROM aportes a WHERE a.quiere_certificado = 0 AND a." + PAGADA + " AND NOT EXISTS " +
-    " (SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL)) AS sin_pedir, " +
+    " (SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) AND NOT " + CERT_EN_DRIVE + ") AS sin_pedir, " +
+    /* Lo hecho en Drive y el número que sigue en el panel (0073): con eso se ve
+       de un vistazo si el panel quedó al día con el registro. */
+    "(SELECT COUNT(*) FROM certificados_drive) AS drive, " +
     /* Transferencias que PIDIERON certificado y siguen sin verificarse: sin
        confirmar contra el extracto no hay recibo, y sin recibo no hay nada que
        emitir. Es el cuello de botella real, y la franja lo tiene que decir. */
     "(SELECT COUNT(*) FROM aportes WHERE estado = 'reportada' AND quiere_certificado = 1) AS reportadas_piden"
   ).first();
+  if (r) {
+    /* POR AÑO DE LA DONACIÓN, como numera el panel: de enero a marzo se
+       certifica sobre todo el año anterior, así que va también ese. */
+    const hoy = anioCO();
+    const nums = (await env.DB.prepare("SELECT anio, ultimo FROM numerador_cert WHERE anio >= ?").bind(hoy - 1).all()).results || [];
+    const de = (an) => { const f = nums.find((x) => x.anio === an); return f ? Number(f.ultimo || 0) : 0; };
+    r.proximos = [hoy - 1, hoy].filter((an) => an === hoy || de(an) > 0)
+      .map((an) => ({ anio: an, numero: "CD-" + an + "-" + String(de(an) + 1).padStart(3, "0") }));
+    r.drive_sueltos = ((await env.DB.prepare(
+      "SELECT numero FROM certificados_drive WHERE guia IS NULL ORDER BY registrado_en DESC LIMIT 40"
+    ).all()).results || []).map((x) => x.numero);
+  }
   return r || {};
 }
 
@@ -7598,6 +7618,7 @@ async function adminAportes(env, url, quien) {
        segunda consulta, si el botón debe decir "Emitir" o "Ver" — y si el que
        hay quedó sin respaldo tras una reversa. */
     "(SELECT c.numero FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) AS certificado, " +
+    "(SELECT x.numero FROM certificados_drive x WHERE x.guia = a.guia) AS cert_drive, " +
     "(SELECT c.revision_en FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) AS cert_revision, " +
     /* CUANTAS FIRMAS LLEVA Y SI YA SALIO. Desde el PR #378 «emitido» dejo de
        significar «el donante lo tiene»: un certificado recien emitido espera dos
@@ -7682,7 +7703,8 @@ async function adminAportesCSV(env, url) {
     MEDIO_APORTE + " AS medio, " + TIPO_APORTE + " AS tipo, " + FECHA_APORTE + " AS fecha, " +
     "(" + APORTE_CONFIRMADO + ") AS confirmado, " +
     "d.nombre AS donante, d.email AS correo, d.doc_tipo, d.doc_numero, d.ciudad, " +
-    "(SELECT c.numero FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) AS certificado " +
+    "COALESCE((SELECT c.numero FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL), " +
+    "(SELECT x.numero || ' (Drive)' FROM certificados_drive x WHERE x.guia = a.guia)) AS certificado " +
     "FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id" + f.where +
     " ORDER BY " + FECHA_APORTE + ", a.guia LIMIT 20000"
   ).bind(...f.args).all();
@@ -9499,6 +9521,10 @@ async function adminEmitirCertificado(request, env, guia, quien) {
     "SELECT numero FROM certificados WHERE guia = ? AND anulado_en IS NULL"
   ).bind(guia).first();
   if (yaHay) return json({ error: "ya_emitido", numero: yaHay.numero }, 409);
+  const enDrive = await env.DB.prepare("SELECT numero FROM certificados_drive WHERE guia = ?").bind(guia).first();
+  if (enDrive) return json({ error: "certificado_en_drive", numero: enDrive.numero,
+    ayuda: "Este aporte ya tiene su certificado hecho en Drive (" + enDrive.numero + "). No se le emite otro: " +
+      "si ese hay que rehacerlo, se anula en el registro de Drive y se quita la marca aquí." }, 409);
 
   /* Los datos del donante llegan de Wompi, que no entrega domicilio y a veces
      tampoco documento. El panel puede completarlos: ESO es la revisión humana
@@ -9627,7 +9653,9 @@ async function adminEmitirCertificado(request, env, guia, quien) {
      certificado, y el doble clic no deja hueco. El numero se calcula DENTRO de
      la base, leyendo el numerador en la misma transaccion, y se escribe en el
      snapshot con json_set para que `datos` lo lleve igual que antes. */
-  const NUMERO_SQL = "'CD-' || n.anio || '-' || printf('%06d', n.ultimo)";
+  /* Tres dígitos (14 dic 2026): un solo consecutivo con el registro de Drive,
+     que numera CD-2026-001. Ver la 0073. */
+  const NUMERO_SQL = "'CD-' || n.anio || '-' || printf('%03d', n.ultimo)";
   try {
     await env.DB.batch([
       env.DB.prepare(
@@ -9745,6 +9773,138 @@ async function adminCertificadoPdf(env, numero) {
       "x-robots-tag": "noindex, nofollow"
     }
   });
+}
+
+/* CERTIFICADOS HECHOS EN DRIVE (0073). Hay un solo consecutivo y el panel es
+   quien lo reparte: así dos personas no toman el mismo número.
+
+   POST /api/admin/certificados/drive {reservar: true, guia?, anio?}
+     EL CAMINO DE SIEMPRE. Antes de redactar un certificado a mano se reserva
+     aquí su número: lo da el numerador del panel, en la misma transacción que
+     la marca, así que no lo puede tomar nadie más (ni el panel). El año es el
+     de la donación, como al emitir: el del aporte si lo hay; si no, `anio`.
+   POST /api/admin/certificados/drive {numero, guia?, confirmar?}
+     Solo para números YA USADOS antes de esto (el registro de Drive iba en
+     010 el 14 dic 2026). Sube el numerador al menos hasta ese número, nunca lo
+     baja. Si salta más de uno adelante pide `confirmar`: un dedazo (110 por
+     011) quemaría un tramo entero de la serie.
+   POST /api/admin/certificados/drive/quitar {numero, motivo}
+     Quita la marca. El numerador no baja: un número que se usó queda usado. */
+function anioDonacion(a) {
+  const f = a.fecha_pago && /^\d{4}-\d{2}-\d{2}$/.test(a.fecha_pago) ? a.fecha_pago : (a.aprobada_en ? fechaCO(a.aprobada_en) : "");
+  return f ? Number(f.slice(0, 4)) : anioCO();
+}
+
+async function adminCertificadoDrive(request, env, quien, accion) {
+  if (request.method !== "POST") return json({ error: "metodo_no_permitido" }, 405);
+  let c;
+  try { c = await request.json(); } catch { return json({ error: "json_invalido" }, 400); }
+  if (!esObjeto(c)) return json({ error: "json_invalido" }, 400);
+  const proximoDe = async (anio) => {
+    const u = await env.DB.prepare("SELECT ultimo FROM numerador_cert WHERE anio = ?").bind(anio).first();
+    return "CD-" + anio + "-" + String(Number((u && u.ultimo) || 0) + 1).padStart(3, "0");
+  };
+
+  /* El aporte, si viene: que exista y que no tenga ya certificado. */
+  const guia = c.guia ? String(c.guia).trim().toUpperCase() : null;
+  let aporte = null;
+  if (accion !== "quitar" && guia) {
+    if (!/^GG-\d{4}-\d{6}$/.test(guia)) return json({ error: "guia_invalida" }, 400);
+    aporte = await env.DB.prepare("SELECT guia, fecha_pago, aprobada_en FROM aportes WHERE guia = ?").bind(guia).first();
+    if (!aporte) return json({ error: "no_encontrada", ayuda: "No hay un aporte " + guia + " en el panel. Hazlo sin aporte." }, 404);
+    const vig = await env.DB.prepare("SELECT numero FROM certificados WHERE guia = ? AND anulado_en IS NULL").bind(guia).first();
+    if (vig) return json({ error: "ya_emitido", numero: vig.numero, ayuda: "El panel ya le emitió " + vig.numero +
+      " a este aporte. Si el de Drive es el bueno, anula primero el del panel." }, 409);
+    const otro = await env.DB.prepare("SELECT numero FROM certificados_drive WHERE guia = ?").bind(guia).first();
+    if (otro) return json({ error: "ya_tiene_drive", numero: otro.numero, ayuda: "Este aporte ya tiene " + otro.numero + " como hecho en Drive." }, 409);
+  }
+
+  if (accion !== "quitar" && c.reservar === true) {
+    const anio = aporte ? anioDonacion(aporte) : Number(c.anio || anioCO());
+    if (!Number.isInteger(anio) || anio < 2025 || anio > anioCO()) return json({ error: "anio_invalido",
+      ayuda: "El año es el de la donación: entre 2025 y " + anioCO() + "." }, 400);
+    let res;
+    try {
+      res = await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO numerador_cert (anio, ultimo) VALUES (?, 1) ON CONFLICT(anio) DO UPDATE SET ultimo = ultimo + 1"
+        ).bind(anio),
+        env.DB.prepare(
+          "INSERT INTO certificados_drive (numero, guia, registrado_por) " +
+          "SELECT 'CD-' || n.anio || '-' || printf('%03d', n.ultimo), ?, ? FROM numerador_cert n WHERE n.anio = ? RETURNING numero"
+        ).bind(guia, quien || "?", anio)
+      ]);
+    } catch (e) {
+      if (/UNIQUE/i.test(String(e && e.message))) return json({ error: "ya_tiene_drive",
+        ayuda: "Otra petición reservó al mismo tiempo (¿doble clic?). Recarga: no se gastó ningún número de más." }, 409);
+      throw e;
+    }
+    const numero = res && res[1] && res[1].results && res[1].results[0] && res[1].results[0].numero;
+    if (!numero) throw new Error("la reserva no devolvió número");
+    await env.DB.prepare("INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)")
+      .bind(quien || "?", "certificado " + numero + " reservado para hacerlo en Drive" + (guia ? " sobre " + guia : " (aporte fuera del panel)")).run();
+    return json({ ok: true, numero, guia, proximo: await proximoDe(anio) });
+  }
+
+  /* Se acepta «cd-2026-7» o «CD-2026-007» y se guarda como el registro: tres
+     dígitos. El año va en el número porque el consecutivo es por año. */
+  const m = String(c.numero || "").trim().toUpperCase().match(/^CD-(\d{4})-(\d{1,6})$/);
+  const n = m ? Number(m[2]) : 0;
+  if (!m || !n || n > 99999) return json({ error: "numero_invalido",
+    ayuda: "Escribe el número como está en el registro de Drive: CD-2026-007." }, 400);
+  const anio = Number(m[1]);
+  const numero = "CD-" + anio + "-" + String(n).padStart(3, "0");
+
+  if (accion === "quitar") {
+    const motivo = limpiar(c.motivo, 280);
+    if (!motivo) return json({ error: "motivo_requerido" }, 400);
+    const r = await env.DB.prepare("DELETE FROM certificados_drive WHERE numero = ?").bind(numero).run();
+    if (!r.meta || !r.meta.changes) return json({ error: "no_encontrado", ayuda: "Ese número no está registrado como hecho en Drive." }, 404);
+    await env.DB.prepare("INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)")
+      .bind(quien || "?", "certificado " + numero + " (Drive): se quitó la marca · " + motivo).run();
+    return json({ ok: true, numero });
+  }
+
+  if (await env.DB.prepare("SELECT 1 FROM certificados_drive WHERE numero = ?").bind(numero).first()) {
+    return json({ error: "ya_registrado", ayuda: numero + " ya está registrado como hecho en Drive." }, 409);
+  }
+  /* Que no choque con uno del panel con el mismo número, se escriba como se
+     escriba (CD-2026-000001 y CD-2026-001 son el 1). Un número del panel queda
+     gastado aunque se anule; la única excepción es el CD-2026-000001 viejo, de
+     seis dígitos, que el registro de Drive ya cuenta como hueco aparte. */
+  const delAnio = (await env.DB.prepare(
+    "SELECT numero, anulado_en FROM certificados WHERE numero LIKE ?"
+  ).bind("CD-" + anio + "-%").all()).results || [];
+  const choca = delAnio.find((k) => {
+    const cola = String(k.numero).split("-")[2] || "";
+    return Number(cola) === n && !(k.anulado_en && cola.length === 6);
+  });
+  if (choca) return json({ error: "numero_del_panel", ayuda: "El panel ya usó " + choca.numero +
+    (choca.anulado_en ? " (anulado: el número quedó gastado)" : "") + ". Ese número no puede ser también de Drive. Revisa el registro." }, 409);
+  const u = await env.DB.prepare("SELECT ultimo FROM numerador_cert WHERE anio = ?").bind(anio).first();
+  const ultimo = Number((u && u.ultimo) || 0);
+  if (n > ultimo + 1 && c.confirmar !== true) {
+    return json({ error: "salto", ultimo, proximo_resultante: "CD-" + anio + "-" + String(n + 1).padStart(3, "0"),
+      ayuda: "Ese número va " + (n - ultimo - 1) + " más allá del último del panel (CD-" + anio + "-" + String(ultimo).padStart(3, "0") +
+        "): el próximo del panel pasaría a CD-" + anio + "-" + String(n + 1).padStart(3, "0") + " y no hay vuelta atrás. ¿Está bien escrito?" }, 409);
+  }
+  /* La marca y el numerador, en una sola transacción: si una falla, ninguna. */
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO certificados_drive (numero, guia, registrado_por) VALUES (?, ?, ?)").bind(numero, guia, quien || "?"),
+      env.DB.prepare(
+        "INSERT INTO numerador_cert (anio, ultimo) VALUES (?, ?) " +
+        "ON CONFLICT(anio) DO UPDATE SET ultimo = MAX(ultimo, excluded.ultimo)"
+      ).bind(anio, n),
+      env.DB.prepare("INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)")
+        .bind(quien || "?", "certificado " + numero + " registrado como hecho en Drive" + (guia ? " sobre " + guia : " (aporte fuera del panel)"))
+    ]);
+  } catch (e) {
+    if (/UNIQUE/i.test(String(e && e.message))) return json({ error: "ya_registrado",
+      ayuda: "Otra petición lo registró al mismo tiempo (¿doble clic?). Recarga." }, 409);
+    throw e;
+  }
+  return json({ ok: true, numero, guia, proximo: await proximoDe(anio) });
 }
 
 async function adminAnularCertificado(request, env, numero, quien) {
@@ -29125,19 +29285,25 @@ async function datosReporte(env, tipo, anio) {
       "SUM(CASE WHEN a.moneda = 'COP' THEN 1 ELSE 0 END) AS n_cop, SUM(CASE WHEN a.moneda = 'COP' THEN a.monto_centavos ELSE 0 END) AS cop, " +
       "SUM(CASE WHEN a.moneda = 'USD' THEN 1 ELSE 0 END) AS n_usd, SUM(CASE WHEN a.moneda = 'USD' THEN a.monto_centavos ELSE 0 END) AS usd, " +
       "SUM(CASE WHEN a.quiere_certificado = 1 THEN 1 ELSE 0 END) AS piden, " +
-      "SUM((SELECT COUNT(*) FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL)) AS emitidos, " +
+      /* Lo hecho en Drive (0073) cuenta como emitido y como entregado: ese papel
+         se firma y se manda a mano, fuera del panel. */
+      "SUM((SELECT COUNT(*) FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) + " +
+      "(SELECT COUNT(*) FROM certificados_drive x WHERE x.guia = a.guia)) AS emitidos, " +
       "SUM((SELECT COUNT(*) FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL AND c.firma_rl_en IS NOT NULL " +
-      "AND c.firma_rf_en IS NOT NULL AND c.enviado_en IS NOT NULL)) AS enviados " +
+      "AND c.firma_rf_en IS NOT NULL AND c.enviado_en IS NOT NULL) + " +
+      "(SELECT COUNT(*) FROM certificados_drive x WHERE x.guia = a.guia)) AS enviados, " +
+      "SUM((SELECT COUNT(*) FROM certificados_drive x WHERE x.guia = a.guia)) AS en_drive " +
       "FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id WHERE " + APORTE_CONFIRMADO + " AND " + EN +
       " GROUP BY a.donante_id ORDER BY (a.donante_id IS NULL), cop DESC, usd DESC, d.nombre COLLATE NOCASE", desde, hasta);
     const out = filas.map((x) => ({
       nombre: x.id == null ? "Sin ficha de donante" : (x.nombre || "(sin nombre)"),
       documento: x.doc_numero ? ((x.doc_tipo || "") + " " + x.doc_numero).trim() : "", correo: x.email || "", ciudad: x.ciudad || "",
       n_cop: x.n_cop, cop: x.cop, n_usd: x.n_usd, usd: x.usd,
-      certificado: x.id == null ? "" : !x.piden ? (x.emitidos ? "no lo pidió al donar · emitido" : "no lo pidió al donar")
+      certificado: (x.id == null ? "" : !x.piden ? (x.emitidos ? "no lo pidió al donar · emitido" : "no lo pidió al donar")
         : x.enviados >= x.piden ? "pedido · emitido y enviado"
         : x.emitidos >= x.piden ? "pedido · emitido, falta firma o envío"
-        : x.emitidos ? "pedido · emitido en parte (" + x.emitidos + " de " + x.piden + ")" : "pedido · SIN EMITIR",
+        : x.emitidos ? "pedido · emitido en parte (" + x.emitidos + " de " + x.piden + ")" : "pedido · SIN EMITIR") +
+        (x.en_drive ? " (" + x.en_drive + " hecho(s) en Drive)" : ""),
       piden: x.piden, emitidos: x.emitidos
     }));
     const piden = out.filter((x) => x.piden > 0).length;
@@ -30753,7 +30919,10 @@ async function adminBuscar(env, url) {
   {
     const c = [], a = [];
     if (prefijo === "GG") { c.push("a.guia LIKE ?" + LIKE_ESC); a.push(patNum); }
-    if (prefijo === "CD") { c.push("a.guia IN (SELECT guia FROM certificados WHERE numero LIKE ?" + LIKE_ESC + ")"); a.push(patNum); }
+    if (prefijo === "CD") {
+      c.push("a.guia IN (SELECT guia FROM certificados WHERE numero LIKE ?" + LIKE_ESC + ")"); a.push(patNum);
+      c.push("a.guia IN (SELECT guia FROM certificados_drive WHERE guia IS NOT NULL AND numero LIKE ?" + LIKE_ESC + ")"); a.push(patNum);
+    }
     if (!prefijo && q.length >= 4) {
       c.push("LOWER(COALESCE(a.referencia_pago, '')) LIKE ?" + LIKE_ESC); a.push(patronLike(q.toLowerCase()));
       c.push("LOWER(COALESCE(a.wompi_transaction_id, '')) LIKE ?" + LIKE_ESC); a.push(patronLike(q.toLowerCase()));
@@ -30761,7 +30930,8 @@ async function adminBuscar(env, url) {
     if (c.length) {
       for (const f of ((await env.DB.prepare(
         "SELECT a.guia, a.estado, a.monto_centavos, a.moneda, " + FECHA_APORTE + " AS fecha, d.nombre, " +
-        "(SELECT k.numero FROM certificados k WHERE k.guia = a.guia AND k.anulado_en IS NULL ORDER BY k.emitido_en DESC LIMIT 1) AS cert " +
+        "COALESCE((SELECT k.numero FROM certificados k WHERE k.guia = a.guia AND k.anulado_en IS NULL ORDER BY k.emitido_en DESC LIMIT 1), " +
+        "(SELECT x.numero || ' (Drive)' FROM certificados_drive x WHERE x.guia = a.guia)) AS cert " +
         "FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id WHERE " + c.join(" OR ") +
         " ORDER BY a.creada_en DESC LIMIT " + BUSCA_TOPE
       ).bind(...a).all()).results || [])) {
@@ -38914,8 +39084,15 @@ function celdaCert(a){
     }
     return enlace + anular;
   }
+  /* HECHO EN DRIVE (0073): ya tiene su papel, no se ofrece otro. */
+  if (a.cert_drive){
+    return esc(a.cert_drive) + '<br><span class="mu" style="font-size:12px">hecho en Drive</span>' +
+      '<br><button class="copy" data-cdrive-quitar="' + esc(a.cert_drive) + '">Quitar la marca&hellip;</button>';
+  }
+  var yaDrive = '<br><button class="copy" data-cdrive="' + esc(a.guia) + '">Hacerlo en Drive&hellip;</button>' +
+    ' <button class="copy" data-cdrive-viejo="' + esc(a.guia) + '">Ya tiene uno&hellip;</button>';
   if (a.quiere_certificado && APROBADOS.indexOf(a.estado) >= 0){
-    return '<button class="copy" data-cert="' + esc(a.guia) + '">Emitir&hellip;</button>';
+    return '<button class="copy" data-cert="' + esc(a.guia) + '">Emitir&hellip;</button>' + yaDrive;
   }
   /* PAGADO Y SIN PEDIRLO. El servidor siempre dejo emitir sobre cualquier
      aporte con recibo; el panel escondia el boton si al donar no se marco la
@@ -38925,7 +39102,7 @@ function celdaCert(a){
      para que emitirlo sea una decision y no un reflejo. */
   if (APROBADOS.indexOf(a.estado) >= 0){
     return '<button class="copy" data-cert="' + esc(a.guia) + '">Emitir&hellip;</button>' +
-      '<br><small class="mu">no lo pidió al donar</small>';
+      '<br><small class="mu">no lo pidió al donar</small>' + yaDrive;
   }
   return a.quiere_certificado ? "pedido" : "—";
 }
@@ -39125,7 +39302,14 @@ function pintarEstadoCert(d){
   }
   partes.push(n(c.vivos) + " emitidos en total");
   if (n(c.sin_pedir)) partes.push(n(c.sin_pedir) + " pagadas que no lo pidieron (también se pueden emitir)");
+  if (n(c.drive)) partes.push(n(c.drive) + " hechos en Drive");
+  (c.proximos || []).forEach(function(p){ partes.push("el próximo para donaciones de " + p.anio + " es el " + p.numero); });
   box.innerHTML = "<p>" + linea1 + "</p>" + '<p class="mu">' + esc(partes.join(" · ")) + ".</p>" +
+    '<p class="mu">¿Vas a hacer un certificado a mano, en Drive? Reserva su número aquí ANTES de redactarlo, para que nadie más lo use ' +
+    '(si el aporte está en el panel, desde su fila). <button class="copy" type="button" data-cdrive="">Reservar un número para Drive&hellip;</button> ' +
+    '<button class="copy" type="button" data-cdrive-viejo="">Registrar uno ya usado&hellip;</button></p>' +
+    ((c.drive_sueltos || []).length ? '<p class="mu">Números de Drive sin aporte en el panel: ' + c.drive_sueltos.map(function(x){
+      return esc(x) + ' <button class="copy" type="button" data-cdrive-quitar="' + esc(x) + '">quitar</button>'; }).join(" · ") + "</p>" : "") +
     (n(c.reportadas_piden)
       ? '<p><strong>' + esc(String(n(c.reportadas_piden))) + (n(c.reportadas_piden) === 1 ? " transferencia pide certificado y sigue" : " transferencias piden certificado y siguen") +
         ' sin verificar.</strong> Confírmalas contra el extracto en <a href="#finanzas/transferencias">Transferencias</a>: sin eso no hay recibo ni certificado.</p>'
@@ -39246,6 +39430,83 @@ document.addEventListener("click", function(e){
   if (np){ inspPagina(np.getAttribute("data-inspag")); return; }
   var c = e.target.closest("[data-cert]");
   if (c){ abrirCert(c.getAttribute("data-cert")); return; }
+
+  /* RESERVAR EL NÚMERO DE UN CERTIFICADO QUE SE HARÁ EN DRIVE (0073). El panel
+     reparte el consecutivo: se reserva antes de redactar, y así nadie más lo
+     toma. Con aporte, desde su fila; sin aporte, desde la franja. */
+  var cdr = e.target.closest("[data-cdrive]");
+  if (cdr){
+    var cdg = cdr.getAttribute("data-cdrive") || "";
+    confirmarPeligro({ ey: "Certificado en Drive", titulo: cdg ? "Reservar el número del certificado de " + cdg : "Reservar un número para Drive",
+      detalle: "<p>El panel te da el próximo número del consecutivo y lo deja gastado a nombre de Drive: úsalo en el certificado que vas a redactar " +
+        "y anótalo en el registro. " + (cdg ? "A este aporte el panel ya no le emitirá otro. " : "") + "No se devuelve.</p>",
+      extra: cdg ? "" : pnCampo("pn-cdanio", "Año de la donación", String(new Date().getFullYear()), { ayuda: "El número va por el año en que entró la donación, no el de hoy." }),
+      boton: "Reservar el número",
+      hacer: function(){
+        var cuerpo = { reservar: true };
+        if (cdg) cuerpo.guia = cdg; else cuerpo.anio = Number(pnValor("pn-cdanio"));
+        return postPanel("/api/admin/certificados/drive", cuerpo).then(function(d){
+          if (!d) return false;
+          avisar("Reservado: " + d.numero + ". Úsalo en el certificado de Drive y anótalo en el registro.", { ms: 20000 });
+          cargarResumen(); cargarAportes(); cargarSalud();
+          return true;
+        });
+      } });
+    return;
+  }
+  /* REGISTRAR UN NÚMERO YA USADO en Drive antes de que existiera la reserva. */
+  var cdv = e.target.closest("[data-cdrive-viejo]");
+  if (cdv){
+    var cvg = cdv.getAttribute("data-cdrive-viejo") || "";
+    /* Un salto grande se confirma pulsando «Registrar» otra vez con el mismo
+       número, después de leer cuánto saltaría el consecutivo. */
+    var armado = "";
+    var registrar = function(num, confirmar){
+      var cuerpo = { numero: num }; if (cvg) cuerpo.guia = cvg; if (confirmar) cuerpo.confirmar = true;
+      return fetch("/api/admin/certificados/drive", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) })
+        .then(conEstado).then(function(r){
+          var d = r.d || {};
+          if (r.http === 409 && d.error === "salto" && !confirmar){
+            armado = num;
+            errorEnCajon(d.ayuda + " Si está bien escrito, pulsa «Registrar» otra vez.");
+            return false;
+          }
+          if (r.http < 200 || r.http >= 300 || d.error){ errorEnCajon(d.ayuda || d.error || ("No se pudo (HTTP " + r.http + ").")); return false; }
+          avisar(d.numero + " registrado como hecho en Drive. El próximo del panel para ese año es el " + d.proximo + ".");
+          cargarResumen(); cargarAportes(); cargarSalud();
+          return true;
+        }).catch(function(){ errorEnCajon("No se pudo: revisa la conexión."); return false; });
+    };
+    confirmarPeligro({ ey: "Certificado hecho en Drive", titulo: cvg ? "El aporte " + cvg + " ya tiene certificado" : "Registrar un número ya usado en Drive",
+      detalle: "<p>Solo para certificados que ya se hicieron a mano con su número. Para uno nuevo, usa «Reservar». " +
+        (cvg ? "A este aporte el panel no le emitirá otro. " : "") +
+        "El numerador sube hasta ese número; quitar la marca no lo devuelve.</p>",
+      extra: pnCampo("pn-cdnum", "Número del certificado", "", { ayuda: "Como en el registro: CD-2026-007." }),
+      boton: "Registrar",
+      hacer: function(){
+        var num = pnValor("pn-cdnum");
+        if (!num){ pnMarcar("pn-cdnum", "Escribe el número."); return false; }
+        return registrar(num, armado === num);
+      } });
+    return;
+  }
+  var cdq = e.target.closest("[data-cdrive-quitar]");
+  if (cdq){
+    var cqn = cdq.getAttribute("data-cdrive-quitar");
+    confirmarPeligro({ titulo: "Quitar la marca de " + cqn,
+      detalle: "<p>El aporte vuelve a quedar sin certificado y el panel podrá emitirle uno. El número <strong>" + esc(cqn) +
+        "</strong> no se devuelve: sigue gastado.</p>",
+      motivo: true, etiquetaMotivo: "¿Por qué?", boton: "Quitar la marca",
+      hacer: function(motivo){
+        return postPanel("/api/admin/certificados/drive/quitar", { numero: cqn, motivo: motivo }).then(function(d){
+          if (!d) return false;
+          avisar("Se quitó la marca de " + cqn + ".");
+          cargarResumen(); cargarAportes(); cargarSalud();
+          return true;
+        });
+      } });
+    return;
+  }
 
   /* Anular exige motivo y se queda escrito en el PDF: el papel viaja solo y
      quien lo tenga en la mano debe poder ver que ya no vale. */
@@ -52405,7 +52666,7 @@ export default {
 
          No expone nada nuevo: la cola de esta misma pantalla ya muestra nombre
          del donante, documento, monto y guia de cada certificado que lista. */
-      const fpdf = ruta.match(/^\/api\/firma\/(CD-\d{4}-\d{6})\.pdf$/i);
+      const fpdf = ruta.match(/^\/api\/firma\/(CD-\d{4}-\d{3,6})\.pdf$/i);
       if (fpdf) {
         /* Quien firma lee lo que esta por firmar o lo que ya firmo, no el archivo
            entero: un certificado anulado no se le sirve a la zona de firma. */
@@ -52417,7 +52678,7 @@ export default {
         }
         return await adminCertificadoPdf(env, fpdf[1].toUpperCase());
       }
-      const fir = ruta.match(/^\/api\/firma\/(CD-\d{4}-\d{6})$/i);
+      const fir = ruta.match(/^\/api\/firma\/(CD-\d{4}-\d{3,6})$/i);
       if (fir) return await firmaFirmar(request, env, fir[1].toUpperCase(), sesion);
 
       try {
@@ -52660,18 +52921,20 @@ export default {
            con nombre y cédula del donante, no un archivo público. */
         const ce = ruta.match(/^\/api\/admin\/certificado\/(GG-\d{4}-\d{6})$/i);
         if (ce) return await adminEmitirCertificado(request, env, ce[1].toUpperCase(), sesion.email);
-        const cp = ruta.match(/^\/api\/admin\/certificado\/(CD-\d{4}-\d{6})\.pdf$/i);
+        const cp = ruta.match(/^\/api\/admin\/certificado\/(CD-\d{4}-\d{3,6})\.pdf$/i);
         if (cp) return await adminCertificadoPdf(env, cp[1].toUpperCase());
-        const ca = ruta.match(/^\/api\/admin\/certificado\/(CD-\d{4}-\d{6})\/anular$/i);
+        if (ruta === "/api/admin/certificados/drive") return await adminCertificadoDrive(request, env, sesion.email, "registrar");
+        if (ruta === "/api/admin/certificados/drive/quitar") return await adminCertificadoDrive(request, env, sesion.email, "quitar");
+        const ca = ruta.match(/^\/api\/admin\/certificado\/(CD-\d{4}-\d{3,6})\/anular$/i);
         if (ca) return await adminAnularCertificado(request, env, ca[1].toUpperCase(), sesion.email);
         /* FIRMAR DESDE EL PANEL. Es el mismo `firmaFirmar` de /firma, con la sesion
            del panel: quien firma lo sigue decidiendo `quienFirma` por correo, no
            la audiencia. El Representante Legal ya esta en el panel; mandarlo a
            otra pantalla con otra aplicacion de Access para un clic era el rodeo.
            La Revisora Fiscal sigue en /firma, sin ver donantes ni comprobantes. */
-        const cf = ruta.match(/^\/api\/admin\/certificado\/(CD-\d{4}-\d{6})\/firmar$/i);
+        const cf = ruta.match(/^\/api\/admin\/certificado\/(CD-\d{4}-\d{3,6})\/firmar$/i);
         if (cf) return await firmaFirmar(request, env, cf[1].toUpperCase(), sesion);
-        const cv = ruta.match(/^\/api\/admin\/certificado\/(CD-\d{4}-\d{6})\/enviar$/i);
+        const cv = ruta.match(/^\/api\/admin\/certificado\/(CD-\d{4}-\d{3,6})\/enviar$/i);
         if (cv) return await adminEnviarCertificado(request, env, cv[1].toUpperCase(), sesion.email);
 
         /* Entregas (Fase 6). El borrador y sus fotos viven tras Access hasta que

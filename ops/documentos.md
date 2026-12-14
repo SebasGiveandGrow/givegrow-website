@@ -12,7 +12,7 @@ donante, y esos datos no salen de la base privada.
 | Qué afirma | qué llegó, cuándo, con qué guía | declaración **bajo la gravedad de juramento** |
 | Quién firma | nadie | Representante Legal **y** Revisora Fiscal |
 | Cómo llega | enlace en el correo de confirmación | adjunto, en su propio correo |
-| Numeración | usa la guía `GG-YYYY-NNNNNN` | serie propia `CD-YYYY-NNNNNN` |
+| Numeración | usa la guía `GG-YYYY-NNNNNN` | serie propia `CD-YYYY-NNN`, la misma del registro de Drive |
 
 El recibo puede ser automático justamente porque **no afirma nada tributario**, y
 lo dice en su propio cuerpo: «no es el certificado de donación para efectos
@@ -46,9 +46,26 @@ Todo detrás de Cloudflare Access.
 
 ```
 POST /api/admin/certificado/GG-YYYY-NNNNNN        emitir (cuerpo opcional)
-GET  /api/admin/certificado/CD-YYYY-NNNNNN.pdf    descargar
-POST /api/admin/certificado/CD-YYYY-NNNNNN/anular {motivo}
+GET  /api/admin/certificado/CD-YYYY-NNN.pdf       descargar
+POST /api/admin/certificado/CD-YYYY-NNN/anular    {motivo}
+POST /api/admin/certificados/drive                {reservar:true, guia?, anio?}  reservar el número de uno que se hará en Drive
+POST /api/admin/certificados/drive                {numero, guia?, confirmar?}    registrar uno ya hecho en Drive
+POST /api/admin/certificados/drive/quitar         {numero, motivo}               quitar esa marca
 ```
+
+**Un solo consecutivo con Drive (14 dic 2026, 0073).** El número es
+`CD-YYYY-NNN`, tres dígitos, el mismo que lleva la hoja «Registro de
+certificados de donación» de Drive (las rutas aceptan también la forma vieja de
+seis, la del `CD-2026-000001`). **El panel reparte el consecutivo:** el número
+de un certificado que se hará a mano se reserva antes de redactarlo, y queda
+gastado a nombre de Drive en la misma transacción que sube el numerador. El
+aporte deja de estar «por emitir» y emitirle otro responde
+`409 certificado_en_drive`. Registrar un número ya usado sube el numerador al
+menos hasta él (con `confirmar` si salta más de uno) y nunca lo baja, tampoco
+al quitar la marca; un número del panel queda gastado aunque se anule. La
+franja de certificados dice el próximo número por año de la donación (de enero
+a marzo, también el del año anterior). La 0073 deja el numerador de 2026 en
+10, donde iba el registro de Drive.
 
 **La revisión humana es el formulario, no el botón.** Wompi no entrega domicilio
 y a veces tampoco documento; el panel abre un formulario con lo que hay, quien
