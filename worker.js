@@ -1437,7 +1437,9 @@ function hallazgosOperacion(salud) {
     h.push(["Cobro sin evidencia", "Hay intenciones de aporte y ningún evento de Wompi recibido nunca"]);
   }
   const pp = ((salud && salud.cola) || []).find((c) => c.clave === "paypal_sin_casa");
-  if (pp && pp.n > 0) h.push(["Eventos de PayPal sin casa", pp.n + " · plata o firma que no cuadra; bandeja en el panel"]);
+  /* Con el nombre que tiene en el panel (14 dic 2026): «Eventos de PayPal sin
+     casa» ya no aparece en ninguna pantalla, y este correo es una alerta. */
+  if (pp && pp.n > 0) h.push(["Avisos de PayPal sin registro", pp.n + " · plata o firma que no cuadra; está en el panel, en Cuidar el dinero › PayPal"]);
   const f = op.firmas_invalidas_24h || {};
   if (f.wompi || f.paypal) h.push(["Firmas inválidas en 24 h", "Wompi " + (f.wompi || 0) + " · PayPal " + (f.paypal || 0)]);
   const co = op.correo24h || {};
@@ -3010,7 +3012,7 @@ async function correoAvisoAutorizacion(env, v) {
     para,
     asunto: titulo,
     texto: [titulo, "", ...parrafos].join("\n"),
-    html: plantillaCorreo({ titulo, parrafos, cierre: "Está en el panel, en «Quién quiere entrar»." }),
+    html: plantillaCorreo({ titulo, parrafos, cierre: "Está en el panel, en Atender › Solicitudes a la red." }),
     etiqueta: "aviso-autorizacion-acudiente"
   });
 }
@@ -3288,7 +3290,7 @@ async function correoAvisoIngeniero(env, i) {
          externa lo concede sola con `matricula_verificada = 1`. Un aviso interno
          que manda hacer a mano algo que ya es automático hace perder el tiempo a
          quien lo lee y, peor, sugiere que el sistema no funciona. */
-      cierre: "Aceptarlo en el panel no le abre el triaje: lo que abre la puerta es VERIFICAR su matrícula, y al hacerlo se le avisa por correo. Ese interruptor está en «Quién quiere entrar»."
+      cierre: "Aceptarlo en el panel no le abre el triaje: lo que abre la puerta es VERIFICAR su matrícula, y al hacerlo se le avisa por correo. Ese interruptor está en Acompañar la red › Ingenieros."
     }),
     etiqueta: "aviso-ingeniero"
   });
@@ -5105,11 +5107,11 @@ async function adminRegalosAccion(request, env, accion, quien) {
     /* En pesos lo confirma Wompi, nunca una persona: si un pago no llegó, el
        camino es la conciliación de aportes, que deja el rastro de quién. */
     if (p.canal === "banco") return json({ error: "por_la_bandeja",
-      ayuda: "Una transferencia se confirma contra el extracto en Finanzas › Transferencias por verificar (guía " + p.guia + "). Al confirmarla, los regalos quedan financiados solos." }, 409);
+      ayuda: "Una transferencia se confirma contra el extracto en Cuidar el dinero › Transferencias (guía " + p.guia + "). Al confirmarla, los regalos quedan financiados solos." }, 409);
     if (p.canal === "paypal") return json({ error: "lo_confirma_paypal",
-      ayuda: "Un pago de PayPal se confirma solo con la captura. Si el donante pagó y no aparece, revisa Finanzas › PayPal." }, 409);
+      ayuda: "Un pago de PayPal se confirma solo con la captura. Si el donante pagó y no aparece, revisa Cuidar el dinero › PayPal." }, 409);
     if (p.via !== "usd") return json({ error: "solo_usd",
-      ayuda: "Un pedido en pesos lo confirma Wompi. Si el pago no llegó, rescátalo desde Finanzas › Aportes." }, 409);
+      ayuda: "Un pedido en pesos lo confirma Wompi. Si el pago no llegó, rescátalo desde Cuidar el dinero › Aportes." }, 409);
     const res = await regalosPedidoPagado(env, ref, quien);
     await adminRegalosAuditar(env, quien, "confirmó el pago en dólares del pedido " + ref +
       (c.nota ? " · " + limpiar(c.nota, 200) : ""));
@@ -11387,7 +11389,11 @@ const NOMBRE_COLA_PLAZO = {
   vencimientos_por_atender: "Vencimientos tributarios y legales sin atender",
   banco_sin_conciliar: "Movimientos del extracto sin conciliar",
   extracto_por_importar: "Extracto del banco del mes pasado sin importar",
-  seguimientos_pendientes: "Próximos pasos con alguien que ya pasaron su fecha",
+  /* UN SOLO NOMBRE (14 dic 2026): el correo decía «Próximos pasos con alguien
+     que ya pasaron su fecha», «Hoy» decía «Seguimientos para hoy y vencidos» y la
+     columna de Contactos dice «Próximo paso». Tres nombres para lo mismo hacen
+     dudar de si son tres cosas. El mismo texto está en COLA_ES, en adminJS. */
+  seguimientos_pendientes: "Próximos pasos vencidos o para hoy",
   tareas_pendientes: "Tareas que ya pasaron su fecha"
 };
 /* LAS COLAS DE MIRA MI CASA VAN A SU PROPIO BUZÓN (auditoría del 28 sep 2026).
@@ -11434,10 +11440,14 @@ async function resumenDiarioEquipo(env) {
       titulo: (n) => n === 1
         ? "Una persona espera una respuesta que ya pasó su plazo"
         : n + " personas esperan una respuesta que ya pasó su plazo",
+      /* LOS NOMBRES DEL MENÚ (14 dic 2026). Este correo es la alarma de que
+         alguien lleva días esperando, y mandaba a «Quién quiere entrar», una
+         entrada que la barra lateral ya no tiene desde el 30 oct. Se escribe
+         como la barra la dice: «Grupo › Entrada». */
       parrafos: [
-        "A cada una el acuse le prometió que una persona le escribe. Desde el panel, en «Quién quiere entrar», el filtro «Sin responder» las ordena de la más vieja a la más nueva, y cada fila trae un borrador de respuesta.",
+        "A cada una el acuse le prometió que una persona le escribe. Desde el panel, en Atender › Solicitudes a la red, el filtro «Sin responder» las ordena de la más vieja a la más nueva, y cada fila trae un borrador de respuesta.",
         deAlianzas.some(c => c.clave === "convenios_por_firmar")
-          ? "Las de «convenio aceptado» ya firmaron su parte en línea: falta que Give&Grow revise el Anexo 1 y marque «firmado por ambas partes» en su fila de «Quién quiere entrar»." : "",
+          ? "Las de «convenio aceptado» ya firmaron su parte en línea: falta que Give&Grow revise el Anexo 1 y marque «firmado por ambas partes» en su fila de Atender › Solicitudes a la red." : "",
         otras ? "Además hay " + otras + (otras === 1 ? " cola" : " colas") + " con trabajo pendiente que todavía no pasa su plazo: están en «Hoy»." : ""
       ],
       boton: { url: "https://thegiveandgrowproject.org/admin#hoy", texto: "Abrir el panel" }
@@ -11462,7 +11472,7 @@ async function resumenDiarioEquipo(env) {
       titulo: () => "El extracto del banco espera en el panel",
       parrafos: [
         "El extracto de Bancolombia es la cifra que manda: mientras un movimiento no se concilia, el Resumen no puede decir si lo del panel cuadra con lo que llegó a la cuenta.",
-        "Se concilia desde el panel, en Finanzas › Conciliar: cada abono con sus aportes (Wompi y PayPal consignan en lotes, netos de comisión), cada cargo con su egreso, y lo demás —4 por mil, cuota de manejo, traslados— se deja fuera con su motivo."
+        "Se concilia desde el panel, en Cuidar el dinero › Conciliar: cada abono con sus aportes (Wompi y PayPal consignan en lotes, netos de comisión), cada cargo con su egreso, y lo demás —4 por mil, cuota de manejo, traslados— se deja fuera con su motivo."
       ],
       filas: deBanco.map(c => [NOMBRE_COLA_PLAZO[c.clave] || c.clave,
         c.clave === "extracto_por_importar" ? (c.cuando || "pendiente")
@@ -21203,7 +21213,7 @@ async function correoAvisoLeadEmpresa(env, a) {
       parrafos: ["Dejó sus datos en la página del evento. Ya recibió el acuse con la ida y la vuelta explicadas y un enlace a #voluntariado.",
                  "Es un primer contacto: no hay NIT, ni representante, ni modalidades. Eso se pide si la conversación avanza."],
       filas,
-      cierre: "Está en el panel, en Red → Quién quiere entrar, con la marca «Social Fest»."
+      cierre: "Está en el panel, en Atender › Solicitudes a la red, con la marca «Social Fest»."
     }),
     etiqueta: "aviso-aliado"
   });
@@ -29449,7 +29459,7 @@ async function datosReporte(env, tipo, anio) {
     if (!b || b.sin_extracto) {
       R.cifras.push({ etiqueta: "Extracto importado", tipo: "texto", valor: "Ninguno para " + anio,
         nota: b && b.importado ? "lo importado va del " + b.importado.desde + " al " + b.importado.hasta : "todavía no se ha importado ningún extracto" });
-      R.notas.push("Sin extracto del banco no hay con qué comparar: el banco es la cifra que manda. Se importa en Finanzas › Banco.");
+      R.notas.push("Sin extracto del banco no hay con qué comparar: el banco es la cifra que manda. Se importa en Cuidar el dinero › Banco.");
     } else {
       R.cifras.push({ etiqueta: "Abonos según el banco", tipo: "cop", valor: b.creditos.centavos, nota: b.creditos.n + " movimientos" });
       R.cifras.push({ etiqueta: "Ingresos confirmados en pesos según el panel", tipo: "cop", valor: b.panel.ingresos, nota: "aportes confirmados en pesos" });
@@ -30822,9 +30832,21 @@ async function adminBoardEnviar(request, env, quien) {
    y un escaneo con tope es barato; lo que no se hace es una consulta por fila.
 
    NUNCA SALE DE /admin: la ruta vive bajo /api/admin/, detrás de Access, como
-   todo lo que lee datos personales. */
+   todo lo que lee datos personales.
+
+   LO QUE RECONOCÍA Y NO BUSCABA (14 dic 2026). La expresión del prefijo ya
+   aceptaba EG-, AE- y VC-, y al reconocerlos apagaba la búsqueda por texto,
+   pero ningún bloque los consultaba: «EG-2026-000014» volvía vacío por
+   construcción. Y una fundación que está en la red del sitio sin haber pasado
+   nunca por el formulario no tiene inscripción, así que su nombre tampoco
+   encontraba nada, aunque la guía del panel promete las dos cosas. Ahora hay
+   cuatro grupos más: Fundaciones de la red, Egresos, Actas de entrega y
+   Certificados de horas. Un grupo que no esté en BUSCA_GRUPOS se descarta a la
+   salida, y un tipo de «abrir» que busAbrir no conozca no hace nada: los dos
+   lados se cambian a la vez. */
 const BUSCA_TOPE = 6;
-const BUSCA_GRUPOS = ["Personas", "Organizaciones", "Aportes", "Carnets", "Casos", "Inscripciones", "Movimientos del banco"];
+const BUSCA_GRUPOS = ["Personas", "Organizaciones", "Fundaciones de la red", "Aportes", "Egresos", "Actas de entrega",
+  "Carnets", "Certificados de horas", "Casos", "Inscripciones", "Movimientos del banco"];
 const TIPO_INSC_ES = { voluntario: "Voluntario", fundacion: "Fundación", empresa: "Empresa", ingeniero: "Ingeniero",
   apadrinamiento: "Padrino", especie: "Ofrecimiento en especie", asistente: "Asistente al taller" };
 
@@ -30914,6 +30936,18 @@ async function adminBuscar(env, url) {
     }
   }
 
+  /* ---- Fundaciones de la red (14 dic 2026): las de partners.json, tengan o
+     no solicitud. Se filtran en memoria del mismo mapa que usa la sección
+     Fundaciones, con su caché de diez minutos; si el archivo no se pudo leer,
+     el mapa llega vacío y el grupo simplemente no sale. ---- */
+  if (conTexto) {
+    for (const [id, nombre] of (await fundacionesRed(env)).mapa) {
+      if (!buscable(nombre).includes(norm) && !id.includes(norm)) continue;
+      poner("Fundaciones de la red", { titulo: nombre, detalle: "Fundación de la red · " + id,
+        abrir: { tipo: "fundacion_red", id } });
+    }
+  }
+
   /* ---- Aportes: por guía (también a medias), referencia de pago,
      transacción de Wompi y número de certificado. ---- */
   {
@@ -30942,6 +30976,47 @@ async function adminBuscar(env, url) {
     }
   }
 
+  /* ---- Egresos (14 dic 2026): por número EG- (también a medias) y, con
+     texto, por el concepto o por el nombre o el documento del proveedor. Los
+     anulados salen y lo dicen: el número sigue gastado. ---- */
+  {
+    const c = [], a = [];
+    if (prefijo === "EG") { c.push("e.numero LIKE ?" + LIKE_ESC); a.push(patNum); }
+    if (conTexto) {
+      c.push(sqlBuscable("e.concepto") + " LIKE ?" + LIKE_ESC); a.push(pat);
+      c.push(sqlBuscable("p.nombre") + " LIKE ?" + LIKE_ESC); a.push(pat);
+    }
+    if (doc) { c.push(DOC_DIGITOS("p.documento") + " LIKE ?" + LIKE_ESC); a.push(doc); }
+    if (c.length) {
+      for (const e of ((await env.DB.prepare(
+        "SELECT e.numero, e.fecha, e.concepto, e.total_centavos, e.anulado_en, p.nombre AS proveedor " +
+        "FROM egresos e LEFT JOIN proveedores p ON p.id = e.proveedor_id WHERE " + c.join(" OR ") +
+        " ORDER BY e.fecha DESC, e.numero DESC LIMIT " + BUSCA_TOPE
+      ).bind(...a).all()).results || [])) {
+        const concepto = String(e.concepto || "");
+        poner("Egresos", { titulo: e.numero + " · " + (e.proveedor || "sin proveedor"),
+          detalle: [concepto.length > 70 ? concepto.slice(0, 70) + "…" : concepto, montoBusca(e.total_centavos, "COP"), e.fecha,
+                    e.anulado_en ? "anulado" : ""].filter(Boolean).join(" · "),
+          abrir: { tipo: "egreso", id: e.numero } });
+      }
+    }
+  }
+
+  /* ---- Actas de entrega (14 dic 2026): por número AE-, que es el que citan
+     los donantes. El acta no tiene cajón propio: el panel enseña lo que dice
+     aquí y lleva a Actas de entrega. ---- */
+  if (prefijo === "AE") {
+    for (const e of ((await env.DB.prepare(
+      "SELECT numero, fecha, sector, aliada, familias, publicada_en, anulada_en FROM entregas WHERE numero LIKE ?" + LIKE_ESC +
+      " ORDER BY fecha DESC, numero DESC LIMIT " + BUSCA_TOPE
+    ).bind(patNum).all()).results || [])) {
+      poner("Actas de entrega", { titulo: e.numero + " · " + (e.sector || ""),
+        detalle: [e.fecha, e.aliada ? "con " + e.aliada : "", e.familias == null ? "" : e.familias + (e.familias === 1 ? " familia" : " familias"),
+                  e.anulada_en ? "anulada" : e.publicada_en ? "publicada" : "borrador"].filter(Boolean).join(" · "),
+        abrir: { tipo: "acta", id: e.numero } });
+    }
+  }
+
   /* ---- Carnets: por código, por el código de verificación que se le dicta a
      un comercio, y por el nombre o el correo de quien lo tiene. ---- */
   {
@@ -30966,6 +31041,32 @@ async function adminBuscar(env, url) {
           abrir: { tipo: "carnet", id: m.codigo } });
       }
     }
+  }
+
+  /* ---- Certificados de horas de voluntariado (14 dic 2026): por número VC-
+     (también a medias) y por su código de verificación, que /verificar acepta
+     igual que el de un carnet. Cada certificado vive en la fila de quien lo
+     recibió, dentro de su jornada: el resultado abre la jornada. Sin la 0047
+     no hay código ni anulación, y el grupo no sale. ---- */
+  try {
+    const c = [], a = [];
+    if (prefijo === "VC") { c.push("r.numero LIKE ?" + LIKE_ESC); a.push(patNum); }
+    const v = verifNormal(q);
+    if (v) { c.push("r.verif = ?"); a.push(v); }
+    if (c.length) {
+      for (const r of ((await env.DB.prepare(
+        "SELECT r.numero, r.jornada, r.anulado_en, p.nombre, j.nombre AS jornada_nombre, j.fecha " +
+        "FROM reconocimientos r LEFT JOIN participaciones p ON p.id = r.participacion LEFT JOIN jornadas j ON j.id = r.jornada " +
+        "WHERE " + c.join(" OR ") + " ORDER BY r.emitido_en DESC LIMIT " + BUSCA_TOPE
+      ).bind(...a).all()).results || [])) {
+        poner("Certificados de horas", { titulo: r.numero + (r.nombre ? " · " + r.nombre : ""),
+          detalle: [r.jornada_nombre ? "Jornada «" + r.jornada_nombre + "»" : "", r.fecha, r.anulado_en ? "anulado" : "",
+                    v ? "código de verificación" : ""].filter(Boolean).join(" · "),
+          abrir: { tipo: "reconocimiento", id: r.jornada } });
+      }
+    }
+  } catch (e) {
+    if (!/no such (table|column)/i.test(String(e && e.message))) throw e;
   }
 
   /* ---- Casos de Mira Mi Casa e inspecciones en terreno. ---- */
@@ -31144,7 +31245,7 @@ const REENVIOS = {
     if (r.f.estado !== "convenio") return "La fundación ya no está en el paso del convenio.";
     let t = null;
     try { t = await env.DB.prepare("SELECT token FROM convenio_enlaces WHERE inscripcion = ?").bind(r.f.id).first(); } catch (e) { /* sin la 0038 */ }
-    if (!t || !t.token) return "La fundación todavía no tiene enlace del convenio: se crea desde su fila en Red.";
+    if (!t || !t.token) return "La fundación todavía no tiene enlace del convenio: se crea desde su fila en Atender › Solicitudes a la red.";
     await correoFundacionConvenio(env, { nombre: r.f.nombre || "", email: r.f.email, variante: varianteConvenio(r.x),
       url: ORIGIN + "/convenio/" + t.token });
     return null;
@@ -35271,7 +35372,7 @@ async function adminAnotarParticipante(request, env, id, quien) {
         const nombres = faltan.map((k) => PASO_NOMBRE[k] || k);
         return json({ error: "verificacion_incompleta", faltan: nombres,
           ayuda: "No se puede anotar en una jornada de " + (j.puerta === "terreno" ? "terreno" : "Impact Journey") +
-                 ": le falta " + nombres.join(", ") + ". Márcalo en su fila de «Quién quiere entrar» (Red) y vuelve a intentarlo." }, 409);
+                 ": le falta " + nombres.join(", ") + ". Márcalo en su fila de Atender › Solicitudes a la red y vuelve a intentarlo." }, 409);
       }
     }
     const acu = x.acudiente || {};
@@ -37994,7 +38095,7 @@ textarea { font-size: 16px }
     <label for="q" class="pn-oculto">Buscar en el panel</label>
     <input id="q" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false"
            aria-controls="busca-res" aria-autocomplete="list"
-           placeholder="Buscar: nombre, correo, teléfono, documento, GG-, MB-…">
+           placeholder="Buscar: nombre, correo, teléfono, documento, GG-, EG-, AE-, MB-…">
     <kbd class="bus-atajo" aria-hidden="true">/</kbd>
     <div id="busca-res" class="bus-pop" role="listbox" aria-label="Resultados de la búsqueda" hidden></div>
   </form>
@@ -38209,7 +38310,7 @@ textarea { font-size: 16px }
      próximo paso: el seguimiento después del evento vive en cada ficha. -->
 <section class="pn-vista" data-vista="alianzas/socialfest" id="sec-socialfest" hidden>
 <details class="pn-como"><summary>Cómo funciona</summary><div>
-<p>Cada fila es alguien que llegó por la página del evento —empresa, fundación o profesional— con su <strong>ficha</strong>. Ábrela para anotar la conversación (llamada, WhatsApp, correo desde Gmail, reunión) y el <strong>próximo paso con fecha</strong>: ese día sale en «Hoy». Aceptar o mover su solicitud sigue siendo en Red.</p>
+<p>Cada fila es alguien que llegó por la página del evento —empresa, fundación o profesional— con su <strong>ficha</strong>. Ábrela para anotar la conversación (llamada, WhatsApp, correo desde Gmail, reunión) y el <strong>próximo paso con fecha</strong>: ese día sale en «Hoy». Aceptar o mover su solicitud sigue siendo en Atender › Solicitudes a la red.</p>
 </div></details>
 <div id="tb-socialfest" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
 </section>
@@ -38297,7 +38398,7 @@ textarea { font-size: 16px }
 
 <section class="pn-vista" data-vista="personas/voluntariado" id="sec-jornadas" hidden>
 <details class="pn-como"><summary>Cómo funciona</summary><div>
-<p><strong>Sin sesión de Marco no hay jornada en terreno:</strong> el panel no deja marcar como realizada una jornada de Impact Journey, En terreno o De emergencia sin ella. En Impact Journey y En terreno, además, <strong>solo se anota a quien tiene su verificación completa</strong> (en Red), y nadie a mano.</p>
+<p><strong>Sin sesión de Marco no hay jornada en terreno:</strong> el panel no deja marcar como realizada una jornada de Impact Journey, En terreno o De emergencia sin ella. En Impact Journey y En terreno, además, <strong>solo se anota a quien tiene su verificación completa</strong> (en Atender › Solicitudes a la red), y nadie a mano.</p>
 <p><strong>Cerrar es el registro:</strong> las horas quedan fijas, la fundación reporta a cuántas personas llegó, sale un certificado de voluntariado por cada persona con horas y nacen las encuestas. <strong>Una jornada cerrada no se reabre:</strong> si algo quedó mal, se crea otra con los datos buenos, porque sus certificados ya dicen lo que dicen.</p>
 <p>Los indicadores cuentan solo lo que ocurrió —jornadas realizadas y personas con horas— y los beneficiarios son <strong>los que reporta la fundación</strong>. A un menor de edad <strong>nunca</strong> se le escribe: su certificado va a su acudiente si hay un correo registrado, y si no, se entrega en mano. Nada de esto se cobra.</p>
 </div></details>
@@ -38386,12 +38487,12 @@ sabes que está mal.</p>
 <details class="pn-como"><summary>Cómo funciona</summary><div>
 <p>Cada documento de la fundación —estatutos, RUT, certificado de la Cámara de Comercio, actas, estados financieros, informe de gestión, registro del RTE, pólizas, contratos, políticas, lo presentado ante la DIAN— con su <strong>fecha de expedición y de vencimiento</strong>. Lo que vence en 30 días sale en «Hoy» (Esta semana); lo vencido, en Urgente. El certificado de la Cámara no se vuelve alarma: vale 30 días para licitaciones y se pide cuando hace falta.</p>
 <p><strong>Lo que siempre tiene que haber</strong> sale arriba como hueco («Falta: acta de asamblea 2026») hasta que se registra el documento de ese tipo y ese año, o se marca «No aplica» con su motivo. Un documento nuevo del mismo tipo deja al anterior como <strong>reemplazado</strong>: nada se pisa.</p>
-<p>El archivo (PDF, JPG o PNG, hasta 10 MB) se comprueba por sus bytes, no por su nombre, se guarda <strong>privado</strong> y solo se descarga desde aquí. La casilla «Público» es solo una nota de que se puede enseñar: <strong>no publica nada</strong>. Los convenios firmados en línea se ven abajo tal como están en Red, sin copiarlos.</p>
+<p>El archivo (PDF, JPG o PNG, hasta 10 MB) se comprueba por sus bytes, no por su nombre, se guarda <strong>privado</strong> y solo se descarga desde aquí. La casilla «Público» es solo una nota de que se puede enseñar: <strong>no publica nada</strong>. Los convenios firmados en línea se ven abajo tal como están en Atender › Solicitudes a la red, sin copiarlos.</p>
 </div></details>
 <div id="doc-esperados"></div>
 <div id="tb-docs" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
 <h2 class="pn-h2">Convenios firmados en línea</h2>
-<p class="pn-sub">Los que las fundaciones firmaron en /convenio. Viven en Red: aquí solo se enlazan, no se copian.</p>
+<p class="pn-sub">Los que las fundaciones firmaron en /convenio. Viven en Atender › Solicitudes a la red: aquí solo se enlazan, no se copian.</p>
 <div id="doc-convenios"><p class="mu">Se pide al abrir la sección.</p></div>
 </section>
 
@@ -39819,7 +39920,8 @@ var COLA_ES = {
   jornadas_sin_cerrar: "Jornadas realizadas sin cerrar",
   banco_sin_conciliar: "Movimientos del banco sin conciliar",
   extracto_por_importar: "Importar el extracto del mes",
-  seguimientos_pendientes: "Seguimientos para hoy y vencidos",
+  /* El mismo nombre que NOMBRE_COLA_PLAZO, el del correo diario (14 dic 2026). */
+  seguimientos_pendientes: "Próximos pasos vencidos o para hoy",
   tareas_pendientes: "Tareas para hoy y vencidas",
   documentos_vencidos: "Documentos vencidos",
   documentos_por_vencer: "Documentos por vencer",
@@ -42184,7 +42286,7 @@ function moverInscripcion(id, estado, b, op){
   var nombre = op.nombre || ("#" + id);
   var etiqueta = String(op.etiqueta || ESTADO_INSC_ES[estado] || estado).replace(/…$/, "");
   confirmarConCorreo({ origen: b, directoSinCorreo: true, previa: { accion: "inscripcion", id: id, estado: estado },
-    ey: "Red", titulo: etiqueta + " · " + nombre,
+    ey: "Solicitudes a la red", titulo: etiqueta + " · " + nombre,
     intro: "<p>«" + esc(nombre) + "» pasa a <strong>" + esc(ESTADO_INSC_ES[estado] || estado) + "</strong>.</p>",
     hacer: function(boton){
       if (boton) boton.disabled = true;
@@ -43356,7 +43458,7 @@ function pintarJornada(d){
           (faltos.length === 1 ? " voluntario no se puede anotar todavía" : " voluntarios no se pueden anotar todavía") + "</summary>" +
           '<ul style="margin:8px 0 0 18px;padding:0;font-size:13.5px">' + faltos.map(function(v){
             return "<li><strong>" + esc(v.nombre) + "</strong>: le falta " + esc(v.faltan.join(", ")) + "</li>";
-          }).join("") + '</ul><p class="mu" style="font-size:12.5px;margin:6px 0 0">Se completa en Red → «Quién quiere entrar», en su fila.</p></details>';
+          }).join("") + '</ul><p class="mu" style="font-size:12.5px;margin:6px 0 0">Se completa en Atender › Solicitudes a la red, en su fila.</p></details>';
       }
       h += '<p class="mu" style="font-size:12.5px;margin:10px 0 0">Aquí no se anota a nadie a mano, tampoco al equipo de una empresa: ' +
         "cada persona se inscribe por el formulario de voluntariado del sitio y pasa su verificación.</p>" +
@@ -45827,7 +45929,7 @@ var TB_SF = tablaNueva({ id: "tb-socialfest", titulo: "Social Fest", orden: "ult
     (t.todas || []).forEach(function(c){ if (c.sf && p[c.sf.puerta] != null) p[c.sf.puerta]++; });
     return "<strong>Social Fest 2026</strong> · " + p.empresa + (p.empresa === 1 ? " empresa · " : " empresas · ") + p.fundacion +
       (p.fundacion === 1 ? " fundación · " : " fundaciones · ") + p.profesional + (p.profesional === 1 ? " profesional" : " profesionales") +
-      ' · <a href="#alianzas/red">ver sus solicitudes en Red</a>';
+      ' · <a href="#alianzas/red">ver sus solicitudes en Atender › Solicitudes a la red</a>';
   },
   vacio: { titulo: "Nadie llegó todavía desde Social Fest.", texto: "Lo que entre por la página del evento (empresas, fundaciones, profesionales) aparece aquí con su ficha." },
   etiquetaFila: function(c){ return "Abrir la ficha de " + c.nombre; },
@@ -46015,7 +46117,7 @@ function pintarContacto(d){
           i.nit ? "NIT " + i.nit : "", i.contacto ? "contacto: " + i.contacto + (i.cargo ? ", " + i.cargo : "") : "",
           i.matricula ? "matrícula " + i.matricula + (i.matricula_verificada ? " (verificada)" : " (sin verificar)") : "", i.oficio || ""].filter(Boolean).join(" · ")) + "</small>" +
         (conv ? "<small>" + conv + "</small>" : "") +
-        '<small><a href="#' + (i.tipo === "ingeniero" ? "personas/ingenieros" : "alianzas/red") + '">Ver en ' + (i.tipo === "ingeniero" ? "Ingenieros" : "Red") + "</a>" +
+        '<small><a href="#' + (i.tipo === "ingeniero" ? "personas/ingenieros" : "alianzas/red") + '">Ver en ' + (i.tipo === "ingeniero" ? "Ingenieros" : "Solicitudes a la red") + "</a>" +
         (c ? ' · <button type="button" class="ct-link" data-ct-convenio="' + i.id + '">Ver el convenio</button>' : "") + "</small></li>";
     }).join("") + "</ul>", d.red.length);
   }
@@ -46186,6 +46288,18 @@ function abrirAportePorGuia(guia){
     abrirAporte(a);
   }).catch(function(){ avisoError("No se pudo abrir " + guia + ": revisa la conexión."); });
 }
+/* Un egreso desde el buscador (14 dic 2026): abrirEgreso recibe la fila
+   entera y no el número. Si el libro ya se cargó, se toma de ahí; si no, se
+   pide el mismo libro que pinta Egresos. */
+function abrirEgresoPorNumero(num){
+  var e = (TB_EGRESOS.todas || []).filter(function(x){ return x.numero === num; })[0];
+  if (e){ abrirEgreso(e); return; }
+  fetch("/api/admin/egresos").then(conEstado).then(function(r){
+    var f = r.http === 200 && r.d ? (r.d.egresos || []).filter(function(x){ return x.numero === num; })[0] : null;
+    if (!f){ avisoError("No se pudo abrir el egreso " + num + "."); return; }
+    abrirEgreso(f);
+  }).catch(function(){ avisoError("No se pudo abrir el egreso " + num + ": revisa la conexión."); });
+}
 function abrirCarnetPorCodigo(codigo){
   pedirJSON("/api/admin/miembros", "pn-avisos").then(function(d){
     var m = (d.miembros || []).filter(function(x){ return x.codigo === codigo; })[0];
@@ -46340,7 +46454,7 @@ function busPintar(d){
     if (g.mas) h += '<p class="bus-mas">y ' + g.mas + " más: escribe un poco más para afinar</p>";
     h += "</div>";
   });
-  if (!BUS.items.length) h = '<p class="bus-nada">Nada con «' + esc(d.q) + '». Se busca por nombre, correo, teléfono, documento o NIT, y por cualquier número (GG-, MB-, CV-, IV-, CD-) o código de verificación.</p>';
+  if (!BUS.items.length) h = '<p class="bus-nada">Nada con «' + esc(d.q) + '». Se busca por nombre, correo, teléfono, documento o NIT, y por cualquier número (GG-, EG-, AE-, MB-, CV-, VC-, IV-, CD-) o código de verificación.</p>';
   c.innerHTML = h; c.hidden = false;
   if (q) q.setAttribute("aria-expanded", "true");
   if (BUS.items.length) busMarcar(0);
@@ -46372,6 +46486,17 @@ function busAbrir(it){
       '<a class="pn-b2" href="#mmc/inspecciones">Ir a Inspecciones</a></p>',
       pie: '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
   } else if (a.tipo === "red") location.hash = "alianzas/red";
+  /* Los cuatro tipos del 14 dic 2026: cada uno tiene su par en adminBuscar. */
+  else if (a.tipo === "egreso") abrirEgresoPorNumero(a.id);
+  else if (a.tipo === "acta"){
+    /* Un acta no tiene cajón propio: se enseña lo que dijo el buscador y se
+       lleva a la lista, que es donde se publica, se anula o se le suben fotos. */
+    cajonAbrir({ ey: "Acta de entrega", titulo: it.titulo, cuerpo: "<p>" + esc(it.detalle || "") + "</p>" +
+      '<p><a class="pn-b2" href="#entregas">Ir a Actas de entrega</a></p>',
+      pie: '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
+  }
+  else if (a.tipo === "reconocimiento"){ location.hash = "personas/voluntariado"; abrirJornada(a.id); }
+  else if (a.tipo === "fundacion_red") location.hash = "alianzas/fundaciones";
 }
 function busPedir(){
   var q = (document.getElementById("q") || {}).value || "";
