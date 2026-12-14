@@ -23,10 +23,11 @@
    contra producción — /ops/… devuelve el index.html de la SPA.)
 
    LA NUMERACIÓN NO PUEDE CHOCAR CON LA DEL SISTEMA
-   D1 lleva su consecutivo de certificados desde CD-2026-000001. Las minutas se
-   numeran desde CD-2026-900001, en un bloque aparte, porque dos sistemas que
-   numeran lo mismo terminan emitiendo el mismo número para documentos
-   distintos — ya pasó entre D1 y la hoja de cálculo con las guías de donación.
+   Desde el 30 nov 2026 hay UN SOLO consecutivo, CD-AAAA-NNN, y su registro es
+   la hoja «Registro de certificados de donación» de Drive (el bloque 900001
+   de antes nunca se usó). Para que el panel no repita un número hecho a mano,
+   el número de cada minuta se RESERVA en /admin antes de redactarla (0073):
+   el panel reparte el consecutivo y así nadie más lo toma.
 
    CÓMO SE CORRE
      npm i docx --no-save          (no es dependencia del sitio: pdf-lib sigue
@@ -321,8 +322,8 @@ function instructivo(clase, especificos) {
     texto("Si alguna de las dos no se cumple hoy, el certificado no se firma todavía.", { after: 220, bold: true }),
 
     new Paragraph({ children: [t("2. El número del certificado", { bold: true, size: 21, color: VERDE })], spacing: { before: 120, after: 120 } }),
-    texto("El sitio lleva su propio consecutivo de certificados en la base de datos, y arranca en CD-2026-000001. Si una minuta usa un número de ese mismo rango, dos documentos distintos terminan con el mismo número — que es exactamente lo que pasó con las guías de donación entre D1 y la hoja de cálculo.", { after: 100 }),
-    texto("Por eso las minutas usan un bloque aparte: numéralas desde CD-2026-900001 en adelante, en orden y sin saltos. Así el número dice solo con verlo que ese certificado se expidió a mano, y nunca choca con los del sistema.", { after: 220 }),
+    texto("Hay un solo consecutivo de certificados, CD-AAAA-NNN (por ejemplo, CD-2026-011), y lo reparte el panel del sitio, que también emite certificados con él. No tomes el número de la hoja: la hoja no ve lo que emite el panel.", { after: 100 }),
+    texto("ANTES de redactar, reserva el número en el panel: en Aportes, «Hacerlo en Drive…» en la fila del aporte, o «Reservar un número para Drive…» en la franja de certificados si el aporte no está en el panel (con el año de la donación). Usa el número que te da y anótalo en la hoja «Registro de certificados de donación».", { after: 220 }),
 
     new Paragraph({ children: [t("3. Qué se llena en cada sección", { bold: true, size: 21, color: VERDE })], spacing: { before: 120, after: 120 } }),
     ...especificos,

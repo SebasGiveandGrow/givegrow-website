@@ -25,16 +25,32 @@ gravedad de juramento no tiene por qué estar ahí. Se versiona el generador; lo
 documentos viven en el Drive. (`ops/` está en `.assetsignore`, así que tampoco
 se sirve desde el sitio.)
 
-## La numeración: bloque 900001
+## La numeración: un solo consecutivo (30 nov 2026)
 
-D1 lleva el consecutivo del sistema desde `CD-2026-000001`. **Las minutas se
-numeran desde `CD-2026-900001`**, en orden y sin saltos.
+**Hay un solo consecutivo, `CD-AAAA-NNN`**, y su registro es la hoja «Registro
+de certificados de donación» de Drive. El bloque `CD-2026-900001` que decía
+aquí antes nunca se usó: los certificados a mano salieron como `CD-2026-001` en
+adelante, y desde el 30 nov 2026 esa es la regla.
 
-No es un capricho: dos sistemas que numeran lo mismo terminan emitiendo el mismo
-número para documentos distintos. Ya pasó en esta fundación, entre D1 y la hoja
-de cálculo, con las guías de donación — y nadie lo habría notado hasta que un
-donante rastreara la donación de otro. Con el bloque aparte, el número dice solo
-con verlo que ese certificado se expidió a mano.
+El riesgo de siempre sigue: dos sistemas que numeran lo mismo terminan emitiendo
+el mismo número para documentos distintos (ya pasó con las guías de donación
+entre D1 y la hoja de cálculo). Por eso **el panel reparte el consecutivo** y
+la hoja no: la hoja no ve lo que emite el panel.
+
+**Antes de redactar una minuta, se reserva su número en el panel** (0073): en
+Aportes, «Hacerlo en Drive…» en la fila del aporte, o «Reservar un número para
+Drive…» en la franja de certificados si el aporte no está en el panel (ahí se
+pone el año de la donación: el número va por ese año, no por el de hoy). El
+número queda gastado a nombre de Drive en la misma transacción, así que nadie
+más lo toma, y el aporte deja de aparecer «por emitir». Después se anota en la
+hoja, que sigue siendo el registro con los datos de cada certificado; los que
+emite el panel también se anotan ahí.
+
+«Registrar uno ya usado…» es solo para los certificados que se hicieron a mano
+antes de esto (del `CD-2026-001` al `010`, que la 0073 ya descuenta del
+numerador). Si el número salta muy adelante, el panel pide confirmarlo: un
+dedazo quemaría un tramo de la serie. El panel emite con tres dígitos
+(`CD-2026-011`); el `CD-2026-000001` viejo conserva su forma.
 
 ## Antes de firmar el primero de cada año
 
