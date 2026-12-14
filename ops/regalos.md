@@ -60,13 +60,53 @@ La Política de Privacidad (v1.3) promete eliminar los datos de los niños y sus
 acudientes, las cartas y los videos **a más tardar seis meses después de la
 última entrega**. Las actas de entrega se conservan.
 
-`Campaña y valores › Datos personales al terminar` muestra la fecha límite,
-calculada sobre la última entrega. El botón aparece solo con la campaña cerrada
-y pide escribir `ELIMINAR`: borra de R2 las fotos, las autorizaciones y los
-videos, borra cartas y firmas, y deja de cada niño solo el código, la edad, el
-género, la zona, el regalo y su recorrido (lo que sostienen las actas y el
-informe). Queda en la bitácora. No se deshace, no se puede correr dos veces y
-una campaña borrada ya no se puede volver a abrir.
+`Campaña y valores › Datos personales al terminar` muestra la fecha límite:
+seis meses de calendario desde la última entrega, contada con la **fecha del
+acta** (si un regalo se marcó «Entregado» sin acta, cuenta el día del clic).
+Por eso conviene marcar las entregas con su acta: marcarlas semanas después no
+corre el plazo. Con la campaña cerrada y sin entregas marcadas, el panel lo
+dice en vez de inventar una fecha.
+
+El botón aparece solo con la campaña cerrada y pide escribir `ELIMINAR`: borra
+de R2 las fotos, las autorizaciones y los videos; borra cartas, firmas y el
+motivo con que se revisaron; borra nombres, acudientes, comunidad, el **deseo
+escrito y la talla**. De cada niño deja solo el código, la edad, el género, la
+zona, el **tipo** de regalo (juguete, ropa…) y su recorrido (lo que sostienen
+las actas y el informe). Queda en la bitácora. No se deshace, no se puede
+correr dos veces y una campaña borrada ya no se puede volver a abrir.
+
+**Antes de pulsarlo (13 dic 2026):**
+
+- Que todo esté entregado. Si quedan regalos financiados sin entregar o
+  pedidos pendientes, el botón frena y dice cuántos: la lista de compras y la
+  planilla de entrega necesitan los nombres. Solo si esos regalos ya no se van
+  a entregar (uno perdido), se confirma «Borrar de todos modos», y la bitácora
+  lo anota.
+- Bajar lo que necesite el informe de cierre o la conciliación con la aliada
+  que dependa del deseo (por ejemplo, «12 bicicletas en Uribia»): después solo
+  queda el tipo de regalo.
+
+**El mismo día, a mano, lo que vive fuera del sistema** (el botón no lo ve, y
+con la zona y el número local una ficha «anónima» se puede volver a
+identificar contra estas copias):
+
+- La hoja «Formato para fundaciones» en Google Sheets y sus copias; pedirle a
+  cada fundación que borre la suya.
+- Los CSV descargados de «Niños», la «Lista de compras (CSV)» y los correos de
+  noticias.
+- Las carpetas de fotos originales y recortadas (`~/Descargas/fotos-zona`,
+  `/tmp/fotos-listas`) y la hoja de contactos.
+- Las etiquetas sobrantes y las cartas impresas que no se entregaron.
+
+**Después del borrado no entra nada nuevo.** El enlace de seguimiento sigue en
+los correos de los donantes, pero ya no deja escribir carta ni subir video; y
+en el panel, editar una ficha, subir foto o autorización y asignar la bolsa
+responden `datos_eliminados`.
+
+**Un pago que llega a un pedido anulado** (la transferencia que entra después
+de limpiar los pendientes) no financia nada: deja un incidente
+`regalos-pago-anulado` y un correo a `CORREO_AVISOS` para decidir a qué niño o
+a la bolsa va, y avisarle al donante.
 
 ## El recorrido
 
