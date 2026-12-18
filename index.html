@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=1b684f23">
+<link rel="stylesheet" href="/styles.css?v=2df4f793">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=fe5a0733" defer></script>
+<script src="/app.js?v=342a596d" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -1549,8 +1549,8 @@
         </div>
       </div>
       <span class="ey rv" data-i18n="rg.ey">Navidad 2026</span>
-      <h1 class="h-sec rg-h1 rv" data-i18n="rg.h1">Mil regalos para niñas y niños de Uribia, Medellín y Leticia.</h1>
-      <p class="lead rv d1" data-i18n="rg.lead">Esta Navidad, cada tarjeta es una niña o un niño real, con el regalo que pidió. Escoge a quién regalar, págalo en pesos o en dólares y acompaña tu regalo hasta que llegue a sus manos, con acta de entrega.</p>
+      <h1 class="h-sec rg-h1 rv" data-i18n="rg.h1">Leticia ya tiene sus regalos. Ahora, La Guajira.</h1>
+      <p class="lead rv d1" data-i18n="rg.lead">Entregamos 513 regalos en el Amazonas. Hasta el cierre de la campaña recogemos para los regalos de niñas y niños wayuu de Uribia: aporta lo que puedas al fondo general y sigue tu aporte con el enlace que te llega al correo.</p>
       <p class="rg-plazo" id="rg-plazo" aria-live="polite" hidden></p>
       <!-- EL REGALO RÁPIDO (27 nov 2026, pedido de Sebas): para quien no se maneja
            con la tecnología. Un botón, tres pasos y directo al pago: la página
@@ -1581,9 +1581,51 @@
       <ul class="rg-leyenda rv d2">
         <li><span class="rg-l" aria-hidden="true"></span><span data-i18n="rg.luz.esp">Esperando su regalo</span></li>
         <li><span class="rg-l is-f" aria-hidden="true"></span><span data-i18n="rg.luz.fin">Regalo financiado</span></li>
-        <li><span class="rg-l is-e" aria-hidden="true"></span><span data-i18n="rg.luz.ent">Entregado, con acta</span></li>
+        <li><span class="rg-l is-e" aria-hidden="true"></span><span data-i18n="rg.luz.ent">Entregado</span></li>
       </ul>
       <p class="rg-comp-camp" id="rg-comp-camp" hidden><button type="button" class="btn btn-w" data-act="rgCompartir()"><span data-i18n="rg.comp.campana">Compartir la campaña</span></button></p>
+    </div>
+  </section>
+
+  <!-- LA GUAJIRA, FONDO GENERAL (18 dic 2026, pedido de Sebas). Leticia ya se
+       entregó; lo que se recoge hasta el cierre va a regalos generales para
+       Uribia, sin fichas. Los montos los arma js/regalos.js con el valor de un
+       regalo general que manda el servidor (REGALOS_FONDO en worker.js). -->
+  <section class="rg-guajira" id="rg-guajira" hidden>
+    <div class="wrap rg-gua">
+      <figure class="rg-gua-foto rv">
+        <picture><source media="(max-width: 700px)" srcset="/img/jornadas/m/guajira_sonrisa.webp"><img src="/img/jornadas/guajira_sonrisa.webp" alt="Una niña wayuu sonríe durante una entrega de Give&amp;Grow en la Alta Guajira" data-i18n="rg.gua.alt" data-i18n-attr="alt" width="1600" height="2134" loading="lazy" decoding="async"></picture>
+      </figure>
+      <div class="rg-gua-txt rv d1">
+        <span class="ey" data-i18n="rg.gua.ey">Ahora, La Guajira</span>
+        <h2 class="h-sec" data-i18n="rg.gua.h">Regalos para niñas y niños wayuu de Uribia.</h2>
+        <p class="lead" data-i18n="rg.gua.p">Nos llegó una lista de niñas y niños de Uribia que todavía no tienen regalo de Navidad. Sus regalos son generales, sin ficha, y los compramos con lo que entre a este fondo hasta el cierre de la campaña.</p>
+        <p class="rg-gua-falta" id="rg-gua-falta" aria-live="polite"></p>
+        <div class="rg-gua-montos" id="rg-gua-montos" role="group" aria-label="Cuánto quieres aportar" data-i18n="rg.gua.montos" data-i18n-attr="aria-label"></div>
+        <p class="mu rg-gua-nota" id="rg-gua-nota"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- LA ENTREGA EN LETICIA (18 dic 2026): una previa con las fotos y los videos
+       que mandó Sebas, con autorización escrita de las familias. Los videos van
+       sin ubicación ni metadatos (recodificados) y se reproducen en silencio
+       solo cuando están a la vista. -->
+  <section class="cream rg-entrega" id="rg-entrega" hidden>
+    <div class="wrap">
+      <span class="ey" data-i18n="rg.ent.ey">Leticia, Amazonas</span>
+      <h2 class="h-sec" data-i18n="rg.ent.h">Así fue la entrega.</h2>
+      <p class="lead" data-i18n="rg.ent.p">Entregamos 513 regalos en el Amazonas, en Leticia y en San Antonio de los Lagos, junto con Fundación Ancla Colombia, Entropika y Positive Potential. Esta es una previa de lo que vivimos.</p>
+      <div class="rg-ent-galeria">
+        <figure class="rg-ent-ancha"><picture><source media="(max-width: 700px)" srcset="/img/regalos/m/leticia-entrega-4.webp"><img src="/img/regalos/leticia-entrega-4.webp" alt="Decenas de niñas y niños muestran sus regalos en un salón decorado para la Navidad" data-i18n="rg.ent.alt4" data-i18n-attr="alt" width="1600" height="1200" loading="lazy" decoding="async"></picture></figure>
+        <video class="rg-ent-video" src="/img/regalos/leticia-video-1.mp4" poster="/img/regalos/leticia-video-1.webp" muted loop playsinline controls preload="none" width="720" height="1280" aria-label="Video de la entrega: niñas y niños juegan con bombas" data-i18n="rg.ent.v1" data-i18n-attr="aria-label"></video>
+        <figure><picture><source media="(max-width: 700px)" srcset="/img/regalos/m/leticia-entrega-2.webp"><img src="/img/regalos/leticia-entrega-2.webp" alt="Una joven sostiene a una bebé con su muñeca y su carta de Navidad" data-i18n="rg.ent.alt2" data-i18n-attr="alt" width="1200" height="1600" loading="lazy" decoding="async"></picture></figure>
+        <video class="rg-ent-video" src="/img/regalos/leticia-video-4.mp4" poster="/img/regalos/leticia-video-4.webp" muted loop playsinline controls preload="none" width="720" height="1280" aria-label="Video de la entrega: niñas y niños con bombas rojas y verdes" data-i18n="rg.ent.v4" data-i18n-attr="aria-label"></video>
+        <figure class="rg-ent-ancha"><picture><source media="(max-width: 700px)" srcset="/img/regalos/m/leticia-entrega-1.webp"><img src="/img/regalos/leticia-entrega-1.webp" alt="Niñas, niños y sus familias levantan los balones y las muñecas que recibieron, al atardecer en el Amazonas" data-i18n="rg.ent.alt1" data-i18n-attr="alt" width="1600" height="1200" loading="lazy" decoding="async"></picture></figure>
+        <figure><picture><source media="(max-width: 700px)" srcset="/img/regalos/m/leticia-entrega-3.webp"><img src="/img/regalos/leticia-entrega-3.webp" alt="Una niña abraza su morral nuevo junto al equipo de Entropika" data-i18n="rg.ent.alt3" data-i18n-attr="alt" width="1200" height="1600" loading="lazy" decoding="async"></picture></figure>
+        <video class="rg-ent-video" src="/img/regalos/leticia-video-3.mp4" poster="/img/regalos/leticia-video-3.webp" muted loop playsinline controls preload="none" width="720" height="1280" aria-label="Video de la entrega: el árbol y la decoración de Navidad" data-i18n="rg.ent.v3" data-i18n-attr="aria-label"></video>
+        <video class="rg-ent-video rg-ent-tres" src="/img/regalos/leticia-video-2.mp4" poster="/img/regalos/leticia-video-2.webp" muted loop playsinline controls preload="none" width="1280" height="720" aria-label="Video de la entrega: la foto de grupo con todos los regalos" data-i18n="rg.ent.v2" data-i18n-attr="aria-label"></video>
+      </div>
     </div>
   </section>
 
@@ -1613,7 +1655,9 @@
 
   <section id="rg-catalogo" hidden>
     <div class="wrap">
-      <h2 class="h-sec" data-i18n="rg.lista.h">Escoge a quién regalar</h2>
+      <h2 class="h-sec" id="rg-lista-h" data-i18n="rg.lista.h">Escoge a quién regalar</h2>
+      <h2 class="h-sec" id="rg-vitrina-h" data-i18n="rg.vitrina.h" hidden>Ya recibieron su regalo.</h2>
+      <p class="lead rg-vitrina-p" id="rg-vitrina-p" data-i18n="rg.vitrina.p" hidden>Algunas de las niñas y los niños de Leticia que pidieron su regalo en esta página. Ya lo recibieron: gracias a quienes regalaron.</p>
       <div class="rg-filtros" id="rg-filtros"></div>
       <div class="rg-espera" id="rg-espera" hidden>
         <button type="button" class="btn btn-o rg-add" data-act="rgEspera()"><svg class="rg-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12M12 8.5c-1.6-3.6-5.5-4-5.5-1.6 0 1.6 3.2 1.6 5.5 1.6zM12 8.5c1.6-3.6 5.5-4 5.5-1.6 0 1.6-3.2 1.6-5.5 1.6z"/></svg><span data-i18n="rg.espera.btn">Regala a quien más lleva esperando</span></button>
@@ -1655,11 +1699,11 @@
             <p class="rg-total"><span data-i18n="rg.total">Total</span> <strong id="rg-total">—</strong></p>
           </div>
           <div class="rg-bolsa-caja" id="rg-bolsa-caja" hidden>
-            <p class="mu" data-i18n="rg.bolsa.ayuda">No aparta a ningún niño: se suma a la bolsa hasta completar un regalo, y te escribimos a quién llegó.</p>
+            <p class="mu" id="rg-bolsa-ayuda" data-i18n="rg.bolsa.ayuda">No aparta a ningún niño: se suma a la bolsa hasta completar un regalo, y te escribimos a quién llegó.</p>
             <div class="field"><label for="rg-monto" data-i18n="rg.bolsa.monto">¿Cuánto quieres aportar?</label>
               <div class="rg-monto"><span id="rg-bolsa-mon">$</span><input id="rg-monto" type="number" inputmode="numeric" min="1" step="1"></div></div>
             <p class="mu rg-bolsa-min" id="rg-bolsa-min"></p>
-            <button type="button" class="rg-quitar" data-act="rgBolsa(false)" data-i18n="rg.bolsa.volver">Mejor escojo a un niño</button>
+            <button type="button" class="rg-quitar" id="rg-bolsa-volver" data-act="rgBolsa(false)" data-i18n="rg.bolsa.volver">Mejor escojo a un niño</button>
           </div>
         </div>
         <form id="rg-form" class="ally-form rg-form" data-submit="rgPagar(event)" novalidate>
