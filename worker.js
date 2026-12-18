@@ -54,7 +54,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "1b684f23";
+const STYLES_V = "2df4f793";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -3396,6 +3396,24 @@ const REGALOS_RESERVA_PAYPAL_MIN = 60;
    comisiones. Los topes en dólares y euros son los mismos que un pedido. */
 const REGALOS_BOLSA_MIN = { COP: 20000, USD: 5, EUR: 5 };
 const REGALOS_BOLSA_MAX = { USD: 5000, EUR: 5000 };
+/* LA GUAJIRA, FONDO GENERAL (18 dic 2026, pedido de Sebas). Leticia ya se
+   entregó (513 regalos en el Amazonas) y lo que se recoge hasta el cierre va
+   a regalos imprevistos de La Guajira, que no tienen fichas: son generales.
+   La bolsa común pasa a ser ese fondo. Cada vez que su saldo SIN ASIGNAR
+   alcanza el valor de un regalo general —el del tipo `juguete`, $80.000 /
+   US$20, decisión de Sebas— se enciende una luz en el árbol de la zona.
+   Ojo en /admin: un regalo que se compre con este dinero NO se suma en
+   «en especie» de Uribia, o la luz se contaría dos veces. */
+const REGALOS_FONDO = { zona: "uribia", categoria: "juguete" };
+/* LA VITRINA DE LO YA ENTREGADO. Una zona cuya fecha de entrega ya pasó deja
+   de recibir (ver REGALO_LIBRE) y en la página muestra solo estas fichas,
+   marcadas «entregado»: 24 fotos que Sebas pidió «que motiven a donar», de
+   las que la página enseña 12 al azar. Siguen la misma regla de siempre: solo
+   con la campaña abierta, con autorización de datos y de foto. */
+const REGALOS_VITRINA = new Set(["LET-0010", "LET-0022", "LET-0024", "LET-0026", "LET-0028", "LET-0029",
+  "LET-0032", "LET-0034", "LET-0040", "LET-0041", "LET-0045", "LET-0046", "LET-0050", "LET-0052",
+  "LET-0054", "LET-0058", "LET-0059", "LET-0063", "LET-0065", "LET-0077", "LET-0079", "LET-0089",
+  "LET-0107", "LET-0113"]);
 /* La moneda de un pedido: la columna `moneda` (0072) y, para los anteriores,
    lo que decía `via`. */
 function monedaPedido(p){ return p.moneda || (p.via === "usd" ? "USD" : "COP"); }
@@ -3417,7 +3435,15 @@ const REGALOS_BANCO = {
    acudiente y que el niño no haya dicho que no (0062). Sin dato de asentimiento
    (filas anteriores a la 0062) vale la autorización sola. */
 const NINO_PUBLICABLE = "n.autoriza_datos = 1 AND COALESCE(n.asentimiento, 1) = 1";
-const REGALO_LIBRE = "r.estado = 'publicado' AND (r.reservado_hasta IS NULL OR r.reservado_hasta < datetime('now'))";
+/* Y SU ZONA NO SE HA ENTREGADO TODAVÍA (18 dic 2026). Pasada la fecha de
+   entrega de la zona (día colombiano), sus fichas sin pagar ya recibieron su
+   regalo por otro lado: apartarlas, pagarlas o asignarles la bolsa sería
+   cobrar por algo que ya pasó. Va aquí porque esta regla la usan TODOS los
+   caminos que toman un regalo: el pedido, el pago rápido, la bolsa y el
+   reemplazo cuando otro pagó primero. */
+const REGALO_LIBRE = "r.estado = 'publicado' AND (r.reservado_hasta IS NULL OR r.reservado_hasta < datetime('now')) " +
+  "AND NOT EXISTS (SELECT 1 FROM regalo_zonas zl WHERE zl.id = r.zona_id AND zl.fecha_entrega IS NOT NULL " +
+  "AND zl.fecha_entrega <= date('now', '-5 hours'))";
 
 /* Consecutivo de pedidos: RG-AAAA-NNNNNN. Misma mecánica atómica que la guía, en
    serie aparte: un pedido en dólares no es un aporte de la fundación y no puede
@@ -3447,7 +3473,34 @@ function regalosRecibe(c) {
 
 /* Las tres zonas con sus contadores. La meta es lo único que la página promete;
    los demás números salen de la base, nunca se escriben a mano. */
-async function regalosZonas(env) {
+/* El fondo de La Guajira: cuántos regalos generales alcanza a pagar el saldo
+   de la bolsa que nadie ha asignado todavía, sumando las tres monedas cada una
+   con su propio valor (no con la TRM: los valores en dólares y euros son los
+   redondos que puso el equipo). */
+async function regalosFondo(env) {
+  const k = await env.DB.prepare("SELECT valor_cop, valor_usd, valor_eur FROM regalo_categorias WHERE id = ?")
+    .bind(REGALOS_FONDO.categoria).first();
+  if (!k || !(k.valor_cop > 0) || !(k.valor_usd > 0)) return null;
+  const { results } = await env.DB.prepare(
+    "SELECT COALESCE(moneda, CASE WHEN via = 'usd' THEN 'USD' ELSE 'COP' END) AS m, COUNT(*) AS n, " +
+    "SUM(CASE COALESCE(moneda, CASE WHEN via = 'usd' THEN 'USD' ELSE 'COP' END) " +
+    "WHEN 'EUR' THEN total_eur WHEN 'USD' THEN total_usd ELSE total_cop END - COALESCE(bolsa_usado, 0)) AS libre " +
+    "FROM regalo_pedidos WHERE campana_id = ? AND bolsa = 1 AND estado = 'pagado' GROUP BY m"
+  ).bind(REGALOS_CAMPANA).all();
+  const valor = { COP: k.valor_cop, USD: k.valor_usd, EUR: k.valor_eur > 0 ? k.valor_eur : null };
+  let unidades = 0;
+  for (const x of results || []) if (valor[x.m] && x.libre > 0) unidades += Number(x.libre) / valor[x.m];
+  return {
+    zona: REGALOS_FONDO.zona, valor_cop: k.valor_cop, valor_usd: k.valor_usd, valor_eur: valor.EUR,
+    /* Un epsilon por la suma de fracciones: 0,25 + 0,75 tiene que dar 1. */
+    regalos: Math.floor(unidades + 1e-9)
+  };
+}
+
+/* `publico`: la página suma el fondo a las luces de su zona y da por
+   entregadas las zonas cuya fecha de entrega ya pasó. /admin ve los números
+   crudos, porque ahí se edita «en especie» y la suma lo confundiría. */
+async function regalosZonas(env, publico, fondo) {
   const { results } = await env.DB.prepare(
     "SELECT z.id, z.nombre_es, z.nombre_en, z.departamento, z.meta, z.fecha_entrega, z.en_especie, " +
     "SUM(CASE WHEN r.estado NOT IN ('borrador', 'retirado') THEN 1 ELSE 0 END) AS publicados, " +
@@ -3456,14 +3509,23 @@ async function regalosZonas(env) {
     "FROM regalo_zonas z LEFT JOIN regalos r ON r.zona_id = z.id " +
     "WHERE z.campana_id = ? GROUP BY z.id ORDER BY z.orden"
   ).bind(REGALOS_CAMPANA).all();
-  return (results || []).map((z) => ({
-    id: z.id, nombre_es: z.nombre_es, nombre_en: z.nombre_en, departamento: z.departamento,
-    meta: z.meta, fecha_entrega: z.fecha_entrega,
+  const hoy = fechaCO(new Date().toISOString());
+  return (results || []).map((z) => {
     /* Los regalos en especie (0064) cuentan como financiados: encienden luces
        del árbol, aunque no tengan ficha ni pedido. */
-    publicados: z.publicados || 0, en_especie: z.en_especie || 0,
-    financiados: (z.financiados || 0) + (z.en_especie || 0), entregados: z.entregados || 0
-  }));
+    let financiados = (z.financiados || 0) + (z.en_especie || 0), entregados = z.entregados || 0;
+    const entregada = !!publico && !!z.fecha_entrega && z.fecha_entrega <= hoy;
+    const delFondo = publico && fondo && fondo.zona === z.id ? fondo.regalos : 0;
+    financiados += delFondo;
+    /* Zona entregada: todo lo que se financió ya llegó, así que brilla. */
+    if (entregada) entregados = financiados;
+    return {
+      id: z.id, nombre_es: z.nombre_es, nombre_en: z.nombre_en, departamento: z.departamento,
+      meta: z.meta, fecha_entrega: z.fecha_entrega, entregada,
+      publicados: z.publicados || 0, en_especie: z.en_especie || 0, del_fondo: delFondo,
+      financiados, entregados
+    };
+  });
 }
 
 /* GET /api/regalos — la lista pública.
@@ -3497,7 +3559,10 @@ async function apiRegalos(env, url) {
       ? Math.round((Date.parse(c.cierre + "T00:00:00Z") - Date.parse(fechaCO(new Date().toISOString()) + "T00:00:00Z")) / 864e5)
       : null
   };
-  const zonas = await regalosZonas(env);
+  const fondo = await regalosFondo(env);
+  const zonas = await regalosZonas(env, true, fondo);
+  /* El fondo general solo se ofrece mientras se puede donar. */
+  campana.fondo = campana.recibe && fondo ? fondo : null;
   /* ?resumen=1 (Nuestros proyectos, 1 dic 2026): solo la campaña y el avance
      por zona. Esa página no muestra niños, así que no tiene por qué recibirlos. */
   if (url && url.searchParams.get("resumen") === "1") return json({ campana, zonas }, 200, cache);
@@ -3526,7 +3591,11 @@ async function apiRegalos(env, url) {
     "WHERE r.campana_id = ? AND r.estado NOT IN ('borrador', 'retirado') AND " + NINO_PUBLICABLE + " " +
     "ORDER BY r.zona_id, r.codigo"
   ).bind(REGALOS_CAMPANA).all();
-  const regalos = (results || []).map((r) => ({
+  const entregadas = new Set(zonas.filter((z) => z.entregada).map((z) => z.id));
+  const regalos = (results || [])
+    /* De una zona entregada solo sale la vitrina, y solo con foto. */
+    .filter((r) => !entregadas.has(r.zona_id) || (REGALOS_VITRINA.has(r.codigo) && r.foto))
+    .map((r) => ({
     codigo: r.codigo, zona: r.zona_id, categoria: r.categoria_id,
     deseo_es: r.deseo_es, deseo_en: r.deseo_en || null, talla: r.talla || null,
     nombre: r.nombre_publico, edad: r.edad, genero: r.genero, foto: !!r.foto,
@@ -3535,7 +3604,7 @@ async function apiRegalos(env, url) {
        esperando» elige con ella. */
     desde: r.publicado_en ? String(r.publicado_en).slice(0, 10) : null,
     /* disponible | apartado | financiado | comprado | despachado | entregado */
-    estado: r.estado === "publicado" ? (r.libre ? "disponible" : "apartado") : r.estado
+    estado: entregadas.has(r.zona_id) ? "entregado" : r.estado === "publicado" ? (r.libre ? "disponible" : "apartado") : r.estado
   }));
   return json({ campana, zonas, categorias, regalos }, 200, cache);
 }
@@ -3546,14 +3615,18 @@ async function apiRegalos(env, url) {
 async function apiRegaloFoto(env, codigo) {
   if (!env.MEDIA) return json({ error: "no_encontrada" }, 404);
   const f = await env.DB.prepare(
-    "SELECT n.foto_key FROM regalos r JOIN regalo_ninos n ON n.id = r.nino_id " +
-    "JOIN regalo_campanas c ON c.id = r.campana_id " +
+    "SELECT n.foto_key, z.fecha_entrega FROM regalos r JOIN regalo_ninos n ON n.id = r.nino_id " +
+    "JOIN regalo_campanas c ON c.id = r.campana_id JOIN regalo_zonas z ON z.id = r.zona_id " +
     "WHERE r.codigo = ? AND r.estado NOT IN ('borrador', 'retirado') AND c.estado = 'abierta' " +
     /* La misma regla que la lista: pasado el cierre (día colombiano), la foto ya no se sirve. */
     "AND (c.cierre IS NULL OR c.cierre >= ?) " +
     "AND " + NINO_PUBLICABLE + " AND n.autoriza_foto = 1 AND n.foto_key IS NOT NULL"
   ).bind(codigo, fechaCO(new Date().toISOString())).first();
   if (!f) return json({ error: "no_encontrada" }, 404);
+  /* Zona ya entregada: solo las fotos de la vitrina siguen en la página. */
+  if (f.fecha_entrega && f.fecha_entrega <= fechaCO(new Date().toISOString()) && !REGALOS_VITRINA.has(codigo)) {
+    return json({ error: "no_encontrada" }, 404);
+  }
   const obj = await env.MEDIA.get(f.foto_key);
   if (!obj) return json({ error: "no_encontrada" }, 404);
   return new Response(obj.body, {
@@ -3998,15 +4071,23 @@ async function correoRegalosBolsa(env, ref, uso) {
   const enlace = enlaceSeguimientoRegalos(p.ref, p.token);
   let titulo, parrafos;
   if (!uso) {
-    titulo = (en ? "Your contribution is in the gift pool · " : "Tu aporte entró a la bolsa de regalos · ") + p.ref;
+    /* Con el fondo de La Guajira (REGALOS_FONDO), la bolsa ya no se asigna
+       niño por niño: compra regalos generales para Uribia. El correo no puede
+       prometer un nombre que nunca va a llegar. */
+    const k = await env.DB.prepare("SELECT valor_cop, valor_usd, valor_eur FROM regalo_categorias WHERE id = ?")
+      .bind(REGALOS_FONDO.categoria).first();
+    const valorRegalo = !k ? null : mon === "EUR" ? k.valor_eur : mon === "USD" ? k.valor_usd : k.valor_cop;
+    titulo = (en ? "Your gift is in the La Guajira fund · " : "Tu aporte entró al fondo de La Guajira · ") + p.ref;
     parrafos = en ? [
       "Hi " + p.nombre + ",",
-      "Your " + fmtMonedaBolsa(mon, totalPedido(p)) + " is now in the common gift pool, together with other people's contributions.",
-      "When the pool reaches the value of a gift, the team assigns it to a child still waiting, and we email you the name, age and area of the child your money helped."
+      "Your " + fmtMonedaBolsa(mon, totalPedido(p)) + " is now in the general fund for La Guajira, together with other people's contributions.",
+      "With this fund we buy the Christmas gifts for Wayuu girls and boys in Uribia who still had none." +
+        (valorRegalo ? " Every " + fmtMonedaBolsa(mon, valorRegalo) + " is one gift, and it lights up a light on the Uribia tree on the campaign page." : "")
     ] : [
       "Hola, " + p.nombre + ":",
-      "Tu aporte de " + fmtMonedaBolsa(mon, totalPedido(p)) + " ya está en la bolsa común de regalos, junto con el de otras personas.",
-      "Cuando la bolsa alcanza el valor de un regalo, el equipo lo asigna a un niño que sigue esperando, y te escribimos el nombre, la edad y la zona del niño al que llegó tu dinero."
+      "Tu aporte de " + fmtMonedaBolsa(mon, totalPedido(p)) + " ya está en el fondo general de La Guajira, junto con el de otras personas.",
+      "Con este fondo compramos los regalos de Navidad de niñas y niños wayuu de Uribia que todavía no tenían." +
+        (valorRegalo ? " Cada " + fmtMonedaBolsa(mon, valorRegalo) + " es un regalo, y enciende una luz en el árbol de Uribia en la página de la campaña." : "")
     ];
     if (mon === "COP" && p.guia) parrafos.push(en ? "Your receipt (" + p.guia + ") arrives in a separate email." : "Tu recibo (" + p.guia + ") llega en un correo aparte.");
   } else {

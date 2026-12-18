@@ -154,6 +154,70 @@ function rgLimpiaLista(){
   if (RG.lista.length !== antes) rgGuardaLista();
 }
 
+/* ¿Queda algún niño por escoger? Las fichas de una zona ya entregada llegan
+   como «entregado» (worker.js, REGALO_LIBRE), así que no cuentan. */
+function rgHayLibres(){
+  return (RG.datos && RG.datos.regalos || []).some(function(r){ return r.estado === "disponible"; });
+}
+/* El fondo general de La Guajira (REGALOS_FONDO en worker.js): solo existe
+   mientras la campaña recibe. */
+function rgFondo(){ var c = RG.datos && RG.datos.campana; return c && c.fondo || null; }
+function rgFondoValor(f, m){ return m === "EUR" ? (f.valor_eur || f.valor_usd) : m === "USD" ? f.valor_usd : f.valor_cop; }
+var RG_FONDO_N = [1, 2, 5];
+function rgPintaGuajira(){
+  var sec = rgEl("rg-guajira"), f = rgFondo();
+  if (!sec) return;
+  sec.hidden = !f;
+  if (!f) return;
+  var loc = rgLoc(), m = rgMoneda(), v = rgFondoValor(f, m);
+  var z = (RG.datos.zonas || []).filter(function(x){ return x.id === f.zona; })[0];
+  var falta = z ? Math.max(0, (Number(z.meta) || 0) - (Number(z.financiados) || 0)) : 0;
+  rgEl("rg-gua-falta").textContent = !z ? "" : falta
+    ? t(falta === 1 ? "rg.gua.falta1" : "rg.gua.faltan").replace("{n}", falta.toLocaleString(loc))
+    : t("rg.gua.llena");
+  rgEl("rg-gua-montos").innerHTML = RG_FONDO_N.map(function(n, i){
+    return '<button type="button" class="btn ' + (i ? 'btn-o' : 'btn-g') + ' rg-gua-m" data-act="rgGuajira(' + n + ')">' +
+      '<span class="rg-gua-mv">' + rgEsc(rgFmt(m, v * n)) + '</span>' +
+      '<span class="rg-gua-mn">' + rgEsc(t(n === 1 ? "rg.gua.n1" : "rg.gua.nn").replace("{n}", n)) + '</span></button>';
+  }).join("") + '<button type="button" class="btn btn-w rg-gua-m" data-act="rgGuajira(0)"><span class="rg-gua-mv">' +
+    rgEsc(t("rg.gua.otro")) + '</span><span class="rg-gua-mn">' + rgEsc(t("rg.gua.otro.p")) + '</span></button>';
+  var mins = RG.datos.campana.bolsa_min || { COP: 20000, USD: 5, EUR: 5 };
+  rgEl("rg-gua-nota").textContent = t("rg.gua.nota").replace("{v}", rgFmt(m, v)).replace("{min}", rgFmt(m, mins[m]));
+}
+/* Un botón de monto: abre la caja de la bolsa con ese monto ya escrito, en la
+   moneda que la persona está viendo. «Otro monto» la abre vacía. */
+function rgGuajira(n){
+  var f = rgFondo();
+  if (!f) return;
+  var m = rgMoneda();
+  rgBolsa(true);
+  var campo = rgEl("rg-monto");
+  /* rgPintaLista pudo cambiar la vía (la aliada no recibe la bolsa): el monto
+     se calcula con la moneda que quedó. */
+  m = rgMoneda();
+  if (campo) campo.value = n > 0 ? String(rgFondoValor(f, m) * n) : "";
+}
+/* La galería de la entrega: visible cuando una zona ya se entregó. Los videos
+   arrancan en silencio solo cuando se ven, y nunca si la persona pidió menos
+   movimiento. */
+function rgPintaEntrega(){
+  var sec = rgEl("rg-entrega");
+  if (!sec) return;
+  sec.hidden = !(RG.datos.zonas || []).some(function(z){ return z.entregada; });
+  if (sec.hidden || RG.oyeVideos) return;
+  RG.oyeVideos = true;
+  var quieto = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (quieto || !window.IntersectionObserver) return;
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      var v = e.target;
+      if (e.isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function(){}); }
+      else if (!v.paused) v.pause();
+    });
+  }, { threshold: 0.6 });
+  Array.prototype.forEach.call(sec.querySelectorAll("video"), function(v){ v.preload = "metadata"; io.observe(v); });
+}
+
 function rgPinta(){
   var d = RG.datos;
   if (!d) return;
@@ -166,9 +230,21 @@ function rgPinta(){
   rgEl("rg-pronto").hidden = estado !== "borrador";
   rgEl("rg-terminada").hidden = estado !== "cerrada";
   rgEl("rg-catalogo").hidden = !abierta;
-  rgEl("rg-rapido-cta").hidden = !(abierta && c.recibe) || !!RG.rapido;
+  var libres = rgHayLibres();
+  rgEl("rg-rapido-cta").hidden = !(abierta && c.recibe && libres) || !!RG.rapido;
   rgEl("rg-comp-camp").hidden = !(abierta && c.recibe);
-  rgEl("rg-espera").hidden = !(abierta && c.recibe);
+  rgEl("rg-espera").hidden = !(abierta && c.recibe && libres);
+  rgPintaGuajira();
+  rgPintaEntrega();
+  /* LA VITRINA (18 dic 2026): sin un solo niño por escoger, el catálogo se
+     queda con las fichas de la zona ya entregada, sin filtros ni contador, y
+     «Cómo funciona» (escoge, paga, síguelo) sobra. */
+  var vitrina = abierta && !libres;
+  RG.vitrina = vitrina;
+  ["rg-lista-h", "rg-filtros"].forEach(function(id){ var e = rgEl(id); if (e) e.hidden = vitrina; });
+  ["rg-vitrina-h", "rg-vitrina-p"].forEach(function(id){ var e = rgEl(id); if (e) e.hidden = !vitrina; });
+  var como = rgEl("rg-como"); if (como) como.hidden = vitrina && !!rgFondo();
+  if (vitrina && !(d.regalos || []).length) rgEl("rg-catalogo").hidden = true;
   if (!abierta) { rgEl("rg-pagar").hidden = true; rgEl("rg-barra").hidden = true; return; }
   /* En inglés (y en sueco), si hay aliada, el dólar va primero. */
   /* En francés, PayPal en euros va primero; en inglés y sueco, la aliada. */
@@ -176,6 +252,8 @@ function rgPinta(){
   rgPintaFiltros();
   rgPintaGrid();
   rgPintaLista();
+  /* Otra vez, ya con la moneda decidida: los montos del fondo van en ella. */
+  rgPintaGuajira();
 }
 
 /* LOS ÁRBOLES (pedido de Sebas, 24 oct 2026: «mejor un árbol de Navidad por
@@ -304,11 +382,12 @@ function rgPintaZonas(){
         : rgEsc(t("rg.zona.fin").replace("{n}", fin.toLocaleString(loc))) + ' · ' + rgEsc(t("rg.zona.ent").replace("{n}", ent.toLocaleString(loc)))) + '</p>' +
       /* CUÁNTO FALTA (investigación de mejoras, 24 oct 2026: los aportes se
          aceleran cuando la meta se ve cerca). Solo con la campaña abierta. */
-      (abierta && meta ? '<p class="rg-zona-falta' + (fin >= meta ? ' is-llena' : '') + '">' +
-        rgEsc(fin >= meta ? t("rg.zona.llena") : t(meta - fin === 1 ? "rg.zona.falta1" : "rg.zona.faltan").replace("{n}", (meta - fin).toLocaleString(loc))) + '</p>' : '') +
+      /* Zona ya entregada: no falta nada, se agradece (18 dic 2026). */
+      (abierta && meta ? '<p class="rg-zona-falta' + (fin >= meta || z.entregada ? ' is-llena' : '') + '">' +
+        rgEsc(z.entregada ? t("rg.zona.gracias") : fin >= meta ? t("rg.zona.llena") : t(meta - fin === 1 ? "rg.zona.falta1" : "rg.zona.faltan").replace("{n}", (meta - fin).toLocaleString(loc))) + '</p>' : '') +
       /* Los regalos que llegaron en especie (0064): ya son luces encendidas. */
       (z.en_especie ? '<p class="rg-zona-d">' + rgEsc(t("rg.zona.especie").replace("{n}", Number(z.en_especie).toLocaleString(loc))) + '</p>' : '') +
-      (z.fecha_entrega ? '<p class="rg-zona-d">' + rgEsc(t("rg.zona.fecha").replace("{f}", rgFecha(z.fecha_entrega))) + '</p>' : '') +
+      (z.fecha_entrega ? '<p class="rg-zona-d">' + rgEsc(t(z.entregada ? "rg.zona.entregada" : "rg.zona.fecha").replace("{f}", rgFecha(z.fecha_entrega))) + '</p>' : '') +
       '</div>';
   }).join("");
 }
@@ -374,7 +453,15 @@ function rgAzar(codigo){
   return RG_AZAR[codigo];
 }
 
+var RG_VITRINA_N = 12;
 function rgPintaGrid(){
+  if (RG.vitrina) {
+    var v = (RG.datos.regalos || []).slice().sort(function(a, b){ return rgAzar(a.codigo) - rgAzar(b.codigo); }).slice(0, RG_VITRINA_N);
+    rgEl("rg-grid").innerHTML = v.map(function(r){ return rgTarjeta(r, false); }).join("");
+    rgEl("rg-mas").hidden = true;
+    rgEl("rg-cuenta").textContent = "";
+    return;
+  }
   var lista = rgFiltrados().sort(function(a, b){ return rgAzar(a.codigo) - rgAzar(b.codigo); });
   var total = (RG.datos.regalos || []).length;
   if (RG.foco) lista = lista.filter(function(r){ return r.codigo === RG.foco; })
@@ -417,7 +504,7 @@ function rgTarjeta(r, recibe){
   }
   var comp = libre && recibe ? '<button type="button" class="rg-comp" data-act="rgCompartir(\'' + rgEsc(r.codigo) + '\')" aria-label="' +
     rgEsc(t("rg.comp.aria").replace("{n}", r.nombre)) + '">' + RG_COMPARTIR + rgEsc(t("rg.comp.btn")) + '</button>' : '';
-  return '<article class="rg-card' + (libre ? '' : ' is-tomado') + (enLista ? ' is-en' : '') + (RG.foco === r.codigo ? ' is-foco' : '') +
+  return '<article class="rg-card' + (libre ? '' : r.estado === "entregado" ? ' is-entregado' : ' is-tomado') + (enLista ? ' is-en' : '') + (RG.foco === r.codigo ? ' is-foco' : '') +
     '" id="rg-' + rgEsc(r.codigo) + '">' +
     '<div class="rg-foto">' + foto + '</div>' +
     '<div class="rg-cuerpo">' +
@@ -427,7 +514,7 @@ function rgTarjeta(r, recibe){
       '<p class="rg-deseo">' + rgEsc(t("rg.deseo").replace("{d}", rgDeseo(r))) + '</p>' +
       '<p class="rg-tipo">' + rgEsc(rgTipo(r.categoria)) + (r.talla ? ' · ' + rgEsc(t("rg.talla").replace("{t}", r.talla)) : '') + '</p>' +
       comp +
-      '<div class="rg-pie"><span class="rg-valor">' + rgEsc(rgValor(r)) + '</span>' + accion + '</div>' +
+      '<div class="rg-pie">' + (r.estado === "entregado" ? '' : '<span class="rg-valor">' + rgEsc(rgValor(r)) + '</span>') + accion + '</div>' +
     '</div></article>';
 }
 
@@ -461,6 +548,8 @@ function rgPreparaFoco(){
   var r = rgPorCodigo(RG.foco);
   if (r && r.estado === "disponible") return;
   RG.foco = null; RG.focoVisto = true;
+  /* Una ficha de una zona ya entregada: se dice, sin mandar a buscar otra. */
+  if (r && r.estado === "entregado") { RG.focoAviso = t("rg.foco.entregado").replace("{n}", r.nombre); return; }
   if (r) { RG.f.zona = r.zona; RG.focoAviso = t("rg.foco.tomado").replace("{z}", rgZona(r.zona)); }
 }
 function rgMuestraFoco(){
@@ -539,11 +628,16 @@ function rgPintaLista(){
   rgEl("rg-pagar").hidden = !recibe || (!sel.length && !enBolsa);
   var barra = rgEl("rg-barra");
   barra.hidden = !recibe || !sel.length || enBolsa;
-  var cta = rgEl("rg-bolsa-cta"); if (cta) cta.hidden = !recibe;
+  /* Con el fondo de La Guajira y sin niños por escoger, la sección de La
+     Guajira ya es la invitación: esta caja repetiría lo mismo más abajo. */
+  var cta = rgEl("rg-bolsa-cta"); if (cta) cta.hidden = !recibe || (!!rgFondo() && !rgHayLibres());
   rgEl("rg-bolsa-caja").hidden = !enBolsa;
   rgEl("rg-lista-caja").hidden = enBolsa;
   var carta = document.querySelector("#rg-form .rg-carta"); if (carta) carta.hidden = enBolsa;
-  var tit = document.querySelector("#rg-pagar .h-sec"); if (tit) tit.textContent = t(enBolsa ? "rg.bolsa.h" : "rg.pagar.h");
+  var fondo = !!rgFondo();
+  var tit = document.querySelector("#rg-pagar .h-sec"); if (tit) tit.textContent = t(enBolsa ? (fondo ? "rg.fondo.h" : "rg.bolsa.h") : "rg.pagar.h");
+  var ay = rgEl("rg-bolsa-ayuda"); if (ay) ay.textContent = t(fondo ? "rg.fondo.ayuda" : "rg.bolsa.ayuda");
+  var vol = rgEl("rg-bolsa-volver"); if (vol) vol.hidden = !rgHayLibres();
   rgEl("rg-barra-t").textContent = t(sel.length === 1 ? "rg.barra.1" : "rg.barra.n").replace("{n}", sel.length).replace("{total}", rgTotal(sel));
   rgEl("rg-lista").innerHTML = sel.map(function(r){
     return '<li><span><strong>' + rgEsc(r.nombre) + '</strong>, ' + rgEsc(rgEdad(r.edad)) + ' · ' + rgEsc(rgDeseo(r)) +
@@ -584,6 +678,7 @@ function rgVia(v){
   RG.viaElegida = true;
   rgPintaGrid();
   rgPintaLista();
+  rgPintaGuajira();
 }
 function rgCert(){ rgEl("rg-cert-datos").hidden = !rgEl("rg-cert").checked; }
 /* La bolsa pedida desde la calculadora, cuando ya se sabe si la campaña recibe.
@@ -592,8 +687,8 @@ function rgAbreBolsaIr(){
   var ir = RG.bolsaIr;
   if (!ir || !RG.datos) return;
   RG.bolsaIr = null;
-  var cta = rgEl("rg-bolsa-cta");
-  if (!cta || cta.hidden) return;
+  var c = RG.datos.campana;
+  if (!c || !c.recibe) return;
   rgBolsa(true);
   var m = rgEl("rg-monto");
   if (m && ir.monto > 0 && rgMoneda() === "COP") m.value = String(ir.monto);
@@ -765,8 +860,8 @@ function rgPintaBanco(d){
   var s = rgEl("rg-usd");
   s.hidden = false;
   rgEl("rg-usd-ok").innerHTML =
-    '<p class="rg-usd-t">' + rgEsc(t(d.bolsa ? "rg.bolsa.banco.t" : "rg.banco.t")) + '</p>' +
-    '<p>' + rgEsc(t(d.bolsa ? "rg.bolsa.banco.p" : "rg.banco.p").replace("{cop}", rgCOP(d.total_cop)).replace("{ref}", d.ref)) + '</p>' +
+    '<p class="rg-usd-t">' + rgEsc(t(d.bolsa ? (rgFondo() ? "rg.fondo.banco.t" : "rg.bolsa.banco.t") : "rg.banco.t")) + '</p>' +
+    '<p>' + rgEsc(t(d.bolsa ? (rgFondo() ? "rg.fondo.banco.p" : "rg.bolsa.banco.p") : "rg.banco.p").replace("{cop}", rgCOP(d.total_cop)).replace("{ref}", d.ref)) + '</p>' +
     '<p class="rg-ref">' + rgEsc(d.ref) + '</p>' +
     rgBancoHtml(d.banco, d.ref, rgCOP(d.total_cop), rgUSD(d.total_usd)) +
     rgCompHtml("/api/comprobante/" + encodeURIComponent(d.guia) + "?t=" + encodeURIComponent(d.aporte_token)) +
@@ -891,7 +986,7 @@ function rgPintaSeg(){
   var monS = d.moneda || (d.via === "usd" ? "USD" : "COP");
   var total = rgFmt(monS, monS === "EUR" ? d.total_eur : monS === "USD" ? d.total_usd : d.total_cop);
   /* Al volver de PayPal: un aporte a la bolsa no financia regalos propios. */
-  var aviso = RG.ppAviso ? '<p class="rg-usd-t">' + rgEsc(t(RG.ppAviso === "ok" && d.bolsa ? "rg.bolsa.pp.ok" : "rg.pp." + RG.ppAviso)) + '</p>' : '';
+  var aviso = RG.ppAviso ? '<p class="rg-usd-t">' + rgEsc(t(RG.ppAviso === "ok" && d.bolsa ? (rgFondo() ? "rg.fondo.pp.ok" : "rg.bolsa.pp.ok") : "rg.pp." + RG.ppAviso)) + '</p>' : '';
   var cab = aviso + '<dl class="rec-list rg-seg-cab">' +
     '<div class="rec-item"><dt>' + rgEsc(t("rg.seg.pedido")) + '</dt><dd>' + rgEsc(d.ref) + '</dd></div>' +
     '<div class="rec-item"><dt>' + rgEsc(t("rg.seg.estado")) + '</dt><dd>' + rgEsc(t("rg.pe." + estado)) + '</dd></div>' +
@@ -906,7 +1001,7 @@ function rgPintaSeg(){
   /* Un aporte a la bolsa: los niños a los que llegó su dinero, con su recorrido. */
   var lista = d.bolsa ? (d.bolsa.usos || []) : (d.items || []);
   var bolsaCab = d.bolsa
-    ? '<p class="rg-seg-nota">' + rgEsc(t(lista.length ? "rg.bolsa.seg" : "rg.bolsa.espera")) + '</p>' : '';
+    ? '<p class="rg-seg-nota">' + rgEsc(t(lista.length ? "rg.bolsa.seg" : rgFondo() ? "rg.fondo.espera" : "rg.bolsa.espera")) + '</p>' : '';
   var items = lista.map(function(it){
     var nota = d.bolsa ? '<p class="rg-seg-nota">' + rgEsc(t("rg.bolsa.uso").replace("{m}", rgFmt(monS, it.monto))) + '</p>' : "";
     if (it.resultado === "sustituido") nota = '<p class="rg-seg-nota">' + rgEsc(t("rg.seg.sust")) + '</p>';

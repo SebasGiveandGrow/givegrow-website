@@ -255,3 +255,33 @@ Resumen para ubicarse; el detalle está en las migraciones y en `worker.js`.
 - **Regalo rápido** (#722, #723): botón en la portada de `/regalos`, tres pasos
   y directo al pago. Escoge a quien lleva más tiempo esperando, con desempate
   al azar (lo mismo que «escoge por mí»).
+
+## Leticia entregada y el fondo de La Guajira (18 dic 2026)
+
+Leticia se entregó el 8 de diciembre (513 regalos en el Amazonas, contando los
+que no pasaron por la página). Desde ahí la página recoge solo para La Guajira.
+
+- **Zona entregada = `regalo_zonas.fecha_entrega` ya pasó** (día colombiano).
+  No hay otro interruptor. Pasada esa fecha, `REGALO_LIBRE` deja a sus fichas
+  fuera de TODO camino que toma un regalo (pedido, regalo rápido, bolsa y
+  reemplazo), la página la pinta con todas sus luces brillando y «Gracias a
+  quienes regalaron», y de sus fichas solo se ven las 24 de `REGALOS_VITRINA`
+  (worker.js) que tienen foto, como «Entregado», 12 al azar y sin botón. La
+  foto de cualquier otra ficha de esa zona responde 404. Todo esto sigue
+  apagándose solo al cerrar la campaña, como promete la autorización.
+- **El fondo general** (`REGALOS_FONDO`: Uribia, valor de un juguete) es la
+  misma bolsa común (0072), sin fichas. La página suma a las luces de Uribia
+  `floor(saldo sin asignar / valor del juguete)`, cada moneda con su propio
+  valor (80.000 COP, US$20, 18 €). Solo en la vista pública: `/admin` ve los
+  números crudos.
+- **NO sumar a «En especie» los regalos que se compren con el fondo.** Ya
+  encienden su luz por el saldo de la bolsa: anotarlos también los contaría
+  dos veces. «En especie» es solo para lo que llega donado como regalo.
+- **El fondo no se asigna desde `/admin › Bolsa`**: no hay fichas de Uribia, y
+  las de Leticia ya no se pueden tomar. La plata se gasta comprando los regalos
+  generales, con su egreso, y la bolsa queda con su saldo como registro de
+  cuánto entró. El correo al aportante ya no promete un nombre de niño.
+- **Las fotos y videos de la entrega** están en `img/regalos/` (videos sin
+  metadatos ni GPS, recodificados con `ffmpeg -map_metadata -1`), registrados
+  en `ops/consentimientos-medios.json`. Al terminar la campaña siguen siendo
+  evidencia pública: no son fichas.

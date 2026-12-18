@@ -2,7 +2,7 @@
   "_doc": "Registro de consentimientos de medios publicados — Fundación Give&Grow International (Ley 1581 de 2012). Este registro NO contiene nombres de las personas retratadas por tratarse de un repositorio público; la documentación de soporte (autorizaciones de padres/acudientes y avales comunitarios) reposa en el archivo físico y digital privado de la fundación bajo custodia del representante legal. `archivos` nombra el archivo de img/jornadas/ o de img/ (benef_*, campo_*); sus variantes (m/, thumb/, sufijos _800, _1400, _movil…) quedan cubiertas por el mismo nombre raíz. `menores: true` marca las entradas con niñas o niños identificables. `publicado: false` = consentimiento registrado de un medio que aún no está en el sitio. El check #25 de scripts/validate.mjs falla si una imagen de img/jornadas/ o una benef_*/campo_* no tiene entrada aquí, o si una entrada publicada nombra un archivo que ya no existe.",
   "responsable_custodia": "Representante legal — Fundación Give&Grow International",
   "contacto_habeas_data": "sebas@thegiveandgrowproject.org",
-  "ultima_actualizacion": "2026-09-29",
+  "ultima_actualizacion": "2026-12-18",
   "jornadas": [
     {
       "id": "mayores-2023-05",
@@ -81,6 +81,15 @@
       "consentimiento": "autorización escrita de padres o acudientes en poder de la fundación, declarada en la Sección 7 de su cuestionario (18 nov 2026) y confirmada en persona por su Representante Legal Suplente (19 nov 2026)",
       "menores": true,
       "archivos": ["entropika_filtro_familia.webp", "entropika_filtro_hogar.webp"]
+    },
+    {
+      "id": "regalos-leticia-entrega-2026",
+      "descripcion": "Entrega de los regalos de diciembre 2026 en Leticia y San Antonio de los Lagos (Amazonas): cuatro fotos y cuatro videos cortos en /regalos, con niñas, niños y familias identificables. Los videos se recodificaron sin metadatos ni la ubicación GPS que traían del teléfono.",
+      "fecha": "2026-12-18",
+      "consentimiento": "autorización escrita de imagen de las familias de los niños que aparecen, en poder de la fundación; confirmada por el Representante Legal el 18 dic 2026 al aportar los archivos",
+      "menores": true,
+      "archivos": ["regalos/leticia-entrega-1.webp", "regalos/leticia-entrega-2.webp", "regalos/leticia-entrega-3.webp", "regalos/leticia-entrega-4.webp",
+                   "regalos/leticia-video-1.mp4", "regalos/leticia-video-2.mp4", "regalos/leticia-video-3.mp4", "regalos/leticia-video-4.mp4"]
     }
   ],
   "retirados": [
