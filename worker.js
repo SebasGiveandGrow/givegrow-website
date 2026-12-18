@@ -1316,7 +1316,16 @@ const horasDesde = (t) => t ? (Date.now() - Date.parse(String(t).replace(" ", "T
 
 /* Lo que ve el bloque «Operacion» de la Salud y lo que decide la alerta. Cada
    consulta en su propio try: si la 0032 falta, lo demas se sigue viendo y
-   `error` dice que falta. */
+   `error` dice que falta.
+
+   A LA VEZ Y NO EN FILA (14 dic 2026). Eran trece consultas una detrás de
+   otra —una por cada trabajo del cron—, y con la base lejos del Worker cada
+   una es un viaje entero: con la Salud ya en tandas, esto se había vuelto lo
+   más lento de «Hoy». Los cuatro bloques corren a la vez y, dentro de cada
+   uno, lo que no depende de lo anterior también. El resultado es el mismo y en
+   el mismo orden; los cuatro try siguen separados. La única diferencia: si en el
+   primer bloque falla una consulta a mitad de camino, `trabajos` sale vacío en
+   vez de a medias, y `error` lo dice igual. */
 async function estadoOperacion(env) {
   const configuracion = configuracionPresente(env);
   const out = {
@@ -1326,17 +1335,29 @@ async function estadoOperacion(env) {
     firmas_invalidas_24h: { wompi: 0, paypal: 0 },
     error: null
   };
-  try {
+  const latidosEIncidentes = (async () => { try {
     const { results } = await env.DB.prepare(
       "SELECT trabajo, MAX(en) AS ultimo, MAX(CASE WHEN ok = 1 THEN en END) AS ultimo_ok " +
       "FROM latidos GROUP BY trabajo"
     ).all();
     const por = new Map((results || []).map((r) => [r.trabajo, r]));
-    for (const t of TRABAJOS_CRON) {
+    const ultimoLatido = (t) => (por.get(t) || {}).ultimo ? env.DB.prepare(
+      "SELECT ok, detalle FROM latidos WHERE trabajo = ? ORDER BY id DESC LIMIT 1"
+    ).bind(t).first() : null;
+    const [us, n, rec, ru] = await Promise.all([
+      Promise.all(TRABAJOS_CRON.map(ultimoLatido)),
+      env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM incidentes WHERE en >= datetime('now','-1 day')"
+      ).first(),
+      env.DB.prepare(
+        "SELECT en, origen, ruta, mensaje FROM incidentes WHERE en >= datetime('now','-7 days') " +
+        "ORDER BY id DESC LIMIT 10"
+      ).all(),
+      ultimoLatido(RESPALDO_TRABAJO)
+    ]);
+    TRABAJOS_CRON.forEach((t, i) => {
       const r = por.get(t) || {};
-      const u = r.ultimo ? await env.DB.prepare(
-        "SELECT ok, detalle FROM latidos WHERE trabajo = ? ORDER BY id DESC LIMIT 1"
-      ).bind(t).first() : null;
+      const u = us[i];
       const h = horasDesde(r.ultimo_ok);
       out.trabajos.push({
         trabajo: t, ultimo: r.ultimo || null, ultimo_ok: r.ultimo_ok || null,
@@ -1344,20 +1365,10 @@ async function estadoOperacion(env) {
         horas_desde_ok: h == null ? null : Math.round(h * 10) / 10,
         vencido: h == null || h > LATIDO_TOPE_HORAS
       });
-    }
-    const n = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM incidentes WHERE en >= datetime('now','-1 day')"
-    ).first();
+    });
     out.incidentes.ultimas24h = (n && Number(n.n)) || 0;
-    const rec = await env.DB.prepare(
-      "SELECT en, origen, ruta, mensaje FROM incidentes WHERE en >= datetime('now','-7 days') " +
-      "ORDER BY id DESC LIMIT 10"
-    ).all();
     out.incidentes.recientes = rec.results || [];
     const rp = por.get(RESPALDO_TRABAJO) || {};
-    const ru = rp.ultimo ? await env.DB.prepare(
-      "SELECT ok, detalle FROM latidos WHERE trabajo = ? ORDER BY id DESC LIMIT 1"
-    ).bind(RESPALDO_TRABAJO).first() : null;
     const rh = horasDesde(rp.ultimo_ok);
     out.respaldo = {
       configurado: !!rp.ultimo, ultimo: rp.ultimo || null, ultimo_ok: rp.ultimo_ok || null,
@@ -1367,7 +1378,7 @@ async function estadoOperacion(env) {
     };
   } catch (e) {
     out.error = "No se pudieron leer latidos ni incidentes (¿falta aplicar migrations/0032?): " + mensajeSinDatos(e);
-  }
+  } })();
 
   /* `sin_cupo` A PERSONAS, de las ultimas 24 horas. NO SE REINTENTAN SOLOS y no
      es descuido: la 0009 decidio no guardar el CUERPO del correo (Ley 1581,
@@ -1375,36 +1386,40 @@ async function estadoOperacion(env) {
      se VEAN el mismo dia, con su etiqueta y su guia para reenviarlos a mano. La
      excepcion es `caso-espera`, que se reintenta solo al dia siguiente porque su
      idempotencia solo cuenta 'enviado' y 'simulado'. */
-  try {
+  const correo = (async () => { try {
     const buzones = [env.CORREO_AVISOS, env.CORREO_MMC, env.CORREO_ALIANZAS].filter(Boolean);
     const fuera = buzones.length ? " AND para NOT IN (" + buzones.map(() => "?").join(",") + ")" : "";
-    const f = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM correos WHERE resultado = 'fallo' AND intento_en >= datetime('now','-1 day')"
-    ).first();
+    const [f, sc] = await Promise.all([
+      env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM correos WHERE resultado = 'fallo' AND intento_en >= datetime('now','-1 day')"
+      ).first(),
+      env.DB.prepare(
+        "SELECT etiqueta, COUNT(*) AS n FROM correos WHERE resultado = 'sin_cupo' " +
+        "AND intento_en >= datetime('now','-1 day')" + fuera + " GROUP BY etiqueta ORDER BY n DESC"
+      ).bind(...buzones).all()
+    ]);
     out.correo24h.fallidos = (f && Number(f.n)) || 0;
-    const sc = await env.DB.prepare(
-      "SELECT etiqueta, COUNT(*) AS n FROM correos WHERE resultado = 'sin_cupo' " +
-      "AND intento_en >= datetime('now','-1 day')" + fuera + " GROUP BY etiqueta ORDER BY n DESC"
-    ).bind(...buzones).all();
     out.correo24h.sin_cupo_por_etiqueta = sc.results || [];
     out.correo24h.sin_cupo_personas = out.correo24h.sin_cupo_por_etiqueta.reduce((t, r) => t + Number(r.n || 0), 0);
-  } catch (e) { console.error("operacion correo", e && e.message); }
+  } catch (e) { console.error("operacion correo", e && e.message); } })();
 
   /* Firmas invalidas de las ultimas 24 h y no las de siempre: el total historico
      de la Salud no baja nunca, y una alerta que suena todos los dias por lo mismo
      se aprende a ignorar en una semana. */
-  try {
+  const firmaWompi = (async () => { try {
     const w = await env.DB.prepare(
       "SELECT COUNT(*) AS n FROM eventos_wompi WHERE firma_valida = 0 AND recibido_en >= datetime('now','-1 day')"
     ).first();
     out.firmas_invalidas_24h.wompi = (w && Number(w.n)) || 0;
-  } catch (e) { console.error("operacion firmas wompi", e && e.message); }
-  try {
+  } catch (e) { console.error("operacion firmas wompi", e && e.message); } })();
+  const firmaPaypal = (async () => { try {
     const p = await env.DB.prepare(
       "SELECT COUNT(*) AS n FROM eventos_paypal WHERE firma_valida = 0 AND recibido_en >= datetime('now','-1 day')"
     ).first();
     out.firmas_invalidas_24h.paypal = (p && Number(p.n)) || 0;
-  } catch (e) { console.error("operacion firmas paypal", e && e.message); }
+  } catch (e) { console.error("operacion firmas paypal", e && e.message); } })();
+  /* Cada bloque atrapa su propio error, así que ninguno rechaza. */
+  await Promise.all([latidosEIncidentes, correo, firmaWompi, firmaPaypal]);
   return out;
 }
 
@@ -6747,6 +6762,53 @@ async function adminSalud(env, opciones) {
   const conItems = !!(opciones && opciones.items);
   const uno = async (sql) => (await env.DB.prepare(sql).first()) || {};
 
+  /* EN TRES TANDAS Y NO EN SETENTA VIAJES (14 dic 2026).
+     Esta función alimenta «Hoy», las insignias del menú, Sistema › Salud, el
+     resumen diario y la alerta de operación, y hacía unas setenta consultas a
+     D1 UNA DETRÁS DE OTRA. El Worker corre en el punto de Cloudflare de
+     Colombia y la base no está en Sudamérica: cada consulta es un viaje de ida
+     y vuelta completo, así que el panel esperaba setenta viajes antes de pintar
+     nada. Medido en el banco local con 40 ms simulados por viaje: antes, 75
+     consultas en fila y 3,4 s; ahora, una tanda más lo de abajo a la vez, 0,24 s
+     (con filas: 3,7 s y 0,30 s).
+
+     Ahora va así, y el resultado es EL MISMO JSON, en el mismo orden:
+     1. A la vez, todo lo que no es un conteo de cola o lo condiciona: si existe
+        `correos_resueltos`, las colas ya contadas (documentos, MEAL,
+        vencimientos, extracto) y el bloque de operación.
+     2. El cuerpo de abajo no cambia de forma: cada `enCola` y cada `pide`
+        solo ANOTA su consulta, en orden. Después sale una sola tanda
+        (`env.DB.batch`) con todas.
+     3. Una segunda tanda trae las filas de las colas que tienen algo.
+
+     LA TANDA ES ATÓMICA, y eso obliga al respaldo. Si una sola sentencia
+     falla —típicamente porque falta una migración opcional y la tabla no
+     existe— la tanda entera falla. Entonces se vuelve al camino de siempre,
+     consulta por consulta y en el mismo orden, y cada grupo de `tolerante`
+     se calla desde la que falló como lo hacía su try/catch. O sea: el caso
+     raro se comporta exactamente como antes, solo que más lento. */
+  const pedidas = [];
+  let grupo = 0, grupos = 0;
+  /* Una consulta de una fila que no es una cola (embudo, webhooks…): devuelve
+     el objeto que se llena cuando corra la tanda. */
+  const pide = (sql) => { const fila = {}; pedidas.push({ sql, fila, grupo: 0 }); return fila; };
+  /* Lo que era `try { …colas… } catch (e) { si no es «no such table», relanza }`.
+     El grupo marca las colas que se callan juntas si falta su tabla; aquí
+     mismo solo puede fallar una cola ya contada (el extracto). */
+  const tolerante = async (fn) => {
+    grupo = ++grupos;
+    try { await fn(); }
+    catch (e) { if (!/no such table/i.test(String(e && e.message))) throw e; }
+    finally { grupo = 0; }
+  };
+  const [conResueltos, cd, cm, porVencer, extracto, operacion] = await Promise.all([
+    existeTabla(env, "correos_resueltos"), colasDocumentos(env), colasMeal(env), vencimientosPorAtender(env),
+    /* Su error se guarda y se lanza en SU sitio, dentro de su grupo: ahí lo
+       atrapaba el try/catch de las colas del banco. */
+    colaExtractoPorImportar(env).then((v) => () => v, (e) => () => { throw e; }),
+    estadoOperacion(env)
+  ]);
+
   /* Embudo. Se mide sobre `aportes` y no sobre los eventos de Wompi porque el
      aporte es nuestro registro: si Wompi cobró y no hay aporte, eso es la
      bandeja de «pagos sin aporte», que es otro problema y ya tiene su vista. */
@@ -6757,7 +6819,7 @@ async function adminSalud(env, opciones) {
      tampoco, obviamente. Por eso los estados van escritos uno por uno y no como
      `<> 'intencion'`: la lista corta miente menos. */
   const PAGADA = "estado IN ('aprobada','en_distribucion','entregada')";
-  const emb = await uno(
+  const emb = pide(
     "SELECT COUNT(*) AS intenciones, " +
     "SUM(CASE WHEN " + PAGADA + " THEN 1 ELSE 0 END) AS pagadas, " +
     "SUM(CASE WHEN estado = 'reportada' THEN 1 ELSE 0 END) AS declaradas, " +
@@ -6766,11 +6828,11 @@ async function adminSalud(env, opciones) {
     "COALESCE(SUM(CASE WHEN estado = 'intencion' THEN monto_centavos ELSE 0 END), 0) AS centavos_sin_pagar " +
     "FROM aportes"
   );
-  const certs = await uno("SELECT COUNT(*) AS emitidos FROM certificados WHERE anulado_en IS NULL");
+  const certs = pide("SELECT COUNT(*) AS emitidos FROM certificados WHERE anulado_en IS NULL");
 
   /* Webhooks. `firma_valida = 0` es el caso que hay que ver de inmediato: o
      alguien está golpeando el endpoint, o volvió el bug del `timestamp`. */
-  const wh = await uno(
+  const wh = pide(
     "SELECT COUNT(*) AS recibidos, " +
     "SUM(CASE WHEN firma_valida = 1 THEN 1 ELSE 0 END) AS firma_ok, " +
     "SUM(CASE WHEN procesado = 1 THEN 1 ELSE 0 END) AS procesados, " +
@@ -6803,7 +6865,13 @@ async function adminSalud(env, opciones) {
      para la cola que no sale de una consulta: los vencimientos viven en una
      constante del codigo y su urgencia es lo que FALTA, no lo que lleva
      esperando. `cuando` es el texto que el panel pone en vez de la antiguedad. */
+  /* `enCola` ya no consulta: anota (14 dic 2026, ver arriba). La fila de la
+     cola la arma `armarCola` cuando la tanda ya respondió, con `r` = su fila. */
   const enCola = async (clave, sql, comoSeArregla, orden, destino, plazo) => {
+    pedidas.push({ sql, fila: {}, grupo, cola: [clave, sql, comoSeArregla, orden, destino, plazo] });
+  };
+  const porPedirFilas = [];
+  const armarCola = (r, clave, sql, comoSeArregla, orden, destino, plazo) => {
     if (typeof sql !== "string") {
       const c = {
         clave, n: sql.n || 0, dias: null, cuando: sql.cuando || null,
@@ -6815,7 +6883,6 @@ async function adminSalud(env, opciones) {
       cola.push(c);
       return;
     }
-    const r = await uno(sql);
     const dias = r.n ? Math.floor((Date.now() - Date.parse((r.masViejo || "").replace(" ", "T") + "Z")) / 86400000) : null;
     const c = {
       clave, n: r.n || 0,
@@ -6828,12 +6895,10 @@ async function adminSalud(env, opciones) {
     c.banda = bandaDeCola(c);
     /* Las filas solo se piden para el panel y solo si hay algo: el resumen
        diario por correo llama a esta misma función y no las necesita. Si la
-       consulta de filas falla, la cola sale igual con su número. */
+       consulta de filas falla, la cola sale igual con su número. Se piden
+       todas juntas en la segunda tanda, al final. */
     const qi = conItems && c.n ? itemsDeCola(sql, ITEMS_COLA[clave]) : null;
-    if (qi) {
-      try { c.items = ((await env.DB.prepare(qi).all()).results || []); }
-      catch (e) { console.error("filas de la cola", clave, e && e.message); }
-    }
+    if (qi) porPedirFilas.push({ c, qi });
     cola.push(c);
   };
   /* Sin los ingenieros: tienen su propia cola, con su propio «cómo se arregla»
@@ -6853,22 +6918,22 @@ async function adminSalud(env, opciones) {
   const sinResponder = (tipo) =>
     "SELECT COUNT(*) AS n, MIN(creada_en) AS masViejo FROM inscripciones WHERE estado = 'nueva' AND tipo = '" + tipo + "'";
   await enCola("fundaciones_sin_respuesta", sinResponder("fundacion"),
-    "Bandeja «Quién quiere entrar» · el acuse le prometió que una persona le escribe", 25, "#sec-entrar", 2);
+    "Atender › Solicitudes a la red · el acuse le prometió que una persona le escribe", 25, "#sec-entrar", 2);
   await enCola("empresas_sin_respuesta", sinResponder("empresa"),
-    "Bandeja «Quién quiere entrar» · espera el Convenio Marco que el acuse le prometió", 26, "#sec-entrar", 2);
+    "Atender › Solicitudes a la red · espera el Convenio Marco que el acuse le prometió", 26, "#sec-entrar", 2);
   await enCola("ofrecimientos_sin_respuesta", sinResponder("especie"),
     "Bandeja «Ofrecimientos» · el acuse le pidió esperar antes de comprar", 40, "#sec-ofrecimientos", 2);
   await enCola("apadrinamientos_sin_respuesta", sinResponder("apadrinamiento"),
-    "Bandeja «Quién quiere entrar» · alguien quiere aportar y espera que le escribamos", 55, "#sec-entrar", 3);
+    "Atender › Solicitudes a la red · alguien quiere aportar y espera que le escribamos", 55, "#sec-entrar", 3);
   await enCola("voluntarios_sin_respuesta", sinResponder("voluntario"),
-    "Bandeja «Quién quiere entrar» · alguien ofreció su tiempo", 88, "#sec-entrar", 5);
+    "Atender › Solicitudes a la red · alguien ofreció su tiempo", 88, "#sec-entrar", 5);
   /* Aceptado y sin avanzar: dijimos «seguimos» y la lista de pasos lleva dos
      semanas quieta. Cuenta desde el ultimo movimiento (estado o paso). */
   await enCola("voluntarios_detenidos",
     "SELECT COUNT(*) AS n, MIN(actualizada_en) AS masViejo FROM inscripciones " +
     "WHERE tipo = 'voluntario' AND estado = 'aceptada' AND COALESCE(json_extract(datos, '$.listo'), 0) <> 1 " +
     "AND actualizada_en < datetime('now','-14 days')",
-    "Bandeja «Quién quiere entrar» · aceptados cuya lista de pasos lleva dos semanas quieta", 89, "#sec-entrar");
+    "Atender › Solicitudes a la red · aceptados cuya lista de pasos lleva dos semanas quieta", 89, "#sec-entrar");
   /* JORNADAS REALIZADAS SIN CERRAR (0036). Cerrar es lo que emite el
      certificado de cada voluntario y abre las encuestas; una jornada que se
      queda en «realizada» deja a todos sin las dos cosas, y nada lo decia.
@@ -6894,7 +6959,7 @@ async function adminSalud(env, opciones) {
     "(i.estado = 'en_revision' AND i.actualizada_en < datetime('now','-7 days')) OR " +
     "(i.estado = 'aceptada' AND i.actualizada_en < datetime('now','-14 days')) OR " +
     "(i.estado = 'visitada' AND COALESCE(f.estado, '') <> 'enviada' AND i.actualizada_en < datetime('now','-21 days')))",
-    "Bandeja «Quién quiere entrar» · en revisión +7 días, aceptada sin visita +14, o visitada sin cuestionario +21", 27, "#sec-entrar");
+    "Atender › Solicitudes a la red · en revisión +7 días, aceptada sin visita +14, o visitada sin cuestionario +21", 27, "#sec-entrar");
   /* EL CONVENIO, CON PLAZO. Reunir el Anexo 1 y firmar es trabajo de las dos
      partes, y cada fundacion en «convenio» es algo que mover: por eso cuenta
      desde el primer dia y no solo cuando ya se paso. TREINTA DIAS, que es lo
@@ -6904,7 +6969,7 @@ async function adminSalud(env, opciones) {
   await enCola("convenios_en_curso",
     "SELECT COUNT(*) AS n, MIN(COALESCE(json_extract(datos, '$.convenio.desde'), actualizada_en)) AS masViejo " +
     "FROM inscripciones WHERE tipo = 'fundacion' AND estado = 'convenio'",
-    "Bandeja «Quién quiere entrar» · documentos del Anexo 1 y firma; pasados 30 días, el certificado de existencia ya no vale", 28, "#sec-entrar", 30);
+    "Atender › Solicitudes a la red · documentos del Anexo 1 y firma; pasados 30 días, el certificado de existencia ya no vale", 28, "#sec-entrar", 30);
   /* LA FUNDACION YA FIRMO Y FALTAMOS NOSOTROS. Aceptar el convenio (el
      formulario D, firmado con codigo en /convenio) es lo ultimo que le toca a
      la fundacion; desde ahi la pelota es de Give&Grow: revisar lo que falte
@@ -6916,15 +6981,13 @@ async function adminSalud(env, opciones) {
      documentos»), y holgura de sobra antes de que el certificado de
      existencia —30 dias— venza y haya que pedirlo otra vez.
      Sin la 0038 no hay tabla de formularios: la cola simplemente no sale. */
-  try {
+  await tolerante(async () => {
     await enCola("convenios_por_firmar",
       "SELECT COUNT(*) AS n, MIN(f.firmado_en) AS masViejo FROM inscripciones i " +
       "JOIN convenio_formularios f ON f.inscripcion = i.id AND f.formulario = 'D' AND f.estado = 'firmado' " +
       "WHERE i.tipo = 'fundacion' AND i.estado = 'convenio' AND json_extract(i.datos, '$.convenio.firmado') IS NULL",
-      "Bandeja «Quién quiere entrar» · la fundación ya aceptó el convenio: revisa el Anexo 1 y marca «firmado por ambas partes»", 24, "#sec-entrar", 5);
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+      "Atender › Solicitudes a la red · la fundación ya aceptó el convenio: revisa el Anexo 1 y marca «firmado por ambas partes»", 24, "#sec-entrar", 5);
+  });
   await enCola("transferencias_sin_verificar",
     "SELECT COUNT(*) AS n, MIN(creada_en) AS masViejo FROM aportes WHERE estado = 'reportada'",
     "Bandeja «Transferencias» · sin verificar no hay recibo ni certificado", 60, "#sec-transferencias");
@@ -6938,18 +7001,16 @@ async function adminSalud(env, opciones) {
        pasado el 15 ya no lo es, sube a Urgente y entra al correo diario.
      Las dos van al correo de contabilidad, no al de alianzas: ver
      `COLAS_PLAZO_BANCO`. Sin la 0042 no hay tablas y no salen. */
-  try {
+  await tolerante(async () => {
     await enCola("banco_sin_conciliar",
       "SELECT COUNT(*) AS n, MIN(importado_en) AS masViejo FROM movimientos_banco WHERE estado = 'sin_conciliar'",
       "Cuidar el dinero › Conciliar · cada renglón del extracto se explica con un aporte, un egreso, una comisión o un motivo", 58, "#sec-conciliar", 7);
-    await enCola("extracto_por_importar", await colaExtractoPorImportar(env),
+    await enCola("extracto_por_importar", extracto(),
       "Cuidar el dinero › Banco · descarga el extracto del mes en la Sucursal Virtual de Bancolombia e impórtalo", 75, "#sec-banco");
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   await enCola("certificados_por_emitir",
     "SELECT COUNT(*) AS n, MIN(a.aprobada_en) AS masViejo " + CERT_POR_EMITIR,
-    "Lista de aportes · los firma la Revisora Fiscal, no el sistema", 70, "#sec-aportes");
+    "Cuidar el dinero › Aportes · los firma la Revisora Fiscal, no el sistema", 70, "#sec-aportes");
   /* EMITIDO NO ES FIRMADO, y esta cola nació con la pantalla de firma: sin ella,
      un certificado podía quedarse esperando una firma para siempre y nada lo
      diría — ni a nosotros ni al donante, que lo está esperando. Es exactamente
@@ -6964,7 +7025,7 @@ async function adminSalud(env, opciones) {
     "WHERE anulado_en IS NULL AND (firma_rl_en IS NULL OR firma_rf_en IS NULL)",
     /* A la lista de aportes y no a /firma: el Representante Legal firma ahi
        desde el panel; la Revisora Fiscal sigue entrando por /firma. */
-    "Lista de aportes (Representante Legal) o pantalla «Firma» (Revisora Fiscal) · sin las dos firmas no sale al donante", 68, "#sec-aportes");
+    "Cuidar el dinero › Aportes (Representante Legal) o la pantalla «Firma» (Revisora Fiscal) · sin las dos firmas no sale al donante", 68, "#sec-aportes");
   /* LAS TRES COLAS DE PAYPAL. El panel ya tiene las bandejas —membresias,
      donaciones del boton y eventos sin casa— pero `salud` es lo que DICE que
      algo necesita atencion, y no las miraba. Una bandeja que hay que acordarse
@@ -6977,10 +7038,10 @@ async function adminSalud(env, opciones) {
     "SELECT COUNT(*) AS n, MIN(e.recibido_en) AS masViejo " +
     "FROM eventos_paypal e LEFT JOIN suscripciones s ON s.id = e.suscripcion " +
     "WHERE " + PAYPAL_SIN_CASA,
-    "Bandeja «Eventos de PayPal sin casa» · entró o salió plata que no tiene a quién atribuirse, una firma no cuadra, o un cobro bueno se quedó a medias", 30, "#sec-pps");
+    "Cuidar el dinero › PayPal · entró o salió plata que no tiene a quién atribuirse, una firma no cuadra, o un cobro bueno se quedó a medias", 30, "#sec-pps");
   await enCola("ipn_por_registrar",
     "SELECT COUNT(*) AS n, MIN(recibido_en) AS masViejo FROM eventos_ipn WHERE resultado = 'por_registrar'",
-    "Bandeja «Donaciones por el botón de PayPal» · sin guía no hay recibo: hay que registrarlas a mano", 65, "#sec-ipn");
+    "Cuidar el dinero › PayPal · sin guía no hay recibo: hay que registrarlas a mano", 65, "#sec-ipn");
   /* Mas de dos dias: una recien creada es NORMAL —la persona esta en la pantalla
      de PayPal ahora mismo—. Lo que no es normal es que siga ahi pasados dos dias,
      porque el evento que la activaria ya no va a llegar. */
@@ -6988,11 +7049,11 @@ async function adminSalud(env, opciones) {
     "SELECT COUNT(*) AS n, MIN(creada_en) AS masViejo FROM suscripciones " +
     "WHERE estado = 'aprobacion_pendiente' AND cobros = 0 " +
     "AND julianday('now') - julianday(creada_en) > 2",
-    "Bandeja «Membresías internacionales» · quedaron a medias en PayPal y ya no se van a activar solas", 85, "#sec-sus");
+    "Cuidar el dinero › Membresías y carnets · quedaron a medias en PayPal y ya no se van a activar solas", 85, "#sec-sus");
   /* SISTEMA › CORREOS (Fase 4) es su pantalla: ahí se reenvía —con la vista
      previa— o se marca «resuelto a mano». Lo resuelto (0043) deja de contar;
-     sin la 0043 la cola cuenta como antes. */
-  const conResueltos = await existeTabla(env, "correos_resueltos");
+     sin la 0043 la cola cuenta como antes. `conResueltos` viene de la
+     primera tanda, arriba. */
   const sinResolver = conResueltos ? " AND NOT EXISTS (SELECT 1 FROM correos_resueltos r WHERE r.correo_id = c.id)" : "";
   await enCola("correos_fallidos",
     "SELECT COUNT(*) AS n, MIN(c.intento_en) AS masViejo FROM correos c WHERE c.resultado = 'fallo'" + sinResolver,
@@ -7038,32 +7099,27 @@ async function adminSalud(env, opciones) {
      porque casi siempre es algo que se le prometió a alguien de fuera. Cuenta
      desde la fecha del próximo paso (medianoche de Colombia), no desde que se
      escribió la nota. Sin la 0043 no hay tabla y no sale. */
-  try {
+  await tolerante(async () => {
     await enCola("seguimientos_pendientes",
       "SELECT COUNT(*) AS n, MIN(proximo_fecha || ' 05:00:00') AS masViejo FROM seguimientos " +
       "WHERE proximo_fecha IS NOT NULL AND proximo_hecho_en IS NULL AND anulado_en IS NULL " +
       "AND proximo_fecha <= date('now', '-5 hours')",
       "Contactos · lo que te anotaste hacer con alguien: hazlo y márcalo «Hecho», o posponlo con fecha nueva", 45, "#sec-contactos", 0);
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   /* LAS TAREAS (Fase 5, 0044). La misma regla que los próximos pasos de las
      fichas, y en otra tabla, así que nada se cuenta dos veces: PLAZO CERO, el
      día de la fecha límite en su franja; pasado ese día, vencida, a Urgente y
      al correo diario. Una tarea sin fecha no entra a «Hoy»: vive en Tareas. */
-  try {
+  await tolerante(async () => {
     await enCola("tareas_pendientes",
       "SELECT COUNT(*) AS n, MIN(fecha_limite || ' 05:00:00') AS masViejo FROM tareas " +
       "WHERE estado = 'pendiente' AND fecha_limite IS NOT NULL AND fecha_limite <= date('now', '-5 hours')",
       "Tareas · lo que tenías para hoy o ya pasó su fecha: hazlo y márcalo «Hecha», o posponlo con fecha nueva", 44, "#sec-tareas", 0);
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   /* LOS DOCUMENTOS DE LA FUNDACIÓN (Fase 5, 0044). Tres colas que arma
      `colasDocumentos` —los huecos salen del código, no de una consulta—:
      vencido (Urgente), por vencer a 30 días y lo que falta (Esta semana). El
      certificado de la Cámara no avisa: ver DOC_TIPOS. Sin la 0044 no salen. */
-  const cd = await colasDocumentos(env);
   if (cd) {
     await enCola("documentos_vencidos", cd.vencidos,
       "Rendir cuentas › Documentos legales · registra el documento vigente (el vencido queda reemplazado) o corrige su fecha", 15, "#sec-documentos");
@@ -7076,7 +7132,6 @@ async function adminSalud(env, opciones) {
      semana» y sin plazo: medir un indicador o mandar el informe al Board no es
      una promesa a alguien de fuera, así que no suben a Urgente ni entran al
      correo diario. Sin la 0045 no salen. */
-  const cm = await colasMeal(env);
   if (cm) {
     await enCola("meal_indicadores_pendientes", cm.indicadores,
       "Rendir cuentas › Indicadores MEAL · registra la medición del periodo que cerró, con su fuente y su corte", 88, "#sec-meal");
@@ -7088,24 +7143,20 @@ async function adminSalud(env, opciones) {
      punto focal—. Es una persona de fuera esperando, así que va en «Hoy»; con
      plazo decidido (QUEJAS_PLAZO_DIAS), pasado el plazo sube a Urgente. Sin
      la 0046 no sale. */
-  try {
+  await tolerante(async () => {
     await enCola("quejas_sin_responder",
       "SELECT COUNT(*) AS n, MIN(creado) AS masViejo FROM quejas WHERE ruta = 'ordinaria' AND estado IN ('recibida','en_revision')",
       "Atender › Quejas y sugerencias · una persona escribió y espera respuesta: respóndele por el medio que dejó y regístralo", 24, "#sec-quejas",
       quejasPlazo(env));
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   /* EL PORTAL DE FUNDACIONES (0052): perfiles editados y documentos subidos
      que nadie ha revisado. Sin la 0052 no sale. */
-  try {
+  await tolerante(async () => {
     await enCola("portal_por_revisar",
       "SELECT COUNT(*) AS n, MIN(f) AS masViejo FROM (SELECT actualizado AS f FROM perfil_fundacion WHERE revisado_en IS NULL " +
       "UNION ALL SELECT subido FROM documentos_fundacion WHERE revisado_en IS NULL AND retirado_en IS NULL)",
       "Revisar y aprobar › Bandeja de revisión · una fundación cambió su perfil o subió un documento desde el portal: ábrelo y márcalo revisado", 30, "#sec-revisar", 7);
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   /* DINERO DIRIGIDO QUE NO HA LLEGADO (29 oct 2026, ítem 43). Aportes a una
      fundación o campaña con el pago confirmado y sin marcar «entregada». En
      «Hoy» desde el primero, y a los 30 días sube a Urgente: el donante eligió a
@@ -7113,17 +7164,15 @@ async function adminSalud(env, opciones) {
      fundación. */
   /* APADRINAMIENTO (0054): unidades que una fundación propuso o editó y que
      esperan la verificación del costo. Sin la 0054 no sale. */
-  try {
+  await tolerante(async () => {
     await enCola("unidades_por_revisar",
       "SELECT COUNT(*) AS n, MIN(actualizada) AS masViejo FROM unidades_apadrinables WHERE estado = 'propuesta'",
       "Revisar y aprobar › Bandeja de revisión · una fundación propuso una unidad para apadrinar: verifica su costo y apruébala o devuélvela", 31, "#sec-revisar", 7);
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   /* EL REPORTE MENSUAL (0055): lo que una fundación reportó y nadie ha
      revisado, y, desde el día 10, las unidades publicadas que no han
      reportado el mes anterior. Sin la 0055 no sale. */
-  try {
+  await tolerante(async () => {
     await enCola("reportes_unidad_por_revisar",
       "SELECT COUNT(*) AS n, MIN(actualizado) AS masViejo FROM reportes_unidad WHERE estado = 'enviado'",
       "Revisar y aprobar › Bandeja de revisión · una fundación reportó lo entregado en el mes: revisa la evidencia y apruébalo o devuélvelo", 32, "#sec-revisar", 7);
@@ -7134,52 +7183,40 @@ async function adminSalud(env, opciones) {
       "AND NOT EXISTS (SELECT 1 FROM reportes_unidad r WHERE r.unidad_id = u.id " +
       "AND r.periodo = strftime('%Y-%m', datetime('now', '-5 hours'), 'start of month', '-1 day'))",
       "Revisar y aprobar › Apadrinamiento · unidades publicadas sin el reporte del mes pasado: escríbele a la fundación", 33, "#sec-apadrinamiento");
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   /* LOS INDICADORES DE LAS FUNDACIONES (0057): mediciones que una fundación
      reportó desde su portal y nadie ha revisado. Sin la 0057 no sale. */
-  try {
+  await tolerante(async () => {
     await enCola("mediciones_fundacion_por_revisar",
       "SELECT COUNT(*) AS n, MIN(actualizado) AS masViejo FROM mediciones_fundacion WHERE estado = 'enviada'",
       "Revisar y aprobar › Bandeja de revisión · una fundación reportó la medición de un indicador: revisa su fuente y apruébala o devuélvela", 34, "#sec-revisar", 14);
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   /* DAR Y RECIBIR (0059): lo que una fundación ofreció o pidió y el equipo
      no ha visto. Sin la 0059 no sale. */
-  try {
+  await tolerante(async () => {
     await enCola("intercambios_nuevos",
       "SELECT COUNT(*) AS n, MIN(actualizado) AS masViejo FROM intercambios_fundacion WHERE estado = 'activo' AND visto_en IS NULL",
       "Acompañar la red › Dar y recibir · una fundación ofreció o pidió algo: míralo y, si hay con quién cruzarlo, déjale una nota", 36, "#sec-dar", 14);
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   /* APORTES ENTRE FUNDACIONES (0066): lo declarado no suma hasta que el equipo
      lo confirma, así que tiene que verse. */
-  try {
+  await tolerante(async () => {
     await enCola("aportes_fundacion_por_confirmar",
       "SELECT COUNT(*) AS n, MIN(creado) AS masViejo FROM aportes_fundacion WHERE estado = 'registrado'",
       "Acompañar la red › Dar y recibir · una fundación registró un aporte a otra: confírmalo con la que recibe (o anúlalo si no dice a cuál)", 36, "#sec-dar", 14);
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   /* TARJETAS DEL HUB (0069): lo que una fundación quiere cambiar en su ficha pública. */
-  try {
+  await tolerante(async () => {
     await enCola("tarjetas_por_revisar",
       "SELECT COUNT(*) AS n, MIN(actualizada) AS masViejo FROM tarjetas_fundacion WHERE estado = 'enviada'",
       "Revisar y aprobar › Bandeja de revisión · una fundación cambió su tarjeta del HUB: revísala, escribe el inglés y publícala", 35, "#sec-revisar", 7);
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   /* COSTOS DE IMPACTO (0060): lo que una fundación propuso para la calculadora. */
-  try {
+  await tolerante(async () => {
     await enCola("unidades_impacto_por_revisar",
       "SELECT COUNT(*) AS n, MIN(actualizada) AS masViejo FROM unidades_impacto WHERE estado = 'propuesta'",
       "Revisar y aprobar › Bandeja de revisión · una fundación propuso un costo por unidad de impacto: verifícalo contra su soporte", 35, "#sec-revisar", 14);
-  } catch (e) {
-    if (!/no such table/i.test(String(e && e.message))) throw e;
-  }
+  });
   await enCola("dirigidos_por_entregar",
     "SELECT COUNT(*) AS n, MIN(COALESCE(a.aprobada_en, a.creada_en)) AS masViejo FROM aportes a " +
     "WHERE a.destino_id IS NOT NULL AND a.estado IN ('aprobada','en_distribucion')",
@@ -7187,7 +7224,7 @@ async function adminSalud(env, opciones) {
   await enCola("entregas_en_borrador",
     "SELECT COUNT(*) AS n, MIN(creada_en) AS masViejo FROM entregas " +
     "WHERE publicada_en IS NULL AND anulada_en IS NULL",
-    "Bandeja «Entregas» · el acta existe y todavía no la ve nadie", 80, "#sec-entregas");
+    "Acompañar la red › Actas de entrega · el acta existe y todavía no la ve nadie", 80, "#sec-entregas");
 
   /* ── Los dos extremos del enlace entre un aporte y su acta ───────────────
      `entregas_en_borrador` mira el caso fácil: el acta existe y falta
@@ -7281,7 +7318,7 @@ async function adminSalud(env, opciones) {
     "WHERE estado IN ('recibido','en_revision') " +
     "AND (contacto_email IS NULL OR TRIM(contacto_email) = '') " +
     "AND julianday('now') - julianday(creado_en) >= " + DIAS_ESPERA_AVISO,
-    "Panel · llevan más de una semana esperando y no dejaron correo: el aviso automático no les llega, escríbeles por WhatsApp desde su ficha", 15, "#sec-casas");
+    "Atender › Casas de Mira Mi Casa · llevan más de una semana esperando y no dejaron correo: el aviso automático no les llega, escríbeles por WhatsApp desde su ficha", 15, "#sec-casas");
   /* EL CONCEPTO ESTÁ ESCRITO Y NO CONSTA QUE LA FAMILIA LO SEPA.
      ------------------------------------------------------------------------
      El fallo que cierra esta cola es el más callado de todos los del triaje,
@@ -7313,7 +7350,7 @@ async function adminSalud(env, opciones) {
     "AND EXISTS (SELECT 1 FROM evaluaciones e WHERE e.caso = c.numero AND e.clasificacion <> 'inevaluable') " +
     "AND NOT EXISTS (SELECT 1 FROM correos co WHERE co.guia = c.numero " +
     "AND (co.etiqueta = 'caso-clasificado' OR co.etiqueta LIKE 'caso-clasificado-%') AND co.resultado IN ('enviado','simulado'))",
-    "Panel · el concepto ya está escrito y no consta que la familia lo sepa: mándaselo por WhatsApp desde su ficha", 12, "#sec-casas");
+    "Atender › Casas de Mira Mi Casa · el concepto ya está escrito y no consta que la familia lo sepa: mándaselo por WhatsApp desde su ficha", 12, "#sec-casas");
   /* UN CERTIFICADO TRIBUTARIO CIRCULANDO SIN RESPALDO.
      ------------------------------------------------------------------------
      `revisarCertificadoPorReversa` marca `revision_en` cuando un pago ya
@@ -7341,7 +7378,7 @@ async function adminSalud(env, opciones) {
     "SELECT COUNT(*) AS n, MIN(COALESCE((SELECT MIN(e.creado_en) FROM evaluaciones e " +
     "WHERE e.caso = c.numero AND e.clasificacion = 'urgente'), c.creado_en)) AS masViejo FROM casos c " +
     "WHERE c.clasificacion = 'urgente' AND c.estado NOT IN ('visitado','cerrado','descartado')",
-    "Pantalla /ruta · un ingeniero dijo que era urgente y todavía no ha ido nadie", 10, "/admin/ruta", 1);
+    "Otras pantallas › Ruta de visitas · un ingeniero dijo que era urgente y todavía no ha ido nadie", 10, "/admin/ruta", 1);
   /* ESTA COLA NO SE LIMPIABA CUANDO LAS FOTOS LLEGABAN. Contaba cualquier caso en
      `en_revision` que hubiera recibido un «no puedo evaluar» alguna vez, y subir
      material solo toca `actualizado_en`: así que una familia que respondía seguía
@@ -7453,7 +7490,6 @@ async function adminSalud(env, opciones) {
      vencido o a tres días o menos. Orden 15: detrás de las casas con peligro
      (una familia que corre va primero), delante de todo lo demás, porque una
      sanción no espera a que se desocupe nadie. */
-  const porVencer = await vencimientosPorAtender(env);
   const encima = porVencer.filter((x) => x.vencida || x.dias <= OBLIGACIONES_DIAS_CORREO);
   await enCola("vencimientos_por_atender",
     { n: porVencer.length, vencida: encima.length > 0, cuando: porVencer.length ? cuandoVence(porVencer[0]) : null,
@@ -7474,7 +7510,7 @@ async function adminSalud(env, opciones) {
      Wompi. No se tocan solas —borrar el registro de alguien que quizá vuelva a
      pagar sería peor que dejarlo— pero hay que poder verlas: cada una quemó un
      número de guía del consecutivo. */
-  const ab = await uno(
+  const ab = pide(
     "SELECT COUNT(*) AS n, COALESCE(SUM(monto_centavos),0) AS centavos FROM aportes " +
     "WHERE estado = 'intencion' AND wompi_transaction_id IS NULL " +
     "AND creada_en < datetime('now','-48 hours')"
@@ -7484,7 +7520,7 @@ async function adminSalud(env, opciones) {
      falta `RESEND_API_KEY` y el sistema lo está simulando en silencio, a
      propósito, para poder construir la capa antes de tener la cuenta. En
      producción eso significa que NADIE recibió nada. */
-  const co = await uno(
+  const co = pide(
     "SELECT COUNT(*) AS total, " +
     "SUM(CASE WHEN resultado = 'enviado'  THEN 1 ELSE 0 END) AS enviados, " +
     "SUM(CASE WHEN resultado = 'fallo'    THEN 1 ELSE 0 END) AS fallidos, " +
@@ -7498,6 +7534,42 @@ async function adminSalud(env, opciones) {
     "SUM(CASE WHEN resultado = 'sin_cupo' THEN 1 ELSE 0 END) AS sin_cupo, " +
     "MAX(intento_en) AS ultimo FROM correos"
   );
+
+  /* LA TANDA (14 dic 2026): todo lo anotado arriba, en un solo viaje. Si no
+     pasa, el camino de antes —una por una, en el mismo orden— y la cola cuya
+     tabla falta calla el resto de su grupo, como hacía su try/catch. */
+  const conSql = pedidas.filter((p) => typeof p.sql === "string");
+  let rs = null;
+  try { rs = await env.DB.batch(conSql.map((p) => env.DB.prepare(p.sql))); }
+  catch (e) { console.error("salud: la tanda no pasó, voy consulta por consulta", e && e.message); }
+  if (rs) conSql.forEach((p, i) => Object.assign(p.fila, ((rs[i] && rs[i].results) || [])[0] || {}));
+  else {
+    const caidos = new Set();
+    for (const p of pedidas) {
+      if (p.grupo && caidos.has(p.grupo)) { p.saltada = true; continue; }
+      if (typeof p.sql !== "string") continue;
+      try { Object.assign(p.fila, await uno(p.sql)); }
+      catch (e) {
+        if (!p.grupo || !/no such table/i.test(String(e && e.message))) throw e;
+        caidos.add(p.grupo);
+        p.saltada = true;
+      }
+    }
+  }
+  for (const p of pedidas) if (p.cola && !p.saltada) armarCola(p.fila, ...p.cola);
+  /* La segunda tanda: las filas de las colas que tienen algo. Si no pasa, una
+     por una, y la que falle sale sin filas, como antes. */
+  if (porPedirFilas.length) {
+    let ri = null;
+    try { ri = await env.DB.batch(porPedirFilas.map((x) => env.DB.prepare(x.qi))); }
+    catch (e) { console.error("salud: la tanda de filas no pasó, voy una por una", e && e.message); }
+    for (let i = 0; i < porPedirFilas.length; i++) {
+      const { c, qi } = porPedirFilas[i];
+      if (ri) { c.items = (ri[i] && ri[i].results) || []; continue; }
+      try { c.items = ((await env.DB.prepare(qi).all()).results || []); }
+      catch (e) { console.error("filas de la cola", c.clave, e && e.message); }
+    }
+  }
 
   const intenciones = emb.intenciones || 0;
   const pagadas = emb.pagadas || 0;
@@ -7539,8 +7611,8 @@ async function adminSalud(env, opciones) {
     abandonadas: { n: ab.n || 0, centavos: ab.centavos || 0 },
     /* Latidos del cron, incidentes y configuracion (28 sep 2026). La misma
        lectura que decide la alerta diaria: panel y correo no pueden decir
-       cosas distintas. */
-    operacion: await estadoOperacion(env)
+       cosas distintas. Se leyó en la primera tanda, arriba. */
+    operacion
   });
 }
 
@@ -28180,10 +28252,22 @@ const ETIQUETA_DE_TIPO = { fundacion: "fundacion", empresa: "empresa", voluntari
 const TIPOS_SEGUIMIENTO = ["nota", "llamada", "whatsapp", "correo", "reunion", "otro"];
 
 /* ¿Existe la tabla? Para lo que vive en la 0043: si el código llega antes que
-   la migración, el panel sigue funcionando sin esa parte en vez de caerse. */
+   la migración, el panel sigue funcionando sin esa parte en vez de caerse.
+
+   SE RECUERDA EL «SÍ» (14 dic 2026). Con la base lejos del Worker, cada
+   pregunta a `sqlite_master` es un viaje entero, y en «Revisar y aprobar» la
+   mitad de los viajes eran esta comprobación. Como el despliegue se bloquea si
+   hay migraciones pendientes, en producción la respuesta es siempre «sí».
+   Solo se guardan los positivos, y por isolate: una migración aplicada con el
+   isolate vivo se ve en la siguiente petición, y un error pasajero no deja un
+   «no existe» pegado. Lo único que lo engañaría es borrar una tabla con el
+   isolate vivo, y ninguna migración deja una tabla borrada. */
+const TABLAS_VISTAS = new Set();
 async function existeTabla(env, nombre) {
+  if (TABLAS_VISTAS.has(nombre)) return true;
   try {
     const r = await env.DB.prepare("SELECT 1 AS si FROM sqlite_master WHERE type = 'table' AND name = ?").bind(nombre).first();
+    if (r) TABLAS_VISTAS.add(nombre);
     return !!r;
   } catch (e) { return false; }
 }
@@ -48982,6 +49066,27 @@ abrirDesdeURL();
 `;
 }
 
+/* EL SCRIPT DEL PANEL, CON HUELLA (14 dic 2026). Son unos 695 KB (190 KB
+   comprimidos) y se servían con `no-store`: cada apertura del panel, cada
+   pestaña que el celular descarta y recarga, y cada «recarga la página»
+   bajaban el archivo entero y el teléfono lo volvía a compilar.
+
+   `adminJS()` es una plantilla sin interpolaciones: el texto es el mismo
+   durante toda la vida del isolate, y cambia solo con un despliegue. Su
+   huella (SHA-256, 16 cifras) se saca UNA vez por isolate y va como ETag.
+   El navegador guarda el archivo con `private, no-cache`, pregunta cada vez
+   con If-None-Match y, si no cambió, recibe un 304 vacío. Después de un
+   despliegue la huella es otra y baja la versión nueva, igual que antes. */
+let ADMIN_JS_MEMO = null;
+async function adminJSConHuella() {
+  if (!ADMIN_JS_MEMO) {
+    const texto = adminJS();
+    const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
+    ADMIN_JS_MEMO = { texto, etag: '"' + [...new Uint8Array(h)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("") + '"' };
+  }
+  return ADMIN_JS_MEMO;
+}
+
 /* ========================================================================
    /f/<id> — página de compartir (sin cambios de comportamiento)
    ======================================================================== */
@@ -52786,10 +52891,16 @@ export default {
            Se hace antes y no después porque hacerlo después significa que el
            panel arranca roto en el subdominio: la página cargaría y su script
            no. */
+        /* Con ETag y 304 (14 dic 2026): ver `adminJSConHuella`. Access ya
+           validó la sesión más arriba, así que el 304 tampoco sale sin ella.
+           Se quita el «W/» porque Cloudflare debilita la ETag al comprimir y
+           el navegador la devuelve así. */
         if (ruta === "/admin/app.js") {
-          return new Response(adminJS(), {
-            headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" }
-          });
+          const js = await adminJSConHuella();
+          const cab = { "content-type": "text/javascript; charset=utf-8", "cache-control": "private, no-cache", "etag": js.etag };
+          const pide = String(request.headers.get("if-none-match") || "").split(",").map((x) => x.trim().replace(/^W\//, ""));
+          if (pide.includes(js.etag) || pide.includes("*")) return new Response(null, { status: 304, headers: cab });
+          return new Response(js.texto, { headers: cab });
         }
         if (ruta === "/api/admin/quien")    return json({ email: sesion.email });
         /* --- triage estructural: la cola de los ingenieros --- */
