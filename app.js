@@ -2656,7 +2656,7 @@ var I18N = {
     "rg.idioma":"Idioma de esta página",
     "rg.ey":"Navidad 2026",
     "rg.h1":"Leticia ya tiene sus regalos. Ahora, La Guajira.",
-    "rg.lead":"Entregamos 513 regalos en el Amazonas. Hasta el cierre de la campaña recogemos para los regalos de niñas y niños wayuu de Uribia: aporta lo que puedas al fondo general y sigue tu aporte con el enlace que te llega al correo.",
+    "rg.lead":"Entregamos 513 regalos en el Amazonas. Ahora vamos por las niñas y los niños wayuu de Uribia, en La Guajira, que todavía no tienen regalo de Navidad. Aporta lo que puedas y sigue tu aporte con el enlace que te llega al correo.",
     "rg.seg.h":"El recorrido de tus regalos",
     "rg.pronto.t":"Muy pronto.",
     "rg.pronto.p":"Estamos recogiendo, con la autorización escrita de cada acudiente, los deseos de los niños de las tres zonas. Cuando las listas estén revisadas, aquí vas a poder escoger a quién regalar.",
@@ -2746,12 +2746,12 @@ var I18N = {
     "rg.bolsa.pp.ok":"PayPal confirmó tu pago. Tu aporte ya está en la bolsa común.",
     "rg.bolsa.uso":"{m} de tu aporte fueron para este regalo.",
     "rg.foco.entregado":"{n} ya recibió su regalo en Leticia. Ahora recogemos para La Guajira.",
-    "rg.fondo.espera":"Tu aporte está en el fondo de La Guajira: con él compramos los regalos de las niñas y los niños de Uribia.",
-    "rg.fondo.pp.ok":"PayPal confirmó tu pago. Tu aporte ya está en el fondo de La Guajira.",
-    "rg.fondo.banco.p":"Transfiere {cop} a esta cuenta y escribe {ref} en el concepto. Te enviamos estos mismos datos a tu correo. Tu aporte entra al fondo cuando confirmamos la transferencia contra el extracto del banco.",
-    "rg.fondo.banco.t":"Gracias por tu aporte al fondo de La Guajira.",
-    "rg.fondo.ayuda":"Va al fondo general con el que compramos los regalos de las niñas y los niños de Uribia, La Guajira. No aparta a ningún niño en particular.",
-    "rg.fondo.h":"Tu aporte al fondo de La Guajira",
+    "rg.fondo.espera":"Tu aporte ya es parte de los regalos de Navidad de las niñas y los niños wayuu de Uribia.",
+    "rg.fondo.pp.ok":"PayPal confirmó tu pago. Gracias: tu aporte ya es parte de los regalos de La Guajira.",
+    "rg.fondo.banco.p":"Transfiere {cop} a esta cuenta y escribe {ref} en el concepto. Te enviamos estos mismos datos a tu correo. Tu aporte queda registrado cuando confirmamos la transferencia contra el extracto del banco.",
+    "rg.fondo.banco.t":"Gracias por tu aporte para La Guajira.",
+    "rg.fondo.ayuda":"Con tu aporte compramos los regalos de Navidad de las niñas y los niños wayuu de Uribia, La Guajira.",
+    "rg.fondo.h":"Tu aporte para La Guajira",
     "rg.vitrina.p":"Algunas de las niñas y los niños de Leticia que pidieron su regalo en esta página. Ya lo recibieron: gracias a quienes regalaron.",
     "rg.vitrina.h":"Ya recibieron su regalo.",
     "rg.ent.v4":"Video de la entrega: niñas y niños con bombas rojas y verdes",
@@ -2774,7 +2774,7 @@ var I18N = {
     "rg.gua.faltan":"Faltan {n} regalos para completar el árbol de Uribia.",
     "rg.gua.falta1":"Falta 1 regalo para completar el árbol de Uribia.",
     "rg.gua.montos":"Cuánto quieres aportar",
-    "rg.gua.p":"Nos llegó una lista de niñas y niños de Uribia que todavía no tienen regalo de Navidad. Sus regalos son generales, sin ficha, y los compramos con lo que entre a este fondo hasta el cierre de la campaña.",
+    "rg.gua.p":"En Uribia hay niñas y niños wayuu que todavía no tienen regalo de Navidad. Con lo que aportes compramos sus regalos y se los llevamos.",
     "rg.gua.h":"Regalos para niñas y niños wayuu de Uribia.",
     "rg.gua.ey":"Ahora, La Guajira",
     "rg.gua.alt":"Una niña wayuu sonríe durante una entrega de Give&Grow en la Alta Guajira",
@@ -4022,7 +4022,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "10f39299", impacto: "59c96b4d", regalos: "48183cad", apadrinamiento: "808641b5", proyectos: "350ce295" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "10f39299", impacto: "59c96b4d", regalos: "f11a0c49", apadrinamiento: "808641b5", proyectos: "350ce295" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",

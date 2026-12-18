@@ -2464,7 +2464,9 @@ html[data-theme="dark"] body:has(#page-regalos.active) nav{background:var(--nav-
 .rg-cs1{stop-color:var(--oro-brillo)}
 /* Los destellos: una cruz de cuatro puntas que aparece, gira y se apaga. */
 .rg-destello{fill:var(--oro-brillo);opacity:0;transform-box:fill-box;transform-origin:center}
-.rg-arbol .rg-l.is-e{fill:var(--rojo);stroke:var(--oro);stroke-width:1.2}
+/* Entregado: foco blanco cálido que se vuelve dorado (antes rojo con filo dorado). */
+.rg-es0{stop-color:var(--surface)}
+.rg-es1{stop-color:var(--oro-brillo)}
 .rg-astro{fill:none;stroke:var(--oro);stroke-width:1}
 .rg-astro.is-llena{fill:var(--oro)}
 .rg-tronco{fill:var(--oro-texto)}
@@ -2472,7 +2474,7 @@ html[data-theme="dark"] body:has(#page-regalos.active) nav{background:var(--nav-
 /* La leyenda usa las mismas tres luces, dibujadas como puntos. */
 .rg-leyenda .rg-l{display:block;width:10px;aspect-ratio:1;border-radius:50%;background:var(--plata)}
 .rg-leyenda .rg-l.is-f{background:var(--oro-brillo)}
-.rg-leyenda .rg-l.is-e{background:var(--rojo);box-shadow:0 0 0 2px var(--oro)}
+.rg-leyenda .rg-l.is-e{background:radial-gradient(circle at 42% 40%,var(--surface) 40%,var(--oro-brillo));box-shadow:0 0 5px 2px var(--oro-brillo)}
 @media (prefers-reduced-motion:no-preference){
   /* COMO ESTRELLAS (12 nov 2026): cada luz encendida titila con uno de ocho
      ritmos (de 2,6 a 6,4 s, con desfases distintos) que regalos.js reparte sin
