@@ -54,7 +54,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "2df4f793";
+const STYLES_V = "a016cfef";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -4077,16 +4077,16 @@ async function correoRegalosBolsa(env, ref, uso) {
     const k = await env.DB.prepare("SELECT valor_cop, valor_usd, valor_eur FROM regalo_categorias WHERE id = ?")
       .bind(REGALOS_FONDO.categoria).first();
     const valorRegalo = !k ? null : mon === "EUR" ? k.valor_eur : mon === "USD" ? k.valor_usd : k.valor_cop;
-    titulo = (en ? "Your gift is in the La Guajira fund · " : "Tu aporte entró al fondo de La Guajira · ") + p.ref;
+    titulo = (en ? "Your gift for La Guajira · " : "Tu aporte para La Guajira · ") + p.ref;
     parrafos = en ? [
       "Hi " + p.nombre + ",",
-      "Your " + fmtMonedaBolsa(mon, totalPedido(p)) + " is now in the general fund for La Guajira, together with other people's contributions.",
-      "With this fund we buy the Christmas gifts for Wayuu girls and boys in Uribia who still had none." +
+      "Your " + fmtMonedaBolsa(mon, totalPedido(p)) + " is now part of the Christmas gifts for La Guajira, together with other people's contributions.",
+      "With it we buy the Christmas gifts for Wayuu girls and boys in Uribia who still had none." +
         (valorRegalo ? " Every " + fmtMonedaBolsa(mon, valorRegalo) + " is one gift, and it lights up a light on the Uribia tree on the campaign page." : "")
     ] : [
       "Hola, " + p.nombre + ":",
-      "Tu aporte de " + fmtMonedaBolsa(mon, totalPedido(p)) + " ya está en el fondo general de La Guajira, junto con el de otras personas.",
-      "Con este fondo compramos los regalos de Navidad de niñas y niños wayuu de Uribia que todavía no tenían." +
+      "Tu aporte de " + fmtMonedaBolsa(mon, totalPedido(p)) + " ya es parte de los regalos de Navidad de La Guajira, junto con el de otras personas.",
+      "Con él compramos los regalos de Navidad de niñas y niños wayuu de Uribia que todavía no tenían." +
         (valorRegalo ? " Cada " + fmtMonedaBolsa(mon, valorRegalo) + " es un regalo, y enciende una luz en el árbol de Uribia en la página de la campaña." : "")
     ];
     if (mon === "COP" && p.guia) parrafos.push(en ? "Your receipt (" + p.guia + ") arrives in a separate email." : "Tu recibo (" + p.guia + ") llega en un correo aparte.");

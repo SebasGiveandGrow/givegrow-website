@@ -322,7 +322,12 @@ function rgArbol(z, ent, fin){
   var gid = "rg-" + String(z.id).replace(/[^a-z0-9]/gi, "");
   var defs = '<defs><radialGradient id="' + gid + '-h"><stop offset="0" class="rg-hs0"/><stop offset=".45" class="rg-hs1"/>' +
     '<stop offset="1" class="rg-hs2"/></radialGradient><radialGradient id="' + gid + '-c" cx=".38" cy=".35" r=".75">' +
-    '<stop offset="0" class="rg-cs0"/><stop offset=".18" class="rg-cs1"/><stop offset="1" class="rg-cs1"/></radialGradient></defs>';
+    '<stop offset="0" class="rg-cs0"/><stop offset=".18" class="rg-cs1"/><stop offset="1" class="rg-cs1"/></radialGradient>' +
+    /* La entregada (18 dic 2026, pedido de Sebas: el rojo no le gustaba): un
+       foco casi blanco que se vuelve dorado en el borde, más grande y con más
+       halo. Brilla más que la financiada, como dice la leyenda. */
+    '<radialGradient id="' + gid + '-e" cx=".42" cy=".4" r=".7"><stop offset="0" class="rg-es0"/><stop offset=".45" class="rg-es0"/>' +
+    '<stop offset="1" class="rg-es1"/></radialGradient></defs>';
   /* Cada luz encendida titila con su propio ritmo (tw0…tw7 en styles.css); el
      foco, el halo y el destello de una misma luz con ritmos distintos, y solo
      una de cada tres suelta destello: como estrellas, nunca todas a la vez. */
@@ -331,14 +336,14 @@ function rgArbol(z, ent, fin){
   pos.forEach(function(p, k){
     var s = estado[k], x = p[0], y = p[1], q = ritmo[k];
     if (s) {
-      halos += '<circle class="rg-halo ' + tw[q % 8] + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (s === "e" ? 8 : 7) + '" fill="url(#' + gid + '-h)"/>';
-      if (q % 3 === 0) destellos += '<path class="rg-destello ' + tw[(q >> 3) % 8] + '" d="M' + x.toFixed(1) + ' ' + (y - 7).toFixed(1) +
+      halos += '<circle class="rg-halo ' + tw[q % 8] + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (s === "e" ? 10 : 7) + '" fill="url(#' + gid + '-h)"/>';
+      if (q % (s === "e" ? 2 : 3) === 0) destellos += '<path class="rg-destello ' + tw[(q >> 3) % 8] + '" d="M' + x.toFixed(1) + ' ' + (y - 7).toFixed(1) +
         'L' + (x + 1.2).toFixed(1) + ' ' + (y - 1.2).toFixed(1) + 'L' + (x + 7).toFixed(1) + ' ' + y.toFixed(1) + 'L' + (x + 1.2).toFixed(1) + ' ' + (y + 1.2).toFixed(1) +
         'L' + x.toFixed(1) + ' ' + (y + 7).toFixed(1) + 'L' + (x - 1.2).toFixed(1) + ' ' + (y + 1.2).toFixed(1) + 'L' + (x - 7).toFixed(1) + ' ' + y.toFixed(1) +
         'L' + (x - 1.2).toFixed(1) + ' ' + (y - 1.2).toFixed(1) + 'Z"/>';
     }
-    luces += '<circle class="rg-l' + (s ? ' is-' + s + ' ' + tw[(q >> 5) % 8] : '') + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (s === "e" ? 3.2 : s === "f" ? 3 : 1.7) + '"' +
-      (s === "f" ? ' fill="url(#' + gid + '-c)"' : '') + '/>';
+    luces += '<circle class="rg-l' + (s ? ' is-' + s + ' ' + tw[(q >> 5) % 8] : '') + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (s === "e" ? 3.6 : s === "f" ? 3 : 1.7) + '"' +
+      (s === "f" ? ' fill="url(#' + gid + '-c)"' : s === "e" ? ' fill="url(#' + gid + '-e)"' : '') + '/>';
   });
   luces = '<g>' + halos + '</g><g>' + luces + '</g><g>' + destellos + '</g>';
   /* La silueta: un verde muy suave detrás de cada piso. Un piso nuevo empieza
@@ -386,7 +391,9 @@ function rgPintaZonas(){
       (abierta && meta ? '<p class="rg-zona-falta' + (fin >= meta || z.entregada ? ' is-llena' : '') + '">' +
         rgEsc(z.entregada ? t("rg.zona.gracias") : fin >= meta ? t("rg.zona.llena") : t(meta - fin === 1 ? "rg.zona.falta1" : "rg.zona.faltan").replace("{n}", (meta - fin).toLocaleString(loc))) + '</p>' : '') +
       /* Los regalos que llegaron en especie (0064): ya son luces encendidas. */
-      (z.en_especie ? '<p class="rg-zona-d">' + rgEsc(t("rg.zona.especie").replace("{n}", Number(z.en_especie).toLocaleString(loc))) + '</p>' : '') +
+      /* Entregada: la línea de «en especie» sobra (ya está en el total) y
+         desalineaba el árbol con los otros dos. */
+      (z.en_especie && !z.entregada ? '<p class="rg-zona-d">' + rgEsc(t("rg.zona.especie").replace("{n}", Number(z.en_especie).toLocaleString(loc))) + '</p>' : '') +
       (z.fecha_entrega ? '<p class="rg-zona-d">' + rgEsc(t(z.entregada ? "rg.zona.entregada" : "rg.zona.fecha").replace("{f}", rgFecha(z.fecha_entrega))) + '</p>' : '') +
       '</div>';
   }).join("");
