@@ -6733,7 +6733,10 @@ const ITEMS_COLA = {
      ni cuánto. Cada fila abre el aporte, cuyo cajón ya trae «A distribución» y
      «Marcar entregada». */
   dirigidos_por_entregar: "a.guia AS id, (SELECT d.nombre FROM donantes d WHERE d.id = a.donante_id) AS titulo, " +
-    "COALESCE(a.proyecto, a.destino_id) AS detalle, a.monto_centavos AS monto, a.moneda AS moneda",
+    "COALESCE(a.proyecto, a.destino_id) AS detalle, a.monto_centavos AS monto, a.moneda AS moneda, " +
+    /* 18 dic 2026: con el estado, la fila de «Hoy» trae su paso siguiente
+       («A distribución» o «Marcar entregada») sin abrir el cajón. */
+    "a.estado AS estado",
   actas_sin_donante: "g.numero AS id, COALESCE(g.sector, '') AS titulo, g.destino_id AS detalle",
   casos_sin_evaluar: "numero AS id, contacto_nombre AS titulo, sector AS detalle",
   espera_sin_correo: "numero AS id, contacto_nombre AS titulo, sector AS detalle",
@@ -18733,7 +18736,114 @@ async function adminReportadas(env) {
   const tot = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM aportes WHERE estado = 'reportada'"
   ).first();
-  return json({ reportadas: r.results || [], total: (tot && tot.n) || 0, tope: TOPE_BANDEJA });
+  const filas = r.results || [];
+  let cobertura = null;
+  try { cobertura = await extractoParaReportadas(env, filas); }
+  catch (e) { if (!/no such (table|column)/i.test(String(e && e.message))) throw e; }
+  try { await regalosVencidosEnReportadas(env, filas); }
+  catch (e) { if (!/no such (table|column)/i.test(String(e && e.message))) throw e; }
+  return json({ reportadas: filas, total: (tot && tot.n) || 0, tope: TOPE_BANDEJA, extracto: cobertura });
+}
+
+/* «¿YA APARECE EN EL EXTRACTO?», para toda la bandeja de una vez (18 dic 2026).
+   Confirmar en lote necesita saber, por fila, si el banco ya dice lo mismo que
+   el donante. Con la regla de «Confirmar…» (adminBancoCandidatos: abono sin
+   conciliar, el mismo monto al peso, a ±7 días), para que la columna y el
+   cajón de una fila nunca se contradigan. Pero con UNA consulta para toda la
+   ventana y el cruce aquí: una consulta por fila eran cien por recarga, y la
+   bandeja se recarga tras cada confirmación.
+
+   «cuadra» es más estricto que «hay un candidato»: un solo movimiento, y ese
+   movimiento no le sirve a nadie más. Ni a otra reportada por el mismo monto
+   (dos guías de $50.000 la misma semana y un solo abono: ¿de cuál es?), ni a
+   una transferencia ya confirmada o a un pago sin guía que todavía no se
+   enlazaron (es la cuenta del motor de Conciliar, poolsConciliacion: el abono
+   puede ser de ellos). Lo que no cuadra no entra al lote: se mira en su cajón.
+
+   Devuelve hasta dónde llega lo importado: «aún no aparece» y «ese día todavía
+   no se ha importado» son dos respuestas distintas. */
+async function extractoParaReportadas(env, filas) {
+  const fechaDe = (a) => a.fecha_pago || enCOFecha(a.creada_en);
+  const cob = await env.DB.prepare(
+    "SELECT MIN(periodo_desde) AS desde, MAX(periodo_hasta) AS hasta FROM lotes_banco WHERE deshecho_en IS NULL").first();
+  const cobertura = cob && cob.hasta ? { desde: cob.desde, hasta: cob.hasta } : null;
+  if (!filas.length) return cobertura;
+  /* Todas las reportadas, no solo las cien de la bandeja: la rival puede ser
+     una que no se ve. */
+  const todas = ((await env.DB.prepare(
+    "SELECT guia, monto_centavos, COALESCE(fecha_pago, date(creada_en, '-5 hours')) AS fecha FROM aportes WHERE estado = 'reportada'"
+  ).all()).results || []);
+  const fechas = todas.map((a) => a.fecha).filter(Boolean).sort();
+  if (!fechas.length) return cobertura;
+  const desde = fechaMasDias(fechas[0], -7), hasta = fechaMasDias(fechas[fechas.length - 1], 7);
+  const movs = ((await env.DB.prepare(
+    "SELECT id, fecha, descripcion, referencia, valor_centavos FROM movimientos_banco " +
+    "WHERE estado = 'sin_conciliar' AND valor_centavos > 0 AND fecha BETWEEN ? AND ? ORDER BY fecha, id"
+  ).bind(desde, hasta).all()).results || []);
+  const cerca = (m, f) => Math.abs(diasEntre(m.fecha, f)) <= 7;
+  /* Lo ya confirmado por transferencia o registrado sin guía que nadie ha
+     enlazado, y lo que el MOTOR DE CONCILIAR sugiere para cada abono (un lote
+     de Wompi, PayPal, rendimientos…): si Conciliar dice que ese abono es otra
+     cosa, aquí no puede decir «cuadra». Las dos pantallas responden lo mismo
+     sobre el mismo movimiento. La ventana es la de sugerenciasPendientes. */
+  let otros = [], sug = {};
+  if (movs.length) {
+    const p = await poolsConciliacion(env, fechaMasDias(desde, -50), fechaMasDias(hasta, 10));
+    otros = p.aportes.filter((a) => a.moneda === "COP" && a.medio === "transferencia")
+      .concat(p.sinGuia.filter((x) => x.moneda === "COP"));
+    sug = sugerirParaMovimientos(movs, p);
+  }
+  const OTRA_COSA = { wompi: "un lote de Wompi", paypal: "un retiro de PayPal", ignorar: "algo que se deja fuera",
+                      transferencia: "una transferencia ya confirmada", sin_guia: "un pago sin guía" };
+  for (const a of filas) {
+    const f = fechaDe(a);
+    const cand = movs.filter((m) => m.valor_centavos === Number(a.monto_centavos) && f && cerca(m, f))
+      .sort((x, y) => Math.abs(diasEntre(x.fecha, f)) - Math.abs(diasEntre(y.fecha, f)) || x.id - y.id);
+    const x = { n: cand.length, cuadra: false, por: "" };
+    if (cand.length) {
+      const m = cand[0];
+      x.mov = { id: m.id, fecha: m.fecha, referencia: m.referencia || "", descripcion: m.descripcion || "", valor_centavos: m.valor_centavos };
+      const rivales = todas.filter((o) => o.guia !== a.guia && Number(o.monto_centavos) === m.valor_centavos && o.fecha && cerca(m, o.fecha));
+      const ajenos = otros.filter((o) => o.monto_centavos === m.valor_centavos && o.fecha && cerca(m, o.fecha));
+      if (cand.length > 1) x.por = "hay " + cand.length + " abonos por ese monto en el extracto";
+      else if (rivales.length) x.por = "ese abono también cuadra con " + rivales.map((o) => o.guia).slice(0, 3).join(", ");
+      else if (ajenos.length) x.por = "ese abono también puede ser de " + (ajenos[0].tipo === "pago_sin_guia" ? "un pago sin guía" : ajenos[0].ref) + ", ya registrado";
+      else {
+        const s0 = (sug[m.id] || [])[0];
+        if (s0 && !(s0.tipo === "reportada" && s0.items && s0.items[0] && s0.items[0].ref === a.guia)) {
+          x.por = "en Conciliar ese abono se explica con " + (OTRA_COSA[s0.tipo] || s0.tipo);
+        } else x.cuadra = true;
+      }
+    } else if (cobertura && f && cobertura.hasta < f) {
+      x.por = "lo importado llega hasta el " + cobertura.hasta;
+    }
+    a.extracto = x;
+  }
+  return cobertura;
+}
+function enCOFecha(t) {
+  const d = new Date(String(t || "").replace(" ", "T") + "Z");
+  return isNaN(d) ? "" : new Date(d.getTime() - 5 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/* LOS PEDIDOS DE REGALOS QUE NADIE PAGÓ (18 dic 2026). Un pedido «al banco»
+   (0070) entra como transferencia reportada aunque el donante todavía no haya
+   transferido, y cuando vencen sus 72 h solo se sueltan los regalos: el aporte
+   se queda «reportada» para siempre. Se marca para que se pueda filtrar y
+   descartar en lote. Vencida = pedido pendiente, que no es de la bolsa común
+   (esa no aparta nada), con más de 72 h y sin un solo regalo todavía apartado
+   a su nombre (la reserva se alarga mientras la transferencia está en curso). */
+async function regalosVencidosEnReportadas(env, filas) {
+  if (!filas.length) return;
+  const l = ((await env.DB.prepare(
+    "SELECT p.guia, p.ref, CASE WHEN p.estado = 'pendiente' AND COALESCE(p.bolsa, 0) = 0 " +
+    "AND p.creado_en <= datetime('now', ?) AND NOT EXISTS (SELECT 1 FROM regalos r WHERE r.reserva_ref = p.ref " +
+    "AND r.estado = 'publicado' AND r.reservado_hasta >= datetime('now')) THEN 1 ELSE 0 END AS vencida " +
+    "FROM regalo_pedidos p JOIN aportes a ON a.guia = p.guia WHERE a.estado = 'reportada' AND p.canal = 'banco'"
+  ).bind("-" + REGALOS_RESERVA_USD_H + " hours").all()).results || []);
+  const por = {};
+  l.forEach((x) => { por[x.guia] = x; });
+  filas.forEach((a) => { const x = por[a.guia]; if (x) a.regalos = { ref: x.ref, vencida: !!x.vencida }; });
 }
 
 /* Confirmar es contrastar contra el extracto y dejarlo firmado con nombre. Por
@@ -37703,6 +37813,8 @@ textarea { font-size: 16px }
 .hoy-it-q strong{display:block;font-size:var(--fs-14);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hoy-it-q small{display:block;font-size:var(--fs-12);color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hoy-it-d{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.hoy-ext{font-size:var(--fs-12);font-weight:600;color:var(--g)}
+.hoy-ext[hidden]{display:none}
 .hoy-it-t{font-size:var(--fs-12);color:var(--mu);white-space:nowrap;font-variant-numeric:tabular-nums;margin-right:4px}
 .hoy-it .pn-b1,.hoy-it .pn-b2{padding:5px 11px;font-size:var(--fs-13);border-radius:7px}
 .hoy-mas{margin:4px 0 0;font-size:var(--fs-12);color:var(--mu)}
@@ -38052,6 +38164,23 @@ textarea { font-size: 16px }
 .tb-t .tb-conf{color:var(--g);font-weight:600}
 .tb-t .tb-mal{color:var(--err);font-weight:600}
 .tb-t .copy{font-size:var(--fs-12);padding:3px 9px}
+/* EL LOTE (18 dic 2026): la barra de lo elegido, encima de la tabla, y una
+   casilla grande por fila (toda la celda es la casilla: 40 px de blanco). */
+.tb-lote{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0 0 10px;padding:8px 12px;border:1px solid var(--bd);
+  border-left:3px solid var(--g);border-radius:8px;background:var(--surface);font-size:var(--fs-14)}
+.tb-lote[hidden]{display:none}
+.tb-lote small{flex:1 1 100%;font-size:var(--fs-12);color:var(--mu)}
+.tb-lote .pn-b1,.tb-lote .pn-b2{padding:6px 12px;font-size:var(--fs-13)}
+.tb-t th.tb-sel,.tb-t td.tb-sel{width:1%;padding:0}
+.tb-sel-l{display:flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:9px 10px;margin:0;cursor:pointer}
+.tb-sel-l input{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--g)}
+.tb-t tr.tb-lote-fila td{padding:4px 12px 9px;font-size:var(--fs-13);background:var(--amberl)}
+.tb-lote-lista{margin:0 0 14px;padding-left:18px;font-size:var(--fs-13)}
+.tb-lote-lista li{margin:0 0 4px}
+.tb-lote-actas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.tb-ext{min-width:12.5rem}
+.tb-ref{display:block;width:100%;max-width:13rem;height:34px;margin-top:4px;padding:4px 8px;border:1px solid var(--bd);border-radius:6px;
+  font:inherit;background:var(--surface);color:var(--ink)}
 .tb-vacio{padding:34px 20px;text-align:center;cursor:default}
 .tb-vacio b{display:block;font-size:var(--fs-16);margin:0 0 4px;color:var(--ink)}
 .tb-vacio span{display:block;font-size:var(--fs-14);color:var(--mu);max-width:56ch;margin:0 auto 10px}
@@ -38235,6 +38364,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   .tb-tarjetas td.tb-arriba{order:-1;flex:1 1 40%}
   .tb-tarjetas td.tb-arriba.num{text-align:right}
   .tb-tarjetas td.tb-vacio{padding:24px 8px;text-align:center}
+  .tb-tarjetas td.tb-sel{order:-2;flex:0 0 auto;width:auto}
   .tb-tarjetas tbody tr[data-tb-fila]:hover{background:var(--bg)}
   .tb-tarjetas tfoot tr{background:var(--gl);border-top:1px solid var(--bd);border-bottom:0}
   .tb-tarjetas tfoot td{position:static;border:0;flex:1 1 auto}
@@ -40079,9 +40209,12 @@ document.addEventListener("click", function(e){
           avisoError((d && d.ayuda) || "No se pudo cambiar el estado: recarga la tabla y vuelve a intentarlo.");
           b.disabled = false; b.textContent = antes; cargarAportes(); return;
         }
-        /* Desde el cajón del aporte, el cajón se cierra: lo que se ve detrás
-           ya es el estado nuevo. */
-        if (CAJON.abierto) cajonCerrar();
+        /* Desde el cajón del aporte, el cajón SE QUEDA (18 dic 2026) y se
+           vuelve a pintar con el estado nuevo: «A distribución» y enseguida
+           «Marcar entregada», sin volver a buscar el aporte. Antes se cerraba
+           y había que abrirlo otra vez para el segundo paso. */
+        if (CAJON.abierto && b.closest("#pn-cajon")) abrirAportePorGuia(b.getAttribute("data-guia"));
+        else if (CAJON.abierto) cajonCerrar();
         if (d && d.aviso) avisar(d.aviso, { tono: "error" });
         else avisar(b.getAttribute("data-guia") + (b.getAttribute("data-a") === "entregada" ? " quedó entregado." : " pasó a distribución."));
         cargarResumen(); cargarAportes(); cargarSalud();
@@ -40764,8 +40897,13 @@ function textoArreglo(c){
 function accionesItem(clave, it){
   var id = esc(String(it.id == null ? "" : it.id));
   var nombre = esc(String(it.titulo || it.id || ""));
-  if (clave === "transferencias_sin_verificar")
-    return '<button type="button" class="pn-b1" data-hoy="conf" data-id="' + id + '">Confirmar…</button>';
+  if (clave === "transferencias_sin_verificar"){
+    /* 18 dic 2026: si ya cuadra con el extracto, la fila lo dice (lo llena
+       pistasExtractoHoy con la misma respuesta que la tabla). */
+    programarPistasHoy();
+    return '<span class="hoy-ext" data-hoy-ext="' + id + '" hidden></span>' +
+      '<button type="button" class="pn-b1" data-hoy="conf" data-id="' + id + '">Confirmar…</button>';
+  }
   if (clave === "certificados_por_emitir")
     return '<button type="button" class="pn-b1" data-hoy="cert" data-id="' + id + '">Emitir…</button>';
   if (clave === "certificados_sin_firmar" || clave === "certificados_en_revision")
@@ -40817,11 +40955,39 @@ function accionesItem(clave, it){
   if (clave === "entregadas_sin_acta")
     return '<button type="button" class="pn-b1" data-hoy="acta" data-destino="' + esc(it.destino || "") + '">Registrar el acta…</button>' +
       '<button type="button" class="pn-b2" data-hoy="aporte" data-id="' + id + '">Ver aporte</button>';
+  /* 18 dic 2026: el paso siguiente en la misma fila (el oyente de data-guia es
+     el de siempre, y la carta se repinta con el estado nuevo). De cuatro clics
+     por aporte a dos. */
   if (clave === "dirigidos_por_entregar")
-    return '<button type="button" class="pn-b2" data-hoy="aporte" data-id="' + id + '">Abrir</button>';
+    return (it.estado ? accion({ guia: String(it.id == null ? "" : it.id), estado: it.estado }).replace('class="copy"', 'type="button" class="pn-b1"') : "") +
+      '<button type="button" class="pn-b2" data-hoy="aporte" data-id="' + id + '">Abrir</button>';
   if (["convenios_por_firmar", "convenios_en_curso", "fundaciones_detenidas", "voluntarios_detenidos"].indexOf(clave) >= 0)
     return it.clave ? '<button type="button" class="pn-b2" data-hoy="ficha" data-clave="' + esc(it.clave) + '" data-insc="' + id + '">Abrir ficha</button>' : "";
   return "";
+}
+/* «Cuadra con el extracto» en las filas de «Transferencias sin verificar».
+   Una sola petición por repintado de «Hoy», y solo si la carta está. */
+var PISTAS_HOY = 0;
+function programarPistasHoy(){
+  if (PISTAS_HOY) return;
+  PISTAS_HOY = setTimeout(function(){ PISTAS_HOY = 0; pistasExtractoHoy(); }, 0);
+}
+function pistasExtractoHoy(){
+  if (!document.querySelector("[data-hoy-ext]")) return;
+  fetch("/api/admin/reportadas").then(conEstado).then(function(r){
+    if (r.http !== 200 || !r.d || r.d.error) return;
+    var por = {};
+    (r.d.reportadas || []).forEach(function(a){ REPORTADAS[a.guia] = a; por[a.guia] = a; });
+    var l = document.querySelectorAll("[data-hoy-ext]");
+    for (var i = 0; i < l.length; i++){
+      var a = por[l[i].getAttribute("data-hoy-ext")], x = a && a.extracto;
+      /* Solo lo que cuadra: el porqué de las demás es largo y se lee en su cajón. */
+      if (!x || !x.cuadra){ l[i].hidden = true; continue; }
+      l[i].textContent = "Cuadra con el extracto";
+      l[i].title = fechaCorta(x.mov.fecha) + " · " + pesos(x.mov.valor_centavos) + (x.mov.referencia ? " · ref. " + x.mov.referencia : "");
+      l[i].hidden = false;
+    }
+  }).catch(function(){ /* la pista es un adorno: sin ella, la fila es la de siempre */ });
 }
 function cartaCola(c){
   var vista = COLA_MOD[c.clave];
@@ -44371,7 +44537,8 @@ var TB_RELOJ = {};
 var FIN_ETIQ = { medio: {}, tipo: {}, estado: {}, categoria: {} };
 function tablaNueva(cfg){
   var t = { cfg: cfg, todas: null, vista: [], filas: [], total: 0, pagina: 1, por: cfg.por || 25,
-            orden: cfg.orden || "", dir: cfg.dir || "desc", q: "", f: {}, seq: 0, resp: null, opc: null, armada: false };
+            orden: cfg.orden || "", dir: cfg.dir || "desc", q: "", f: {}, seq: 0, resp: null, opc: null, armada: false,
+            sel: {}, desmarcadas: {}, marca: {} };
   (cfg.filtros || []).forEach(function(x){ t.f[x.k] = x.def || ""; });
   TABLAS[cfg.id] = t;
   return t;
@@ -44420,6 +44587,7 @@ function tablaArmar(t, caja){
   if (!caja) return;
   var c = t.cfg;
   caja.innerHTML = '<div class="tb-barra" id="' + c.id + '-barra"></div><p class="tb-aviso" id="' + c.id + '-aviso"></p>' +
+    (c.lote ? '<div class="tb-lote" id="' + c.id + '-lote" hidden></div>' : "") +
     '<div class="tb-caja"><table class="tb-t' + (c.tarjetas ? " tb-tarjetas" : "") + '"' + (c.titulo ? ' aria-label="' + esc(c.titulo) + '"' : "") + ">" +
     '<thead id="' + c.id + '-cab"></thead><tbody id="' + c.id + '-cuerpo"><tr><td class="mu" colspan="' + c.columnas.length +
     '">Pidiendo la lista…</td></tr></tbody><tfoot id="' + c.id + '-tot"></tfoot></table></div>' +
@@ -44516,7 +44684,11 @@ function tablaPintar(t){
   var cab = document.getElementById(c.id + "-cab"), cuerpo = document.getElementById(c.id + "-cuerpo");
   var tot = document.getElementById(c.id + "-tot"), pie = document.getElementById(c.id + "-pie");
   if (!cuerpo || !cab) return;
-  cab.innerHTML = "<tr>" + c.columnas.map(function(k){
+  /* LAS CASILLAS DEL LOTE (18 dic 2026): una columna más al principio, solo
+     en las tablas con cfg.lote y mientras su cfg.lote.activo lo diga. */
+  var lote = loteActivo(t), mas = lote ? 1 : 0;
+  if (lote) lotePodar(t);
+  cab.innerHTML = "<tr>" + (lote ? loteCabecera(t) : "") + c.columnas.map(function(k){
     var sort = t.orden === k.k ? (t.dir === "asc" ? "ascending" : "descending") : "";
     var dentro = k.orden === false ? "<span>" + esc(k.t) + "</span>"
       : '<button type="button" data-tb-orden="' + c.id + '" data-k="' + esc(k.k) + '">' + esc(k.t) + "</button>";
@@ -44525,20 +44697,20 @@ function tablaPintar(t){
   if (!t.filas.length){
     var nada = c.servidor ? (!t.total && !tablaFiltrada(t)) : !(t.todas || []).length;
     var v = nada ? c.vacio : { titulo: "Nada con estos filtros.", texto: "Prueba con otro rango de fechas o quita algún filtro.", limpiar: true };
-    cuerpo.innerHTML = '<tr><td class="tb-vacio" colspan="' + c.columnas.length + '"><b>' + esc(v.titulo) + "</b><span>" + esc(v.texto || "") +
+    cuerpo.innerHTML = '<tr><td class="tb-vacio" colspan="' + (c.columnas.length + mas) + '"><b>' + esc(v.titulo) + "</b><span>" + esc(v.texto || "") +
       "</span>" + (v.limpiar ? '<button type="button" class="pn-b2" data-tb-limpiar="' + c.id + '">Limpiar filtros</button>' : "") + "</td></tr>";
   } else {
     cuerpo.innerHTML = t.filas.map(function(r, i){
       var cls = c.claseFila ? c.claseFila(r) : "";
       return '<tr data-tb-fila="' + c.id + '" data-i="' + i + '" tabindex="0"' + (cls ? ' class="' + esc(cls) + '"' : "") +
-        ' aria-label="' + esc(c.etiquetaFila ? c.etiquetaFila(r) : "Abrir el detalle") + '">' +
+        ' aria-label="' + esc(c.etiquetaFila ? c.etiquetaFila(r) : "Abrir el detalle") + '">' + (lote ? loteCelda(t, r) : "") +
         c.columnas.map(function(k){
           /* 14 dic 2026: data-label es el nombre de la columna que la tarjeta del
              teléfono pinta encima de cada celda; «tarjetas» dice qué columnas
              suben arriba (ver .tb-tarjetas en la hoja). */
           var cl = (k.num ? "num" : k.nw ? "nw" : "") + (c.tarjetas && c.tarjetas.indexOf(k.k) >= 0 ? " tb-arriba" : "");
           return '<td data-label="' + esc(k.t) + '"' + (cl ? ' class="' + cl.trim() + '"' : "") + ">" + k.celda(r) + "</td>";
-        }).join("") + "</tr>";
+        }).join("") + "</tr>" + (lote ? loteNotaFila(t, r, c.columnas.length + 1) : "");
     }).join("");
   }
   /* LOS TOTALES, del filtro entero. La etiqueta ocupa las columnas que hay
@@ -44550,7 +44722,7 @@ function tablaPintar(t){
       var primera = -1;
       c.columnas.forEach(function(k, i){ if (primera < 0 && tt.celdas && tt.celdas[k.k] != null) primera = i; });
       if (primera < 1) primera = 1;
-      tot.innerHTML = "<tr>" + '<td colspan="' + primera + '">' + esc(tt.etiqueta || "Total") + "</td>" +
+      tot.innerHTML = "<tr>" + '<td colspan="' + (primera + mas) + '">' + esc(tt.etiqueta || "Total") + "</td>" +
         c.columnas.slice(primera).map(function(k){
           return tt.celdas && tt.celdas[k.k] != null ? '<td class="num">' + tt.celdas[k.k] + "</td>" : "<td></td>";
         }).join("") + "</tr>";
@@ -44572,6 +44744,7 @@ function tablaPintar(t){
   if (av) av.innerHTML = c.aviso ? c.aviso(t) : "";
   var lim = document.querySelector("#" + c.id + "-barra [data-tb-limpiar]");
   if (lim) lim.hidden = !tablaFiltrada(t);
+  if (c.lote) tablaLotePintar(t);
 }
 function tablaAbrirFila(fila){
   var t = TABLAS[fila.getAttribute("data-tb-fila")]; if (!t) return;
@@ -44631,6 +44804,170 @@ document.addEventListener("keydown", function(e){
   if (!fila) return;
   e.preventDefault(); tablaAbrirFila(fila);
 });
+
+/* ==== ACTUAR SOBRE VARIAS FILAS A LA VEZ (18 dic 2026) ====
+   «Es muy tedioso»: diez transferencias que ya cuadran con el extracto eran
+   veinte clics iguales, y diez aportes de un mismo destino, cuarenta. Una
+   tabla con cfg.lote gana una columna de casillas, «elegir todas» en la
+   cabecera y una barra con las acciones:
+
+     lote: { clave(r), activo(t)?, preseleccion(r)?, acciones: [
+       { texto(n), peligro?, elegible(r) -> "" o el porqué no, hacer(filas, fuera) } ] }
+
+   Las reglas que no se negocian viven aquí y no en cada tabla:
+   · Elegir no hace nada: cada acción abre un cajón con la lista exacta de lo
+     que entra (y lo que no, con su porqué) antes de tocar nada.
+   · Cada fila va al servidor por la MISMA ruta que su botón, una detrás de
+     otra (loteSerie): el servidor la valida igual que si se pulsara sola.
+   · Solo se elige lo que se ve: al cambiar un filtro, lo que queda fuera de la
+     vista se suelta. En las tablas que paginan en el servidor, «elegir todas»
+     pide 100 por página y lo dice si aun así quedan más.
+   · Lo que una tabla preselecciona (las transferencias que cuadran) se puede
+     desmarcar y se queda desmarcado. Descartar nunca preselecciona. */
+function loteActivo(t){ var L = t.cfg.lote; return !!L && (!L.activo || !!L.activo(t)); }
+function loteVisibles(t){ return t.cfg.servidor ? (t.filas || []) : (t.vista || []); }
+function lotePodar(t){
+  var L = t.cfg.lote, vis = {}, n = {};
+  loteVisibles(t).forEach(function(r){ vis[L.clave(r)] = r; });
+  Object.keys(t.sel).forEach(function(k){ if (vis[k]) n[k] = vis[k]; });
+  if (t.elegirTodas){ Object.keys(vis).forEach(function(k){ n[k] = vis[k]; delete t.desmarcadas[k]; }); t.elegirTodas = false; }
+  if (L.preseleccion) Object.keys(vis).forEach(function(k){ if (!t.desmarcadas[k] && L.preseleccion(vis[k])) n[k] = vis[k]; });
+  t.sel = n;
+}
+function loteElegidas(t){ return Object.keys(t.sel).map(function(k){ return t.sel[k]; }); }
+function loteTodasMarcadas(t){
+  var vis = loteVisibles(t), L = t.cfg.lote;
+  return vis.length > 0 && vis.every(function(r){ return !!t.sel[L.clave(r)]; });
+}
+function loteCabecera(t){
+  return '<th scope="col" class="tb-sel"><label class="tb-sel-l"><input type="checkbox" data-tb-todas="' + t.cfg.id + '"' +
+    (loteTodasMarcadas(t) ? " checked" : "") + ' aria-label="Elegir todas las filas del filtro"></label></th>';
+}
+function loteCelda(t, r){
+  var k = t.cfg.lote.clave(r);
+  return '<td class="tb-sel"><label class="tb-sel-l"><input type="checkbox" data-tb-sel="' + t.cfg.id + '" data-k="' + esc(k) + '"' +
+    (t.sel[k] ? " checked" : "") + ' aria-label="Elegir ' + esc(k) + '"></label></td>';
+}
+/* Lo que pasó con esa fila en el último lote, debajo de ella: queda a la vista
+   para revisarla sola, en su cajón. */
+function loteNotaFila(t, r, cols){
+  var m = t.marca[t.cfg.lote.clave(r)];
+  return m ? '<tr class="tb-lote-fila"><td colspan="' + cols + '"><span class="tb-mal">' + esc(m) + "</span></td></tr>" : "";
+}
+function tablaLotePintar(t){
+  var c = t.cfg, L = c.lote, el = document.getElementById(c.id + "-lote");
+  if (!el) return;
+  if (!loteActivo(t)){ el.hidden = true; el.innerHTML = ""; return; }
+  var sel = loteElegidas(t), n = sel.length;
+  var h = '<span class="tb-lote-n">' + (n ? "<strong>" + numCO(n) + (n === 1 ? " elegida" : " elegidas") + "</strong>"
+    : (L.vacio || "Marca las casillas para actuar sobre varias a la vez.")) + "</span>";
+  L.acciones.forEach(function(a, i){
+    var ok = sel.filter(function(r){ return !a.elegible || !a.elegible(r); }).length;
+    h += '<button type="button" class="' + (a.peligro ? "pn-b2 pn-peligro" : "pn-b1") + '" data-tb-lote="' + c.id + '" data-i="' + i + '"' +
+      (ok ? "" : " disabled") + ">" + esc(a.texto(ok)) + "</button>";
+  });
+  if (n) h += '<button type="button" class="pn-b2" data-tb-nada="' + c.id + '">Quitar la selección</button>';
+  if (c.servidor && t.total > (t.filas || []).length)
+    h += "<small>«Elegir todas» toma las " + numCO((t.filas || []).length) + " de esta página, de " + numCO(t.total) + " en el filtro.</small>";
+  if (L.nota) h += "<small>" + L.nota(t) + "</small>";
+  el.innerHTML = h; el.hidden = false;
+}
+/* Marcar o desmarcar una sola, sin repintar la tabla: repintarla le quitaría
+   el foco a la casilla o al campo en que se está escribiendo. */
+function loteMarcar(t, k, on){
+  var r = null;
+  loteVisibles(t).forEach(function(x){ if (t.cfg.lote.clave(x) === k) r = x; });
+  if (!r) return;
+  if (on){ t.sel[k] = r; delete t.desmarcadas[k]; } else { delete t.sel[k]; t.desmarcadas[k] = true; }
+  var cajas = document.querySelectorAll('[data-tb-sel="' + t.cfg.id + '"]');
+  for (var i = 0; i < cajas.length; i++) if (cajas[i].getAttribute("data-k") === k) cajas[i].checked = !!on;
+  var todas = document.querySelector('[data-tb-todas="' + t.cfg.id + '"]');
+  if (todas) todas.checked = loteTodasMarcadas(t);
+  tablaLotePintar(t);
+}
+document.addEventListener("change", function(e){
+  if (!e.target || !e.target.closest) return;
+  var s = e.target.closest("[data-tb-sel]");
+  if (s){ var t = TABLAS[s.getAttribute("data-tb-sel")]; if (t) loteMarcar(t, s.getAttribute("data-k"), s.checked); return; }
+  var a = e.target.closest("[data-tb-todas]");
+  if (a){
+    var t2 = TABLAS[a.getAttribute("data-tb-todas")]; if (!t2) return;
+    var L = t2.cfg.lote;
+    if (a.checked && t2.cfg.servidor && t2.total > (t2.filas || []).length && t2.por < 100){
+      /* Paginada en el servidor: se piden 100 por página y se eligen al llegar. */
+      t2.por = 100; t2.pagina = 1; t2.elegirTodas = true; tablaRefrescar(t2); return;
+    }
+    loteVisibles(t2).forEach(function(r){
+      var k = L.clave(r);
+      if (a.checked){ t2.sel[k] = r; delete t2.desmarcadas[k]; } else { delete t2.sel[k]; t2.desmarcadas[k] = true; }
+    });
+    tablaPintar(t2);
+  }
+});
+document.addEventListener("click", function(e){
+  if (!e.target.closest) return;
+  var b = e.target.closest("[data-tb-lote]");
+  if (b){
+    var t = TABLAS[b.getAttribute("data-tb-lote")]; if (!t) return;
+    var a = t.cfg.lote.acciones[Number(b.getAttribute("data-i"))]; if (!a) return;
+    var dentro = [], fuera = [];
+    loteElegidas(t).forEach(function(r){ var por = a.elegible ? a.elegible(r) : ""; if (por) fuera.push({ r: r, por: por }); else dentro.push(r); });
+    if (dentro.length) a.hacer(dentro, fuera, t);
+    return;
+  }
+  var q = e.target.closest("[data-tb-nada]");
+  if (q){
+    var t2 = TABLAS[q.getAttribute("data-tb-nada")]; if (!t2) return;
+    Object.keys(t2.sel).forEach(function(k){ t2.desmarcadas[k] = true; });
+    t2.sel = {}; tablaPintar(t2);
+  }
+});
+/* Una detrás de otra, nunca en paralelo: los frenos del servidor contra el
+   doble recibo se saltan en paralelo (medido). «una(r)» devuelve una promesa
+   con null si pasó, o el porqué si no. Un fallo no detiene a las demás. */
+function loteSerie(lista, una, alAvanzar){
+  var hechos = [], fallos = [];
+  var paso = function(i){
+    if (i >= lista.length) return Promise.resolve({ hechos: hechos, fallos: fallos });
+    if (alAvanzar) alAvanzar(i, lista.length);
+    return Promise.resolve().then(function(){ return una(lista[i]); }).then(function(por){
+      if (por) fallos.push({ r: lista[i], por: String(por) }); else hechos.push(lista[i]);
+    }, function(){
+      fallos.push({ r: lista[i], por: "No hubo respuesta del servidor: recarga para ver si quedó antes de repetirla." });
+    }).then(function(){ return paso(i + 1); });
+  };
+  return paso(0);
+}
+/* Un POST de una fila del lote: null si pasó; si no, la frase del servidor. */
+function lotePost(url, cuerpo){
+  return fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo || {}) })
+    .then(conEstado).then(function(r){
+      if (r.http >= 200 && r.http < 300 && !(r.d && r.d.error)) return null;
+      return (r.d && (r.d.ayuda || r.d.error)) || "No se pudo (HTTP " + r.http + ").";
+    });
+}
+/* El resultado se queda en el cajón (no en un aviso que se va solo a los
+   seis segundos): cuántas pasaron, cuáles no y por qué. Las que no pasaron
+   quedan señaladas debajo de su fila y SIN elegir: repetir el lote no las
+   vuelve a mandar, se miran solas en su cajón. */
+function loteResultado(t, op, res){
+  var L = t.cfg.lote;
+  t.marca = {};
+  res.hechos.forEach(function(r){ var k = L.clave(r); delete t.sel[k]; t.desmarcadas[k] = true; });
+  res.fallos.forEach(function(f){ var k = L.clave(f.r); t.marca[k] = "No se hizo: " + f.por; delete t.sel[k]; t.desmarcadas[k] = true; });
+  var h = (res.hechos.length ? '<p class="pn-bien"><strong>' + esc(op.hechos(res.hechos.length)) + "</strong></p>" : "") +
+    (res.fallos.length ? '<p class="pn-nota"><strong>' + numCO(res.fallos.length) + (res.fallos.length === 1 ? " no se hizo" : " no se hicieron") +
+      "</strong>: quedan señaladas en la tabla, sin elegir, para revisarlas una por una.</p>" +
+      '<ul class="tb-lote-lista">' + res.fallos.map(function(f){ return "<li><strong>" + esc(op.nombre(f.r)) + "</strong> · " + esc(f.por) + "</li>"; }).join("") + "</ul>" : "") +
+    (op.extra || "");
+  cajonAbrir({ ey: op.ey, titulo: op.titulo, cuerpo: h,
+    pie: (op.pie || "") + '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
+}
+function loteFueraHTML(fuera, nombre){
+  if (!fuera.length) return "";
+  return '<p class="pn-h3">No entran (' + numCO(fuera.length) + ")</p>" +
+    '<ul class="tb-lote-lista">' + fuera.map(function(f){ return "<li><strong>" + esc(nombre(f.r)) + "</strong> · " + esc(f.por) + "</li>"; }).join("") + "</ul>";
+}
 
 /* Piezas de la ficha del cajón. */
 function ficha(pares){
@@ -44828,12 +45165,105 @@ var TB_APORTES = tablaNueva({ id: "tb-aportes", titulo: "Aportes", servidor: tru
   },
   extra: function(){ return '<button type="button" class="pn-b2" id="ap-csv" title="Con los mismos filtros de la tabla">Descargar CSV</button>'; },
   vacio: { titulo: "Todavía no ha entrado ningún aporte.", texto: "Cuando alguien abra el pago en el sitio o reporte una transferencia, aparece aquí." },
-  abrir: function(a){ abrirAporte(a); }
+  abrir: function(a){ abrirAporte(a); },
+  /* 18 dic 2026: mover en lote lo de un destino («todo lo de Leticia ya se
+     entregó»). Las casillas solo salen con un filtro de estado que tenga algo
+     por mover; ver moverLoteAportes. */
+  lote: {
+    clave: function(a){ return a.guia; },
+    activo: function(t){ return ["por_entregar", "aprobada", "en_distribucion", "confirmados"].indexOf(t.f.estado) >= 0; },
+    acciones: [
+      { texto: function(n){ return n ? "Pasar " + numCO(n) + " a distribución…" : "Pasar a distribución…"; },
+        elegible: function(a){ return a.estado === "aprobada" ? "" : "no está «Pagado»: está «" + (ESTADO_APORTE_ES[a.estado] || a.estado) + "»"; },
+        hacer: function(l, fuera, t){ moverLoteAportes(l, fuera, t, "en_distribucion"); } },
+      { texto: function(n){ return n ? "Marcar " + numCO(n) + (n === 1 ? " entregada…" : " entregadas…") : "Marcar entregadas…"; },
+        elegible: function(a){ return a.estado === "aprobada" || a.estado === "en_distribucion" ? "" : "no está por entregar: está «" + (ESTADO_APORTE_ES[a.estado] || a.estado) + "»"; },
+        hacer: function(l, fuera, t){ moverLoteAportes(l, fuera, t, "entregada"); } }
+    ]
+  }
 });
 function cargarAportes(){
   var caja = document.getElementById("tb-aportes");
   if (!TB_APORTES.armada) tablaArmar(TB_APORTES, caja);
   tablaRefrescar(TB_APORTES);
+}
+/* MOVER EN LOTE (18 dic 2026). Cada aporte va por POST /aporte/<guía>/estado,
+   el mismo de su botón, y el servidor sigue aplicando PASOS uno por uno: solo
+   hacia adelante y desde el estado leído. «Entregado» desde «Pagado» son DOS
+   llamadas (el servidor exige pasar por distribución); si la segunda falla, se
+   dice que quedó en distribución. Antes de confirmar se mira si cada destino
+   tiene un acta publicada —la misma pregunta que hace el rastreo del donante—
+   y, si no, se ofrece registrarla con el destino ya escrito. */
+function destinoActa(a){ return a.modo === "dirigida" && a.destino_id ? String(a.destino_id) : ""; }
+function moverLoteAportes(l, fuera, t, destino){
+  var entregar = destino === "entregada";
+  var nombreA = function(a){ return a.guia + (a.donante ? " · " + a.donante : ""); };
+  var filas = l.map(function(a){
+    return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.donante || "—") + "</small></td><td>" + esc(destinoAporte(a)) + "</td>" +
+      '<td class="num">' + dinero(a.monto_centavos, a.moneda) + "</td><td>" + esc(ESTADO_APORTE_ES[a.estado] || a.estado) + " → " +
+      esc(ESTADO_APORTE_ES[destino]) + "</td></tr>";
+  }).join("");
+  /* Destino → su nombre de persona (el id es el que pide el acta). */
+  var destinos = [], nombres = {};
+  l.forEach(function(a){ var d = destinoActa(a); if (destinos.indexOf(d) < 0){ destinos.push(d); nombres[d] = d ? (a.proyecto || d) : ""; } });
+  confirmarSimple({ ey: "Aportes", titulo: (entregar ? "Marcar entregados " : "Pasar a distribución ") + (l.length === 1 ? "1 aporte" : numCO(l.length) + " aportes"),
+    detalle: "<p>Cada aporte avanza por la misma ruta que su botón, uno detrás de otro, y el servidor vuelve a comprobar cada paso: solo hacia adelante. " +
+      (entregar ? "Los que están «Pagado» pasan primero por «En distribución». Su rastreo dirá «Entregada». " : "") +
+      "No se deshace desde el panel. No le escribe a nadie.</p>" +
+      (entregar ? '<div id="lm-actas"><p class="mu">Mirando si cada destino tiene un acta publicada…</p></div>' : "") +
+      '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Guía</th><th scope="col">Destino</th><th scope="col" class="num">Monto</th><th scope="col">Cambio</th></tr></thead><tbody>' +
+      filas + "</tbody></table></div>" + loteFueraHTML(fuera, nombreA),
+    boton: (entregar ? "Marcar " + numCO(l.length) + (l.length === 1 ? " entregado" : " entregados") : "Pasar " + numCO(l.length) + " a distribución"),
+    hacer: function(ok){
+      var avisos = {};
+      var post = function(g, est){ return lotePost("/api/admin/aporte/" + encodeURIComponent(g) + "/estado", { estado: est }); };
+      return loteSerie(l, function(a){
+        if (!entregar) return post(a.guia, "en_distribucion");
+        var paso1 = a.estado === "aprobada" ? post(a.guia, "en_distribucion") : Promise.resolve(null);
+        return paso1.then(function(por){
+          if (por) return por;
+          return fetch("/api/admin/aporte/" + encodeURIComponent(a.guia) + "/estado", { method: "POST",
+            headers: { "content-type": "application/json" }, body: JSON.stringify({ estado: "entregada" }) }).then(conEstado).then(function(r){
+            if (r.http >= 200 && r.http < 300 && !(r.d && r.d.error)){ if (r.d && r.d.aviso) avisos[destinoActa(a)] = true; return null; }
+            var p = (r.d && (r.d.ayuda || r.d.error)) || "No se pudo (HTTP " + r.http + ").";
+            if (a.estado === "aprobada") return "quedó «En distribución»; no pasó a entregado: " + p;
+            return p;
+          });
+        });
+      }, function(i, n){ ok.textContent = (entregar ? "Marcando " : "Pasando ") + (i + 1) + " de " + n + "…"; }).then(function(res){
+        var sinActa = Object.keys(avisos);
+        loteResultado(t, { ey: "Aportes", titulo: "Así quedó",
+          hechos: function(n){ return entregar ? (n === 1 ? "1 marcado entregado." : numCO(n) + " marcados entregados.") : (n === 1 ? "1 pasó a distribución." : numCO(n) + " pasaron a distribución."); },
+          nombre: nombreA,
+          extra: sinActa.length ? '<p class="pn-nota">' + (sinActa.length === 1 ? "Un destino no tiene" : sinActa.length + " destinos no tienen") +
+            " acta publicada: su rastreo dice «Entregada» y debajo, sin evidencia. Regístrala ahora:</p>" : "",
+          pie: sinActa.map(function(d){ return botonActa(d, nombres[d]); }).join("") }, res);
+        cargarResumen(); cargarAportes(); cargarSalud();
+        return false;
+      });
+    } });
+  if (!entregar) return;
+  /* Lo que va a ver el donante, antes de confirmar: /api/entregas con su
+     destino (o sin él, si es del fondo general), igual que su rastreo. */
+  Promise.all(destinos.map(function(d){
+    return fetch("/api/entregas?limite=1" + (d ? "&destino=" + encodeURIComponent(d) : "")).then(conEstado)
+      .then(function(r){ return { d: d, hay: !!(r.d && r.d.entregas && r.d.entregas.length), ok: r.http === 200 }; })
+      .catch(function(){ return { d: d, ok: false }; });
+  })).then(function(rs){
+    var box = document.getElementById("lm-actas"); if (!box) return;
+    var sin = rs.filter(function(x){ return x.ok && !x.hay; }), dudas = rs.filter(function(x){ return !x.ok; });
+    box.innerHTML = (sin.length
+      ? '<p class="pn-nota"><strong>Sin acta publicada:</strong> ' + sin.map(function(x){ return esc(nombres[x.d] || "el fondo general (ninguna acta)"); }).join(", ") +
+        ". Quedan como entregados igual, pero su rastreo dirá «Entregada» sin evidencia debajo. Puedes registrar el acta antes o después.</p>" +
+        '<p class="tb-lote-actas">' + sin.map(function(x){ return botonActa(x.d, nombres[x.d]); }).join("") + "</p>"
+      : dudas.length ? "" : '<p class="pn-bien">Cada destino tiene al menos un acta publicada.</p>') +
+      (dudas.length ? '<p class="mu">No se pudo comprobar el acta de ' + dudas.map(function(x){ return esc(nombres[x.d] || "el fondo general"); }).join(", ") + ".</p>" : "");
+  });
+}
+/* El mismo botón que la carta «Marcadas entregadas y sin acta» de «Hoy»: el
+   oyente de data-hoy="acta" abre el formulario con el destino ya escrito. */
+function botonActa(d, nombre){
+  return '<button type="button" class="pn-b2" data-hoy="acta" data-destino="' + esc(d) + '">Registrar el acta' + (d ? " de " + esc(nombre || d) : "") + "…</button>";
 }
 /* EL APORTE ENTERO, en el cajón: lo que antes había que deducir de nueve
    columnas, y lo que no cabía en ninguna. */
@@ -44937,25 +45367,55 @@ var TB_TRANSF = tablaNueva({ id: "tb-transferencias", titulo: "Transferencias po
     { k: "cert", t: "Certificado", opciones: [["si", "Lo pide"], ["no", "No lo pide"]], prueba: function(a, v){ return (a.quiere_certificado ? "si" : "no") === v; } },
     { k: "comp", t: "Comprobante", opciones: [["si", "Subido"], ["no", "Sin subir"]], prueba: function(a, v){ return (a.comprobante ? "si" : "no") === v; } },
     { k: "desde", t: "Reportada desde", tipo: "fecha", fecha: function(a){ return enCO(a.creada_en, 10); } },
-    { k: "hasta", t: "Hasta", tipo: "fecha", fecha: function(a){ return enCO(a.creada_en, 10); } }
+    { k: "hasta", t: "Hasta", tipo: "fecha", fecha: function(a){ return enCO(a.creada_en, 10); } },
+    /* 18 dic 2026: lo que dice el extracto de cada una, y los pedidos de
+       regalos que nadie pagó (para descartarlos juntos al cerrar la campaña). */
+    { k: "ext", t: "En el extracto", opciones: [["cuadra", "Cuadra con un abono"], ["revisar", "Hay que mirarla"], ["no", "Aún no aparece"]],
+      prueba: function(a, v){ return estadoExtracto(a) === v; } },
+    { k: "reg", t: "Pedido de regalos", opciones: [["vencida", "Con la reserva vencida"], ["si", "Todos los pedidos de regalos"]],
+      prueba: function(a, v){ return !!a.regalos && (v === "si" || !!a.regalos.vencida); } }
   ],
   columnas: [
     { k: "guia", t: "Guía", nw: true, valor: function(a){ return a.guia; }, celda: function(a){
-      return "<strong>" + esc(a.guia) + "</strong>" + (a.dias >= 3 ? '<small class="tb-mal">esperando ' + a.dias + " días</small>" : "<small>" + esc(antiguedad(a.dias)) + "</small>"); } },
+      return "<strong>" + esc(a.guia) + "</strong>" + (a.dias >= 3 ? '<small class="tb-mal">esperando ' + a.dias + " días</small>" : "<small>" + esc(antiguedad(a.dias)) + "</small>") +
+        (a.regalos ? "<small" + (a.regalos.vencida ? ' class="tb-mal">pedido ' + esc(a.regalos.ref) + " · reserva vencida" : ">pedido de regalos " + esc(a.regalos.ref)) + "</small>" : ""); } },
     { k: "creada", t: "Reportada", valor: function(a){ return a.creada_en; }, celda: function(a){
       return esc(enCO(a.creada_en, 16)) + (a.fecha_pago ? "<small>dice que transfirió el " + esc(a.fecha_pago) + "</small>" : ""); } },
     { k: "donante", t: "Donante", valor: function(a){ return a.nombre; }, celda: function(a){ return celdaPersona(a.nombre, a.email); } },
+    /* 18 dic 2026: lo que dijo el donante junto a lo que dice el banco, a la
+       vista sin deslizar la tabla de lado. */
+    { k: "monto", t: "Según el donante", num: true, valor: function(a){ return Number(a.monto_centavos || 0); }, celda: function(a){ return pesos(a.monto_centavos); } },
+    { k: "ext", t: "En el extracto", valor: function(a){ return { cuadra: 0, revisar: 1, no: 2 }[estadoExtracto(a)]; }, celda: celdaExtracto },
     { k: "destino", t: "Destino", valor: function(a){ return a.modo === "dirigida" ? (a.proyecto || a.destino_id) : "Fondo general"; },
       celda: function(a){ return esc(a.modo === "dirigida" ? (a.proyecto || a.destino_id || "?") : "Fondo general"); } },
     { k: "ref", t: "Referencia", valor: function(a){ return a.referencia_pago; }, celda: function(a){ return esc(a.referencia_pago || "—"); } },
     { k: "comp", t: "Comprobante", orden: false, celda: function(a){ return a.comprobante
       ? '<a href="/api/admin/comprobante/' + esc(a.guia) + '" target="_blank" rel="noopener">ver</a>' : '<span class="tb-mal">sin subir</span>'; } },
     { k: "cert", t: "Cert.", valor: function(a){ return a.quiere_certificado ? 1 : 0; }, celda: function(a){ return a.quiere_certificado ? "lo pide" : "—"; } },
-    { k: "monto", t: "Según el donante", num: true, valor: function(a){ return Number(a.monto_centavos || 0); }, celda: function(a){ return pesos(a.monto_centavos); } },
     { k: "acc", t: "Acción", orden: false, celda: function(a){
       return '<button type="button" class="pn-b1" data-conf="' + esc(a.guia) + '">Confirmar…</button> ' +
         '<button type="button" class="copy pn-peligro" data-desc="' + esc(a.guia) + '">Descartar…</button>'; } }
   ],
+  /* EN LOTE (18 dic 2026). Vienen elegidas solo las que cuadran con UN abono
+     que no le sirve a nadie más y que trae su referencia; la que cuadra sin
+     referencia se elige al escribirla en su fila. Las acciones son las de la
+     fila, por la misma ruta: confirmar (con lo del extracto) y descartar. */
+  lote: {
+    clave: function(a){ return a.guia; },
+    preseleccion: function(a){ return !!(a.extracto && a.extracto.cuadra && a.extracto.mov && a.extracto.mov.referencia); },
+    vacio: "Las que cuadran con el extracto vienen elegidas; marca o desmarca las que quieras.",
+    acciones: [
+      { texto: function(n){ return n ? "Confirmar " + (n === 1 ? "la que cuadra" : "las " + numCO(n) + " que cuadran") + "…" : "Confirmar las que cuadran…"; },
+        elegible: function(a){
+          if (!a.extracto || !a.extracto.cuadra) return "no cuadra con un solo abono del extracto: se confirma en su cajón";
+          return refLote(a) ? "" : "falta el número del comprobante: escríbelo en su fila";
+        },
+        hacer: function(l, fuera, t){ confirmarLoteTransfer(l, fuera, t); } },
+      { peligro: true, texto: function(n){ return n ? "Descartar " + numCO(n) + "…" : "Descartar…"; },
+        elegible: function(a){ return a.extracto && a.extracto.n ? "esta sí aparece en el banco: no se descarta" : ""; },
+        hacer: function(l, fuera, t){ descartarLoteTransfer(l, fuera, t); } }
+    ]
+  },
   totales: function(t){
     var s = 0; t.vista.forEach(function(a){ s += Number(a.monto_centavos || 0); });
     return { etiqueta: "Reportado en el filtro · " + t.vista.length + (t.vista.length === 1 ? " transferencia" : " transferencias"), celdas: { monto: pesos(s) } };
@@ -44976,6 +45436,134 @@ function cargarReportadas(){
     TB_TRANSF.resp = d;
     tablaCargar(TB_TRANSF, d.reportadas || []);
   });
+}
+
+/* ---- Transferencias: lo que dice el extracto, y el lote (18 dic 2026) ----
+   «extracto» lo calcula el servidor (extractoParaReportadas) con la misma
+   regla que el cajón de una sola: el mismo monto al peso, a ±7 días, sin
+   conciliar. «cuadra» = un solo abono, y ese abono no le sirve a nadie más. */
+var LOTE_REF = {};
+function estadoExtracto(a){
+  var x = a.extracto;
+  return x && x.cuadra ? "cuadra" : x && x.n ? "revisar" : "no";
+}
+/* LA REFERENCIA DEL LOTE es la del extracto o la que se escribe en la fila,
+   NUNCA la que dio el donante: el certificado la cita bajo juramento. */
+function refLote(a){
+  var m = a.extracto && a.extracto.mov;
+  return m ? String(m.referencia || LOTE_REF[a.guia] || "").trim() : "";
+}
+function celdaExtracto(a){ return '<div class="tb-ext">' + textoExtracto(a) + "</div>"; }
+function textoExtracto(a){
+  var x = a.extracto, cob = TB_TRANSF.resp && TB_TRANSF.resp.extracto;
+  if (!x) return '<span class="mu">' + (cob ? "Aún no aparece" : "No hay extracto importado") + "</span>";
+  if (x.mov){
+    var m = x.mov, linea = fechaCorta(m.fecha) + " · " + pesos(m.valor_centavos) + (m.referencia ? " · ref. " + m.referencia : "");
+    if (x.cuadra) return '<span class="tb-conf">Cuadra</span><small>' + esc(linea) + "</small>" + (m.referencia ? ""
+      : "<small>El extracto no trae la referencia: escríbela para elegirla.</small>" +
+        '<input class="tb-ref" data-tr-ref="' + esc(a.guia) + '" value="' + esc(LOTE_REF[a.guia] || "") +
+        '" placeholder="Número del comprobante" aria-label="Número del comprobante de ' + esc(a.guia) + '" autocomplete="off" spellcheck="false">');
+    return '<span class="tb-mal">Hay que mirarla</span><small>' + esc(x.por || "") + "</small><small>" + esc(linea) + "</small>";
+  }
+  return '<span class="mu">Aún no aparece</span><small>' + esc(x.por || "ningún abono por ese monto a ±7 días") + "</small>";
+}
+document.addEventListener("input", function(e){
+  var i = e.target && e.target.closest ? e.target.closest("[data-tr-ref]") : null; if (!i) return;
+  var g = i.getAttribute("data-tr-ref");
+  LOTE_REF[g] = i.value;
+  loteMarcar(TB_TRANSF, g, !!String(i.value).trim());
+});
+function nombreTransfer(a){ return a.guia + (a.nombre ? " · " + a.nombre : ""); }
+function confirmarLoteTransfer(l, fuera, t){
+  var conCorreo = l.filter(function(a){ return !!a.email; }).length;
+  var filas = l.map(function(a){
+    var m = a.extracto.mov;
+    return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.nombre || "—") + "</small></td>" +
+      '<td class="num">' + pesos(a.monto_centavos) + "<br><small>" + esc(a.fecha_pago ? "el " + fechaCorta(a.fecha_pago) : "sin fecha") + "</small></td>" +
+      '<td class="num">' + pesos(m.valor_centavos) + "<br><small>" + esc(fechaCorta(m.fecha) + " · ref. " + refLote(a)) + "</small></td>" +
+      "<td>" + (a.email ? esc(a.email) : '<span class="tb-mal">sin correo: no sale recibo</span>') + "</td></tr>";
+  }).join("");
+  var suma = 0; l.forEach(function(a){ suma += Number(a.extracto.mov.valor_centavos || 0); });
+  confirmarSimple({ ey: "Transferencias por verificar",
+    titulo: "Confirmar " + (l.length === 1 ? "1 transferencia" : numCO(l.length) + " transferencias") + " contra el extracto",
+    detalle: "<p>Cada una se confirma por la misma ruta que su cajón, una detrás de otra. El servidor vuelve a comprobar en cada una que siga esperando, que el abono siga sin conciliar y por el mismo monto, y que su referencia no haya confirmado ya otra guía. Quedan con la fecha, el monto y la referencia <strong>del extracto</strong>, y el abono queda conciliado.</p>" +
+      '<p class="pn-nota"><strong>' + (conCorreo === 1 ? "Sale 1 recibo" : "Salen " + numCO(conCorreo) + " recibos") + "</strong>, cada uno al correo de su fila. Confirmar no se deshace.</p>" +
+      '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Guía</th><th scope="col" class="num">Reportó</th><th scope="col" class="num">El extracto</th><th scope="col">El recibo va a</th></tr></thead><tbody>' +
+      filas + '</tbody><tfoot><tr><td>Total</td><td></td><td class="num">' + pesos(suma) + "</td><td></td></tr></tfoot></table></div>" +
+      loteFueraHTML(fuera, nombreTransfer) +
+      '<p class="pn-h3">Así se ve uno de los recibos (' + esc(l[0].guia) + ')</p><div id="lt-previa"><p class="mu">Armando el recibo…</p></div>',
+    boton: "Confirmar " + numCO(l.length) + (conCorreo ? " y enviar " + numCO(conCorreo) + (conCorreo === 1 ? " recibo" : " recibos") : ""),
+    hacer: function(ok){
+      return loteSerie(l, function(a){
+        var m = a.extracto.mov;
+        return lotePost("/api/admin/transferencia/" + encodeURIComponent(a.guia) + "/confirmar",
+          { referencia: refLote(a), fecha: m.fecha, monto: String(Math.round(m.valor_centavos / 100)), movimiento_id: m.id });
+      }, function(i, n){ ok.textContent = "Confirmando " + (i + 1) + " de " + n + "…"; }).then(function(res){
+        var cert = res.hechos.filter(function(a){ return !!a.quiere_certificado; }).length;
+        res.hechos.forEach(function(a){ delete REPORTADAS[a.guia]; delete LOTE_REF[a.guia]; });
+        loteResultado(t, { ey: "Transferencias por verificar", titulo: "Así quedó la confirmación",
+          hechos: function(n){ return n === 1 ? "1 confirmada y conciliada con el extracto; su recibo salió." : numCO(n) + " confirmadas y conciliadas con el extracto; sus recibos salieron."; },
+          nombre: nombreTransfer,
+          extra: cert ? "<p>" + (cert === 1 ? "1 pidió certificado: queda" : numCO(cert) + " pidieron certificado: quedan") + " en «Certificados por emitir», en «Hoy».</p>" : "" }, res);
+        cargarReportadas(); cargarResumen(); cargarAportes(); recargarBanco();
+        return false;
+      });
+    } });
+  var b = document.getElementById("pn-ok"); if (b) b.disabled = true;
+  /* Sin la vista previa no se confirma: es lo que se le manda a cada donante. */
+  pedirPrevia({ accion: "transferencia", guia: l[0].guia, monto: String(Math.round(l[0].extracto.mov.valor_centavos / 100)) }).then(function(r){
+    var box = document.getElementById("lt-previa"); if (!box) return;
+    box.innerHTML = htmlCorreos(r);
+    var b2 = document.getElementById("pn-ok"); if (b2) b2.disabled = false;
+  }).catch(function(){
+    var box = document.getElementById("lt-previa");
+    if (box) box.innerHTML = '<p class="pn-error">No se pudo armar la vista previa del recibo. Sin ella no se confirma: recarga e inténtalo otra vez.</p>';
+  });
+}
+/* DESCARTAR EN LOTE. Nunca viene nada elegido para esto, se salta de entrada
+   lo que sí aparece en el extracto, y el motivo lo escribe la persona. La
+   única excepción: si TODAS son pedidos de regalos con la reserva vencida, el
+   motivo viene propuesto (y se puede cambiar), porque es el mismo para todas
+   y es lo que pasa al cerrar la campaña. */
+function descartarLoteTransfer(l, fuera, t){
+  var cob = TB_TRANSF.resp && TB_TRANSF.resp.extracto;
+  var vencidas = l.every(function(a){ return a.regalos && a.regalos.vencida; });
+  var suma = 0; l.forEach(function(a){ suma += Number(a.monto_centavos || 0); });
+  var filas = l.map(function(a){
+    var f = a.fecha_pago || enCO(a.creada_en, 10);
+    var nota = !cob ? "" : cob.hasta < f ? "el extracto importado llega hasta el " + fechaCorta(cob.hasta) : "";
+    return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.nombre || "—") + "</small>" +
+      (a.regalos ? "<br><small>pedido " + esc(a.regalos.ref) + (a.regalos.vencida ? " · reserva vencida" : "") + "</small>" : "") + "</td>" +
+      '<td class="num">' + pesos(a.monto_centavos) + "</td><td>" + esc(antiguedad(a.dias)) +
+      (nota ? '<br><small class="tb-mal">' + esc(nota) + "</small>" : "") + "</td></tr>";
+  }).join("");
+  var n = l.length;
+  confirmarPeligro({ titulo: "Descartar " + (n === 1 ? "1 transferencia" : numCO(n) + " transferencias"),
+    detalle: "<p>Cada una queda como rechazada: no habrá recibo ni certificado, y si era un pedido de regalos, sus regalos se sueltan. Va por la misma ruta que su botón «Descartar…», con el mismo motivo para todas, y queda en la auditoría de cada una. <strong>No se deshace.</strong></p>" +
+      (cob ? "" : '<p class="pn-nota">No hay ningún extracto importado: el panel no puede comprobar que el dinero no llegó. Míralo en la app del banco antes de descartar.</p>') +
+      '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Guía</th><th scope="col" class="num">Reportó</th><th scope="col">Esperando</th></tr></thead><tbody>' +
+      filas + '</tbody><tfoot><tr><td>Total</td><td class="num">' + pesos(suma) + "</td><td></td></tr></tfoot></table></div>" +
+      loteFueraHTML(fuera, nombreTransfer),
+    motivo: true, etiquetaMotivo: "Por qué se descartan (un solo motivo para todas)",
+    ayudaMotivo: vencidas ? "Viene escrito porque todas son pedidos de regalos con la reserva vencida: cámbialo si hace falta. Queda en la auditoría de cada una."
+      : "Por ejemplo: «no aparece en el extracto del 1 al 18 de diciembre». Queda en la auditoría de cada una.",
+    boton: "Descartar " + (n === 1 ? "1 transferencia" : numCO(n) + " transferencias"),
+    hacer: function(motivo, ok){
+      return loteSerie(l, function(a){
+        return lotePost("/api/admin/transferencia/" + encodeURIComponent(a.guia) + "/confirmar", { descartar: true, motivo: motivo });
+      }, function(i, tot){ ok.textContent = "Descartando " + (i + 1) + " de " + tot + "…"; }).then(function(res){
+        res.hechos.forEach(function(a){ delete REPORTADAS[a.guia]; });
+        loteResultado(t, { ey: "Transferencias por verificar", titulo: "Así quedó el descarte",
+          hechos: function(k){ return k === 1 ? "1 descartada." : numCO(k) + " descartadas."; }, nombre: nombreTransfer }, res);
+        cargarReportadas(); cargarResumen(); cargarAportes(); cargarSalud();
+        return false;
+      });
+    } });
+  if (vencidas){
+    var mo = document.getElementById("pn-motivo");
+    if (mo) mo.value = "Pedido de regalos sin pagar: venció la reserva de 72 horas" +
+      (cob ? " y el dinero no aparece en el extracto importado hasta el " + fechaCorta(cob.hasta) : "") + ".";
+  }
 }
 
 /* ---- Pagos sin aporte: el enlace directo de Wompi y lo registrado desde el banco ---- */
@@ -45947,9 +46535,15 @@ function importarBanco(b){
   fetch("/api/admin/banco/leer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpoLeer(true)) })
     .then(conEstado).then(function(r){
       if (r.http !== 200 || !r.d || r.d.error){ b.disabled = false; b.textContent = "Importar"; errorEnCajon((r.d && (r.d.ayuda || r.d.error)) || "No se pudo importar."); return; }
-      cajonCerrar(); IMP = null;
-      avisar(r.d.nuevos ? "Importados " + numCO(r.d.nuevos) + (r.d.nuevos === 1 ? " movimiento" : " movimientos") + (r.d.repetidos ? " · " + numCO(r.d.repetidos) + " ya estaban" : "") + "." : (r.d.ayuda || "Nada nuevo."));
+      IMP = null;
+      /* 18 dic 2026: el cajón no se cierra. Se queda con el resumen de lo que
+         ya cuadra y un botón que lleva a conciliarlo de una vez (antes: un
+         aviso de seis segundos, y luego Conciliar, a mano, desde el menú). */
+      var dijo = r.d.nuevos ? "Importados " + numCO(r.d.nuevos) + (r.d.nuevos === 1 ? " movimiento" : " movimientos") + (r.d.repetidos ? " · " + numCO(r.d.repetidos) + " ya estaban" : "") + "." : (r.d.ayuda || "Nada nuevo.");
+      cajonCuerpo('<p class="pn-bien"><strong>' + esc(dijo) + '</strong></p><div id="bi-cuadra-res"><p class="mu">Mirando qué cuadra ya con lo que hay en el panel…</p></div>');
+      cajonPie('<button type="button" class="pn-b1" id="bi-cuadra" disabled>Conciliar lo que cuadra…</button><button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>');
       recargarBanco();
+      resumenTrasImportar();
     }).catch(function(x){ b.disabled = false; b.textContent = "Importar"; errorEnCajon(msgFallo(x)); });
 }
 document.addEventListener("change", function(e){
@@ -46015,7 +46609,9 @@ var TB_CONC = tablaNueva({ id: "tb-conc", titulo: "Movimientos sin conciliar", o
 function cargarConciliar(){
   var caja = document.getElementById("tb-conc");
   if (!TB_CONC.armada) tablaArmar(TB_CONC, caja);
-  pedirJSON("/api/admin/banco/conciliar", "tb-conc-cuerpo").then(function(d){
+  /* Devuelve la promesa (18 dic 2026): el resumen de la importación la
+     encadena para contar lo que cuadra y abrir el lote. */
+  return pedirJSON("/api/admin/banco/conciliar", "tb-conc-cuerpo").then(function(d){
     BANCO.conc = d; etiqBanco(d);
     TB_CONC.resp = d; tablaCargar(TB_CONC, d.movimientos || []);
     var con = (d.movimientos || []).filter(function(m){ return mejorSugerencia(m); });
@@ -46024,6 +46620,7 @@ function cargarConciliar(){
     if (r) r.innerHTML = (d.movimientos || []).length
       ? "<p><strong>" + numCO(d.movimientos.length) + " sin conciliar</strong> · " + numCO(con.length) + " con sugerencia (" + numCO(alta.length) + " de confianza alta) · " +
         numCO(d.movimientos.length - con.length) + " para mirar a mano.</p>" : "";
+    return d;
   });
 }
 function movDeLista(id){
@@ -48286,8 +48883,9 @@ document.addEventListener("click", function(e){
    Lo que antes eran veinte clics iguales. Se enseña la lista entera antes de
    aceptar, se aceptan una por una por las MISMAS rutas que el botón de cada
    fila (así el servidor valida cada una igual), y un solo «Deshacer» las
-   devuelve todas. Las transferencias reportadas no entran: confirmarlas le
-   escribe al donante, y eso se hace en su cajón, con el recibo a la vista. */
+   devuelve todas. Las transferencias reportadas van aparte, en su propio
+   bloque y sin «Deshacer» (ver planConciliar, 18 dic 2026): confirmarlas le
+   escribe al donante. */
 function cuerpoSugerencia(m, s){
   if (s.tipo === "ignorar") return { url: "/api/admin/banco/movimiento/" + m.id + "/ignorar", cuerpo: { motivo: s.motivo, nota: "" } };
   return { url: "/api/admin/banco/movimiento/" + m.id + "/conciliar", cuerpo: {
@@ -48295,46 +48893,137 @@ function cuerpoSugerencia(m, s){
     diferencia: s.diferencia_centavos ? (s.tipo === "wompi" ? "comision" : "ajuste") : "",
     nota: s.diferencia_centavos ? (s.tipo === "wompi" ? "Comisión de Wompi" : "Retenciones: el banco pagó el total del egreso") : "" } };
 }
+/* LO QUE CUADRA, EN DOS BLOQUES (18 dic 2026). Las transferencias
+   reportadas ya no quedan fuera: entran en un segundo bloque, aparte y
+   contado aparte, porque confirmarlas le escribe al donante y no se deshace.
+     1 · Lo que no le escribe a nadie: lotes de Wompi, PayPal, egresos, dejar
+         fuera. Un solo «Deshacer» lo devuelve todo.
+     2 · Las transferencias que cuadran con UN abono (las mismas que vienen
+         elegidas en Transferencias), con «salen K recibos» y su muestra.
+   El primero va antes, y una reportada cuyo abono ya se explica en él no
+   entra al segundo. */
+function planConciliar(conc, reps){
+  var altas = ((conc && conc.movimientos) || []).filter(function(m){ var s = mejorSugerencia(m); return s && s.confianza === "alta"; });
+  var b1 = altas.filter(function(m){ return mejorSugerencia(m).tipo !== "reportada"; });
+  var usados = {}; b1.forEach(function(m){ usados[m.id] = true; });
+  var b2 = [], sinRef = [];
+  (reps || []).forEach(function(a){
+    var x = a.extracto;
+    if (!x || !x.cuadra || !x.mov || usados[x.mov.id]) return;
+    if (refLote(a)) b2.push(a); else sinRef.push(a);
+  });
+  return { b1: b1, b2: b2, sinRef: sinRef };
+}
+function pedirReportadas(){
+  return fetch("/api/admin/reportadas").then(conEstado).then(function(r){
+    if (r.http !== 200 || !r.d || r.d.error) throw new Error((r.d && (r.d.ayuda || r.d.error)) || "HTTP " + r.http);
+    (r.d.reportadas || []).forEach(function(a){ REPORTADAS[a.guia] = a; });
+    return r.d;
+  });
+}
+/* El cajón de la importación, ya importado: cuánto se explica solo. */
+function resumenTrasImportar(){
+  Promise.all([cargarConciliar(), pedirReportadas()]).then(function(v){
+    var p = planConciliar(v[0], v[1].reportadas), box = document.getElementById("bi-cuadra-res"), b = document.getElementById("bi-cuadra");
+    if (!box) return;
+    var sin = ((v[0] && v[0].movimientos) || []).length;
+    box.innerHTML = "<p><strong>" + numCO(sin) + " sin conciliar</strong> en total · " +
+      numCO(p.b1.length) + (p.b1.length === 1 ? " se explica solo" : " se explican solos") + " (Wompi, PayPal, egresos, gastos del banco) · " +
+      numCO(p.b2.length) + (p.b2.length === 1 ? " transferencia reportada cuadra" : " transferencias reportadas cuadran") + ".</p>" +
+      (p.sinRef.length ? '<p class="mu">' + numCO(p.sinRef.length) + (p.sinRef.length === 1 ? " cuadra" : " cuadran") + " pero el extracto no trae la referencia: se escribe en Transferencias.</p>" : "") +
+      "<p>Lo demás se queda en Conciliar para mirarlo a mano.</p>";
+    if (b){
+      var n = p.b1.length + p.b2.length;
+      b.disabled = !n;
+      b.textContent = n ? "Conciliar lo que cuadra (" + numCO(n) + ")…" : "Nada cuadra solo";
+    }
+  }).catch(function(){
+    var box = document.getElementById("bi-cuadra-res");
+    if (box) box.innerHTML = '<p class="mu">No se pudo mirar qué cuadra. Ve a Conciliar.</p>';
+  });
+}
+document.addEventListener("click", function(e){
+  if (!e.target || e.target.id !== "bi-cuadra") return;
+  /* pushState y no location.hash: el hashchange cerraría el cajón que se va a
+     abrir (es lo mismo que hace data-hoy="importar"). */
+  history.pushState(null, "", "#finanzas/conciliar"); mostrar(rutaDeHash(location.hash));
+  aceptarTodasAltas();
+});
 function aceptarTodasAltas(){
-  var todas = ((BANCO.conc && BANCO.conc.movimientos) || []).filter(function(m){ var s = mejorSugerencia(m); return s && s.confianza === "alta"; });
-  var l = todas.filter(function(m){ return mejorSugerencia(m).tipo !== "reportada"; });
-  var rep = todas.length - l.length;
-  if (!l.length){ avisar(rep ? "Las de confianza alta que quedan son transferencias reportadas: se confirman una por una, con el recibo a la vista." : "No hay sugerencias de confianza alta por aceptar."); return; }
-  confirmarSimple({ ey: "Conciliar con el banco", titulo: "Aceptar " + l.length + (l.length === 1 ? " sugerencia" : " sugerencias") + " de confianza alta",
-    detalle: "<p>Cada una se guarda como si la aceptaras desde su fila. <strong>Un solo «Deshacer»</strong> las devuelve todas a «sin conciliar».</p>" +
-      (rep ? '<p class="pn-nota">' + rep + (rep === 1 ? " transferencia reportada no entra" : " transferencias reportadas no entran") + ": confirmarlas le escribe al donante, y se hace en su cajón.</p>" : "") +
+  pedirReportadas().then(function(d){ abrirLoteConciliar(planConciliar(BANCO.conc, d.reportadas)); },
+    function(){ abrirLoteConciliar(planConciliar(BANCO.conc, [])); });
+}
+function abrirLoteConciliar(p){
+  var l = p.b1, rep = p.b2;
+  if (!l.length && !rep.length){
+    avisar(p.sinRef.length ? "Lo que cuadra son transferencias cuyo abono no trae referencia: escríbela en Transferencias, en «En el extracto»." : "No hay nada de confianza alta por conciliar.");
+    return;
+  }
+  var conCorreo = rep.filter(function(a){ return !!a.email; }).length;
+  var tabla1 = l.length ? '<p class="pn-h3">1 · Sin correos: ' + numCO(l.length) + (l.length === 1 ? " movimiento" : " movimientos") + "</p>" +
+      "<p>Cada uno se guarda como si lo aceptaras desde su fila. <strong>Un solo «Deshacer»</strong> los devuelve todos a «sin conciliar».</p>" +
       '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Fecha</th><th scope="col">Movimiento</th><th scope="col" class="num">Valor</th><th scope="col">Se explica con</th></tr></thead><tbody>' +
       l.map(function(m){ var s = mejorSugerencia(m);
         return "<tr><td>" + esc(m.fecha) + "</td><td>" + esc(m.descripcion || "—") + '</td><td class="num">' + esc(valorBanco(m.valor_centavos)) + "</td><td>" + esc(textoSugerencia(s)) + "</td></tr>"; }).join("") +
-      "</tbody></table></div>",
-    boton: "Aceptar " + (l.length === 1 ? "la sugerencia" : "las " + l.length),
-    hacer: function(){
-      var hechos = [], fallos = [];
-      var uno = function(i){
-        if (i >= l.length) return Promise.resolve();
-        var m = l[i], c = cuerpoSugerencia(m, mejorSugerencia(m));
-        return fetch(c.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(c.cuerpo) }).then(conEstado).then(function(r){
-          if (r.http >= 200 && r.http < 300 && !(r.d && r.d.error)) hechos.push(m); else fallos.push({ m: m, e: (r.d && (r.d.ayuda || r.d.error)) || "HTTP " + r.http });
-        }).catch(function(){ fallos.push({ m: m, e: "sin conexión" }); }).then(function(){ return uno(i + 1); });
-      };
-      return uno(0).then(function(){
-        cajonCerrar();
-        var ids = hechos.map(function(m){ return m.id; });
-        avisar(hechos.length + (hechos.length === 1 ? " movimiento conciliado" : " movimientos conciliados") +
-          (fallos.length ? " · " + fallos.length + " no se pudieron (" + fallos.map(function(f){ return f.m.fecha + ": " + f.e; }).join("; ") + ")" : "") + ".",
-          { ms: 20000, deshacer: ids.length ? function(){
-            var vuelven = 0;
-            var des = function(i){
-              if (i >= ids.length) return Promise.resolve();
-              return fetch("/api/admin/banco/movimiento/" + ids[i] + "/deshacer", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
-                .then(conEstado).then(function(r){ if (r.http === 200 && !(r.d && r.d.error)) vuelven++; }).catch(function(){}).then(function(){ return des(i + 1); });
-            };
-            des(0).then(function(){ avisar(vuelven + " de " + ids.length + " vuelven a estar sin conciliar."); recargarBanco(); });
-          } : null });
-        recargarBanco();
+      "</tbody></table></div>" : "";
+  var tabla2 = rep.length ? '<p class="pn-h3">' + (l.length ? "2 · " : "") + "Transferencias reportadas: " + numCO(rep.length) + "</p>" +
+      '<p class="pn-nota"><strong>' + (conCorreo === 1 ? "Sale 1 recibo" : "Salen " + numCO(conCorreo) + " recibos") + "</strong>, cada uno al correo de su fila. Confirmar no se deshace. Quedan con la fecha, el monto y la referencia del extracto.</p>" +
+      '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Guía</th><th scope="col" class="num">El extracto</th><th scope="col">El recibo va a</th></tr></thead><tbody>' +
+      rep.map(function(a){ var m = a.extracto.mov;
+        return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.nombre || "—") + '</small></td><td class="num">' + pesos(m.valor_centavos) +
+          "<br><small>" + esc(fechaCorta(m.fecha) + " · ref. " + refLote(a)) + "</small></td><td>" + (a.email ? esc(a.email) : '<span class="tb-mal">sin correo</span>') + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="pn-h3">Así se ve uno de los recibos (' + esc(rep[0].guia) + ')</p><div id="lt-previa"><p class="mu">Armando el recibo…</p></div>' : "";
+  confirmarSimple({ ey: "Conciliar con el banco", titulo: "Conciliar lo que cuadra",
+    detalle: tabla1 + tabla2 +
+      (p.sinRef.length ? '<p class="mu">' + numCO(p.sinRef.length) + (p.sinRef.length === 1 ? " transferencia cuadra" : " transferencias cuadran") + " pero el extracto no trae la referencia: escríbela en Transferencias.</p>" : ""),
+    boton: [l.length ? "Conciliar " + numCO(l.length) : "", rep.length ? "confirmar " + numCO(rep.length) + (conCorreo ? " y enviar " + numCO(conCorreo) + (conCorreo === 1 ? " recibo" : " recibos") : "") : ""]
+      .filter(Boolean).join(" · ").replace(/^c/, "C"),
+    hacer: function(ok){
+      return loteSerie(l, function(m){
+        var c = cuerpoSugerencia(m, mejorSugerencia(m));
+        return lotePost(c.url, c.cuerpo);
+      }, function(i, n){ ok.textContent = "Conciliando " + (i + 1) + " de " + n + "…"; }).then(function(r1){
+        return loteSerie(rep, function(a){
+          var m = a.extracto.mov;
+          return lotePost("/api/admin/transferencia/" + encodeURIComponent(a.guia) + "/confirmar",
+            { referencia: refLote(a), fecha: m.fecha, monto: String(Math.round(m.valor_centavos / 100)), movimiento_id: m.id });
+        }, function(i, n){ ok.textContent = "Confirmando " + (i + 1) + " de " + n + "…"; }).then(function(r2){ return [r1, r2]; });
+      }).then(function(rs){
+        var r1 = rs[0], r2 = rs[1], ids = r1.hechos.map(function(m){ return m.id; });
+        r2.hechos.forEach(function(a){ delete REPORTADAS[a.guia]; delete LOTE_REF[a.guia]; });
+        var fallos = r1.fallos.map(function(f){ return "<li><strong>" + esc(f.r.fecha + " · " + valorBanco(f.r.valor_centavos)) + "</strong> · " + esc(f.por) + "</li>"; })
+          .concat(r2.fallos.map(function(f){ return "<li><strong>" + esc(nombreTransfer(f.r)) + "</strong> · " + esc(f.por) + "</li>"; }));
+        cajonAbrir({ ey: "Conciliar con el banco", titulo: "Así quedó",
+          cuerpo: (r1.hechos.length ? '<p class="pn-bien"><strong>' + numCO(r1.hechos.length) + (r1.hechos.length === 1 ? " movimiento conciliado" : " movimientos conciliados") + "</strong>, sin correos.</p>" : "") +
+            (r2.hechos.length ? '<p class="pn-bien"><strong>' + numCO(r2.hechos.length) + (r2.hechos.length === 1 ? " transferencia confirmada</strong>; su recibo salió.</p>" : " transferencias confirmadas</strong>; sus recibos salieron.</p>") : "") +
+            (fallos.length ? '<p class="pn-nota"><strong>' + numCO(fallos.length) + (fallos.length === 1 ? " no se hizo" : " no se hicieron") + "</strong>: siguen en Conciliar o en Transferencias para revisarlas solas.</p>" +
+              '<ul class="tb-lote-lista">' + fallos.join("") + "</ul>" : "") +
+            "<p>Lo que no cuadraba se queda en Conciliar para mirarlo a mano.</p>",
+          pie: (ids.length ? '<button type="button" class="pn-b2" id="lc-deshacer">Deshacer lo conciliado (' + numCO(ids.length) + ")</button>" : "") +
+            '<button type="button" class="pn-b1" data-pn-cerrar="1">Listo</button>' });
+        var u = document.getElementById("lc-deshacer");
+        if (u) u.addEventListener("click", function(){
+          /* Solo el primer bloque: confirmar una transferencia no se deshace. */
+          u.disabled = true; u.textContent = "Deshaciendo…";
+          loteSerie(ids, function(id){ return lotePost("/api/admin/banco/movimiento/" + id + "/deshacer", {}); }).then(function(rd){
+            avisar(numCO(rd.hechos.length) + " de " + numCO(ids.length) + " vuelven a estar sin conciliar.");
+            u.textContent = "Deshecho"; recargarBanco();
+          });
+        });
+        recargarBanco(); cargarReportadas(); cargarResumen(); cargarAportes();
         return false;
       });
     } });
+  if (!rep.length) return;
+  var b = document.getElementById("pn-ok"); if (b) b.disabled = true;
+  pedirPrevia({ accion: "transferencia", guia: rep[0].guia, monto: String(Math.round(rep[0].extracto.mov.valor_centavos / 100)) }).then(function(r){
+    var box = document.getElementById("lt-previa"); if (!box) return;
+    box.innerHTML = htmlCorreos(r);
+    var b2 = document.getElementById("pn-ok"); if (b2) b2.disabled = false;
+  }).catch(function(){
+    var box = document.getElementById("lt-previa");
+    if (box) box.innerHTML = '<p class="pn-error">No se pudo armar la vista previa del recibo. Sin ella no se confirma: recarga e inténtalo otra vez.</p>';
+  });
 }
 document.addEventListener("click", function(e){
   if (e.target && e.target.id === "bk-altas") aceptarTodasAltas();
