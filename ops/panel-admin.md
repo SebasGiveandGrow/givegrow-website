@@ -511,8 +511,9 @@ y reenvía lo que el sistema ya mandaba y no salió. Las tablas nuevas viven en
 ### El buscador de la barra
 
 Busca **mientras se escribe** (pausa de un cuarto de segundo) y abre los
-resultados debajo de la casilla, por grupos: Personas, Organizaciones, Aportes,
-Carnets, Casos, Inscripciones y Movimientos del banco. **«/»** o
+resultados debajo de la casilla, por grupos: Personas, Organizaciones,
+Fundaciones de la red, Aportes, Egresos, Actas de entrega, Carnets,
+Certificados de voluntariado, Casos, Inscripciones y Movimientos del banco. **«/»** o
 **Ctrl/Cmd+K** llevan a la casilla; flechas para elegir, Enter para abrir, Esc
 para cerrar. Cada resultado abre lo suyo: la ficha de contacto, el cajón del
 aporte, del carnet, del caso, del movimiento.
@@ -529,6 +530,13 @@ de esto sale de detrás de Access.
 
 Antes solo entendía un número completo o un teléfono, y mandaba los aportes a
 la sección Salud, donde no se ve ningún aporte.
+
+**Desde el 14 dic 2026** también busca de verdad lo que ya reconocía por su
+prefijo: los **egresos** (`EG-`, o por concepto, proveedor o documento del
+proveedor), las **actas de entrega** (`AE-`) y los **certificados de
+voluntariado** (`VC-` o su código). Y encuentra las **fundaciones de la red**
+por nombre aunque nunca hayan llenado una solicitud: salen de `partners.json`
+(lo que ve el público), no de D1.
 
 ### Contactos y la ficha
 

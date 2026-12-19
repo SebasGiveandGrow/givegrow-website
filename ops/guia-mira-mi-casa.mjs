@@ -347,7 +347,7 @@ punto("«Salud del ecosistema»: las colas de lo que está pendiente, ordenadas 
 punto("«Casas por revisar»: la bandeja completa, con teléfono y dirección, y el «hilo de la casa» de cada una — todo lo que pasó, en orden.");
 punto("«Inspecciones en terreno», con su documento y sus fotos.");
 punto("«Entregas»: se ata cada casa que recibió materiales.");
-punto("«Quién quiere entrar»: se verifica la matrícula de un ingeniero, y con eso se le abre el acceso.");
+punto("«Atender › Solicitudes a la red»: se verifica la matrícula de un ingeniero, y con eso se le abre el acceso.");
 
 h3("La ruta de la brigada");
 mono("https://miramicasa.org/admin/ruta");
