@@ -38036,6 +38036,76 @@ textarea { font-size: 16px }
   .tb-sep{display:none}
   .tb-caja{max-height:75vh}
 }
+/* ==== EL PANEL EN EL CELULAR Y CON TECLADO (14 dic 2026) ====
+   Una auditoría desde un iPhone de 375 px encontró seis tropiezos; los
+   arreglos de CSS viven juntos aquí para que se lean como una sola idea.
+
+   EL MENÚ SE PUEDE CERRAR. Abierto, el menú (z-index 320) tapaba su propio
+   botón «Menú» y solo se cerraba yendo a OTRA sección. Ahora trae «Cerrar menú»
+   arriba y un velo detrás (300: encima de la barra, debajo del menú) que se
+   queda con el toque de cerrar. Es un velo y no «tocar fuera» a propósito: en
+   una tableta de 800 px los botones de «Hoy» asoman a la derecha y ese toque
+   los pulsaría. Fuera del media el velo NUNCA se ve, aunque se agrande la
+   ventana con el menú abierto.
+
+   CERRADO, EL MENÚ NO EXISTE PARA EL LECTOR DE PANTALLA. Solo se corría a la
+   izquierda con transform, así que VoiceOver y Tab recorrían 48 enlaces
+   invisibles antes de llegar al buscador. visibility:hidden los saca, y se
+   suelta al final de la animación de cierre; al abrir cambia al instante para
+   que el foco pueda entrar. Se usa transition-delay y no otra transition para
+   no ganarle a la regla de movimiento reducido del final de la hoja. */
+.pn-lado .pn-lado-cab{display:none}
+.pn-velo.pn-velo-lado{display:none}
+@media (max-width:900px){
+  .pn-lado{visibility:hidden;transition:transform .2s var(--ease),visibility 0s linear .2s}
+  .pn-lado.abierto{visibility:visible;transition-delay:0s}
+  /* Una franja pegada arriba: al abrir, el foco baja hasta la sección actual
+     y «Cerrar menú» no debe irse con el scroll del menú. top y margin
+     negativos compensan el padding de arriba del menú. */
+  .pn-lado .pn-lado-cab{display:block;position:sticky;top:-18px;z-index:1;margin:-18px 0 8px;padding:10px 22px;
+    background:var(--surface);border-bottom:1px solid var(--bds)}
+  .pn-velo.pn-velo-lado:not([hidden]){display:block}
+}
+/* 16 PX TAMBIÉN EN LOS FILTROS. La regla de 16 px del principio pesa poco y
+   la ganaban los font:inherit de las barras de filtros, del pie de las tablas
+   y de Año/Mes: Safari agrandaba la página en cada filtro. Mismo peso que esas
+   reglas, por eso va después de ellas. */
+.tb-barra select,.fin-barra select,.tb-pie select{font-size:var(--fs-16)}
+/* EL DEDO. El sitio ya pide 44 px de objetivo en pantallas táctiles, pero los
+   botones propios del panel medían 26–30 px y «Hecho» y «No aplicó» quedaban
+   pegados en «Hoy». Con ratón no cambia nada. */
+@media (pointer:coarse){
+  .pn-b1,.pn-b2,.pn-it,.pn-aviso button{min-height:44px}
+  .hoy-it-d,.ta-grupo li>div:last-child,.ct-acc{gap:10px}
+}
+/* SUBIR UN ARCHIVO CON TECLADO. El campo de archivo va escondido con
+   .pn-oculto (no con display:none, que lo sacaba del Tab), y la etiqueta que
+   lo envuelve muestra el foco. */
+label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+/* APORTES COMO TARJETAS. A 375 px la tabla medía 1.167 px y el estado y el
+   monto, lo que más se consulta, quedaban fuera sin deslizar de lado. Por
+   debajo de 640 px cada fila de una tabla con «tarjetas» se apila: cada celda
+   con su nombre encima (data-label) y las columnas marcadas, arriba. Se ordena
+   desde la tabla de escritorio; aquí sigue valiendo el orden elegido. */
+@media (max-width:640px){
+  .tb-tarjetas,.tb-tarjetas tbody,.tb-tarjetas tfoot{display:block}
+  /* Las tarjetas se leen con el scroll de la página: una caja que se desliza
+     dentro de otra que se desliza es un tropiezo con el pulgar. */
+  .tb-caja:has(> .tb-tarjetas){max-height:none;overflow:visible}
+  .tb-tarjetas thead{display:none}
+  .tb-tarjetas tr{display:flex;flex-wrap:wrap;gap:6px 12px;padding:10px 12px;border-bottom:1px solid var(--bds)}
+  .tb-tarjetas td{display:block;flex:1 1 100%;min-width:0;padding:0;border:0;text-align:left}
+  .tb-tarjetas td:empty{display:none}
+  .tb-tarjetas td[data-label]::before{content:attr(data-label);display:block;font-size:var(--fs-11);font-weight:700;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin-bottom:1px}
+  .tb-tarjetas td.tb-arriba{order:-1;flex:1 1 40%}
+  .tb-tarjetas td.tb-arriba.num{text-align:right}
+  .tb-tarjetas td.tb-vacio{padding:24px 8px;text-align:center}
+  .tb-tarjetas tbody tr[data-tb-fila]:hover{background:var(--bg)}
+  .tb-tarjetas tfoot tr{background:var(--gl);border-top:1px solid var(--bd);border-bottom:0}
+  .tb-tarjetas tfoot td{position:static;border:0;flex:1 1 auto}
+  .tb-tarjetas tfoot td.num{text-align:right}
+}
 /* ==== FASE 5: TAREAS, DOCUMENTOS Y REPORTES (oct 2026) ====
    La misma gramática: papel, reglas finas, filete de color a la izquierda para
    lo que pide atención. «Esta semana» son tres columnas —vencidas, hoy, lo que
@@ -38106,6 +38176,7 @@ textarea { font-size: 16px }
      se puede guardar, abrir en otra pestaña y volver con «atrás». El número de
      cada entrada sale de la MISMA respuesta que pinta «Hoy». -->
 <aside class="pn-lado" id="pn-lado">
+<div class="pn-lado-cab"><button type="button" class="pn-b2" id="pn-lado-x">Cerrar menú</button></div>
 <a class="pn-marca" href="#hoy"><b>Give&amp;Grow</b><span>Panel interno</span></a>
 <div role="navigation" aria-label="Secciones del panel">
 <!-- EL MENÚ POR TAREAS (ítem 44, 30 oct 2026). Antes eran 10 grupos por
@@ -38555,7 +38626,7 @@ sabes que está mal.</p>
 <label for="imp-correo" style="display:block;font-size:var(--fs-13);font-weight:600;margin-bottom:4px">Correo del ingeniero</label>
 <input id="imp-correo" type="email" autocomplete="off" placeholder="ingeniera@ejemplo.com"
  style="width:100%;max-width:340px;padding:8px 10px;border:1px solid var(--bd);border-radius:5px;font:inherit">
-<div style="margin-top:10px"><input id="imp-arch" type="file" accept="application/json,.json" style="font-size:var(--fs-13)"></div>
+<div style="margin-top:10px"><label for="imp-arch" style="display:block;font-size:var(--fs-13);font-weight:600;margin-bottom:4px">Archivo de respaldo (.json)</label><input id="imp-arch" type="file" accept="application/json,.json" style="font-size:var(--fs-13)"></div>
 <div id="imp-de" class="mu" style="font-size:var(--fs-13);margin-top:8px"></div>
 <button class="copy" id="b-imp" style="margin-top:10px">Cargar el respaldo</button>
 <div id="imp-res" style="margin-top:12px"></div>
@@ -38750,8 +38821,8 @@ sabes que está mal.</p>
       <label for="eg-pn">Nombre o razón social</label>
       <input id="eg-pn" autocomplete="off">
       <div class="eg-par">
-        <select id="eg-pt"><option value="NIT">NIT</option><option value="CC">Cédula</option><option value="CE">C. extranjería</option><option value="NINGUNO">Sin documento</option></select>
-        <input id="eg-pd" placeholder="Número de documento" autocomplete="off">
+        <div><label for="eg-pt">Tipo de documento</label><select id="eg-pt"><option value="NIT">NIT</option><option value="CC">Cédula</option><option value="CE">C. extranjería</option><option value="NINGUNO">Sin documento</option></select></div>
+        <div><label for="eg-pd">Número de documento</label><input id="eg-pd" placeholder="Número de documento" autocomplete="off"></div>
       </div>
       <label class="eg-check"><input type="checkbox" id="eg-pf" checked> Está obligado a facturar</label>
       <p class="mu" style="font-size:var(--fs-13);margin:4px 0 10px">Si no lo está —la tienda de la vereda—, desmárcalo:
@@ -38798,8 +38869,8 @@ sabes que está mal.</p>
       <option value="sin_soporte">Sin soporte todavía</option>
     </select>
     <div class="eg-par" id="eg-papel">
-      <input id="eg-snum" placeholder="Número del documento" autocomplete="off">
-      <input id="eg-cufe" placeholder="CUFE (si es electrónica)" autocomplete="off">
+      <div><label for="eg-snum">Número del documento</label><input id="eg-snum" placeholder="Número del documento" autocomplete="off"></div>
+      <div><label for="eg-cufe">CUFE (si es electrónica)</label><input id="eg-cufe" placeholder="CUFE (si es electrónica)" autocomplete="off"></div>
     </div>
 
     <div class="eg-par">
@@ -38879,6 +38950,7 @@ sabes que está mal.</p>
   </div>
 </div>
 <div class="pn-velo" id="pn-velo" hidden></div>
+<div class="pn-velo pn-velo-lado" id="pn-lado-velo" hidden></div>
 <aside class="pn-cajon" id="pn-cajon" role="dialog" aria-modal="true" aria-labelledby="pn-cajon-t" hidden>
   <header class="pn-cajon-cab">
     <div><p class="pn-cajon-ey" id="pn-cajon-ey"></p><h2 id="pn-cajon-t" tabindex="-1"></h2></div>
@@ -38934,6 +39006,9 @@ var CAJON = { abierto: false, volver: null };
 function cajonAbrir(o){
   var c = document.getElementById("pn-cajon"), v = document.getElementById("pn-velo");
   if (!c) return;
+  /* 14 dic 2026: «+ Tarea» asoma a la derecha del menú del teléfono, y el
+     cajón (310) se abría debajo de él (320), medio tapado. */
+  cerrarMenu();
   formaDevolver();
   if (!CAJON.abierto) CAJON.volver = document.activeElement;
   c.classList.toggle("ancho", !!o.ancho);
@@ -39574,7 +39649,7 @@ document.addEventListener("click", function(e){
 function campo(id, etiqueta, valor){
   return '<label style="display:block;margin-bottom:10px;font-size:13px;font-weight:600">' + esc(etiqueta) +
     '<input id="' + id + '" value="' + esc(valor || "") + '" ' +
-    'style="display:block;width:100%;margin-top:4px;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;font:inherit;font-weight:400;background:var(--surface);color:var(--ink)"></label>';
+    'style="display:block;width:100%;margin-top:4px;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;font:inherit;font-size:16px;font-weight:400;background:var(--surface);color:var(--ink)"></label>';
 }
 /* Para lo que viene de un <textarea> publico. Un <input> se come los saltos de
    linea: la nota de la familia llegaba «salaY en la cocina», el servidor la veia
@@ -39583,7 +39658,7 @@ function campo(id, etiqueta, valor){
 function campoLargo(id, etiqueta, valor){
   return '<label style="display:block;margin-bottom:10px;font-size:13px;font-weight:600">' + esc(etiqueta) +
     '<textarea id="' + id + '" rows="4" ' +
-    'style="display:block;width:100%;margin-top:4px;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;font:inherit;font-weight:400;background:var(--surface);color:var(--ink)">' +
+    'style="display:block;width:100%;margin-top:4px;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;font:inherit;font-size:16px;font-weight:400;background:var(--surface);color:var(--ink)">' +
     esc(valor || "") + '</textarea></label>';
 }
 function cerrarCert(hecho){
@@ -40291,8 +40366,19 @@ function filtrarFase5(vista, f){
 /* La barra lateral en el teléfono. */
 function cerrarMenu(){
   var l = document.getElementById("pn-lado"), b = document.getElementById("pn-menu");
+  var v = document.getElementById("pn-lado-velo");
   if (l) l.classList.remove("abierto");
   if (b) b.setAttribute("aria-expanded", "false");
+  if (v) v.hidden = true;
+}
+/* Cerrar y devolver el foco a «Menú», que es de donde vino quien lo abrió. */
+function cerrarMenuVolver(){
+  cerrarMenu();
+  var b = document.getElementById("pn-menu"); if (b && b.focus) b.focus();
+}
+function menuAbierto(){
+  var l = document.getElementById("pn-lado");
+  return !!(l && l.classList.contains("abierto"));
 }
 document.addEventListener("click", function(e){
   if (!e.target.closest) return;
@@ -40301,8 +40387,18 @@ document.addEventListener("click", function(e){
     var abre = !l.classList.contains("abierto");
     l.classList.toggle("abierto", abre);
     e.target.closest("#pn-menu").setAttribute("aria-expanded", abre ? "true" : "false");
+    /* 14 dic 2026: el velo detrás del menú y el foco DENTRO de él. Antes el
+       menú abierto tapaba «Menú» y no había forma de cerrarlo sin cambiar de
+       sección; el foco se quedaba atrás, debajo del menú. */
+    var vl = document.getElementById("pn-lado-velo"); if (vl) vl.hidden = !abre;
+    if (abre){ var on = l.querySelector(".pn-it.on") || l.querySelector("a[href]"); if (on) on.focus(); }
     return;
   }
+  /* «Cerrar menú», o tocar el velo: cierra sin moverse de donde se estaba. */
+  if (e.target.id === "pn-lado-velo" || e.target.closest("#pn-lado-x")){ cerrarMenuVolver(); return; }
+  /* Tocar la sección en la que ya se está no cambia la dirección, así que
+     mostrar() no corre y el menú se quedaba abierto: se cierra aquí. */
+  if (e.target.closest("#pn-lado a[href]")) cerrarMenu();
   /* La acción principal de una cabecera abre su formulario y lo trae a la vista. */
   var ab = e.target.closest("[data-pn-abre]");
   if (ab){
@@ -40311,6 +40407,10 @@ document.addEventListener("click", function(e){
     var d = document.getElementById(ab.getAttribute("data-pn-abre"));
     if (d){ d.open = true; d.scrollIntoView({ block: "start" }); var f = d.querySelector("input,select,textarea"); if (f) f.focus({ preventScroll: true }); }
   }
+});
+/* Escape cierra el menú del teléfono; si hay un cajón abierto, Escape es suyo. */
+document.addEventListener("keydown", function(e){
+  if (e.key === "Escape" && !CAJON.abierto && menuAbierto()) cerrarMenuVolver();
 });
 
 /* De qué sección es cada cola de «Hoy»: a dónde lleva su «Ver todo» y en qué
@@ -41002,7 +41102,7 @@ function detalleConvenio(i){
       + '<button type="button" class="copy" data-cenlace="' + i.id + '">' + (el.token ? "Reenviar enlace" : "Crear y enviar enlace") + "</button>"
       + (el.fundacion_acepto ? ""
           : '<label class="copy conv-subir">' + (el.texto ? "Reemplazar texto (PDF)" : "Subir texto (PDF)")
-            + '<input type="file" accept="application/pdf" data-ctexto="' + i.id + '" hidden></label>')
+            + '<input type="file" accept="application/pdf" data-ctexto="' + i.id + '" class="pn-oculto"></label>')
       + "</div></div>";
   }
   if (c.variante) {
@@ -41623,7 +41723,7 @@ function abrirCaso(numero){
     };
 
     var mat = '<label style="display:block;margin-bottom:10px;font-size:13px;font-weight:600">Muros' +
-      '<select id="f-material" style="display:block;width:100%;margin-top:4px;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;font:inherit;font-weight:400;background:var(--surface);color:var(--ink)">';
+      '<select id="f-material" style="display:block;width:100%;margin-top:4px;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;font:inherit;font-size:16px;font-weight:400;background:var(--surface);color:var(--ink)">';
     /* «(sin dato)» primero y elegido cuando el caso no tiene material. Sin esta
        opcion el navegador mostraba «ladrillo» —la primera— y guardar la ficha
        para corregir un digito del telefono escribia material='ladrillo' en un
@@ -42674,7 +42774,7 @@ function pintarEntregas(l, sobre){
         : '<small class="mu">—</small>') + "</td>" +
       '<td data-label="Familias">' + (e.familias == null ? "—" : e.familias) + "</td>" +
       '<td data-label="Fotos">' + nf + (nula ? "" : ' <label class="copy toca" style="cursor:pointer">+ foto' +
-        '<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" data-foto="' + esc(e.numero) + '"></label>') + "</td>" +
+        '<input type="file" accept="image/jpeg,image/png,image/webp" class="pn-oculto" data-foto="' + esc(e.numero) + '"></label>') + "</td>" +
       /* LAS CASAS DE MIRA MI CASA QUE CUBRIÓ ESTA ENTREGA. Hasta hoy las entregas
          y los casos no se conocían, así que «a qué casa evaluada le falta lo suyo»
          no tenía respuesta. Se enseñan los NÚMEROS y no un conteo: quien mira una
@@ -42693,7 +42793,7 @@ function pintarEntregas(l, sobre){
           : '<small class="mu">ninguna</small>') +
         (nula ? "" :
           '<div style="margin-top:6px;white-space:nowrap"><input class="ecaso" data-para="' + esc(e.numero) + '" ' +
-          'placeholder="CV-2026-000001" style="width:130px;font-size:12px"> ' +
+          'placeholder="CV-2026-000001" style="width:170px;font-size:16px"> ' +
           '<button class="copy" data-atar="' + esc(e.numero) + '">atar</button></div>') +
       "</td>" +
       '<td data-label="Estado">' + (nula
@@ -44112,7 +44212,7 @@ function tablaArmar(t, caja){
   if (!caja) return;
   var c = t.cfg;
   caja.innerHTML = '<div class="tb-barra" id="' + c.id + '-barra"></div><p class="tb-aviso" id="' + c.id + '-aviso"></p>' +
-    '<div class="tb-caja"><table class="tb-t"' + (c.titulo ? ' aria-label="' + esc(c.titulo) + '"' : "") + ">" +
+    '<div class="tb-caja"><table class="tb-t' + (c.tarjetas ? " tb-tarjetas" : "") + '"' + (c.titulo ? ' aria-label="' + esc(c.titulo) + '"' : "") + ">" +
     '<thead id="' + c.id + '-cab"></thead><tbody id="' + c.id + '-cuerpo"><tr><td class="mu" colspan="' + c.columnas.length +
     '">Pidiendo la lista…</td></tr></tbody><tfoot id="' + c.id + '-tot"></tfoot></table></div>' +
     '<div class="tb-pie" id="' + c.id + '-pie"></div>';
@@ -44224,7 +44324,13 @@ function tablaPintar(t){
       var cls = c.claseFila ? c.claseFila(r) : "";
       return '<tr data-tb-fila="' + c.id + '" data-i="' + i + '" tabindex="0"' + (cls ? ' class="' + esc(cls) + '"' : "") +
         ' aria-label="' + esc(c.etiquetaFila ? c.etiquetaFila(r) : "Abrir el detalle") + '">' +
-        c.columnas.map(function(k){ return "<td" + (k.num ? ' class="num"' : k.nw ? ' class="nw"' : "") + ">" + k.celda(r) + "</td>"; }).join("") + "</tr>";
+        c.columnas.map(function(k){
+          /* 14 dic 2026: data-label es el nombre de la columna que la tarjeta del
+             teléfono pinta encima de cada celda; «tarjetas» dice qué columnas
+             suben arriba (ver .tb-tarjetas en la hoja). */
+          var cl = (k.num ? "num" : k.nw ? "nw" : "") + (c.tarjetas && c.tarjetas.indexOf(k.k) >= 0 ? " tb-arriba" : "");
+          return '<td data-label="' + esc(k.t) + '"' + (cl ? ' class="' + cl.trim() + '"' : "") + ">" + k.celda(r) + "</td>";
+        }).join("") + "</tr>";
     }).join("");
   }
   /* LOS TOTALES, del filtro entero. La etiqueta ocupa las columnas que hay
@@ -44463,6 +44569,9 @@ function reciboAporte(a){
 var CONFIRMACION_ES = { wompi: "La pasarela (aviso de Wompi)", manual: "Una persona, contra el extracto", conciliada: "Wompi, consultado a mano desde el panel" };
 var TB_APORTES = tablaNueva({ id: "tb-aportes", titulo: "Aportes", servidor: true, url: "/api/admin/aportes",
   orden: "fecha", dir: "desc", por: 25,
+  /* En el teléfono, cada aporte es una tarjeta con el estado y el monto arriba:
+     a 375 px la tabla medía 1.167 px y eso quedaba fuera de la vista. */
+  tarjetas: ["estado", "monto"],
   buscar: "Guía, nombre, correo, teléfono o referencia",
   filtros: [
     { k: "estado", t: "Estado", opciones: [["confirmados", "Pagados (confirmados)"], ["aprobada", "Pagado"], ["en_distribucion", "En distribución"],
@@ -44994,7 +45103,7 @@ function abrirEgreso(e){
     ? '<a href="/api/admin/egreso/' + esc(e.numero) + '/soporte.ver" target="_blank" rel="noopener">Ver el archivo guardado</a>'
     : (e.anulado_en ? '<span class="mu">sin archivo</span>'
       : '<span class="mu">sin archivo</span> <label class="copy" style="cursor:pointer">Subir PDF o XML<input type="file" accept=".pdf,.xml,application/pdf,application/xml,text/xml" data-eg-soporte="' +
-        esc(e.numero) + '" style="display:none"></label>');
+        esc(e.numero) + '" class="pn-oculto"></label>');
   cajonAbrir({ ey: e.anulado_en ? "Egreso anulado" : "Egreso", titulo: e.numero + " · " + deCentavos(e.total_centavos),
     cuerpo: (e.anulado_en ? '<p class="pn-nota"><strong>Anulado</strong> el ' + esc(enCO(e.anulado_en, 16)) + (e.anulado_por ? " por " + esc(e.anulado_por) : "") +
         (e.anulado_motivo ? ": «" + esc(e.anulado_motivo) + "»" : "") + ". No cuenta en el libro, en la exógena ni en lo meritorio.</p>" : "") +
