@@ -6753,7 +6753,11 @@ const ITEMS_COLA = {
     "(CASE WHEN valor_centavos < 0 THEN 'cargo · ' ELSE 'abono · ' END) || fecha || COALESCE(' · ' || referencia, '') AS detalle, " +
     "ABS(valor_centavos) AS monto", luego: "fecha ASC, id ASC" }
 };
-const ITEMS_POR_COLA = 5;
+/* 8 y no 5 (18 dic 2026): con 5, la carta de «Certificados por emitir» o la
+   de transferencias se acababa a media mañana de diciembre y había que irse a
+   la lista entera. Ocho filas caben en la carta sin que «Hoy» se vuelva una
+   lista: lo que pase de ahí sigue en «Ver todo (N)». */
+const ITEMS_POR_COLA = 8;
 /* `SELECT COUNT(*) AS n, MIN(<t>) AS masViejo <FROM … WHERE …>` → las filas.
    Si una consulta no tiene esa forma, la cola sale sin filas y no se rompe
    nada: el número sigue siendo el de siempre. */
@@ -40534,6 +40538,23 @@ function filtrarFase4(vista, f){
 
 /* Fase 5: los «Ver todo» de «Hoy» llegan con el filtro puesto. */
 function filtrarFase5(vista, f){
+  /* EL FILTRO DE UNA COLA NO SE QUEDA PEGADO (18 dic 2026). Cada tabla es
+     una sola para todo el panel: después de «Ver todo» de una cola, entrar a
+     «Aportes» (o a Tareas, o a Documentos) desde el menú, sin filtro en la
+     dirección, seguía mostrando solo esa cola y no se veía por qué faltaban
+     filas. Al llegar con filtro se guarda cómo estaban los filtros ANTES, y al
+     volver sin filtro se dejan como estaban. Si Sebas cambió un filtro a mano
+     entretanto, la marca se apaga (oyente de abajo) y no se toca nada. */
+  var t0 = vista === "finanzas/aportes" ? TB_APORTES : vista === "tareas" ? TB_TAREAS : vista === "legal/documentos" ? TB_DOCS : null;
+  if (t0){
+    if (f){ if (!t0.deCola) t0.deCola = JSON.parse(JSON.stringify(t0.f)); }
+    else if (t0.deCola){
+      var antes = t0.deCola; t0.deCola = null;
+      Object.keys(antes).forEach(function(k){ t0.f[k] = antes[k]; });
+      t0.pagina = 1;
+      if (t0.armada && (t0.cfg.servidor || t0.todas)){ tablaBarra(t0); tablaRefrescar(t0); }
+    }
+  }
   if (!f) return;
   /* «Donaciones dirigidas por entregar» (14 dic 2026). La tabla de aportes
      filtra en el servidor, así que basta con que esté armada para pedirla otra
@@ -40552,6 +40573,17 @@ function filtrarFase5(vista, f){
   t.pagina = 1;
   if (t.armada && t.todas){ tablaBarra(t); tablaRefrescar(t); }
 }
+/* Un filtro elegido a mano (o «Limpiar») ya no es «de la cola»: no se
+   deshace al volver desde el menú. Oyentes aparte para no tocar los de la
+   tabla común. */
+document.addEventListener("change", function(e){
+  var s = e.target && e.target.getAttribute ? e.target.getAttribute("data-tb-f") : null;
+  if (s && TABLAS[s]) TABLAS[s].deCola = null;
+});
+document.addEventListener("click", function(e){
+  var l = e.target && e.target.closest ? e.target.closest("[data-tb-limpiar]") : null;
+  if (l && TABLAS[l.getAttribute("data-tb-limpiar")]) TABLAS[l.getAttribute("data-tb-limpiar")].deCola = null;
+});
 
 /* La barra lateral en el teléfono. */
 function cerrarMenu(){
