@@ -176,6 +176,17 @@ linea(st == 200 and 'href="/admin"' in html and 'id="sigue"' in html and 'id="f-
 st, js = texto("/admin/regalos.js")
 linea(st == 200 and "\\" not in js and "`" not in js, "el JS de la página no tiene barras ni comillas invertidas")
 linea("localStorage" not in js, "nada se guarda en localStorage")
+# Revisión del 19 dic: lo que el navegador decide solo (no se prueba con curl,
+# se vigila que siga escrito así).
+m = re.search(r"var ADELANTE = \[([^\]]*)\]", js)
+linea(bool(m) and "financiar" not in m.group(1),
+      "marcar casillas nunca escoge «financiar» solo (decidir de quién es el dinero es a propósito)")
+linea(js.count("limpiarDocumentos()") >= 4,
+      "el acta, el egreso, la guía y el «quién» se limpian al ir a otra tanda, al cambiar de comunidad y al aplicar")
+linea("comunidadComun()" in js and "OJO: el acta es de otro lugar" in js,
+      "el acta sugerida es la de la comunidad, y el confirm avisa si el acta es de otro lugar")
+linea("fallo[d.cod] = true" in js and "pintarListos(ok || [])" in js,
+      "«Publicar los que quedaron listos» solo cuenta a los niños cuyo lote subió sin errores")
 
 sql("UPDATE regalo_campanas SET estado = 'abierta', cierre = '2026-12-24' WHERE id = 'navidad-2026'")
 print("\n%d ok, %d fallas" % (okc, failc))

@@ -6110,6 +6110,7 @@ function irASigue(id, zona){
   SEL = {};
   F.zona = zona; F.estado = id; F.q = ""; F.donante = ""; F.comunidad = "";
   ponerFiltros();
+  limpiarDocumentos();
   $("l-paso").value = x.paso; pintarExtrasPaso();
   $("r-lote").innerHTML = "";
   if (x.comunidad) {
@@ -6179,14 +6180,40 @@ function egresoElegido(){
   var v = $("l-egreso-sel").value;
   return v === "otro" ? $("l-egreso").value.trim().toUpperCase() : v;
 }
-/* Sugiere, sin aplicarla, el acta más reciente cuyo sector o lugar nombra la
-   zona de la entrega. Solo si todavía no se escogió ninguna. */
+/* El acta, el egreso, la guía y el «quién» son de UNA entrega, UNA compra o
+   UNA financiación: no pasan a la siguiente. Se limpian al ir a otra tanda,
+   al cambiar de comunidad y después de aplicar (19 dic 2026: un acta de la
+   comunidad Beta quedaba puesta para la entrega de Alfa). */
+function limpiarDocumentos(){
+  $("l-acta-sel").value = ""; $("l-acta").value = "";
+  $("l-egreso-sel").value = ""; $("l-egreso").value = "";
+  $("l-evid").value = ""; $("l-por").value = "";
+  pintarExtrasPaso();
+}
+/* ¿El sector o el lugar del acta nombran este sitio? */
+function actaNombra(a, sitio){
+  var t = sinTildes(sitio).trim();
+  return !!t && (sinTildes(a.sector).indexOf(t) >= 0 || sinTildes(a.lugar).indexOf(t) >= 0);
+}
+/* La comunidad de los seleccionados: su nombre si todos comparten una, ""
+   si ninguno tiene comunidad registrada y null si son varias. */
+function comunidadComun(){
+  var vistas = {};
+  D.ninos.forEach(function(n){ if (SEL[n.codigo]) vistas[comunidadDe(n)] = true; });
+  var l = Object.keys(vistas);
+  return l.length === 1 ? l[0] : l.length ? null : "";
+}
+/* Sugiere, sin aplicarla, el acta más reciente que nombra el LUGAR de la
+   entrega: la comunidad de los seleccionados, o la zona si no tienen
+   comunidad registrada. Si son de varias comunidades, o ninguna acta nombra
+   la suya, no sugiere nada: un acta va por comunidad y adivinarla es poner
+   la de otro sitio. Solo si todavía no se escogió ninguna. */
 function sugerirActa(zona){
   if (!zona || $("l-acta-sel").value) return;
-  var nz = sinTildes(nombreZona(zona));
-  var a = (D.actas || []).filter(function(x){
-    return sinTildes(x.sector).indexOf(nz) >= 0 || sinTildes(x.lugar).indexOf(nz) >= 0;
-  })[0];
+  var com = comunidadComun();
+  if (com === null) return;
+  var sitio = com || nombreZona(zona);
+  var a = (D.actas || []).filter(function(x){ return actaNombra(x, sitio); })[0];
   if (a) { $("l-acta-sel").value = a.numero; pintarExtrasPaso(); }
 }
 
@@ -6198,7 +6225,9 @@ function sugerirActa(zona){
    DESDE copia los estados de origen de REGALOS_PASO, en el servidor. */
 var DESDE = { publicar: ["borrador"], despublicar: ["publicado"], retirar: ["borrador", "publicado"], financiar: ["publicado"],
   comprado: ["financiado"], despachado: ["comprado"], entregado: ["despachado", "comprado"] };
-var ADELANTE = ["publicar", "financiar", "comprado", "despachado", "entregado"];
+/* «Financiar» no está: es decir de quién es el dinero, y eso se escoge a
+   propósito, nunca porque se marcó una casilla. */
+var ADELANTE = ["publicar", "comprado", "despachado", "entregado"];
 function pasoComun(){
   var cods = Object.keys(SEL); if (!cods.length) return;
   var est = {};
@@ -6642,8 +6671,10 @@ function destinoArchivo(nombre, porNumero, porCodigo){
   }
   return null;
 }
+/* Devuelve los códigos de los niños a los que les subió TODO lo de este
+   lote: alguno subió y ninguno falló. Solo esos pueden quedar «listos». */
 function subirLote(archivos, idMsg){
-  var lista = Array.prototype.slice.call(archivos), bien = 0, mal = [];
+  var lista = Array.prototype.slice.call(archivos), bien = 0, mal = [], subio = {}, fallo = {};
   idMsg = idMsg || "m-fotos";
   var porCodigo = {}, porNumero = {};
   D.ninos.forEach(function(n){
@@ -6653,13 +6684,15 @@ function subirLote(archivos, idMsg){
   function uno(i){
     if (i >= lista.length) {
       aviso(idMsg, bien + " de " + lista.length + " archivos subidos." + (mal.length ? " Sin subir: " + mal.join(", ") : ""), mal.length > 0);
-      return cargar();
+      var ok = Object.keys(subio).filter(function(c){ return !fallo[c]; });
+      return cargar().then(function(){ return ok; });
     }
     var a = lista[i], d = destinoArchivo(a.name, porNumero, porCodigo);
     aviso(idMsg, "Subiendo " + (i + 1) + " de " + lista.length + "…");
     if (!d) { mal.push(a.name + " (no hay niño con ese nombre de archivo)"); return uno(i + 1); }
-    if (d.tipo === "foto" && a.type === "application/pdf") { mal.push(a.name + " (una foto no puede ser PDF)"); return uno(i + 1); }
-    return subir(d.tipo, d.cod, a).then(function(){ bien++; }).catch(function(e){ mal.push(a.name + " (" + motivo(e) + ")"); })
+    if (d.tipo === "foto" && a.type === "application/pdf") { mal.push(a.name + " (una foto no puede ser PDF)"); fallo[d.cod] = true; return uno(i + 1); }
+    return subir(d.tipo, d.cod, a).then(function(){ bien++; subio[d.cod] = true; })
+      .catch(function(e){ mal.push(a.name + " (" + motivo(e) + ")"); fallo[d.cod] = true; })
       .then(function(){ return uno(i + 1); });
   }
   return uno(0);
@@ -6754,13 +6787,33 @@ function aplicarPaso(){
   var L = D.ninos.filter(function(n){ return SEL[n.codigo]; });
   var acta = actaElegida(), egreso = egresoElegido();
   if (p === "entregado" && !acta) { aviso("m-lote", "Escoge el acta de entrega (o créala en Entregas).", true); $("l-acta-sel").focus(); return; }
+  var por = $("l-por").value.trim();
+  if (p === "financiar" && por.length < 2) { aviso("m-lote", "Escribe quién lo cubre: el nombre de la empresa o «fondo».", true); $("l-por").focus(); return; }
   var lineas = [PASOS[p] + ": " + cods.length + (cods.length === 1 ? " regalo" : " regalos"),
     "Zona: " + nombresDe(L, function(n){ return nombreZona(n.zona_id); }).join(", ")];
   if (p === "entregado") {
     lineas.push("Comunidad: " + nombresDe(L, function(n){ return comunidadDe(n) || "sin comunidad registrada"; }).join(", "));
     var a = (D.actas || []).filter(function(x){ return x.numero === acta; })[0];
     lineas.push("Acta: " + (a ? textoActa(a) : acta + " (escrita a mano)"));
+    if (a) {
+      var fuera = nombresDe(L, function(n){ return comunidadDe(n) || nombreZona(n.zona_id); })
+        .filter(function(x){ return !actaNombra(a, x); });
+      /* Arriba de todo, para que no se pase por alto. */
+      if (fuera.length) lineas.unshift("OJO: el acta es de otro lugar (" + [a.sector, a.lugar].filter(Boolean).join(" · ") +
+        "), y estos regalos son de " + fuera.join(", ") + "." + NL);
+    }
     lineas.push("No se puede deshacer y se le escribe a cada donante.");
+  }
+  if (p === "financiar") {
+    var sel = $("l-via");
+    lineas.push("Lo cubre: " + sel.options[sel.selectedIndex].text + " · Quién: " + por);
+    var valores = L.map(function(n){ var k = catDe(n.categoria_id); return k && k.valor_cop != null ? Number(k.valor_cop) : null; });
+    var conValor = valores.filter(function(v){ return v != null; });
+    var total = conValor.reduce(function(s, v){ return s + v; }, 0);
+    var iguales = conValor.length === valores.length && conValor.every(function(v){ return v === conValor[0]; });
+    lineas.push(iguales ? "Valor: " + cop(conValor[0]) + " por regalo · total " + cop(total)
+      : "Valor total: " + cop(total) + " (cada regalo vale según su tipo" +
+        (conValor.length < valores.length ? "; " + (valores.length - conValor.length) + " sin valor en pesos" : "") + ")");
   }
   if (p === "comprado" && egreso) {
     var g = (D.egresos || []).filter(function(x){ return x.numero === egreso; })[0];
@@ -6771,12 +6824,18 @@ function aplicarPaso(){
   lineas.push("Regalos: " + muestra.slice(0, 40).join(", ") + (muestra.length > 40 ? " y " + (muestra.length - 40) + " más" : ""));
   if (!confirm(lineas.join(NL) + NL + NL + "¿Seguir?")) return;
   aviso("m-lote", "Aplicando…"); $("r-lote").innerHTML = "";
-  enviar("/api/admin/regalos/estado", {
-    paso: p, codigos: cods, via: $("l-via").value, financiado_por: $("l-por").value,
-    egreso: egreso, evidencia: $("l-evid").value, entrega: acta
-  }).then(function(d){
+  /* Solo va el dato del paso: el servidor guarda en la bitácora el primero
+     que llegue, y un egreso de la tanda anterior quedaba como detalle de una
+     entrega. */
+  var cuerpo = { paso: p, codigos: cods };
+  if (p === "financiar") { cuerpo.via = $("l-via").value; cuerpo.financiado_por = por; }
+  if (p === "comprado") cuerpo.egreso = egreso;
+  if (p === "despachado") cuerpo.evidencia = $("l-evid").value;
+  if (p === "entregado") cuerpo.entrega = acta;
+  enviar("/api/admin/regalos/estado", cuerpo).then(function(d){
     resultadoLote(cods, d, "m-lote", "r-lote");
     SEL = {};
+    limpiarDocumentos();
     return cargar();
   }).catch(function(e){ aviso("m-lote", motivo(e), true); });
 }
@@ -6820,7 +6879,7 @@ function prepararLote(archivos, idMsg){
   if (orden.length > 25) lineas.push("y " + (orden.length - 25) + " niño(s) más");
   if (!confirm("Subir " + (lista.length - sinDueno.length) + " archivo(s):" + NL + lineas.join(NL) +
     (sinDueno.length ? NL + NL + "No se suben (su nombre no dice de quién son): " + sinDueno.join(", ") : "") + NL + NL + "¿Seguir?")) return;
-  subirLote(lista, idMsg).then(function(){ pintarListos(orden); });
+  subirLote(lista, idMsg).then(function(ok){ pintarListos(ok || []); });
 }
 /* Los niños del último lote que quedaron listos para publicar. */
 function pintarListos(cods){
@@ -6966,7 +7025,12 @@ document.addEventListener("click", function(ev){
   if (t.id === "b-planilla") { imprimirPlanilla(); return; }
   if (t.id === "b-ambas") { imprimirTodo(); return; }
   if (t.id === "b-paso") { aplicarPaso(); return; }
-  if (t.id === "b-todos") { filtrados().forEach(function(n){ SEL[n.codigo] = true; }); pasoComun(); pintarNinos(); return; }
+  if (t.id === "b-todos") {
+    if (F.estado === "por_entregar" && !F.comunidad) {
+      aviso("m-lote", "Escoge primero la comunidad: un acta va por comunidad.", true); $("f-comunidad").focus(); return;
+    }
+    filtrados().forEach(function(n){ SEL[n.codigo] = true; }); pasoComun(); pintarNinos(); return;
+  }
   if (t.id === "b-ninguno") { SEL = {}; pintarNinos(); return; }
 });
 
@@ -7005,6 +7069,7 @@ document.addEventListener("change", function(ev){
     F.comunidad = t.value;
     if (F.estado === "por_entregar") {
       SEL = {};
+      limpiarDocumentos();
       if (F.comunidad) {
         filtrados().forEach(function(n){ SEL[n.codigo] = true; });
         $("l-paso").value = "entregado"; pintarExtrasPaso(); sugerirActa(F.zona);
@@ -8061,7 +8126,7 @@ async function adminSalud(env, opciones) {
     await enCola("regalos_campana_sin_cerrar",
       "SELECT COUNT(*) AS n, MIN(date(c.cierre, '+1 day') || ' 05:00:00') AS masViejo FROM regalo_campanas c " +
       "WHERE c.estado = 'abierta' AND c.cierre IS NOT NULL AND c.cierre < date('now', '-5 hours')",
-      "Pantalla /admin/regalos › Campaña y valores · ya pasó el último día para donar: ciérrala, que sin eso no se puede eliminar los datos de los niños", 84,
+      "Pantalla /admin/regalos › Campaña y valores · ya pasó el último día para donar: ciérrala, que sin eso no se pueden eliminar los datos de los niños", 84,
       "/admin/regalos#ajustes");
     /* Desde 30 días antes del plazo: los días cuentan desde que se abrió esa
        ventana y el plazo de la cola es 30, así que sale «vencida» —Urgente y
