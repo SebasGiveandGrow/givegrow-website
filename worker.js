@@ -4785,6 +4785,22 @@ function seisMesesDespues(fecha) {
   return new Date(Date.UTC(a, m + 5, Math.min(d, ultimo))).toISOString().slice(0, 10);
 }
 
+/* La misma cuenta en SQL, para la cola de «Hoy» que recuerda el borrado (18
+   dic 2026). `date(x, '+6 months')` de SQLite se pasa al mes siguiente cuando
+   el día no existe (31 de agosto → 3 de marzo); aquí, como arriba, se queda
+   en el último día del mes. `u` es REGALOS_CAMPANA_ULTIMA_SQL: la campaña con
+   su última entrega, contada igual que en adminRegalos (la fecha del acta y,
+   sin acta, la del clic). */
+const REGALOS_CAMPANA_ULTIMA_SQL =
+  "(SELECT c.id, c.nombre_es, c.estado, c.datos_eliminados_en, " +
+  "(SELECT MAX(COALESCE(e.fecha, date(r.entregado_en, '-5 hours'))) FROM regalos r " +
+  "LEFT JOIN entregas e ON e.numero = r.entrega AND e.anulada_en IS NULL " +
+  "WHERE r.campana_id = c.id AND r.entregado_en IS NOT NULL) AS ultima " +
+  "FROM regalo_campanas c WHERE c.id = '" + REGALOS_CAMPANA + "') u";
+const REGALOS_BORRAR_ANTES_SQL =
+  "(CASE WHEN strftime('%d', date(u.ultima, '+6 months')) = strftime('%d', u.ultima) " +
+  "THEN date(u.ultima, '+6 months') ELSE date(u.ultima, 'start of month', '+7 months', '-1 day') END)";
+
 async function adminRegalos(env) {
   const campana = await env.DB.prepare(
     "SELECT id, nombre_es, nombre_en, estado, cierre, aliada_nombre, aliada_url, datos_eliminados_en, " +
@@ -6720,6 +6736,13 @@ const ITEMS_COLA = {
     "fecha_limite AS fecha, prioridad AS prioridad, ref_tipo AS ref_tipo, ref_id AS ref_id",
     luego: "CASE prioridad WHEN 'alta' THEN 0 ELSE 1 END, id" },
   entregas_en_borrador: "numero AS id, COALESCE(sector, '') AS titulo, fecha AS detalle",
+  /* Regalos (18 dic 2026): el pedido RG y su donante, o la campaña. Nunca un
+     dato de un niño. */
+  regalos_cartas_por_revisar: "m.pedido_ref AS id, p.nombre AS titulo, " +
+    "CASE WHEN m.video_key IS NOT NULL AND length(COALESCE(m.carta, '')) > 0 THEN 'carta y video' " +
+    "WHEN m.video_key IS NOT NULL THEN 'video' ELSE 'carta' END AS detalle",
+  regalos_campana_sin_cerrar: "c.id AS id, c.nombre_es AS titulo, 'cerró el ' || c.cierre AS detalle",
+  regalos_datos_por_eliminar: "u.id AS id, u.nombre_es AS titulo, 'eliminar a más tardar el ' || " + REGALOS_BORRAR_ANTES_SQL + " AS detalle",
   /* `destino` viaja aparte del detalle (14 dic 2026): es lo que el botón
      «Registrar el acta…» escribe en el formulario, y tiene que ser el id tal
      cual lo tiene el aporte, no su nombre. El detalle sí dice el nombre: antes
@@ -7530,6 +7553,49 @@ async function adminSalud(env, opciones) {
         " · se marca «Hecho» o «No aplicó este periodo»"
       : "nada a 14 días"),
     15, "#sec-vencimientos");
+
+  /* ── Regalos de diciembre (18 dic 2026) ─────────────────────────────────
+     Ninguna cola miraba la campaña: para saber si había cartas por revisar
+     había que entrar a /admin/regalos a buscar, y dos obligaciones que nada
+     recordaba fuera de «Campaña y valores» se podían olvidar. Tres colas, y
+     ninguna lleva datos de un niño: el pedido RG y su donante, o la campaña.
+     · Cartas y videos por revisar: nada se imprime ni se entrega sin aprobar.
+       Solo de pedidos vivos (pendiente o pagado): la carta de un pedido
+       vencido o anulado nunca va a viajar y no tiene por qué esperar a nadie.
+       Sin plazo, en «Hoy» (peso 59, junto a las transferencias): no sube a
+       Urgente ni llena el correo diario.
+     · La campaña sigue «abierta» pasado su cierre. Al público ya se le
+       muestra cerrada (`regalosRecibe`), pero sin cerrarla en /admin no se
+       habilita el borrado de los datos. Papel de oficina: Esta semana.
+     · Eliminar los datos personales antes del plazo de la Política: seis meses
+       después de la última entrega (la misma cuenta que `seisMesesDespues`,
+       escrita en SQL: si el día no existe en ese mes, el último del mes).
+       Sale a 30 días del plazo, y pasado el plazo es Urgente y va al correo.
+     Se apagan solas: al cerrar la campaña la segunda, al borrar los datos la
+     tercera. Sin la 0048 no hay tablas y no salen. */
+  await tolerante(async () => {
+    await enCola("regalos_cartas_por_revisar",
+      "SELECT COUNT(*) AS n, MIN(m.actualizado_en) AS masViejo FROM regalo_mensajes m " +
+      "JOIN regalo_pedidos p ON p.ref = m.pedido_ref " +
+      "WHERE m.estado = 'pendiente' AND p.estado IN ('pendiente','pagado') AND p.campana_id = '" + REGALOS_CAMPANA + "'",
+      "Pantalla /admin/regalos › Cartas y videos · una carta o un video espera revisión: nada se imprime ni se entrega sin aprobar", 59,
+      "/admin/regalos#cartas");
+    await enCola("regalos_campana_sin_cerrar",
+      "SELECT COUNT(*) AS n, MIN(date(c.cierre, '+1 day') || ' 05:00:00') AS masViejo FROM regalo_campanas c " +
+      "WHERE c.estado = 'abierta' AND c.cierre IS NOT NULL AND c.cierre < date('now', '-5 hours')",
+      "Pantalla /admin/regalos › Campaña y valores · ya pasó el último día para donar: ciérrala, que sin eso no se puede eliminar los datos de los niños", 84,
+      "/admin/regalos#ajustes");
+    /* Desde 30 días antes del plazo: los días cuentan desde que se abrió esa
+       ventana y el plazo de la cola es 30, así que sale «vencida» —Urgente y
+       al correo diario— justo al día siguiente del plazo de la Política. La
+       fila dice la fecha exacta. */
+    await enCola("regalos_datos_por_eliminar",
+      "SELECT COUNT(*) AS n, MIN(date(" + REGALOS_BORRAR_ANTES_SQL + ", '-30 days') || ' 05:00:00') AS masViejo " +
+      "FROM " + REGALOS_CAMPANA_ULTIMA_SQL + " WHERE u.estado = 'cerrada' AND u.datos_eliminados_en IS NULL " +
+      "AND u.ultima IS NOT NULL AND date(" + REGALOS_BORRAR_ANTES_SQL + ", '-30 days') <= date('now', '-5 hours')",
+      "Pantalla /admin/regalos › Campaña y valores · la Política promete borrar los datos de los niños seis meses después de la última entrega: baja el recorrido para el informe y elimínalos", 86,
+      "/admin/regalos#ajustes", 30);
+  });
 
   /* Intenciones abandonadas: más de 48 h en `intencion` y sin transacción de
      Wompi. No se tocan solas —borrar el registro de alguien que quizá vuelva a
@@ -11590,6 +11656,7 @@ const NOMBRE_COLA_PLAZO = {
   urgentes_sin_visitar: "Casos urgentes que nadie ha visitado",
   casos_sin_evaluar: "Casas cuyas fotos ningún ingeniero ha abierto",
   vencimientos_por_atender: "Vencimientos tributarios y legales sin atender",
+  regalos_datos_por_eliminar: "Regalos: datos de los niños sin eliminar pasado el plazo de la Política",
   banco_sin_conciliar: "Movimientos del extracto sin conciliar",
   extracto_por_importar: "Extracto del banco del mes pasado sin importar",
   /* UN SOLO NOMBRE (14 dic 2026): el correo decía «Próximos pasos con alguien
@@ -40256,6 +40323,9 @@ var COLA_ES = {
   certificados_sin_firmar: "Certificados esperando firma",
   correos_fallidos: "Correos que no salieron",
   entregas_en_borrador: "Entregas en borrador",
+  regalos_cartas_por_revisar: "Regalos: cartas y videos por revisar",
+  regalos_campana_sin_cerrar: "Regalos: la campaña sigue abierta después de su cierre",
+  regalos_datos_por_eliminar: "Regalos: eliminar los datos de los niños",
   casos_sin_evaluar: "Casas que nadie ha abierto",
   espera_sin_correo: "Esperan hace una semana y sin correo",
   urgentes_sin_visitar: "Urgentes sin visitar",
@@ -40622,6 +40692,11 @@ var COLA_MOD = {
   certificados_sin_firmar: "finanzas/aportes",
   correos_fallidos: "sistema/correos",
   entregas_en_borrador: "entregas",
+  /* Regalos vive fuera del panel (/admin/regalos): suma en la insignia de
+     «Hoy» y su carta lleva el enlace directo a la pestaña (su destino). */
+  regalos_cartas_por_revisar: "hoy",
+  regalos_campana_sin_cerrar: "hoy",
+  regalos_datos_por_eliminar: "hoy",
   casos_sin_evaluar: "mmc/casas",
   espera_sin_correo: "mmc/casas",
   urgentes_sin_visitar: "mmc/casas",
@@ -40678,6 +40753,8 @@ var COLA_FILTRO = { fundaciones_sin_respuesta: "respuesta", empresas_sin_respues
   reportes_unidad_por_revisar: "reporte", mediciones_fundacion_por_revisar: "medicion", unidades_impacto_por_revisar: "costo", tarjetas_por_revisar: "tarjeta",
   dirigidos_por_entregar: "por_entregar" };
 var DESTINO_ES = { "/triaje": "Abrir el triaje", "/admin/ruta": "Abrir la ruta de visitas", "/firma": "Abrir la firma" };
+DESTINO_ES["/admin/regalos#cartas"] = "Abrir las cartas";
+DESTINO_ES["/admin/regalos#ajustes"] = "Abrir Campaña y valores";
 
 /* LAS INSIGNIAS salen de la MISMA lista que pinta «Hoy»: si un día cambia la
    regla de qué cuenta como pendiente, cambia en un solo sitio y la barra no se
@@ -40787,6 +40864,12 @@ function accionesItem(clave, it){
       '" data-nombre="' + esc((it.corto || it.titulo) + " · " + (it.periodo || "")) + '">No aplicó</button>';
   if (clave === "jornadas_sin_cerrar")
     return '<button type="button" class="pn-b2" data-hoy="jornada" data-id="' + id + '">Abrir jornada</button>';
+  /* Regalos (18 dic 2026): la acción vive en /admin/regalos; el enlace abre
+     la pestaña justa. */
+  if (clave === "regalos_cartas_por_revisar")
+    return '<a class="pn-b1" href="/admin/regalos#cartas">Revisar</a>';
+  if (clave === "regalos_campana_sin_cerrar" || clave === "regalos_datos_por_eliminar")
+    return '<a class="pn-b2" href="/admin/regalos#ajustes">Abrir</a>';
   if (clave === "banco_sin_conciliar")
     return '<button type="button" class="pn-b1" data-hoy="banco" data-id="' + id + '">Conciliar…</button>';
   if (clave === "extracto_por_importar")
