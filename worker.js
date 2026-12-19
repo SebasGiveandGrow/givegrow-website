@@ -18719,7 +18719,11 @@ async function adminComprobante(env, guia) {
   });
 }
 
-async function adminReportadas(env) {
+async function adminReportadas(env, url) {
+  /* ?guias=GG-…,GG-… (hasta 20): la pista de «Hoy» pide solo las que enseña su
+     carta, y no la bandeja entera con su cruce contra el extracto. */
+  const solo = [...new Set(String((url && url.searchParams.get("guias")) || "").toUpperCase().split(",")
+    .map((g) => g.trim()).filter((g) => /^GG-\d{4}-\d{6}$/.test(g)))].slice(0, 20);
   const r = await env.DB.prepare(
     "SELECT a.guia, a.monto_centavos, a.modo, a.destino_id, a.proyecto, a.quiere_certificado, " +
     "a.referencia_pago, a.comprobante, a.creada_en, a.fecha_pago, d.nombre, d.email, d.telefono, " +
@@ -18729,8 +18733,9 @@ async function adminReportadas(env) {
        «hace 22 dias» si. Las mas viejas salen primero por lo mismo. */
     "CAST(julianday('now') - julianday(a.creada_en) AS INTEGER) AS dias " +
     "FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id " +
-    "WHERE a.estado = 'reportada' ORDER BY a.creada_en ASC LIMIT " + TOPE_BANDEJA
-  ).all();
+    "WHERE a.estado = 'reportada'" + (solo.length ? " AND a.guia IN (" + solo.map(() => "?").join(", ") + ")" : "") +
+    " ORDER BY a.creada_en ASC LIMIT " + TOPE_BANDEJA
+  ).bind(...solo).all();
   /* EL TOTAL, con el mismo filtro que la lista: un total calculado sobre otra
      condición miente de otra manera. */
   const tot = await env.DB.prepare(
@@ -18753,6 +18758,12 @@ async function adminReportadas(env) {
    ventana y el cruce aquí: una consulta por fila eran cien por recarga, y la
    bandeja se recarga tras cada confirmación.
 
+   OJO, Conciliar es más estricto: allí una reportada solo se sugiere con el
+   abono a ±3 días, y el motor reparte los abonos en orden. Por eso el lote de
+   Conciliar no se fía de «cuadra»: exige además que su propia sugerencia sea
+   esta guía con confianza alta (planConciliar). Y cuando el abono está a más
+   de 3 días, la fila lo dice («a N días de lo que dijo el donante»).
+
    «cuadra» es más estricto que «hay un candidato»: un solo movimiento, y ese
    movimiento no le sirve a nadie más. Ni a otra reportada por el mismo monto
    (dos guías de $50.000 la misma semana y un solo abono: ¿de cuál es?), ni a
@@ -18760,49 +18771,76 @@ async function adminReportadas(env) {
    enlazaron (es la cuenta del motor de Conciliar, poolsConciliacion: el abono
    puede ser de ellos). Lo que no cuadra no entra al lote: se mira en su cajón.
 
+   «parecidos» (19 dic 2026): cuando no hay ninguno por el mismo monto, los
+   abonos sin conciliar de la misma ventana POR OTRO MONTO que se parecen:
+   hasta un 15 % de diferencia, o hasta un 60 % si el banco dice que vienen
+   del exterior. Un pedido de regalos pagado desde afuera llega por otro
+   monto (cambio, comisiones), y sin esto salía «Aún no aparece» y entraba al
+   descarte en lote con un motivo que afirmaba algo falso. No cuenta el abono
+   que es exactamente el de otra reportada de esos días: ese ya tiene dueño.
+
    Devuelve hasta dónde llega lo importado: «aún no aparece» y «ese día todavía
    no se ha importado» son dos respuestas distintas. */
+const PARECIDO_PCT = 0.15, PARECIDO_EXTERIOR_PCT = 0.6;
+const RE_EXTERIOR = /\b(EXTERIOR|EXTERIORES|INTERNACIONAL|INTERNACIONALES|INTL|SWIFT|DIVISA|DIVISAS|GIRO|GIROS|REMESA|REMESAS|WESTERN|MONEYGRAM|USD|EUR|DOLARES|EUROS|MONEDA EXTRANJERA)\b/;
 async function extractoParaReportadas(env, filas) {
   const fechaDe = (a) => a.fecha_pago || enCOFecha(a.creada_en);
   const cob = await env.DB.prepare(
     "SELECT MIN(periodo_desde) AS desde, MAX(periodo_hasta) AS hasta FROM lotes_banco WHERE deshecho_en IS NULL").first();
   const cobertura = cob && cob.hasta ? { desde: cob.desde, hasta: cob.hasta } : null;
   if (!filas.length) return cobertura;
-  /* Todas las reportadas, no solo las cien de la bandeja: la rival puede ser
-     una que no se ve. */
-  const todas = ((await env.DB.prepare(
-    "SELECT guia, monto_centavos, COALESCE(fecha_pago, date(creada_en, '-5 hours')) AS fecha FROM aportes WHERE estado = 'reportada'"
-  ).all()).results || []);
-  const fechas = todas.map((a) => a.fecha).filter(Boolean).sort();
+  /* La ventana es la de las filas que se piden, no la de todas las
+     reportadas: los pedidos de regalos que nadie pagó se quedan «reportada»
+     para siempre y la estiraban meses. */
+  const fechas = filas.map(fechaDe).filter(Boolean).sort();
   if (!fechas.length) return cobertura;
   const desde = fechaMasDias(fechas[0], -7), hasta = fechaMasDias(fechas[fechas.length - 1], 7);
+  /* Las rivales, en cambio, son todas: la rival puede ser una que no se ve. */
+  const todas = ((await env.DB.prepare(
+    "SELECT guia, monto_centavos, COALESCE(fecha_pago, date(creada_en, '-5 hours')) AS fecha FROM aportes " +
+    "WHERE estado = 'reportada' AND COALESCE(fecha_pago, date(creada_en, '-5 hours')) BETWEEN ? AND ?"
+  ).bind(fechaMasDias(desde, -7), fechaMasDias(hasta, 7)).all()).results || []);
   const movs = ((await env.DB.prepare(
     "SELECT id, fecha, descripcion, referencia, valor_centavos FROM movimientos_banco " +
     "WHERE estado = 'sin_conciliar' AND valor_centavos > 0 AND fecha BETWEEN ? AND ? ORDER BY fecha, id"
   ).bind(desde, hasta).all()).results || []);
   const cerca = (m, f) => Math.abs(diasEntre(m.fecha, f)) <= 7;
+  const porFila = filas.map((a) => {
+    const f = fechaDe(a), V = Number(a.monto_centavos);
+    const ventana = f ? movs.filter((m) => cerca(m, f)) : [];
+    const lejos = (m) => Math.abs(diasEntre(m.fecha, f));
+    const cand = ventana.filter((m) => m.valor_centavos === V).sort((x, y) => lejos(x) - lejos(y) || x.id - y.id);
+    const deOtra = (m) => todas.some((o) => o.guia !== a.guia && Number(o.monto_centavos) === m.valor_centavos && o.fecha && cerca(m, o.fecha));
+    const parecidos = cand.length ? [] : ventana.filter((m) => m.valor_centavos !== V && !deOtra(m) &&
+      Math.abs(m.valor_centavos - V) <= V * (RE_EXTERIOR.test(normalTexto(m.descripcion + " " + (m.referencia || ""))) ? PARECIDO_EXTERIOR_PCT : PARECIDO_PCT))
+      .sort((x, y) => Math.abs(x.valor_centavos - V) - Math.abs(y.valor_centavos - V) || lejos(x) - lejos(y));
+    return { a, f, cand, parecidos };
+  });
   /* Lo ya confirmado por transferencia o registrado sin guía que nadie ha
-     enlazado, y lo que el MOTOR DE CONCILIAR sugiere para cada abono (un lote
+     enlazado, y lo que el motor de Conciliar sugiere para cada abono (un lote
      de Wompi, PayPal, rendimientos…): si Conciliar dice que ese abono es otra
-     cosa, aquí no puede decir «cuadra». Las dos pantallas responden lo mismo
-     sobre el mismo movimiento. La ventana es la de sugerenciasPendientes. */
+     cosa, aquí no puede decir «cuadra». La ventana del motor se arma solo
+     alrededor de los abonos que cuadran por monto (es la lectura cara: todos
+     los aportes y los eventos de Wompi del periodo). */
   let otros = [], sug = {};
-  if (movs.length) {
-    const p = await poolsConciliacion(env, fechaMasDias(desde, -50), fechaMasDias(hasta, 10));
+  const clave = porFila.filter((x) => x.cand.length).map((x) => x.cand[0]);
+  if (clave.length) {
+    const fs = clave.map((m) => m.fecha).sort();
+    const p = await poolsConciliacion(env, fechaMasDias(fs[0], -50), fechaMasDias(fs[fs.length - 1], 10));
     otros = p.aportes.filter((a) => a.moneda === "COP" && a.medio === "transferencia")
       .concat(p.sinGuia.filter((x) => x.moneda === "COP"));
-    sug = sugerirParaMovimientos(movs, p);
+    sug = sugerirParaMovimientos(movs.filter((m) => m.fecha >= fechaMasDias(fs[0], -10) && m.fecha <= fechaMasDias(fs[fs.length - 1], 10)), p);
   }
   const OTRA_COSA = { wompi: "un lote de Wompi", paypal: "un retiro de PayPal", ignorar: "algo que se deja fuera",
                       transferencia: "una transferencia ya confirmada", sin_guia: "un pago sin guía" };
-  for (const a of filas) {
-    const f = fechaDe(a);
-    const cand = movs.filter((m) => m.valor_centavos === Number(a.monto_centavos) && f && cerca(m, f))
-      .sort((x, y) => Math.abs(diasEntre(x.fecha, f)) - Math.abs(diasEntre(y.fecha, f)) || x.id - y.id);
+  const corto = (m) => ({ id: m.id, fecha: m.fecha, referencia: m.referencia || "", descripcion: m.descripcion || "", valor_centavos: m.valor_centavos });
+  for (const { a, f, cand, parecidos } of porFila) {
     const x = { n: cand.length, cuadra: false, por: "" };
+    if (parecidos.length) x.parecidos = parecidos.slice(0, 3).map(corto);
     if (cand.length) {
       const m = cand[0];
-      x.mov = { id: m.id, fecha: m.fecha, referencia: m.referencia || "", descripcion: m.descripcion || "", valor_centavos: m.valor_centavos };
+      x.mov = corto(m);
+      x.dias = Math.abs(diasEntre(m.fecha, f));
       const rivales = todas.filter((o) => o.guia !== a.guia && Number(o.monto_centavos) === m.valor_centavos && o.fecha && cerca(m, o.fecha));
       const ajenos = otros.filter((o) => o.monto_centavos === m.valor_centavos && o.fecha && cerca(m, o.fecha));
       if (cand.length > 1) x.por = "hay " + cand.length + " abonos por ese monto en el extracto";
@@ -18814,6 +18852,10 @@ async function extractoParaReportadas(env, filas) {
           x.por = "en Conciliar ese abono se explica con " + (OTRA_COSA[s0.tipo] || s0.tipo);
         } else x.cuadra = true;
       }
+    } else if (parecidos.length) {
+      const m = parecidos[0];
+      x.por = "no hay un abono por ese monto, pero hay " + (parecidos.length === 1 ? "uno" : parecidos.length) + " sin conciliar por otro monto en esos días: " +
+        fmtPesos(m.valor_centavos) + " el " + m.fecha + (m.descripcion ? " («" + m.descripcion + "»)" : "") + ". Puede ser este pago (desde el exterior llega por otro monto)";
     } else if (cobertura && f && cobertura.hasta < f) {
       x.por = "lo importado llega hasta el " + cobertura.hasta;
     }
@@ -40973,8 +41015,12 @@ function programarPistasHoy(){
   PISTAS_HOY = setTimeout(function(){ PISTAS_HOY = 0; pistasExtractoHoy(); }, 0);
 }
 function pistasExtractoHoy(){
-  if (!document.querySelector("[data-hoy-ext]")) return;
-  fetch("/api/admin/reportadas").then(conEstado).then(function(r){
+  /* Solo las guías que enseña la carta (el servidor acepta hasta 20): la
+     bandeja entera con su cruce contra el extracto era demasiado para un adorno. */
+  var vis = document.querySelectorAll("[data-hoy-ext]"), g = [];
+  for (var j = 0; j < vis.length && g.length < 20; j++){ var v = vis[j].getAttribute("data-hoy-ext"); if (v && g.indexOf(v) < 0) g.push(v); }
+  if (!g.length) return;
+  fetch("/api/admin/reportadas?guias=" + encodeURIComponent(g.join(","))).then(conEstado).then(function(r){
     if (r.http !== 200 || !r.d || r.d.error) return;
     var por = {};
     (r.d.reportadas || []).forEach(function(a){ REPORTADAS[a.guia] = a; por[a.guia] = a; });
@@ -45412,7 +45458,13 @@ var TB_TRANSF = tablaNueva({ id: "tb-transferencias", titulo: "Transferencias po
         },
         hacer: function(l, fuera, t){ confirmarLoteTransfer(l, fuera, t); } },
       { peligro: true, texto: function(n){ return n ? "Descartar " + numCO(n) + "…" : "Descartar…"; },
-        elegible: function(a){ return a.extracto && a.extracto.n ? "esta sí aparece en el banco: no se descarta" : ""; },
+        elegible: function(a){
+          var x = a.extracto;
+          if (x && x.n) return "esta sí aparece en el banco: no se descarta";
+          if (x && x.parecidos && x.parecidos.length) return "hay un abono de " + pesos(x.parecidos[0].valor_centavos) + " el " + fechaCorta(x.parecidos[0].fecha) +
+            " sin conciliar, por otro monto: puede ser este pago. Míralo antes en su cajón";
+          return "";
+        },
         hacer: function(l, fuera, t){ descartarLoteTransfer(l, fuera, t); } }
     ]
   },
@@ -45441,11 +45493,14 @@ function cargarReportadas(){
 /* ---- Transferencias: lo que dice el extracto, y el lote (18 dic 2026) ----
    «extracto» lo calcula el servidor (extractoParaReportadas) con la misma
    regla que el cajón de una sola: el mismo monto al peso, a ±7 días, sin
-   conciliar. «cuadra» = un solo abono, y ese abono no le sirve a nadie más. */
+   conciliar. «cuadra» = un solo abono, y ese abono no le sirve a nadie más.
+   «parecidos» = abonos sin conciliar de esos días por OTRO monto (lo que se
+   paga desde el exterior llega así): no cuadran, pero la fila hay que mirarla
+   y no se descarta en lote. */
 var LOTE_REF = {};
 function estadoExtracto(a){
   var x = a.extracto;
-  return x && x.cuadra ? "cuadra" : x && x.n ? "revisar" : "no";
+  return x && x.cuadra ? "cuadra" : x && (x.n || (x.parecidos && x.parecidos.length)) ? "revisar" : "no";
 }
 /* LA REFERENCIA DEL LOTE es la del extracto o la que se escribe en la fila,
    NUNCA la que dio el donante: el certificado la cita bajo juramento. */
@@ -45459,12 +45514,14 @@ function textoExtracto(a){
   if (!x) return '<span class="mu">' + (cob ? "Aún no aparece" : "No hay extracto importado") + "</span>";
   if (x.mov){
     var m = x.mov, linea = fechaCorta(m.fecha) + " · " + pesos(m.valor_centavos) + (m.referencia ? " · ref. " + m.referencia : "");
-    if (x.cuadra) return '<span class="tb-conf">Cuadra</span><small>' + esc(linea) + "</small>" + (m.referencia ? ""
+    var lejos = x.dias > 3 ? "<small>a " + esc(String(x.dias)) + " días de lo que dijo el donante: en Conciliar no sale sugerida</small>" : "";
+    if (x.cuadra) return '<span class="tb-conf">Cuadra</span><small>' + esc(linea) + "</small>" + lejos + (m.referencia ? ""
       : "<small>El extracto no trae la referencia: escríbela para elegirla.</small>" +
         '<input class="tb-ref" data-tr-ref="' + esc(a.guia) + '" value="' + esc(LOTE_REF[a.guia] || "") +
         '" placeholder="Número del comprobante" aria-label="Número del comprobante de ' + esc(a.guia) + '" autocomplete="off" spellcheck="false">');
-    return '<span class="tb-mal">Hay que mirarla</span><small>' + esc(x.por || "") + "</small><small>" + esc(linea) + "</small>";
+    return '<span class="tb-mal">Hay que mirarla</span><small>' + esc(x.por || "") + "</small><small>" + esc(linea) + "</small>" + lejos;
   }
+  if (x.parecidos && x.parecidos.length) return '<span class="tb-mal">Hay que mirarla</span><small>' + esc(x.por || "") + "</small>";
   return '<span class="mu">Aún no aparece</span><small>' + esc(x.por || "ningún abono por ese monto a ±7 días") + "</small>";
 }
 document.addEventListener("input", function(e){
@@ -45480,7 +45537,8 @@ function confirmarLoteTransfer(l, fuera, t){
     var m = a.extracto.mov;
     return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.nombre || "—") + "</small></td>" +
       '<td class="num">' + pesos(a.monto_centavos) + "<br><small>" + esc(a.fecha_pago ? "el " + fechaCorta(a.fecha_pago) : "sin fecha") + "</small></td>" +
-      '<td class="num">' + pesos(m.valor_centavos) + "<br><small>" + esc(fechaCorta(m.fecha) + " · ref. " + refLote(a)) + "</small></td>" +
+      '<td class="num">' + pesos(m.valor_centavos) + "<br><small>" + esc(fechaCorta(m.fecha) + " · ref. " + refLote(a)) + "</small>" +
+      (a.extracto.dias > 3 ? '<br><small class="tb-mal">a ' + esc(String(a.extracto.dias)) + " días de lo que dijo el donante</small>" : "") + "</td>" +
       "<td>" + (a.email ? esc(a.email) : '<span class="tb-mal">sin correo: no sale recibo</span>') + "</td></tr>";
   }).join("");
   var suma = 0; l.forEach(function(a){ suma += Number(a.extracto.mov.valor_centavos || 0); });
@@ -45521,10 +45579,13 @@ function confirmarLoteTransfer(l, fuera, t){
   });
 }
 /* DESCARTAR EN LOTE. Nunca viene nada elegido para esto, se salta de entrada
-   lo que sí aparece en el extracto, y el motivo lo escribe la persona. La
-   única excepción: si TODAS son pedidos de regalos con la reserva vencida, el
+   lo que sí aparece en el extracto (por ese monto, o por uno parecido: lo que
+   llega del exterior), y el motivo lo escribe la persona. La única
+   excepción: si TODAS son pedidos de regalos con la reserva vencida, el
    motivo viene propuesto (y se puede cambiar), porque es el mismo para todas
-   y es lo que pasa al cerrar la campaña. */
+   y es lo que pasa al cerrar la campaña. El motivo dice SOLO lo comprobado:
+   del extracto habla únicamente si lo importado cubre a todas, y entonces
+   dice exactamente lo que se miró. */
 function descartarLoteTransfer(l, fuera, t){
   var cob = TB_TRANSF.resp && TB_TRANSF.resp.extracto;
   var vencidas = l.every(function(a){ return a.regalos && a.regalos.vencida; });
@@ -45561,8 +45622,9 @@ function descartarLoteTransfer(l, fuera, t){
     } });
   if (vencidas){
     var mo = document.getElementById("pn-motivo");
-    if (mo) mo.value = "Pedido de regalos sin pagar: venció la reserva de 72 horas" +
-      (cob ? " y el dinero no aparece en el extracto importado hasta el " + fechaCorta(cob.hasta) : "") + ".";
+    var cubre = cob && l.every(function(a){ var f = a.fecha_pago || enCO(a.creada_en, 10); return !!f && cob.desde <= f && cob.hasta >= f && !!a.extracto; });
+    if (mo) mo.value = "Pedido de regalos sin pagar: venció la reserva de 72 horas." +
+      (cubre ? " En el extracto importado (del " + fechaCorta(cob.desde) + " al " + fechaCorta(cob.hasta) + ") no hay, cerca de la fecha del pedido, un abono sin conciliar por ese monto ni por uno parecido." : "");
   }
 }
 
@@ -48884,8 +48946,9 @@ document.addEventListener("click", function(e){
    aceptar, se aceptan una por una por las MISMAS rutas que el botón de cada
    fila (así el servidor valida cada una igual), y un solo «Deshacer» las
    devuelve todas. Las transferencias reportadas van aparte, en su propio
-   bloque y sin «Deshacer» (ver planConciliar, 18 dic 2026): confirmarlas le
-   escribe al donante. */
+   bloque, sin «Deshacer» y con su propia casilla que viene SIN marcar (ver
+   planConciliar): confirmarlas le escribe al donante. Sin marcarla, este
+   botón hace lo de siempre y no le escribe a nadie. */
 function cuerpoSugerencia(m, s){
   if (s.tipo === "ignorar") return { url: "/api/admin/banco/movimiento/" + m.id + "/ignorar", cuerpo: { motivo: s.motivo, nota: "" } };
   return { url: "/api/admin/banco/movimiento/" + m.id + "/conciliar", cuerpo: {
@@ -48898,21 +48961,30 @@ function cuerpoSugerencia(m, s){
    contado aparte, porque confirmarlas le escribe al donante y no se deshace.
      1 · Lo que no le escribe a nadie: lotes de Wompi, PayPal, egresos, dejar
          fuera. Un solo «Deshacer» lo devuelve todo.
-     2 · Las transferencias que cuadran con UN abono (las mismas que vienen
-         elegidas en Transferencias), con «salen K recibos» y su muestra.
+     2 · Las transferencias que cuadran con UN abono, y solo si Conciliar
+         también las sugiere para ese abono con confianza alta (allí se
+         buscan a ±3 días; en Transferencias, a ±7). Con «salen K recibos»,
+         su muestra y una casilla aparte que viene sin marcar.
    El primero va antes, y una reportada cuyo abono ya se explica en él no
-   entra al segundo. */
+   entra al segundo. Lo que se desmarcó en Transferencias tampoco entra: se
+   queda desmarcado aquí también. */
 function planConciliar(conc, reps){
-  var altas = ((conc && conc.movimientos) || []).filter(function(m){ var s = mejorSugerencia(m); return s && s.confianza === "alta"; });
+  var movs = (conc && conc.movimientos) || [];
+  var altas = movs.filter(function(m){ var s = mejorSugerencia(m); return s && s.confianza === "alta"; });
   var b1 = altas.filter(function(m){ return mejorSugerencia(m).tipo !== "reportada"; });
   var usados = {}; b1.forEach(function(m){ usados[m.id] = true; });
-  var b2 = [], sinRef = [];
+  var altaPara = {};
+  altas.forEach(function(m){ var s = mejorSugerencia(m);
+    if (s.tipo === "reportada" && s.items && s.items[0]) altaPara[m.id] = s.items[0].ref; });
+  var b2 = [], sinRef = [], desmarcadas = 0, aMano = 0;
   (reps || []).forEach(function(a){
     var x = a.extracto;
     if (!x || !x.cuadra || !x.mov || usados[x.mov.id]) return;
+    if (TB_TRANSF.desmarcadas[a.guia]){ desmarcadas++; return; }
+    if (altaPara[x.mov.id] !== a.guia){ aMano++; return; }
     if (refLote(a)) b2.push(a); else sinRef.push(a);
   });
-  return { b1: b1, b2: b2, sinRef: sinRef };
+  return { b1: b1, b2: b2, sinRef: sinRef, desmarcadas: desmarcadas, aMano: aMano };
 }
 function pedirReportadas(){
   return fetch("/api/admin/reportadas").then(conEstado).then(function(r){
@@ -48956,7 +49028,8 @@ function aceptarTodasAltas(){
 function abrirLoteConciliar(p){
   var l = p.b1, rep = p.b2;
   if (!l.length && !rep.length){
-    avisar(p.sinRef.length ? "Lo que cuadra son transferencias cuyo abono no trae referencia: escríbela en Transferencias, en «En el extracto»." : "No hay nada de confianza alta por conciliar.");
+    avisar(p.sinRef.length ? "Lo que cuadra son transferencias cuyo abono no trae referencia: escríbela en Transferencias, en «En el extracto»."
+      : p.aMano || p.desmarcadas ? "Nada de confianza alta aquí. Las transferencias que cuadran se confirman en Transferencias." : "No hay nada de confianza alta por conciliar.");
     return;
   }
   var conCorreo = rep.filter(function(a){ return !!a.email; }).length;
@@ -48967,7 +49040,8 @@ function abrirLoteConciliar(p){
         return "<tr><td>" + esc(m.fecha) + "</td><td>" + esc(m.descripcion || "—") + '</td><td class="num">' + esc(valorBanco(m.valor_centavos)) + "</td><td>" + esc(textoSugerencia(s)) + "</td></tr>"; }).join("") +
       "</tbody></table></div>" : "";
   var tabla2 = rep.length ? '<p class="pn-h3">' + (l.length ? "2 · " : "") + "Transferencias reportadas: " + numCO(rep.length) + "</p>" +
-      '<p class="pn-nota"><strong>' + (conCorreo === 1 ? "Sale 1 recibo" : "Salen " + numCO(conCorreo) + " recibos") + "</strong>, cada uno al correo de su fila. Confirmar no se deshace. Quedan con la fecha, el monto y la referencia del extracto.</p>" +
+      '<label class="pn-casilla"><input type="checkbox" id="lc-rep"> <span>Confirmar también ' + (rep.length === 1 ? "esta transferencia y enviar su recibo" : "estas " + numCO(rep.length) + " transferencias y enviar sus recibos") + "</span></label>" +
+      '<p class="pn-nota">Si la marcas, <strong>' + (conCorreo === 1 ? "sale 1 recibo" : "salen " + numCO(conCorreo) + " recibos") + "</strong>, cada uno al correo de su fila. Confirmar no se deshace. Quedan con la fecha, el monto y la referencia del extracto. Sin marcarla, no se le escribe a nadie.</p>" +
       '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Guía</th><th scope="col" class="num">El extracto</th><th scope="col">El recibo va a</th></tr></thead><tbody>' +
       rep.map(function(a){ var m = a.extracto.mov;
         return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.nombre || "—") + '</small></td><td class="num">' + pesos(m.valor_centavos) +
@@ -48975,15 +49049,20 @@ function abrirLoteConciliar(p){
       '</tbody></table></div><p class="pn-h3">Así se ve uno de los recibos (' + esc(rep[0].guia) + ')</p><div id="lt-previa"><p class="mu">Armando el recibo…</p></div>' : "";
   confirmarSimple({ ey: "Conciliar con el banco", titulo: "Conciliar lo que cuadra",
     detalle: tabla1 + tabla2 +
-      (p.sinRef.length ? '<p class="mu">' + numCO(p.sinRef.length) + (p.sinRef.length === 1 ? " transferencia cuadra" : " transferencias cuadran") + " pero el extracto no trae la referencia: escríbela en Transferencias.</p>" : ""),
-    boton: [l.length ? "Conciliar " + numCO(l.length) : "", rep.length ? "confirmar " + numCO(rep.length) + (conCorreo ? " y enviar " + numCO(conCorreo) + (conCorreo === 1 ? " recibo" : " recibos") : "") : ""]
-      .filter(Boolean).join(" · ").replace(/^c/, "C"),
+      (p.sinRef.length ? '<p class="mu">' + numCO(p.sinRef.length) + (p.sinRef.length === 1 ? " transferencia cuadra" : " transferencias cuadran") + " pero el extracto no trae la referencia: escríbela en Transferencias.</p>" : "") +
+      (p.aMano ? '<p class="mu">' + (p.aMano === 1 ? "1 transferencia cuadra en Transferencias, pero aquí no sale sugerida" : numCO(p.aMano) + " transferencias cuadran en Transferencias, pero aquí no salen sugeridas") +
+        " con confianza alta (el abono está a más de 3 días, o hay otra candidata): " + (p.aMano === 1 ? "confírmala" : "confírmalas") + " allí.</p>" : "") +
+      (p.desmarcadas ? '<p class="mu">' + (p.desmarcadas === 1 ? "1 transferencia que cuadra la desmarcaste en Transferencias: no entra." : numCO(p.desmarcadas) + " transferencias que cuadran las desmarcaste en Transferencias: no entran.") + "</p>" : ""),
+    boton: botonLoteConciliar(l.length, 0, 0),
     hacer: function(ok){
+      var chk = document.getElementById("lc-rep");
+      var rep2 = chk && chk.checked ? rep : [];
+      if (!l.length && !rep2.length) return false;
       return loteSerie(l, function(m){
         var c = cuerpoSugerencia(m, mejorSugerencia(m));
         return lotePost(c.url, c.cuerpo);
       }, function(i, n){ ok.textContent = "Conciliando " + (i + 1) + " de " + n + "…"; }).then(function(r1){
-        return loteSerie(rep, function(a){
+        return loteSerie(rep2, function(a){
           var m = a.extracto.mov;
           return lotePost("/api/admin/transferencia/" + encodeURIComponent(a.guia) + "/confirmar",
             { referencia: refLote(a), fecha: m.fecha, monto: String(Math.round(m.valor_centavos / 100)), movimiento_id: m.id });
@@ -49015,15 +49094,30 @@ function abrirLoteConciliar(p){
       });
     } });
   if (!rep.length) return;
-  var b = document.getElementById("pn-ok"); if (b) b.disabled = true;
+  /* El botón sigue a la casilla. Marcada, no se confirma sin la vista previa
+     del recibo: es lo que se le manda a cada donante. */
+  var previa = false, chk = document.getElementById("lc-rep");
+  var alBoton = function(){
+    var b = document.getElementById("pn-ok"); if (!b || !chk) return;
+    b.textContent = botonLoteConciliar(l.length, chk.checked ? rep.length : 0, conCorreo);
+    b.disabled = chk.checked ? !previa : !l.length;
+  };
+  if (chk) chk.addEventListener("change", alBoton);
+  alBoton();
   pedirPrevia({ accion: "transferencia", guia: rep[0].guia, monto: String(Math.round(rep[0].extracto.mov.valor_centavos / 100)) }).then(function(r){
     var box = document.getElementById("lt-previa"); if (!box) return;
     box.innerHTML = htmlCorreos(r);
-    var b2 = document.getElementById("pn-ok"); if (b2) b2.disabled = false;
+    previa = true; alBoton();
   }).catch(function(){
     var box = document.getElementById("lt-previa");
-    if (box) box.innerHTML = '<p class="pn-error">No se pudo armar la vista previa del recibo. Sin ella no se confirma: recarga e inténtalo otra vez.</p>';
+    if (box) box.innerHTML = '<p class="pn-error">No se pudo armar la vista previa del recibo. Sin ella no se confirman las transferencias: recarga e inténtalo otra vez.</p>';
   });
+}
+function botonLoteConciliar(n1, n2, correos){
+  if (!n1 && !n2) return "Marca la casilla para confirmar";
+  if (!n2) return "Conciliar " + numCO(n1) + " (sin correos)";
+  var conf = "confirmar " + numCO(n2) + (correos ? " y enviar " + numCO(correos) + (correos === 1 ? " recibo" : " recibos") : "");
+  return n1 ? "Conciliar " + numCO(n1) + " · " + conf : conf.charAt(0).toUpperCase() + conf.slice(1);
 }
 document.addEventListener("click", function(e){
   if (e.target && e.target.id === "bk-altas") aceptarTodasAltas();
@@ -54498,7 +54592,7 @@ export default {
         if (mia) return await adminInspeccionAtendida(request, env, mia[1], sesion.email);
         if (ruta === "/api/admin/miembros") return await adminMiembros(env);
         if (ruta === "/api/admin/miembros/honor") return await adminEmitirHonor(request, env, sesion.email);
-        if (ruta === "/api/admin/reportadas") return await adminReportadas(env);
+        if (ruta === "/api/admin/reportadas") return await adminReportadas(env, url);
         const rc = ruta.match(/^\/api\/admin\/comprobante\/(GG-\d{4}-\d{6})$/i);
         if (rc) return await adminComprobante(env, rc[1].toUpperCase());
         const rt = ruta.match(/^\/api\/admin\/transferencia\/(GG-\d{4}-\d{6})\/confirmar$/i);
