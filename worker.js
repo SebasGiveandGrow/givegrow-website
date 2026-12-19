@@ -28677,11 +28677,17 @@ async function adminContacto(env, url) {
   /* La red: cada inscripción con su estado, su origen (Social Fest) y, si es
      una fundación, el estado de su convenio. */
   let red = [];
+  /* ¿Es la ficha de un menor de edad? (18 dic 2026) Un voluntario que se
+     inscribió como menor, o que en alguna jornada quedó marcado como menor.
+     El panel la abre igual, pero NO la guarda en «Recientes» del navegador:
+     los datos de niños nunca van a localStorage. */
+  let menor = false;
   if (c.inscripciones.length) {
     const filas = (await env.DB.prepare(
       "SELECT id, tipo, estado, nombre, email, telefono, ciudad, datos, creada_en, actualizada_en FROM inscripciones " +
       "WHERE id IN (" + huecos(c.inscripciones) + ") ORDER BY creada_en DESC"
     ).bind(...c.inscripciones).all()).results || [];
+    if (filas.some((i) => parse(i.datos).mayor_edad === false)) menor = true;
     const enConv = filas.filter((i) => i.tipo === "fundacion" && (i.estado === "convenio" || i.estado === "vinculada")).map((i) => i.id);
     let enLinea = null;
     try { enLinea = await convenioEnLinea(env, enConv); } catch (e) { enLinea = null; }
@@ -28710,6 +28716,16 @@ async function adminContacto(env, url) {
       "FROM participaciones p JOIN jornadas j ON j.id = p.jornada LEFT JOIN reconocimientos r ON r.participacion = p.id " +
       "WHERE p.id IN (" + huecos(c.participaciones) + ") ORDER BY j.fecha DESC"
     ).bind(...c.participaciones).all()).results || [];
+    if (!menor) {
+      try {
+        const m = await env.DB.prepare(
+          "SELECT 1 AS si FROM participaciones WHERE menor = 1 AND id IN (" + huecos(c.participaciones) + ") LIMIT 1"
+        ).bind(...c.participaciones).first();
+        if (m) menor = true;
+      } catch (e) {
+        if (!/no such (table|column)/i.test(String(e && e.message))) throw e;
+      }
+    }
   }
 
   const emails = tope([...c.emails]);
@@ -28776,7 +28792,7 @@ async function adminContacto(env, url) {
     emails, telefonos: [...c.tels], documentos: [...c.docs],
     etiquetas: [...c.etiquetas], etiquetas_es: ETIQUETAS_CONTACTO, etiquetas_finanzas: ETIQ_FINANZAS, ultima: c.ultima, sf: c.sf,
     identidad, aportes, totales, certificados, carnets, suscripciones, red, voluntariado, correos, banco,
-    seguimientos, tareas, duplicados, unidas, hoy: fechaCO(),
+    seguimientos, tareas, duplicados, unidas, hoy: fechaCO(), menor,
     con_seguimientos: await existeTabla(env, "seguimientos"),
     con_vinculos: await existeTabla(env, "contactos_vinculos")
   });
@@ -31192,10 +31208,15 @@ async function adminBuscar(env, url) {
        consulta, y solo si hubo coincidencias. */
     const vinc = new Map();
     if (enRed.length) {
+      /* Si una fundación tiene varias solicitudes (una vieja y otra viva), se
+         abre la que tiene portal, y entre iguales la más nueva. */
       for (const x of (await env.DB.prepare(
-        "SELECT id, LOWER(red_id) AS r FROM inscripciones WHERE tipo = 'fundacion' AND red_id IS NOT NULL AND estado <> 'archivada' ORDER BY id"
-      ).all()).results || []) if (!vinc.has(x.r)) vinc.set(x.r, x.id);
+        "SELECT id, LOWER(red_id) AS r FROM inscripciones WHERE tipo = 'fundacion' AND red_id IS NOT NULL AND estado <> 'archivada' " +
+        "ORDER BY (estado IN (" + huecos(PORTAL_ESTADOS) + ")) DESC, id DESC"
+      ).bind(...PORTAL_ESTADOS).all()).results || []) if (!vinc.has(x.r)) vinc.set(x.r, x.id);
     }
+    /* Las que tienen solicitud van primero: son las que abren su cajón. */
+    enRed.sort((a, b) => (vinc.has(b[0]) ? 1 : 0) - (vinc.has(a[0]) ? 1 : 0));
     for (const [id, nombre] of enRed) {
       poner("Fundaciones de la red", { titulo: nombre, detalle: "Fundación de la red · " + id + (vinc.has(id) ? "" : " · sin solicitud vinculada"),
         abrir: { tipo: "fundacion_red", id, inscripcion: vinc.get(id) || null } });
@@ -31387,7 +31408,23 @@ async function adminBuscar(env, url) {
     if (!/no such table/i.test(String(e && e.message))) throw e;
   }
 
-  const salida = BUSCA_GRUPOS.filter((g) => grupos[g] && grupos[g].length)
+  /* Buscar una fundación por su nombre (18 dic 2026): lo normal es que su
+     solicitud se llame igual, así que su ficha de contacto salía primero en
+     «Organizaciones» y Enter abría la ficha, no el cajón de la fundación.
+     Si alguna fundación de la red encontrada tiene solicitud vinculada, su
+     grupo va antes de «Organizaciones», y esa misma solicitud ya no se
+     repite en «Inscripciones» (las dos filas abrían el mismo cajón). La
+     ficha de contacto sigue saliendo, debajo, para quien la busque. */
+  let orden = BUSCA_GRUPOS;
+  const redVinc = new Set((grupos["Fundaciones de la red"] || []).slice(0, BUSCA_TOPE).map((it) => it.abrir.inscripcion).filter(Boolean));
+  if (redVinc.size) {
+    orden = BUSCA_GRUPOS.filter((g) => g !== "Fundaciones de la red");
+    orden.splice(orden.indexOf("Organizaciones"), 0, "Fundaciones de la red");
+    if (grupos["Inscripciones"]) {
+      grupos["Inscripciones"] = grupos["Inscripciones"].filter((it) => !(it.abrir.tipo === "fundacion" && redVinc.has(it.abrir.id)));
+    }
+  }
+  const salida = orden.filter((g) => grupos[g] && grupos[g].length)
     .map((g) => ({ grupo: g, items: grupos[g].slice(0, BUSCA_TOPE), mas: Math.max(0, grupos[g].length - BUSCA_TOPE) }));
   return json({ q, tipo: "texto", grupos: salida });
 }
@@ -38366,7 +38403,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   <a class="pn-it" href="#finanzas/conciliar" data-pn-ir="finanzas/conciliar">Conciliar<span class="pn-n" data-pn-n="finanzas/conciliar"></span></a>
   <a class="pn-it" href="#personas/contactos" data-pn-ir="personas/contactos">Contactos<span class="pn-n" data-pn-n="personas/contactos"></span></a>
   <a class="pn-it" href="#alianzas/fundaciones" data-pn-ir="alianzas/fundaciones">Fundaciones</a>
-  <a class="pn-it" href="/admin/regalos">Regalos de diciembre<span class="pn-n" data-pn-n="regalos"></span></a>
+  <a class="pn-it fuera" href="/admin/regalos" title="Abre su propia pantalla, fuera de este panel">Regalos de diciembre<span class="pn-n" data-pn-n="regalos"></span></a>
 </div>
 <!-- Atender: lo que llega de afuera y espera una respuesta a una persona. -->
 <div class="pn-grupo" data-pn-grupo="atender">
@@ -40665,9 +40702,19 @@ function grupoPoner(g, abierto){
   var b = g.querySelector(".pn-gb"), l = g.querySelector(".pn-gl"); if (!b || !l) return;
   b.setAttribute("aria-expanded", abierto ? "true" : "false"); l.hidden = !abierto;
 }
+/* «Cuidar el dinero» viene ABIERTO en la pantalla ancha: es el grupo que más
+   se usa fuera de «Diario» (Banco, Egresos, Proveedores, Membresías), y
+   plegado le costaba a Sebas un clic más del que costaba antes del menú
+   corto. En el teléfono, plegado como los demás: ahí el ahorro es el menú
+   corto. Lo que Sebas abra o cierre a mano manda sobre esto. */
+var GRUPOS_ABIERTOS = { dinero: true };
 function aplicarGrupos(){
   var s = gruposGuardados();
-  document.querySelectorAll("[data-pn-grupo]").forEach(function(g){ grupoPoner(g, s[g.getAttribute("data-pn-grupo")] === true); });
+  var ancho = !!(window.matchMedia && window.matchMedia("(min-width: 901px)").matches);
+  document.querySelectorAll("[data-pn-grupo]").forEach(function(g){
+    var k = g.getAttribute("data-pn-grupo");
+    grupoPoner(g, typeof s[k] === "boolean" ? s[k] : ancho && GRUPOS_ABIERTOS[k] === true);
+  });
 }
 function enDiario(vista){ return !!document.querySelector('.pn-diario [data-pn-ir="' + vista + '"]'); }
 function abrirGrupoDe(vista){
@@ -46667,7 +46714,10 @@ function abrirContacto(clave, op){
       return;
     }
     CT_FICHA.d = r.d;
-    busReciente("contacto", clave, r.d.nombre || clave);
+    /* La ficha de un menor de edad no va a «Recientes»; y si ya estaba
+       (guardada antes de saberse), sale de ahí ahora mismo. */
+    if (r.d.menor) busOlvidar("contacto", [clave].concat(r.d.claves || []));
+    else busReciente("contacto", clave, r.d.nombre || clave);
     pintarContacto(r.d);
   }).catch(function(){ cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
 }
@@ -47213,23 +47263,32 @@ function busAbrir(it){
    persona no arrastre secciones. */
 function busIrA(q){
   var n = sinTildes(q).trim(); if (n.length < 3) return [];
-  var l = [], vistos = {};
+  /* Primero lo que coincide con el NOMBRE del enlace que Sebas ve; después lo
+     que solo coincide con el título de la sección («banco» lleva a Banco y no
+     a Conciliar, cuyo título también dice «banco»). */
+  var l = [], l2 = [], vistos = {};
   document.querySelectorAll("#pn-lado a.pn-it[href]").forEach(function(a){
     var href = a.getAttribute("href"); if (vistos[href]) return;
     var nom = a.firstChild && a.firstChild.nodeType === 3 ? a.firstChild.nodeValue.trim() : "";
     var k = href.charAt(0) === "#" ? href.slice(1) : "", v = k ? VISTAS[k] : null;
-    if ((" " + sinTildes(nom + " " + (v ? v.titulo : ""))).indexOf(" " + n) < 0) return;
+    var porNombre = (" " + sinTildes(nom)).indexOf(" " + n) >= 0;
+    if (!porNombre && (" " + sinTildes(v ? v.titulo : "")).indexOf(" " + n) < 0) return;
     vistos[href] = true;
-    l.push({ titulo: "Ir a " + nom, detalle: v ? v.area : "Otra pantalla del panel", abrir: k ? { tipo: "ir", id: k } : { tipo: "ir", url: href } });
+    (porNombre ? l : l2).push({ titulo: "Ir a " + nom, detalle: v ? v.area : "Otra pantalla del panel", abrir: k ? { tipo: "ir", id: k } : { tipo: "ir", url: href } });
   });
-  return l.slice(0, 4);
+  return l.concat(l2).slice(0, 4);
 }
 /* «RECIENTES» (18 dic 2026). Con la casilla vacía, el buscador enseña lo
    último que se abrió (6 como mucho): volver al aporte o a la ficha de hace un
    rato es un clic. Se guarda en ESTE navegador solo el tipo, la guía o la
    clave, y la etiqueta que ya se veía; nunca una clave por documento de
-   identidad, ni nada de Regalos (sus niños no pasan por aquí). */
-var RECIENTES_CLAVE = "gg-panel-recientes";
+   identidad, ni nada de Regalos (sus niños no pasan por aquí), ni la ficha de
+   un MENOR de edad: un voluntario menor sí tiene ficha de contacto, y el
+   servidor la marca («menor») para que no se guarde aquí.
+   La clave lleva «-v2»: la lista que se guardó antes de existir esa marca se
+   borra al cargar el panel, por si tenía la ficha de un menor. */
+var RECIENTES_CLAVE = "gg-panel-recientes-v2";
+try { localStorage.removeItem("gg-panel-recientes"); } catch (e) {}
 function recientes(){
   try { var l = JSON.parse(localStorage.getItem(RECIENTES_CLAVE) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; }
 }
@@ -47238,6 +47297,11 @@ function busReciente(t, id, titulo){
   var l = recientes().filter(function(x){ return !(x && x.t === t && x.id === id); });
   l.unshift({ t: t, id: id, titulo: String(titulo || id).slice(0, 90) });
   try { localStorage.setItem(RECIENTES_CLAVE, JSON.stringify(l.slice(0, 6))); } catch (e) {}
+}
+function busOlvidar(t, ids){
+  var l = recientes(), m = l.filter(function(x){ return !(x && x.t === t && ids.indexOf(x.id) >= 0); });
+  if (m.length === l.length) return;
+  try { localStorage.setItem(RECIENTES_CLAVE, JSON.stringify(m)); } catch (e) {}
 }
 function busRecientes(){
   var DET = { contacto: "Ficha", aporte: "Aporte", fundacion: "Fundación" };
