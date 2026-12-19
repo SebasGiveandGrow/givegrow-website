@@ -4865,6 +4865,30 @@ async function adminRegalos(env) {
     "WHERE p.campana_id = ? ORDER BY CASE m.estado WHEN 'pendiente' THEN 0 ELSE 1 END, m.actualizado_en DESC"
   ).bind(REGALOS_CAMPANA).all();
   const noticias = await env.DB.prepare("SELECT COUNT(*) AS n FROM regalo_noticias n WHERE " + noticiasVigente("n")).first();
+  /* LAS ACTAS Y LOS EGRESOS RECIENTES, para escogerlos de una lista (18 dic
+     2026). Marcar «entregado» pedía abrir /admin › Entregas en otra pestaña,
+     copiar el AE- y pegarlo; «comprado», lo mismo con el EG- de Egresos. Solo
+     lectura. Van TODAS las actas no anuladas, también las de la brigada:
+     `destino_id` es texto libre y no hay forma segura de quedarse solo con
+     las de regalos. Por eso cada una lleva fecha, sector y cuántos regalos ya
+     la usan: se ve si se está reutilizando un acta o si es nueva. `sector` y
+     `lugar` nunca son datos de una familia (0005 lo prohíbe). El servidor
+     sigue validando el número al aplicar, igual que cuando se escribe. */
+  let actas = [], egresos = [];
+  try {
+    actas = (await env.DB.prepare(
+      "SELECT e.numero, e.fecha, e.sector, e.lugar, " +
+      "(SELECT COUNT(*) FROM regalos r WHERE r.entrega = e.numero) AS regalos " +
+      "FROM entregas e WHERE e.anulada_en IS NULL ORDER BY e.fecha DESC, e.numero DESC LIMIT 30"
+    ).all()).results || [];
+  } catch { actas = []; }
+  try {
+    egresos = (await env.DB.prepare(
+      "SELECT g.numero, g.fecha, g.concepto, g.total_centavos, " +
+      "(SELECT COUNT(*) FROM regalos r WHERE r.egreso = g.numero) AS regalos " +
+      "FROM egresos g WHERE g.anulado_en IS NULL ORDER BY g.fecha DESC, g.numero DESC LIMIT 30"
+    ).all()).results || [];
+  } catch { egresos = []; }
   /* Embajadores (0051): pedidos pagados y regalos financiados por cada
      enlace. Solo conteos: ni donantes ni montos. Sin la migración, vacío. */
   let embajadores = null;
@@ -4904,7 +4928,7 @@ async function adminRegalos(env) {
     bolsa = { monedas: acc, regalos: regalos.n, aportes };
   } catch { bolsa = null; }
   return json({
-    embajadores, bolsa, origen: ORIGIN,
+    embajadores, bolsa, origen: ORIGIN, actas, egresos,
     mensajes: (mens.results || []).map((m) => Object.assign({}, m, {
       video: !!m.video, actualizado_en: m.actualizado_en ? selloCO(m.actualizado_en).slice(0, 16) : null,
       regalos: String(m.regalos || "").split(";").filter(Boolean).map((x) => {
@@ -5454,8 +5478,16 @@ async function adminRegalosMover(env, c, quien) {
 
 /* GET /api/admin/regalos/compras.csv — la lista de compras: lo financiado que
    falta comprar, por zona y tipo, con talla. Es la hoja con la que se sale a
-   comprar; no lleva nombres completos ni acudientes. */
-async function adminRegalosCompras(env) {
+   comprar; no lleva nombres completos ni acudientes.
+   `?zona=` (18 dic 2026): la de la zona que se va a comprar, para no
+   filtrarla después en Excel. Una zona que no existe es un 400, no la lista
+   entera: bajar todo creyendo que es una zona es justo el error a evitar. */
+async function adminRegalosCompras(env, url) {
+  const zona = url ? String(url.searchParams.get("zona") || "").trim().toLowerCase() : "";
+  if (zona) {
+    const z = await env.DB.prepare("SELECT id FROM regalo_zonas WHERE campana_id = ? AND id = ?").bind(REGALOS_CAMPANA, zona).first();
+    if (!z) return json({ error: "zona_desconocida", ayuda: "Esa zona no existe en la campaña." }, 400);
+  }
   const { results } = await env.DB.prepare(
     "SELECT r.zona_id, r.codigo, k.nombre_es AS tipo, r.deseo_es, r.talla, n.genero, n.edad, r.via, " +
     "COALESCE(r.pedido_ref, r.financiado_por) AS origen, " +
@@ -5463,15 +5495,47 @@ async function adminRegalosCompras(env) {
     "CASE WHEN m.estado = 'aprobado' AND m.video_key IS NOT NULL THEN 'si' ELSE '' END AS video " +
     "FROM regalos r JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_categorias k ON k.id = r.categoria_id " +
     "LEFT JOIN regalo_mensajes m ON m.pedido_ref = r.pedido_ref " +
-    "WHERE r.campana_id = ? AND r.estado = 'financiado' ORDER BY r.zona_id, k.orden, r.codigo"
-  ).bind(REGALOS_CAMPANA).all();
+    "WHERE r.campana_id = ? AND r.estado = 'financiado'" + (zona ? " AND r.zona_id = ?" : "") + " ORDER BY r.zona_id, k.orden, r.codigo"
+  ).bind(...(zona ? [REGALOS_CAMPANA, zona] : [REGALOS_CAMPANA])).all();
   const linea = (xs) => xs.map((x) => '"' + String(x == null ? "" : x).replace(/"/g, '""') + '"').join(";");
   const filas = [linea(["zona", "codigo", "tipo", "regalo", "talla", "genero", "edad", "via", "origen", "carta", "video"])]
     .concat((results || []).map((r) => linea([r.zona_id, r.codigo, r.tipo, r.deseo_es, r.talla, r.genero, r.edad, r.via, r.origen, r.carta, r.video])));
   return new Response("﻿" + filas.join("\r\n") + "\r\n", {
     headers: {
       "content-type": "text/csv; charset=utf-8", "cache-control": "no-store",
-      "content-disposition": 'attachment; filename="regalos-compras.csv"'
+      "content-disposition": 'attachment; filename="regalos-compras' + (zona ? "-" + zona : "") + '.csv"'
+    }
+  });
+}
+
+/* GET /api/admin/regalos/recorrido.csv — EL RECORRIDO PARA EL INFORME (18 dic
+   2026). Cada regalo con su pedido, su compra (EG-), su envío y su acta (AE-),
+   para tenerlo antes de eliminar los datos personales. NO lleva ningún dato
+   de un niño: ni nombre, ni foto, ni deseo, ni acudiente, y tampoco la
+   comunidad, que la pantalla promete no sacar. Solo el código interno, la
+   zona, el tipo de regalo y las fechas de cada paso, que es lo que el borrado
+   también conserva. */
+async function adminRegalosRecorrido(env) {
+  const { results } = await env.DB.prepare(
+    "SELECT r.codigo, r.zona_id, k.nombre_es AS tipo, r.estado, r.pedido_ref, r.via, " +
+    "CASE WHEN r.pedido_ref IS NULL THEN r.financiado_por END AS financiado_por, " +
+    "r.publicado_en, r.financiado_en, r.comprado_en, r.egreso, r.despachado_en, r.evidencia, " +
+    "r.entregado_en, r.entrega, e.fecha AS acta_fecha " +
+    "FROM regalos r LEFT JOIN regalo_categorias k ON k.id = r.categoria_id " +
+    "LEFT JOIN entregas e ON e.numero = r.entrega " +
+    "WHERE r.campana_id = ? ORDER BY r.zona_id, r.codigo"
+  ).bind(REGALOS_CAMPANA).all();
+  const dia = (x) => (x ? selloCO(x).slice(0, 10) : "");
+  const linea = (xs) => xs.map((x) => '"' + String(x == null ? "" : x).replace(/"/g, '""') + '"').join(";");
+  const filas = [linea(["codigo", "zona", "tipo", "estado", "pedido", "via", "financiado_por", "publicado", "financiado",
+    "comprado", "egreso", "despachado", "guia_o_remision", "entregado", "acta", "fecha_del_acta"])]
+    .concat((results || []).map((r) => linea([r.codigo, r.zona_id, r.tipo, r.estado, r.pedido_ref, r.via, r.financiado_por,
+      dia(r.publicado_en), dia(r.financiado_en), dia(r.comprado_en), r.egreso, dia(r.despachado_en), r.evidencia,
+      dia(r.entregado_en), r.entrega, r.acta_fecha])));
+  return new Response("\ufeff" + filas.join("\r\n") + "\r\n", {
+    headers: {
+      "content-type": "text/csv; charset=utf-8", "cache-control": "no-store",
+      "content-disposition": 'attachment; filename="regalos-recorrido.csv"'
     }
   });
 }
@@ -5658,6 +5722,20 @@ function paginaRegalosAdmin() {
   .carta-adm blockquote{margin:10px 0;padding:12px 14px;border-left:3px solid var(--rojo);background:var(--bg);white-space:pre-wrap;font-size:.95rem}
   .carta-adm video{display:block;width:100%;max-width:420px;border-radius:10px;margin:10px 0;background:var(--ink)}
   .carta-adm .acc{margin-top:8px}
+  /* «Lo que sigue», la zona para soltar archivos y los contadores de las
+     pestañas (18 dic 2026). */
+  .volver{display:inline-block;margin-bottom:8px;font-size:.86rem;color:var(--g)}
+  .tabs .tn{color:var(--amber);font-weight:600}
+  .sigue{display:grid;gap:6px;margin:0 0 12px}
+  .sigue-fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .sigue-fila strong{min-width:170px;font-size:.88rem}
+  .soltar{border:2px dashed var(--bd);border-radius:12px;padding:12px 14px;margin:0 0 12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .soltar.encima{border-color:var(--g);background:var(--sel)}
+  .soltar p{margin:0;flex:1 1 320px;font-size:.86rem;color:var(--mu)}
+  .res-lote{margin-top:8px;font-size:.86rem}
+  .res-lote ul{margin:4px 0 0 18px;color:var(--err)}
+  .res-lote:empty{display:none}
+  .lote .res-lote{flex-basis:100%}
   .solo-imprimir{display:none}
   @media print{
     body{background:var(--blanco)}
@@ -5670,6 +5748,7 @@ function paginaRegalosAdmin() {
     .hoja p.texto{white-space:pre-wrap}
     /* Etiquetas: dos por fila, para recortar y pegar en el paquete. */
     .etq-grid{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+    .etq-grid.corte{page-break-after:always}
     .etq{border:1px dashed var(--mu);border-radius:3mm;padding:4mm 5mm;break-inside:avoid;font-size:.9rem;line-height:1.35}
     .etq p{margin:0}
     .etq-cod{font-size:1.5rem;font-weight:700;letter-spacing:.04em}
@@ -5694,6 +5773,7 @@ function paginaRegalosAdmin() {
 </head>
 <body>
 <div class="wrap">
+  <a class="volver" href="/admin">Volver al panel</a>
   <h1>Regalos de diciembre</h1>
   <p class="sub" id="quien">Cargando…</p>
   <p class="sub">Los datos de los niños son de menores de edad (Ley 1581). Nombre completo, acudiente, teléfono y comunidad
@@ -5703,24 +5783,41 @@ function paginaRegalosAdmin() {
   <div class="tabs" role="tablist">
     <button role="tab" data-tab="ninos" aria-selected="true">Niños y regalos</button>
     <button role="tab" data-tab="cargar" aria-selected="false">Cargar la hoja</button>
-    <button role="tab" data-tab="pedidos" aria-selected="false">Pedidos</button>
-    <button role="tab" data-tab="cartas" aria-selected="false">Cartas y videos</button>
+    <button role="tab" data-tab="pedidos" aria-selected="false">Pedidos<span class="tn" id="tn-pedidos"></span></button>
+    <button role="tab" data-tab="cartas" aria-selected="false">Cartas y videos<span class="tn" id="tn-cartas"></span></button>
     <button role="tab" data-tab="embajadores" aria-selected="false">Embajadores</button>
     <button role="tab" data-tab="ajustes" aria-selected="false">Campaña y valores</button>
   </div>
 
   <section class="panel" id="p-ninos">
+    <div class="caja">
+      <h2>Lo que sigue</h2>
+      <p class="mu">Un clic deja la lista en esos niños, los selecciona y pone el paso abajo: solo falta revisar y Aplicar.
+      Para entregar se escoge además la comunidad, porque un acta va por comunidad y «entregado» no se deshace.</p>
+      <div class="sigue" id="sigue"><p class="mu">Cargando…</p></div>
+    </div>
+    <div class="soltar" id="soltar">
+      <p>Suelta aquí las fotos y las autorizaciones, como las manda la fundación (uribia-12.jpg, uribia-12-autorizacion.pdf o
+      URI-0012.jpg). Cada archivo va al niño que dice su nombre, y antes de subir se muestra a quién.</p>
+      <label class="b chico">Escoger archivos<input type="file" id="f-soltar" accept="image/*,application/pdf" multiple hidden></label>
+      <button class="b chico full" data-publicar-listos hidden></button>
+      <span class="msg" id="m-soltar" role="status"></span>
+      <div class="res-lote" id="r-soltar"></div>
+    </div>
     <div class="filtros">
       <label>Zona<select id="f-zona"><option value="">Todas</option><option value="uribia">Uribia</option><option value="medellin">Medellín</option><option value="leticia">Leticia</option></select></label>
-      <label>Estado<select id="f-estado"><option value="">Todos</option><option value="borrador">Borrador</option><option value="publicado">Publicado</option><option value="apartado">Apartado ahora</option><option value="financiado">Financiado</option><option value="comprado">Comprado</option><option value="despachado">Despachado</option><option value="entregado">Entregado</option><option value="retirado">Retirado</option></select></label>
+      <label>Comunidad<select id="f-comunidad"><option value="">Todas</option></select></label>
+      <label>Estado<select id="f-estado"><option value="">Todos</option><option value="listo">Listos para publicar</option><option value="borrador">Borrador</option><option value="publicado">Publicado</option><option value="apartado">Apartado ahora</option><option value="financiado">Financiado</option><option value="comprado">Comprado</option><option value="despachado">Despachado</option><option value="por_entregar">Por entregar (comprado o despachado)</option><option value="entregado">Entregado</option><option value="retirado">Retirado</option></select></label>
       <label>Donante<select id="f-donante"><option value="">Todos</option></select></label>
       <label>Buscar<input id="f-q" type="search" placeholder="código, nombre, regalo, pedido o donante"></label>
       <button class="b chico" id="b-todos">Seleccionar los filtrados</button>
       <button class="b chico" id="b-ninguno">Ninguno</button>
-      <a class="b chico" href="/api/admin/regalos/compras.csv">Lista de compras (CSV)</a>
+      <a class="b chico" id="a-compras" href="/api/admin/regalos/compras.csv">Lista de compras (CSV)</a>
       <button class="b chico" id="b-etiquetas">Etiquetas para empacar</button>
       <button class="b chico" id="b-planilla">Planilla de entrega</button>
+      <button class="b chico" id="b-ambas">Etiquetas y planilla</button>
     </div>
+    <p class="mu">Sin niños seleccionados, las etiquetas y la planilla salen de lo que muestra la lista, después de decir cuántas.</p>
     <p class="mu" id="n-cuenta"></p>
     <div class="tabla"><table>
       <thead><tr><th></th><th>Código</th><th>Foto</th><th>Niño</th><th>Regalo</th><th>Estado</th><th>Falta</th><th></th></tr></thead>
@@ -5734,11 +5831,15 @@ function paginaRegalosAdmin() {
         <option value="entregado">Marcar entregado (con acta)</option></select></label>
       <span id="x-fin" hidden><label>Lo cubre<select id="l-via"><option value="fondo">El fondo de la campaña</option><option value="empresa">Una empresa</option></select></label>
         <label>Quién<input id="l-por" placeholder="nombre de la empresa o «fondo»"></label></span>
-      <label id="x-egreso" hidden>Egreso de la compra (opcional)<input id="l-egreso" placeholder="EG-2026-000000"></label>
+      <span id="x-egreso" hidden><label>Egreso de la compra (opcional)<select id="l-egreso-sel"></select></label>
+        <label id="x-egreso-otro" hidden>Número del egreso<input id="l-egreso" placeholder="EG-2026-000000"></label></span>
       <label id="x-evid" hidden>Remisión o guía del envío (opcional)<input id="l-evid"></label>
-      <label id="x-acta" hidden>Acta de entrega<input id="l-acta" placeholder="AE-2026-000000"></label>
+      <span id="x-acta" hidden><label>Acta de entrega<select id="l-acta-sel"></select></label>
+        <label id="x-acta-otro" hidden>Número del acta<input id="l-acta" placeholder="AE-2026-000000"></label>
+        <a class="b chico" href="/admin#entregas" target="_blank" rel="noopener">Crear el acta en Entregas</a></span>
       <button class="b full" id="b-paso">Aplicar</button>
       <span class="msg" id="m-lote" role="status"></span>
+      <div class="res-lote" id="r-lote"></div>
     </div>
   </section>
 
@@ -5770,6 +5871,8 @@ function paginaRegalosAdmin() {
       la ubicación de la casa). Una foto subida no se publica si el acudiente no lo autorizó.</p>
       <label>Archivos<input type="file" id="f-fotos" accept="image/*,application/pdf" multiple></label>
       <span class="msg" id="m-fotos" role="status"></span>
+      <p><button class="b full" data-publicar-listos hidden></button></p>
+      <div class="res-lote" id="r-fotos"></div>
     </div>
   </section>
 
@@ -5858,6 +5961,8 @@ function paginaRegalosAdmin() {
       ropa…) y su recorrido. No se puede deshacer. Antes, baja lo que necesite el informe de cierre, y borra a
       mano las copias que viven fuera del sistema (ver ops/regalos.md).</p>
       <p id="c-plazo"></p>
+      <p><a class="b" href="/api/admin/regalos/recorrido.csv">Bajar el recorrido para el informe (CSV)</a></p>
+      <p class="mu">Cada regalo con su pedido, su egreso, su envío y su acta. No lleva nombres, fotos, deseos, acudientes ni comunidad.</p>
       <button class="b" id="b-eliminar">Eliminar los datos personales de la campaña</button>
       <span class="msg" id="m-eliminar" role="status"></span>
     </div>
@@ -5890,7 +5995,9 @@ function regalosAdminJS() {
    interpolaciones: este archivo vive dentro de una plantilla del Worker. */
 var D = null;
 var SEL = {};
-var F = { zona: "", estado: "", q: "", donante: "" };
+var F = { zona: "", estado: "", q: "", donante: "", comunidad: "" };
+/* Salto de línea para los confirm(): esta plantilla no admite barras invertidas. */
+var NL = String.fromCharCode(10);
 var ESTADOS = { borrador: "Borrador", publicado: "Publicado", financiado: "Financiado", comprado: "Comprado",
   despachado: "Despachado", entregado: "Entregado", retirado: "Retirado" };
 var PASOS = { publicar: "Publicar", despublicar: "Volver a borrador", retirar: "Retirar", financiar: "Financiar con fondo o empresa",
@@ -5938,7 +6045,177 @@ function cargar(){
 }
 
 function pintar(){
-  pintarCampana(); pintarZonas(); pintarCategorias(); pintarDonantes(); pintarNinos(); pintarPedidos(); pintarCartas(); pintarEmbajadores(); pintarBolsa();
+  pintarCampana(); pintarZonas(); pintarCategorias(); pintarDonantes(); pintarComunidades(); pintarSigue(); pintarNinos();
+  pintarPedidos(); pintarCartas(); pintarEmbajadores(); pintarBolsa(); pintarActasEgresos(); pintarListos();
+}
+
+/* ---- MENOS CLICS (18 dic 2026) ----
+   «Lo que sigue»: un botón por paso y por zona, con su conteo. Un clic deja
+   la lista en esos niños, los selecciona y pone el paso en la barra de abajo:
+   solo falta Aplicar y el confirm, que dice cuántos, de qué zona y cuáles.
+   El servidor sigue validando cada código en adminRegalosMover y devuelve los
+   rechazados con su motivo. */
+function sinTildes(t){
+  var crudo = String(t == null ? "" : t).toLowerCase().normalize("NFD"), out = "";
+  for (var k = 0; k < crudo.length; k++) {
+    var ch = crudo.charCodeAt(k);
+    if (ch >= 0x300 && ch <= 0x36F) continue;
+    out += crudo[k];
+  }
+  return out;
+}
+function catDe(id){ return (D.categorias || []).filter(function(k){ return k.id === id; })[0] || null; }
+/* «Listo para publicar» es la MISMA condición con que el servidor publica
+   (NINO_PUBLICABLE y condPublicar de adminRegalosMover), ni más ni menos:
+   borrador, autorización de datos, asentimiento, valor en pesos y en dólares,
+   deseo escrito y talla si el tipo la pide. Si algún día no coinciden, el
+   servidor rechaza la fila y la pantalla dice por qué. */
+function publicable(n){
+  var k = catDe(n.categoria_id);
+  return n.estado === "borrador" && n.autoriza_datos === 1 && (n.asentimiento == null || n.asentimiento === 1) &&
+    !!k && k.valor_cop != null && k.valor_usd != null && String(n.deseo_es || "").length > 1 &&
+    (!k.con_talla || String(n.talla || "").length > 0);
+}
+/* Los estados que filtra cada botón y el paso que deja puesto. «Por entregar»
+   junta comprados y despachados: «entregado» sale de los dos, y partirlo en
+   dos rondas era olvidar la mitad. */
+var SIGUE = [
+  { id: "listo", txt: "Listos para publicar", paso: "publicar" },
+  { id: "financiado", txt: "Por comprar", paso: "comprado", campo: "l-egreso-sel" },
+  { id: "comprado", txt: "Por despachar", paso: "despachado", campo: "l-evid" },
+  { id: "por_entregar", txt: "Por entregar", paso: "entregado", campo: "l-acta-sel", comunidad: true }
+];
+function cumple(n, estado){
+  if (estado === "listo") return publicable(n);
+  if (estado === "por_entregar") return n.estado === "comprado" || n.estado === "despachado";
+  if (estado === "apartado") return !!n.reserva;
+  return n.estado === estado;
+}
+function pintarSigue(){
+  var zonas = D.zonas || [];
+  $("sigue").innerHTML = SIGUE.map(function(x){
+    var botones = zonas.map(function(z){
+      var n = D.ninos.filter(function(c){ return c.zona_id === z.id && cumple(c, x.id); }).length;
+      return n ? "<button class='b chico' data-sigue='" + esc(x.id) + "' data-z='" + esc(z.id) + "'>" + esc(z.nombre_es) + " · " + n + "</button>" : "";
+    }).join("");
+    return "<div class='sigue-fila'><strong>" + esc(x.txt) + "</strong>" + (botones || "<span class='mu'>ninguno</span>") + "</div>";
+  }).join("");
+}
+function ponerFiltros(){
+  $("f-zona").value = F.zona; $("f-estado").value = F.estado; $("f-q").value = F.q;
+  pintarDonantes(); pintarComunidades();
+}
+function irASigue(id, zona){
+  var x = SIGUE.filter(function(s){ return s.id === id; })[0]; if (!x) return;
+  SEL = {};
+  F.zona = zona; F.estado = id; F.q = ""; F.donante = ""; F.comunidad = "";
+  ponerFiltros();
+  $("l-paso").value = x.paso; pintarExtrasPaso();
+  $("r-lote").innerHTML = "";
+  if (x.comunidad) {
+    pintarNinos();
+    aviso("m-lote", "Escoge la comunidad de esta entrega: un acta va por comunidad, y «entregado» no se deshace y le escribe a cada donante.");
+    $("f-comunidad").focus();
+    return;
+  }
+  filtrados().forEach(function(n){ SEL[n.codigo] = true; });
+  pintarNinos();
+  aviso("m-lote", Object.keys(SEL).length + " seleccionado(s) de " + nombreZona(zona) + " para «" + PASOS[x.paso] + "». Revisa la lista y pulsa Aplicar.");
+  ($(x.campo || "b-paso") || $("b-paso")).focus();
+}
+/* Las comunidades de la zona elegida, para la entrega y la planilla. La
+   comunidad es un dato privado: vive en esta pantalla y en el papel. */
+var SIN_COMUNIDAD = "~";
+function pintarComunidades(){
+  var vistas = {}, lista = [];
+  D.ninos.forEach(function(n){
+    if (F.zona && n.zona_id !== F.zona) return;
+    var c = n.comunidad ? String(n.comunidad).trim() : "";
+    var k = c || SIN_COMUNIDAD;
+    if (!vistas[k]) { vistas[k] = { k: k, nombre: c || "Sin comunidad registrada", n: 0 }; lista.push(vistas[k]); }
+    vistas[k].n++;
+  });
+  lista.sort(function(a, b){ return a.nombre.localeCompare(b.nombre, "es"); });
+  if (F.comunidad && !vistas[F.comunidad]) F.comunidad = "";
+  $("f-comunidad").innerHTML = "<option value=''>Todas</option>" + lista.map(function(c){
+    return "<option value='" + esc(c.k) + "'" + (c.k === F.comunidad ? " selected" : "") + ">" + esc(c.nombre) + " (" + c.n + ")</option>";
+  }).join("");
+}
+function comunidadDe(n){ return n.comunidad ? String(n.comunidad).trim() : ""; }
+
+/* El acta y el egreso se escogen de una lista (los trae GET /api/admin/regalos)
+   y queda la opción de escribir el número a mano. Cada opción dice su fecha,
+   su sector y cuántos regalos ya la usan: así se ve si se reutiliza. */
+var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+function diaCorto(f){
+  var p = String(f || "").split("-");
+  return p.length === 3 ? Number(p[2]) + " " + MESES[Number(p[1]) - 1] + " " + p[0] : String(f || "");
+}
+function textoActa(a){
+  return a.numero + " · " + diaCorto(a.fecha) + " · " + a.sector + (a.lugar ? " · " + a.lugar : "") +
+    (a.regalos ? " · ya tiene " + a.regalos + (a.regalos === 1 ? " regalo" : " regalos") : " · sin regalos todavía");
+}
+function textoEgreso(g){
+  return g.numero + " · " + diaCorto(g.fecha) + " · " + g.concepto + " · " + cop(Math.round((g.total_centavos || 0) / 100)) +
+    (g.regalos ? " · ya tiene " + g.regalos + (g.regalos === 1 ? " regalo" : " regalos") : "");
+}
+function pintarActasEgresos(){
+  var va = $("l-acta-sel").value, ve = $("l-egreso-sel").value;
+  $("l-acta-sel").innerHTML = "<option value=''>Escoge el acta…</option>" + (D.actas || []).map(function(a){
+    return "<option value='" + esc(a.numero) + "'>" + esc(textoActa(a)) + "</option>";
+  }).join("") + "<option value='otro'>Otra: escribir el número</option>";
+  $("l-egreso-sel").innerHTML = "<option value=''>Sin egreso por ahora</option>" + (D.egresos || []).map(function(g){
+    return "<option value='" + esc(g.numero) + "'>" + esc(textoEgreso(g)) + "</option>";
+  }).join("") + "<option value='otro'>Otro: escribir el número</option>";
+  if (va) $("l-acta-sel").value = va;
+  if (ve) $("l-egreso-sel").value = ve;
+  pintarExtrasPaso();
+}
+function actaElegida(){
+  var v = $("l-acta-sel").value;
+  return v === "otro" ? $("l-acta").value.trim().toUpperCase() : v;
+}
+function egresoElegido(){
+  var v = $("l-egreso-sel").value;
+  return v === "otro" ? $("l-egreso").value.trim().toUpperCase() : v;
+}
+/* Sugiere, sin aplicarla, el acta más reciente cuyo sector o lugar nombra la
+   zona de la entrega. Solo si todavía no se escogió ninguna. */
+function sugerirActa(zona){
+  if (!zona || $("l-acta-sel").value) return;
+  var nz = sinTildes(nombreZona(zona));
+  var a = (D.actas || []).filter(function(x){
+    return sinTildes(x.sector).indexOf(nz) >= 0 || sinTildes(x.lugar).indexOf(nz) >= 0;
+  })[0];
+  if (a) { $("l-acta-sel").value = a.numero; pintarExtrasPaso(); }
+}
+
+/* Cuando se marcan casillas a mano, el paso también se escoge solo: el
+   siguiente que tienen en común los seleccionados. Pero si el paso que está
+   puesto ya sirve para todos (alguien escogió «Retirar» a propósito), se
+   respeta: cambiarlo por debajo sería publicar lo que se quería retirar. Si
+   no hay uno común, se queda como esté. El confirm siempre dice cuál es.
+   DESDE copia los estados de origen de REGALOS_PASO, en el servidor. */
+var DESDE = { publicar: ["borrador"], despublicar: ["publicado"], retirar: ["borrador", "publicado"], financiar: ["publicado"],
+  comprado: ["financiado"], despachado: ["comprado"], entregado: ["despachado", "comprado"] };
+var ADELANTE = ["publicar", "financiar", "comprado", "despachado", "entregado"];
+function pasoComun(){
+  var cods = Object.keys(SEL); if (!cods.length) return;
+  var est = {};
+  D.ninos.forEach(function(n){ if (SEL[n.codigo]) est[n.estado] = true; });
+  var sirve = function(p){ return Object.keys(est).every(function(e){ return DESDE[p].indexOf(e) >= 0; }); };
+  var actual = $("l-paso").value;
+  if (!sirve(actual)) {
+    var comun = ADELANTE.filter(sirve)[0];
+    if (comun) { $("l-paso").value = comun; pintarExtrasPaso(); actual = comun; }
+  }
+  if (actual === "entregado") sugerirActa(zonaComun());
+}
+function zonaComun(){
+  var z = {};
+  D.ninos.forEach(function(n){ if (SEL[n.codigo]) z[n.zona_id] = true; });
+  var l = Object.keys(z);
+  return l.length === 1 ? l[0] : F.zona;
 }
 
 function pintarBolsa(){
@@ -5984,10 +6261,15 @@ function pintarEmbajadores(){
 /* Las cartas y los videos. FM es el filtro: por defecto, lo que falta revisar. */
 var FM = "pendiente";
 var ESTADO_CARTA = { pendiente: "Por revisar", aprobado: "Aprobada", rechazado: "Rechazada" };
+function cartaViva(m){ return m.pedido_estado === "pendiente" || m.pedido_estado === "pagado"; }
 function pintarCartas(){
   var M = (D.mensajes || []).filter(function(m){ return !FM || m.estado === FM; });
-  var pend = (D.mensajes || []).filter(function(m){ return m.estado === "pendiente"; }).length;
+  /* Por revisar cuenta como la cola de «Hoy» (regalos_cartas_por_revisar):
+     solo las de pedidos vivos. La de un pedido vencido o anulado nunca va a
+     viajar con un regalo. */
+  var pend = (D.mensajes || []).filter(function(m){ return m.estado === "pendiente" && cartaViva(m); }).length;
   $("n-noticias").textContent = D.noticias + " correo(s) autorizaron noticias · " + pend + " carta(s) por revisar";
+  $("tn-cartas").textContent = pend ? " · " + pend + " por revisar" : "";
   if (!M.length) { $("lista-cartas").innerHTML = "<p class='vacio'>No hay cartas en este estado.</p>"; return; }
   $("lista-cartas").innerHTML = M.map(function(m){
     var para = m.regalos.map(function(r){ return esc(r.nombre) + " (" + esc(r.codigo) + ")"; }).join(", ");
@@ -5995,6 +6277,7 @@ function pintarCartas(){
       "<p><strong class='num'>" + esc(m.pedido_ref) + "</strong> · " + esc(m.nombre) + " <span class='mu'>" + esc(m.email) + "</span> " +
         "<span class='pill p-" + (m.estado === "aprobado" ? "entregado" : m.estado === "rechazado" ? "fallido" : "pendiente") + "'>" + esc(ESTADO_CARTA[m.estado] || m.estado) + "</span></p>" +
       "<p class='mu'>Para: " + (para || "todavía sin regalos financiados") + " · pedido " + esc(m.pedido_estado) + " · " + esc(m.actualizado_en || "") + "</p>" +
+      (m.estado === "pendiente" && !cartaViva(m) ? "<p class='mu'>El pedido no se pagó: esta carta no viaja con ningún regalo y no hace falta revisarla.</p>" : "") +
       (m.carta ? "<blockquote>" + esc(m.carta) + (m.firma ? "<br><br>— " + esc(m.firma) : "") + "</blockquote>" : "<p class='mu'>Sin carta.</p>") +
       (m.video ? "<video controls preload='none' src='/api/admin/regalos/video/" + esc(m.pedido_ref) + "'></video><p class='mu'>" +
         esc(m.video_seg) + " s · " + (Math.round((m.video_bytes || 0) / 104857.6) / 10) + " MB · <a href='/api/admin/regalos/video/" + esc(m.pedido_ref) + "' download>Descargar</a></p>" : "") +
@@ -6039,13 +6322,34 @@ function imprimirCartas(){
    Salen de los niños SELECCIONADOS y solo con regalos ya financiados que
    todavía no se entregaron. Nada de esto sale del panel. */
 var EN_CAMINO = { financiado: 1, comprado: 1, despachado: 1 };
-function deCamino(){
-  var cods = Object.keys(SEL);
-  if (!cods.length) { aviso("m-lote", "Selecciona primero los niños (los filtros y «Seleccionar los filtrados» ayudan).", true); return null; }
-  var L = (D.ninos || []).filter(function(n){ return SEL[n.codigo] && EN_CAMINO[n.estado]; });
-  var fuera = cods.length - L.length;
-  if (!L.length) { aviso("m-lote", "Ninguno de los seleccionados tiene un regalo financiado sin entregar.", true); return null; }
-  if (fuera) aviso("m-lote", fuera + " seleccionado(s) quedaron fuera: no tienen un regalo financiado sin entregar.");
+/* Sin selección (18 dic 2026), sale de lo que muestra la lista, después de
+   un confirm que dice cuántas hojas y de dónde: así no se imprime la campaña
+   entera por accidente. Con selección, como siempre. */
+function deCamino(que){
+  var cods = Object.keys(SEL), desdeFiltro = !cods.length;
+  var base = desdeFiltro ? filtrados() : (D.ninos || []).filter(function(n){ return SEL[n.codigo]; });
+  var L = base.filter(function(n){ return EN_CAMINO[n.estado]; });
+  var fuera = base.length - L.length;
+  if (!L.length) {
+    aviso("m-lote", desdeFiltro ? "Nada de lo que muestra la lista tiene un regalo financiado sin entregar. Filtra por zona o selecciona niños."
+      : "Ninguno de los seleccionados tiene un regalo financiado sin entregar.", true);
+    return null;
+  }
+  if (desdeFiltro) {
+    var grupos = {};
+    L.forEach(function(n){ grupos[n.zona_id + "|" + comunidadDe(n)] = 1; });
+    var g = Object.keys(grupos).length;
+    var partes = [];
+    if (que !== "planilla") {
+      var h = Math.ceil(L.length / 10);
+      partes.push(L.length + (L.length === 1 ? " etiqueta" : " etiquetas") + (h === 1 ? " (una hoja)" : " (unas " + h + " hojas)"));
+    }
+    if (que !== "etiquetas") partes.push(g + (g === 1 ? " planilla" : " planillas") + ", una por comunidad");
+    var donde = (F.zona ? nombreZona(F.zona) : "todas las zonas") +
+      (F.comunidad ? " · " + (F.comunidad === SIN_COMUNIDAD ? "sin comunidad registrada" : F.comunidad) : "");
+    if (!confirm("No hay niños seleccionados: se imprime lo que muestra la lista." + NL + NL + "Imprimir " + partes.join(" y ") + " de " + donde + "." +
+      (fuera ? NL + fuera + " de la lista quedan fuera: no tienen un regalo financiado sin entregar." : "") + NL + NL + "¿Seguir?")) return null;
+  } else if (fuera) aviso("m-lote", fuera + " seleccionado(s) quedaron fuera: no tienen un regalo financiado sin entregar.");
   return L;
 }
 function nombreZona(id){ var z = (D.zonas || []).filter(function(x){ return x.id === id; })[0]; return z ? z.nombre_es : id; }
@@ -6053,9 +6357,8 @@ function mensajeDe(ref){
   var m = (D.mensajes || []).filter(function(x){ return x.pedido_ref === ref && x.estado === "aprobado"; })[0];
   return { carta: !!(m && m.carta), video: !!(m && m.video) };
 }
-function imprimirEtiquetas(){
-  var L = deCamino(); if (!L) return;
-  $("imprimir").innerHTML = "<div class='etq-grid'>" + L.map(function(n){
+function htmlEtiquetas(L, corte){
+  return "<div class='etq-grid" + (corte ? " corte" : "") + "'>" + L.map(function(n){
     var m = mensajeDe(n.pedido_ref);
     return "<div class='etq'><p class='etq-cod'>" + esc(n.codigo) + "</p>" +
       "<p class='etq-nom'>" + esc(n.nombre_publico || "") + " · " + esc(n.edad) + " años</p>" +
@@ -6064,17 +6367,15 @@ function imprimirEtiquetas(){
       (m.carta || m.video ? "<p class='etq-msg'>Lleva " + [m.carta ? "carta" : "", m.video ? "video" : ""].filter(Boolean).join(" y ") + "</p>" : "") +
       "</div>";
   }).join("") + "</div>";
-  window.print();
 }
-function imprimirPlanilla(){
-  var L = deCamino(); if (!L) return;
+function htmlPlanilla(L){
   var grupos = {}, orden = [];
   L.forEach(function(n){
     var k = n.zona_id + "|" + (n.comunidad || "Sin comunidad registrada");
     if (!grupos[k]) { grupos[k] = []; orden.push(k); }
     grupos[k].push(n);
   });
-  $("imprimir").innerHTML = orden.map(function(k){
+  return orden.map(function(k){
     var p = k.split("|"), filas = grupos[k];
     return "<div class='hoja planilla'><p class='pl-ey'>Fundación Give&amp;Grow International · NIT 901.948.930-2</p>" +
       "<h2>Planilla de entrega · Regalos de diciembre 2026</h2>" +
@@ -6091,6 +6392,22 @@ function imprimirPlanilla(){
       }).join("") + "</tbody></table>" +
       "<p class='pl-pie'>Esta planilla es el soporte del acta de entrega. Tiene datos de menores: se guarda en el archivo de la fundación, no se fotografía para redes ni se comparte en grupos.</p></div>";
   }).join("");
+}
+function imprimirEtiquetas(){
+  var L = deCamino("etiquetas"); if (!L) return;
+  $("imprimir").innerHTML = htmlEtiquetas(L, false);
+  window.print();
+}
+function imprimirPlanilla(){
+  var L = deCamino("planilla"); if (!L) return;
+  $("imprimir").innerHTML = htmlPlanilla(L);
+  window.print();
+}
+/* Las dos en un solo trabajo de impresión: primero las etiquetas y después
+   la planilla de cada comunidad, cada una en su página. */
+function imprimirTodo(){
+  var L = deCamino("las dos"); if (!L) return;
+  $("imprimir").innerHTML = htmlEtiquetas(L, true) + htmlPlanilla(L);
   window.print();
 }
 
@@ -6179,8 +6496,8 @@ function filtrados(){
   var q = F.q.toLowerCase();
   return D.ninos.filter(function(n){
     if (F.zona && n.zona_id !== F.zona) return false;
-    if (F.estado === "apartado") { if (!n.reserva) return false; }
-    else if (F.estado && n.estado !== F.estado) return false;
+    if (F.comunidad && (comunidadDe(n) || SIN_COMUNIDAD) !== F.comunidad) return false;
+    if (F.estado && !cumple(n, F.estado)) return false;
     var dons = donantesDe(n);
     if (F.donante && !dons.some(function(d){ return d.k === F.donante; })) return false;
     if (q && (n.codigo + " " + n.nombre + " " + (n.deseo_es || "") + " " + (n.pedido_ref || "") + " " +
@@ -6191,6 +6508,9 @@ function filtrados(){
 
 function pintarNinos(){
   var lista = filtrados();
+  /* La lista de compras baja solo la zona del filtro cuando hay una. */
+  $("a-compras").href = "/api/admin/regalos/compras.csv" + (F.zona ? "?zona=" + encodeURIComponent(F.zona) : "");
+  $("a-compras").textContent = "Lista de compras (CSV)" + (F.zona ? " · " + nombreZona(F.zona) : "");
   var cat = {}; D.categorias.forEach(function(k){ cat[k.id] = k.nombre_es; });
   var opD = F.donante ? $("f-donante").selectedOptions[0] : null;
   $("n-cuenta").textContent = lista.length + " de " + D.ninos.length + " niños · " + Object.keys(SEL).length + " seleccionados" +
@@ -6322,8 +6642,9 @@ function destinoArchivo(nombre, porNumero, porCodigo){
   }
   return null;
 }
-function subirLote(archivos){
+function subirLote(archivos, idMsg){
   var lista = Array.prototype.slice.call(archivos), bien = 0, mal = [];
+  idMsg = idMsg || "m-fotos";
   var porCodigo = {}, porNumero = {};
   D.ninos.forEach(function(n){
     porCodigo[n.codigo] = true;
@@ -6331,17 +6652,17 @@ function subirLote(archivos){
   });
   function uno(i){
     if (i >= lista.length) {
-      aviso("m-fotos", bien + " de " + lista.length + " archivos subidos." + (mal.length ? " Sin subir: " + mal.join(", ") : ""), mal.length > 0);
+      aviso(idMsg, bien + " de " + lista.length + " archivos subidos." + (mal.length ? " Sin subir: " + mal.join(", ") : ""), mal.length > 0);
       return cargar();
     }
     var a = lista[i], d = destinoArchivo(a.name, porNumero, porCodigo);
-    aviso("m-fotos", "Subiendo " + (i + 1) + " de " + lista.length + "…");
+    aviso(idMsg, "Subiendo " + (i + 1) + " de " + lista.length + "…");
     if (!d) { mal.push(a.name + " (no hay niño con ese nombre de archivo)"); return uno(i + 1); }
     if (d.tipo === "foto" && a.type === "application/pdf") { mal.push(a.name + " (una foto no puede ser PDF)"); return uno(i + 1); }
     return subir(d.tipo, d.cod, a).then(function(){ bien++; }).catch(function(e){ mal.push(a.name + " (" + motivo(e) + ")"); })
       .then(function(){ return uno(i + 1); });
   }
-  uno(0);
+  return uno(0);
 }
 
 /* La hoja se lee como UTF-8 y, si trae caracteres rotos, como Windows-1252,
@@ -6381,6 +6702,12 @@ function revisarHoja(confirmar){
 
 function pintarPedidos(){
   var P = D.pedidos;
+  /* Lo que espera una confirmación: al banco (se confirma en Transferencias,
+     contra el extracto) o vía la aliada (se confirma aquí). */
+  var porConfirmar = P.filter(function(p){
+    return p.estado === "pendiente" && (p.canal === "banco" || (p.via === "usd" && !p.canal));
+  }).length;
+  $("tn-pedidos").textContent = porConfirmar ? " · " + porConfirmar + " por confirmar" : "";
   if (!P.length) { $("tb-pedidos").innerHTML = "<tr><td colspan='7' class='vacio'>Todavía no hay pedidos.</td></tr>"; return; }
   $("tb-pedidos").innerHTML = P.map(function(p){
     var acc = "";
@@ -6392,7 +6719,8 @@ function pintarPedidos(){
       "<td>" + esc(p.nombre) + "<br><span class='mu'>" + esc(p.email) + "</span></td>" +
       "<td>" + (p.moneda === "EUR" ? esc(p.total_eur) + " €" : p.via === "usd" ? usd(p.total_usd) : cop(p.total_cop)) + "<br><span class='mu'>" +
         (p.bolsa ? "bolsa común · " : "") +
-        (p.canal === "banco" ? "al banco · se confirma en la bandeja" : p.canal === "paypal" ? "PayPal" : p.via === "usd" ? "vía aliada" : "Wompi") + "</span></td>" +
+        (p.canal === "banco" ? "al banco · se confirma contra el extracto" : p.canal === "paypal" ? "PayPal" : p.via === "usd" ? "vía aliada" : "Wompi") + "</span>" +
+        (p.canal === "banco" && p.estado === "pendiente" ? "<br><a href='/admin#finanzas/transferencias' target='_blank' rel='noopener'>Confirmar en Transferencias</a>" : "") + "</td>" +
       "<td>" + p.items + (p.sustituidos ? "<br><span class='mu'>" + p.sustituidos + " sustituido(s)</span>" : "") +
         (p.sin_cupo ? "<br><span class='avisos'>" + p.sin_cupo + " sin cupo</span>" : "") + "</td>" +
       "<td><span class='pill p-" + esc(p.estado) + "'>" + esc(p.estado) + "</span>" +
@@ -6406,24 +6734,126 @@ function pintarExtrasPaso(){
   var p = $("l-paso").value;
   $("x-fin").hidden = p !== "financiar";
   $("x-egreso").hidden = p !== "comprado";
+  $("x-egreso-otro").hidden = p !== "comprado" || $("l-egreso-sel").value !== "otro";
   $("x-evid").hidden = p !== "despachado";
   $("x-acta").hidden = p !== "entregado";
+  $("x-acta-otro").hidden = p !== "entregado" || $("l-acta-sel").value !== "otro";
 }
+function nombresDe(L, f){
+  var v = {}, out = [];
+  L.forEach(function(n){ var x = f(n); if (!v[x]) { v[x] = 1; out.push(x); } });
+  return out;
+}
+/* EL CONFIRM DICE EXACTAMENTE QUÉ ENTRA (18 dic 2026): el paso, cuántos, de
+   qué zona (y comunidad, si es una entrega), el acta o el egreso con su fecha
+   y su sector, y los códigos. «Entregado» no se deshace y manda un correo por
+   pedido: por eso el acta va con todo lo que la identifica. */
 function aplicarPaso(){
   var cods = Object.keys(SEL), p = $("l-paso").value;
   if (!cods.length) { aviso("m-lote", "Selecciona al menos un niño.", true); return; }
-  if (!confirm(PASOS[p] + ": " + cods.length + " regalo(s). ¿Seguir?")) return;
-  aviso("m-lote", "Aplicando…");
+  var L = D.ninos.filter(function(n){ return SEL[n.codigo]; });
+  var acta = actaElegida(), egreso = egresoElegido();
+  if (p === "entregado" && !acta) { aviso("m-lote", "Escoge el acta de entrega (o créala en Entregas).", true); $("l-acta-sel").focus(); return; }
+  var lineas = [PASOS[p] + ": " + cods.length + (cods.length === 1 ? " regalo" : " regalos"),
+    "Zona: " + nombresDe(L, function(n){ return nombreZona(n.zona_id); }).join(", ")];
+  if (p === "entregado") {
+    lineas.push("Comunidad: " + nombresDe(L, function(n){ return comunidadDe(n) || "sin comunidad registrada"; }).join(", "));
+    var a = (D.actas || []).filter(function(x){ return x.numero === acta; })[0];
+    lineas.push("Acta: " + (a ? textoActa(a) : acta + " (escrita a mano)"));
+    lineas.push("No se puede deshacer y se le escribe a cada donante.");
+  }
+  if (p === "comprado" && egreso) {
+    var g = (D.egresos || []).filter(function(x){ return x.numero === egreso; })[0];
+    lineas.push("Egreso: " + (g ? textoEgreso(g) : egreso + " (escrito a mano)"));
+  }
+  if (p === "despachado") lineas.push("Se le escribe a cada donante.");
+  var muestra = cods.slice().sort();
+  lineas.push("Regalos: " + muestra.slice(0, 40).join(", ") + (muestra.length > 40 ? " y " + (muestra.length - 40) + " más" : ""));
+  if (!confirm(lineas.join(NL) + NL + NL + "¿Seguir?")) return;
+  aviso("m-lote", "Aplicando…"); $("r-lote").innerHTML = "";
   enviar("/api/admin/regalos/estado", {
     paso: p, codigos: cods, via: $("l-via").value, financiado_por: $("l-por").value,
-    egreso: $("l-egreso").value, evidencia: $("l-evid").value, entrega: $("l-acta").value
+    egreso: egreso, evidencia: $("l-evid").value, entrega: acta
   }).then(function(d){
-    var r = Object.keys(d.rechazados || {});
-    aviso("m-lote", d.movidos + " movido(s)." + (d.correos ? " " + d.correos + " correo(s) a donantes." : "") +
-      (r.length ? " No se movieron " + r.length + ": " + r.slice(0, 12).map(function(k){ return k + " (" + d.rechazados[k] + ")"; }).join("; ") + (r.length > 12 ? "…" : "") : ""), r.length > 0);
+    resultadoLote(cods, d, "m-lote", "r-lote");
     SEL = {};
     return cargar();
   }).catch(function(e){ aviso("m-lote", motivo(e), true); });
+}
+/* El resultado dice cuáles pasaron y cuáles no, y por qué (el motivo lo da
+   el servidor, fila por fila). */
+function resultadoLote(cods, d, idMsg, idRes){
+  var mal = d.rechazados || {}, r = Object.keys(mal);
+  var bien = cods.filter(function(k){ return !mal[k]; }).sort();
+  aviso(idMsg, d.movidos + " movido(s)." + (d.correos ? " " + d.correos + " correo(s) a donantes." : "") +
+    (r.length ? " No se movieron " + r.length + "." : ""), r.length > 0);
+  $(idRes).innerHTML = (bien.length && bien.length === d.movidos ? "<p>Pasaron: " + esc(bien.join(", ")) + "</p>" : "") +
+    (r.length ? "<p>No pasaron:</p><ul>" + r.sort().map(function(k){ return "<li>" + esc(k) + ": " + esc(mal[k]) + "</li>"; }).join("") + "</ul>" : "");
+}
+
+/* FOTOS Y AUTORIZACIONES SOLTANDO LOS ARCHIVOS (18 dic 2026). No se sueltan
+   sobre la fila de un niño —caer en la fila vecina subiría la foto de un
+   niño a la ficha de otro—: cada archivo va al niño que dice su NOMBRE, con
+   destinoArchivo(), la misma regla de «Cargar la hoja › 3». Antes de subir,
+   un confirm dice qué va a quién. Al terminar, «Publicar los N que quedaron
+   listos» publica solo esos niños, con la condición del servidor. */
+var LISTOS = [];
+function prepararLote(archivos, idMsg){
+  var lista = Array.prototype.slice.call(archivos);
+  var porCodigo = {}, porNumero = {}, ficha = {};
+  D.ninos.forEach(function(n){
+    porCodigo[n.codigo] = true; ficha[n.codigo] = n;
+    if (n.numero_local != null) porNumero[n.zona_id + "|" + n.numero_local] = n.codigo;
+  });
+  var plan = {}, orden = [], sinDueno = [];
+  lista.forEach(function(a){
+    var d = destinoArchivo(a.name, porNumero, porCodigo);
+    if (!d) { sinDueno.push(a.name); return; }
+    if (!plan[d.cod]) { plan[d.cod] = []; orden.push(d.cod); }
+    plan[d.cod].push(d.tipo === "foto" ? "foto" : "autorización");
+  });
+  if (!orden.length) { aviso(idMsg, "Ningún archivo tiene el nombre de un niño (uribia-12.jpg, uribia-12-autorizacion.pdf o URI-0012.jpg).", true); return; }
+  var lineas = orden.sort().slice(0, 25).map(function(c){
+    var n = ficha[c];
+    return c + " (" + (n.nombre_publico || "") + ", " + n.edad + " años): " + plan[c].join(" y ");
+  });
+  if (orden.length > 25) lineas.push("y " + (orden.length - 25) + " niño(s) más");
+  if (!confirm("Subir " + (lista.length - sinDueno.length) + " archivo(s):" + NL + lineas.join(NL) +
+    (sinDueno.length ? NL + NL + "No se suben (su nombre no dice de quién son): " + sinDueno.join(", ") : "") + NL + NL + "¿Seguir?")) return;
+  subirLote(lista, idMsg).then(function(){ pintarListos(orden); });
+}
+/* Los niños del último lote que quedaron listos para publicar. */
+function pintarListos(cods){
+  if (cods) LISTOS = cods;
+  var L = D.ninos.filter(function(n){ return LISTOS.indexOf(n.codigo) >= 0 && publicable(n); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-publicar-listos]"), function(b){
+    b.hidden = !L.length;
+    b.textContent = "Publicar " + (L.length === 1 ? "el que quedó listo" : "los " + L.length + " que quedaron listos");
+  });
+}
+function publicarListos(idMsg, idRes){
+  var L = D.ninos.filter(function(n){ return LISTOS.indexOf(n.codigo) >= 0 && publicable(n); });
+  if (!L.length) return;
+  var cods = L.map(function(n){ return n.codigo; }).sort();
+  if (!confirm("Publicar: " + cods.length + (cods.length === 1 ? " regalo" : " regalos") + NL +
+    "Zona: " + nombresDe(L, function(n){ return nombreZona(n.zona_id); }).join(", ") + NL +
+    "Regalos: " + cods.join(", ") + NL + NL + "¿Seguir?")) return;
+  aviso(idMsg, "Publicando…");
+  enviar("/api/admin/regalos/estado", { paso: "publicar", codigos: cods }).then(function(d){
+    resultadoLote(cods, d, idMsg, idRes);
+    LISTOS = [];
+    return cargar();
+  }).catch(function(e){ aviso(idMsg, motivo(e), true); });
+}
+
+/* Las pestañas tienen dirección (#cartas, #pedidos…): «Hoy» y un enlace
+   llevan directo, y recargar no devuelve a Niños. En la dirección solo va el
+   nombre de la pestaña, nunca un dato de un niño. */
+function abrirTab(nombre){
+  var b = document.querySelector("[data-tab='" + nombre + "']"); if (!b) return false;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function(x){ x.setAttribute("aria-selected", x === b ? "true" : "false"); });
+  Array.prototype.forEach.call(document.querySelectorAll(".panel"), function(x){ x.hidden = x.id !== "p-" + nombre; });
+  return true;
 }
 
 document.addEventListener("click", function(ev){
@@ -6431,8 +6861,15 @@ document.addEventListener("click", function(ev){
   if (!t || !t.closest) return;
   var b;
   if ((b = t.closest("[data-tab]"))) {
-    Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function(x){ x.setAttribute("aria-selected", x === b ? "true" : "false"); });
-    Array.prototype.forEach.call(document.querySelectorAll(".panel"), function(x){ x.hidden = x.id !== "p-" + b.getAttribute("data-tab"); });
+    var tab = b.getAttribute("data-tab");
+    abrirTab(tab);
+    history.replaceState(null, "", "#" + tab);
+    return;
+  }
+  if ((b = t.closest("[data-sigue]"))) { irASigue(b.getAttribute("data-sigue"), b.getAttribute("data-z")); return; }
+  if ((b = t.closest("[data-publicar-listos]"))) {
+    var enCargar = !!b.closest("#p-cargar");
+    publicarListos(enCargar ? "m-fotos" : "m-soltar", enCargar ? "r-fotos" : "r-soltar");
     return;
   }
   if ((b = t.closest("[data-zona]"))) {
@@ -6527,8 +6964,9 @@ document.addEventListener("click", function(ev){
   }
   if (t.id === "b-etiquetas") { imprimirEtiquetas(); return; }
   if (t.id === "b-planilla") { imprimirPlanilla(); return; }
+  if (t.id === "b-ambas") { imprimirTodo(); return; }
   if (t.id === "b-paso") { aplicarPaso(); return; }
-  if (t.id === "b-todos") { filtrados().forEach(function(n){ SEL[n.codigo] = true; }); pintarNinos(); return; }
+  if (t.id === "b-todos") { filtrados().forEach(function(n){ SEL[n.codigo] = true; }); pasoComun(); pintarNinos(); return; }
   if (t.id === "b-ninguno") { SEL = {}; pintarNinos(); return; }
 });
 
@@ -6537,6 +6975,7 @@ document.addEventListener("change", function(ev){
   if (t.hasAttribute && t.hasAttribute("data-sel")) {
     var c = t.getAttribute("data-sel");
     if (t.checked) SEL[c] = true; else delete SEL[c];
+    pasoComun();
     $("n-cuenta").textContent = filtrados().length + " de " + D.ninos.length + " niños · " + Object.keys(SEL).length + " seleccionados";
     return;
   }
@@ -6552,11 +6991,34 @@ document.addEventListener("change", function(ev){
       .catch(function(e){ aviso("m-carga", e.message === "xlsx" ? "Ese archivo es de Excel (.xlsx). Guárdalo como CSV y vuelve a cargarlo." : "No se pudo leer el archivo.", true); });
     return;
   }
-  if (t.id === "f-fotos" && t.files && t.files.length) { subirLote(t.files); return; }
-  if (t.id === "l-paso") { pintarExtrasPaso(); return; }
+  if (t.id === "f-fotos" && t.files && t.files.length) { prepararLote(t.files, "m-fotos"); t.value = ""; return; }
+  if (t.id === "f-soltar" && t.files && t.files.length) { prepararLote(t.files, "m-soltar"); t.value = ""; return; }
+  if (t.id === "l-paso" || t.id === "l-acta-sel" || t.id === "l-egreso-sel") {
+    pintarExtrasPaso();
+    if (t.id === "l-paso" && t.value === "entregado") sugerirActa(zonaComun());
+    if (t.value === "otro") $(t.id === "l-acta-sel" ? "l-acta" : "l-egreso").focus();
+    return;
+  }
+  /* En «Por entregar», escoger la comunidad selecciona a sus niños y deja el
+     cursor en el acta: es la entrega de un lugar, no la de toda la zona. */
+  if (t.id === "f-comunidad") {
+    F.comunidad = t.value;
+    if (F.estado === "por_entregar") {
+      SEL = {};
+      if (F.comunidad) {
+        filtrados().forEach(function(n){ SEL[n.codigo] = true; });
+        $("l-paso").value = "entregado"; pintarExtrasPaso(); sugerirActa(F.zona);
+        aviso("m-lote", Object.keys(SEL).length + " seleccionado(s) para «" + PASOS.entregado + "». Escoge el acta y pulsa Aplicar.");
+        pintarNinos(); $("l-acta-sel").focus(); return;
+      }
+    }
+    pintarNinos(); return;
+  }
   if (t.id === "f-mest") { FM = t.value; pintarCartas(); return; }
   if (t.id === "f-zona" || t.id === "f-estado" || t.id === "f-donante") {
-    F.zona = $("f-zona").value; F.estado = $("f-estado").value; F.donante = $("f-donante").value; pintarNinos();
+    F.zona = $("f-zona").value; F.estado = $("f-estado").value; F.donante = $("f-donante").value;
+    if (t.id === "f-zona") pintarComunidades();
+    pintarNinos();
   }
 });
 document.addEventListener("input", function(ev){
@@ -6566,6 +7028,22 @@ document.addEventListener("input", function(ev){
 fetch("/api/admin/quien").then(function(r){ return r.json(); }).then(function(d){
   $("quien").textContent = "Sesión de " + (d.email || "?") + " · solo el equipo ve esta pantalla";
 }).catch(function(){});
+/* Arrastrar y soltar. Fuera de la zona, el navegador abriría el archivo y se
+   perdería la pantalla: por eso se anula en toda la página. */
+document.addEventListener("dragover", function(ev){
+  ev.preventDefault();
+  var z = $("soltar"); if (z) z.classList.toggle("encima", !!(ev.target.closest && ev.target.closest("#soltar")));
+});
+document.addEventListener("dragleave", function(ev){ if (!ev.relatedTarget) $("soltar").classList.remove("encima"); });
+document.addEventListener("drop", function(ev){
+  ev.preventDefault();
+  $("soltar").classList.remove("encima");
+  if (!(ev.target.closest && ev.target.closest("#soltar"))) return;
+  if (!D) { aviso("m-soltar", "Espera a que cargue la lista.", true); return; }
+  if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) prepararLote(ev.dataTransfer.files, "m-soltar");
+});
+window.addEventListener("hashchange", function(){ abrirTab(location.hash.slice(1)); });
+abrirTab(location.hash.slice(1));
 pintarExtrasPaso();
 cargar();
 `;
@@ -53689,7 +54167,8 @@ export default {
         if (ruta === "/api/admin/regalos") return await adminRegalos(env);
         if (ruta === "/api/admin/regalos/embajador" && request.method === "POST") return await adminRegalosEmbajador(request, env, sesion.email);
         if (ruta === "/api/admin/regalos/plantilla.csv") return adminRegalosPlantilla();
-        if (ruta === "/api/admin/regalos/compras.csv") return await adminRegalosCompras(env);
+        if (ruta === "/api/admin/regalos/compras.csv") return await adminRegalosCompras(env, url);
+        if (ruta === "/api/admin/regalos/recorrido.csv") return await adminRegalosRecorrido(env);
         if (ruta === "/api/admin/regalos/noticias.csv") return await adminRegalosNoticias(env);
         const rgv = ruta.match(/^\/api\/admin\/regalos\/video\/(RG-\d{4}-\d{6})$/i);
         if (rgv) return await adminRegalosVideo(request, env, rgv[1].toUpperCase());
