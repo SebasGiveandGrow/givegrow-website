@@ -6672,17 +6672,28 @@ const PAYPAL_SIN_CASA =
    todas tienen algo que mirar fila por fila (los correos sin buzón, por
    ejemplo, son un ajuste de configuración). */
 const NOMBRE_DONANTE_SQL = "(SELECT d.nombre FROM donantes d WHERE d.id = donante_id)";
+/* La ficha de contacto de una inscripción, para abrirla desde «Hoy» (14 dic
+   2026). Las colas de la red con plazo —convenios, detenidas— salían sin
+   ningún botón: un convenio con cinco días de plazo no se podía abrir desde
+   donde se avisa. La clave es el correo en minúsculas, que es lo primero que
+   mira `claveContacto`; sin un correo con forma de correo no sale botón, que
+   es lo mismo que pasaba antes. `p` es el alias de la tabla («i.» o nada). */
+const CLAVE_CORREO_SQL = (p) => "CASE WHEN TRIM(" + p + "email) LIKE '%_@_%._%' THEN LOWER(TRIM(" + p + "email)) END AS clave";
 const ITEMS_COLA = {
   fundaciones_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(ciudad, '') AS detalle",
   empresas_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(ciudad, '') AS detalle",
   ofrecimientos_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(json_extract(datos, '$.detalle'), json_extract(datos, '$.categoria'), '') AS detalle",
   apadrinamientos_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(ciudad, '') AS detalle",
   voluntarios_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(json_extract(datos, '$.oficio'), '') AS detalle",
-  voluntarios_detenidos: "id AS id, nombre AS titulo, COALESCE(json_extract(datos, '$.oficio'), '') AS detalle",
+  voluntarios_detenidos: "id AS id, nombre AS titulo, COALESCE(json_extract(datos, '$.oficio'), '') AS detalle, " + CLAVE_CORREO_SQL(""),
   jornadas_sin_cerrar: "id AS id, nombre AS titulo, fecha AS detalle",
-  fundaciones_detenidas: "i.id AS id, i.nombre AS titulo, i.estado AS detalle",
-  convenios_en_curso: "id AS id, nombre AS titulo, COALESCE(ciudad, '') AS detalle",
-  convenios_por_firmar: "i.id AS id, i.nombre AS titulo, COALESCE(i.ciudad, '') AS detalle",
+  /* El detalle dice en qué paso se quedó, en palabras: antes salía el código
+     crudo del estado («en_revision»). */
+  fundaciones_detenidas: "i.id AS id, i.nombre AS titulo, " +
+    "CASE i.estado WHEN 'en_revision' THEN 'en revisión' WHEN 'aceptada' THEN 'aceptada, falta la visita' " +
+    "WHEN 'visitada' THEN 'visitada, falta el cuestionario' ELSE i.estado END AS detalle, " + CLAVE_CORREO_SQL("i."),
+  convenios_en_curso: "id AS id, nombre AS titulo, COALESCE(ciudad, '') AS detalle, " + CLAVE_CORREO_SQL(""),
+  convenios_por_firmar: "i.id AS id, i.nombre AS titulo, COALESCE(i.ciudad, '') AS detalle, " + CLAVE_CORREO_SQL("i."),
   transferencias_sin_verificar: "guia AS id, " + NOMBRE_DONANTE_SQL + " AS titulo, " +
     "COALESCE(referencia_pago, '') AS detalle, monto_centavos AS monto",
   certificados_por_emitir: "a.guia AS id, (SELECT d.nombre FROM donantes d WHERE d.id = a.donante_id) AS titulo, " +
@@ -6707,8 +6718,20 @@ const ITEMS_COLA = {
     "fecha_limite AS fecha, prioridad AS prioridad, ref_tipo AS ref_tipo, ref_id AS ref_id",
     luego: "CASE prioridad WHEN 'alta' THEN 0 ELSE 1 END, id" },
   entregas_en_borrador: "numero AS id, COALESCE(sector, '') AS titulo, fecha AS detalle",
+  /* `destino` viaja aparte del detalle (14 dic 2026): es lo que el botón
+     «Registrar el acta…» escribe en el formulario, y tiene que ser el id tal
+     cual lo tiene el aporte, no su nombre. El detalle sí dice el nombre: antes
+     enseñaba el id interno («sonrisas-al-mar-2»). `moneda`, para que un aporte
+     en dólares no se pinte como pesos. */
   entregadas_sin_acta: "a.guia AS id, (SELECT d.nombre FROM donantes d WHERE d.id = a.donante_id) AS titulo, " +
-    "COALESCE(a.destino_id, 'Fondo general') AS detalle, a.monto_centavos AS monto",
+    "COALESCE(a.proyecto, a.destino_id, 'Fondo general') AS detalle, a.destino_id AS destino, " +
+    "a.monto_centavos AS monto, a.moneda AS moneda",
+  /* Dinero confirmado para una fundación o campaña que no se ha entregado
+     (14 dic 2026). La cola salía sin filas: «Hoy» decía «1» sin decir de quién
+     ni cuánto. Cada fila abre el aporte, cuyo cajón ya trae «A distribución» y
+     «Marcar entregada». */
+  dirigidos_por_entregar: "a.guia AS id, (SELECT d.nombre FROM donantes d WHERE d.id = a.donante_id) AS titulo, " +
+    "COALESCE(a.proyecto, a.destino_id) AS detalle, a.monto_centavos AS monto, a.moneda AS moneda",
   actas_sin_donante: "g.numero AS id, COALESCE(g.sector, '') AS titulo, g.destino_id AS detalle",
   casos_sin_evaluar: "numero AS id, contacto_nombre AS titulo, sector AS detalle",
   espera_sin_correo: "numero AS id, contacto_nombre AS titulo, sector AS detalle",
@@ -7220,7 +7243,7 @@ async function adminSalud(env, opciones) {
   await enCola("dirigidos_por_entregar",
     "SELECT COUNT(*) AS n, MIN(COALESCE(a.aprobada_en, a.creada_en)) AS masViejo FROM aportes a " +
     "WHERE a.destino_id IS NOT NULL AND a.estado IN ('aprobada','en_distribucion')",
-    "Rendir cuentas › Por fundación · hay dinero confirmado para una fundación o campaña que todavía no se ha entregado", 60, "#sec-reportes", 30);
+    "Cuidar el dinero › Aportes · hay dinero confirmado para una fundación o campaña que todavía no se ha entregado", 60, "#sec-aportes", 30);
   await enCola("entregas_en_borrador",
     "SELECT COUNT(*) AS n, MIN(creada_en) AS masViejo FROM entregas " +
     "WHERE publicada_en IS NULL AND anulada_en IS NULL",
@@ -7715,6 +7738,10 @@ function filtroAportes(sp) {
   const est = String(sp.get("estado") || "");
   if (est === "confirmados") w.push(APORTE_CONFIRMADO);
   else if (est === "sin_pagar") w.push("a.estado IN ('intencion','pendiente','error')");
+  /* Lo mismo que cuenta la cola «dirigidos_por_entregar» de «Hoy» (14 dic
+     2026), para que su «Ver todo» lleve a una lista donde cada aporte se puede
+     mover, y no a un informe anual de solo lectura. */
+  else if (est === "por_entregar") w.push("a.destino_id IS NOT NULL AND a.estado IN ('aprobada','en_distribucion')");
   else if (ESTADOS_APORTE.includes(est)) { w.push("a.estado = ?"); args.push(est); }
   const medio = String(sp.get("medio") || "");
   if (ETIQ_FINANZAS.medio[medio]) { w.push(MEDIO_APORTE + " = ?"); args.push(medio); }
@@ -27921,12 +27948,17 @@ async function adminEgresoCrear(request, env, quien) {
     return json({ error: "proveedor_requerido", ayuda: "Elige a quien se le pago, o crealo ahi mismo." }, 400);
   }
   const prov = await env.DB.prepare("SELECT id FROM proveedores WHERE id = ?").bind(proveedorId).first();
-  if (!prov) return json({ error: "proveedor_no_encontrado" }, 404);
+  /* Las «ayuda» de estos cinco (14 dic 2026): el formulario enseña la ayuda
+     y, si no la hay, el código, y quien registraba un egreso con fecha de
+     mañana leía «fecha_futura». */
+  if (!prov) return json({ error: "proveedor_no_encontrado",
+    ayuda: "Ese proveedor ya no está. Recarga la lista y elígelo otra vez." }, 404);
 
   const concepto = limpiar(c.concepto, 300);
-  if (!concepto) return json({ error: "concepto_requerido" }, 400);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(c.fecha || ""))) return json({ error: "fecha_invalida" }, 400);
-  if (fechaEnFuturo(c.fecha)) return json({ error: "fecha_futura" }, 422);
+  if (!concepto) return json({ error: "concepto_requerido", ayuda: "Escribe qué se compró o qué se pagó." }, 400);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(c.fecha || ""))) return json({ error: "fecha_invalida", ayuda: "Pon la fecha del pago." }, 400);
+  if (fechaEnFuturo(c.fecha)) return json({ error: "fecha_futura",
+    ayuda: "Un egreso es un pago que ya ocurrió: la fecha no puede ser posterior a hoy." }, 422);
 
   const ent = (v) => {
     const n = Math.round(Number(v));
@@ -27962,7 +27994,8 @@ async function adminEgresoCrear(request, env, quien) {
   const entrega = limpiar(c.entrega, 20) || null;
   if (entrega) {
     const e = await env.DB.prepare("SELECT numero FROM entregas WHERE numero = ?").bind(entrega).first();
-    if (!e) return json({ error: "entrega_no_encontrada", entrega }, 404);
+    if (!e) return json({ error: "entrega_no_encontrada", entrega,
+      ayuda: "No hay ningún acta con el número " + entrega + ". Revísalo (se escribe como AE-2026-000001) o deja el campo vacío." }, 404);
   }
 
   const numero = await siguienteEgreso(env, anioCO());
@@ -29146,6 +29179,13 @@ function fechaDicha(f) {
   const p = String(f || "").split("-");
   return p.length === 3 ? Number(p[2]) + " de " + MESES_ES[Number(p[1]) - 1] + " de " + p[0] : String(f || "");
 }
+/* «Falta: renovación de…»: la primera letra baja solo si es la de una palabra
+   corriente (14 dic 2026). Una sigla se queda como es: bajarla a ciegas pintaba
+   «Falta: rUT actualizado». */
+function minusculaInicial(t) {
+  t = String(t || "");
+  return /^[A-ZÁÉÍÓÚÑ][a-záéíóúñü]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+}
 async function colasDocumentos(env) {
   const docs = await leerDocumentos(env);
   if (!docs) return null;
@@ -29164,7 +29204,7 @@ async function colasDocumentos(env) {
                 items: vencidos.slice(0, ITEMS_POR_COLA).map(fila) },
     porVencer: { n: porVencer.length, cuando: porVencer.length ? fila(porVencer[0]).cuando : null, items: porVencer.slice(0, ITEMS_POR_COLA).map(fila) },
     faltan: { n: faltan.length, cuando: faltan.length ? (faltan[0].para ? (faltan[0].dias < 0 ? "debía estar el " : "para el ") + fechaDicha(faltan[0].para) : "debería estar ya") : null,
-              items: faltan.slice(0, ITEMS_POR_COLA).map((e) => ({ id: e.clave, titulo: "Falta: " + e.titulo.charAt(0).toLowerCase() + e.titulo.slice(1),
+              items: faltan.slice(0, ITEMS_POR_COLA).map((e) => ({ id: e.clave, titulo: "Falta: " + minusculaInicial(e.titulo),
                 detalle: (DOC_TIPOS[e.tipo] || {}).nombre || e.tipo, cuando: e.para ? (e.dias < 0 ? "debía estar el " + fechaDicha(e.para) : "para el " + fechaDicha(e.para)) : "debería estar ya",
                 tipo: e.tipo, periodo: e.periodo || "" })) }
   };
@@ -40230,6 +40270,15 @@ function filtrarFase4(vista, f){
 /* Fase 5: los «Ver todo» de «Hoy» llegan con el filtro puesto. */
 function filtrarFase5(vista, f){
   if (!f) return;
+  /* «Donaciones dirigidas por entregar» (14 dic 2026). La tabla de aportes
+     filtra en el servidor, así que basta con que esté armada para pedirla otra
+     vez; si no lo está, la pide «mostrar» ya con el filtro puesto. */
+  if (vista === "finanzas/aportes"){
+    if (f !== "por_entregar") return;
+    TB_APORTES.f.estado = "por_entregar"; TB_APORTES.pagina = 1;
+    if (TB_APORTES.armada){ tablaBarra(TB_APORTES); tablaRefrescar(TB_APORTES); }
+    return;
+  }
   var t = vista === "tareas" ? TB_TAREAS : vista === "legal/documentos" ? TB_DOCS : null;
   if (!t) return;
   if (vista === "tareas" && f === "vencidas"){ t.f.estado = "pendiente"; t.f.cuando = "vencidas"; }
@@ -40314,7 +40363,12 @@ var COLA_MOD = {
   board_informe_sin_enviar: "meal/board",
   quejas_sin_responder: "quejas/ordinaria",
   portal_por_revisar: "revisar",
-  dirigidos_por_entregar: "reportes/fundaciones",
+  /* A «Aportes» y no al informe «Por fundación» (14 dic 2026): el informe es
+     de solo lectura, cuenta solo pesos del año elegido y su entrada del menú no
+     tiene insignia, así que esta cola sumaba en «Hoy» y en ningún sitio más.
+     En Aportes llega filtrada (COLA_FILTRO) y cada aporte se mueve desde su
+     cajón. */
+  dirigidos_por_entregar: "finanzas/aportes",
   unidades_por_revisar: "revisar",
   reportes_unidad_por_revisar: "revisar",
   unidades_sin_reporte: "alianzas/apadrinamiento",
@@ -40331,7 +40385,8 @@ var COLA_FILTRO = { fundaciones_sin_respuesta: "respuesta", empresas_sin_respues
   correos_fallidos: "por_atender", correos_sin_cupo: "por_atender", correos_sin_buzon: "sin_destino", seguimientos_pendientes: "vencidos" ,
   tareas_pendientes: "vencidas", documentos_vencidos: "atencion", documentos_por_vencer: "atencion",
   meal_indicadores_pendientes: "pendientes", portal_por_revisar: "portal", unidades_por_revisar: "unidad",
-  reportes_unidad_por_revisar: "reporte", mediciones_fundacion_por_revisar: "medicion", unidades_impacto_por_revisar: "costo", tarjetas_por_revisar: "tarjeta" };
+  reportes_unidad_por_revisar: "reporte", mediciones_fundacion_por_revisar: "medicion", unidades_impacto_por_revisar: "costo", tarjetas_por_revisar: "tarjeta",
+  dirigidos_por_entregar: "por_entregar" };
 var DESTINO_ES = { "/triaje": "Abrir el triaje", "/admin/ruta": "Abrir la ruta de visitas", "/firma": "Abrir la firma" };
 
 /* LAS INSIGNIAS salen de la MISMA lista que pinta «Hoy»: si un día cambia la
@@ -40466,6 +40521,16 @@ function accionesItem(clave, it){
     return '<button type="button" class="pn-b1" data-hoy="seg-hecho" data-id="' + id + '" data-nombre="' + esc(it.detalle || "") + '">Hecho</button>' +
       '<button type="button" class="pn-b2" data-hoy="seg-posponer" data-id="' + id + '" data-fecha="' + esc(it.fecha || "") + '" data-nombre="' + esc(it.detalle || "") + '">Posponer…</button>' +
       (it.clave ? '<button type="button" class="pn-b2" data-hoy="ficha" data-clave="' + esc(it.clave) + '">Ficha</button>' : "");
+  /* 14 dic 2026: las colas de dinero y de la red que salían sin botón. El acta
+     llega con el destino del aporte ya escrito, tal cual lo tiene el aporte:
+     teclearlo a mano era copiar un id que solo se veía aquí. */
+  if (clave === "entregadas_sin_acta")
+    return '<button type="button" class="pn-b1" data-hoy="acta" data-destino="' + esc(it.destino || "") + '">Registrar el acta…</button>' +
+      '<button type="button" class="pn-b2" data-hoy="aporte" data-id="' + id + '">Ver aporte</button>';
+  if (clave === "dirigidos_por_entregar")
+    return '<button type="button" class="pn-b2" data-hoy="aporte" data-id="' + id + '">Abrir</button>';
+  if (["convenios_por_firmar", "convenios_en_curso", "fundaciones_detenidas", "voluntarios_detenidos"].indexOf(clave) >= 0)
+    return it.clave ? '<button type="button" class="pn-b2" data-hoy="ficha" data-clave="' + esc(it.clave) + '" data-insc="' + id + '">Abrir ficha</button>' : "";
   return "";
 }
 function cartaCola(c){
@@ -40485,7 +40550,9 @@ function cartaCola(c){
     /* El número de la fila solo si dice algo (GG-…, CV-…); un id interno no. */
     if (it.titulo && String(it.titulo) !== String(it.id) && !/^[0-9]+$/.test(String(it.id))) det.push(String(it.id));
     if (it.detalle) det.push(String(it.detalle));
-    if (it.monto != null && it.monto !== "") det.push(pesos(it.monto));
+    /* Con «moneda», cada monto en la suya (14 dic 2026): pesos() pintaba
+       dólares como pesos. */
+    if (it.monto != null && it.monto !== "") det.push(it.moneda ? dinero(it.monto, it.moneda) : pesos(it.monto));
     var t = it.cuando || (it.t ? antiguedad(diasDesde(it.t)) : "");
     return '<li class="hoy-it"><div class="hoy-it-q"><strong>' + esc(it.titulo || it.id) + "</strong>" +
       (det.length ? "<small>" + esc(det.join(" · ")) + "</small>" : "") + "</div>" +
@@ -40537,7 +40604,24 @@ document.addEventListener("click", function(e){
   if (que === "revision"){ moverInscripcion(Number(id), "en_revision", b, { de: "nueva", nombre: b.getAttribute("data-nombre") }); return; }
   if (que === "jornada"){ location.hash = "personas/voluntariado"; abrirJornada(id); return; }
   if (que === "banco"){ abrirMovimiento(id); return; }
-  if (que === "importar"){ location.hash = "finanzas/banco"; abrirImportar(); return; }
+  /* Sin tocar location.hash (14 dic 2026): el hashchange llega DESPUÉS, como
+     tarea aparte, y su oyente cierra el cajón que abrirImportar acababa de
+     abrir. pushState no dispara hashchange y «atrás» sigue volviendo a «Hoy». */
+  if (que === "importar"){ history.pushState(null, "", "#finanzas/banco"); mostrar(rutaDeHash(location.hash)); abrirImportar(); return; }
+  /* El formulario del acta se abre en el cajón de forma síncrona: «e-destino»
+     ya existe cuando se le pone el valor. Con el destino escrito, el foco pasa
+     al primer campo que falta. */
+  if (que === "acta"){
+    abrirForma("e-nueva");
+    var de = document.getElementById("e-destino");
+    if (de){
+      de.value = b.getAttribute("data-destino") || "";
+      var se = document.getElementById("e-sector");
+      if (de.value && se) se.focus();
+    }
+    return;
+  }
+  if (que === "aporte"){ abrirAportePorGuia(id); return; }
   if (que === "mel-medir"){
     asegurarMeal().then(function(){ var mi = melPorId(id); if (mi) formMedicion(mi, {}); else avisoError("No encontré ese indicador."); });
     return;
@@ -41333,7 +41417,8 @@ function cargarInscripciones(){
     }
     if (!l.length){
       tb.innerHTML = '<tr><td colspan="7">' +
-        (INSC_PEND ? "Ninguna matrícula esperando verificación. Está todo al día."
+        (INSC_PEND === "matricula" ? "Ninguna matrícula esperando verificación. Está todo al día."
+         : INSC_PEND === "respuesta" ? "Nadie esperando respuesta. Está todo al día."
          : INSC_TIPO ? "No hay postulaciones de ese tipo."
          : "Todavía no ha aplicado nadie.") + "</td></tr>";
       return;
@@ -42507,8 +42592,16 @@ document.addEventListener("click", function(e){
 /* ---------------- eventos de PayPal sin casa ---------------- */
 
 /* ---------------- entregas ---------------- */
+/* EL DESTINO YA NO VIENE ESCRITO (14 dic 2026). Traía «brigada-emergencia-2026-08»
+   en el valor, no de ejemplo: si nadie lo borraba, el acta quedaba de la
+   brigada, que sí tiene aportes, así que ni siquiera salía el aviso de
+   «ningún aporte tiene ese destino», y su número quedaba gastado. Ahora llega
+   vacío, o con el destino del aporte cuando se abre desde «Hoy», y sugiere los
+   destinos que ya tienen aportes. Sigue siendo texto libre: un acta en especie
+   puede ir antes que cualquier aporte. */
+var E_DESTINOS = null;
 var E_CAMPOS = [
-  ["e-destino","Destino","brigada-emergencia-2026-08"],
+  ["e-destino","Destino",""],
   ["e-sector","Sector (ciudad)",""],
   ["e-fecha","Fecha del acta (AAAA-MM-DD)",""],
   ["e-lugar","Lugar (albergue o punto)",""],
@@ -42519,8 +42612,26 @@ var E_CAMPOS = [
 ];
 function pintarCampos(){
   var c = document.getElementById("e-campos"); if (!c) return;
-  c.innerHTML = E_CAMPOS.map(function(f){ return campo(f[0], f[1], f[2]); }).join("");
+  c.innerHTML = E_CAMPOS.map(function(f){ return campo(f[0], f[1], f[2]); }).join("") + '<datalist id="e-destinos"></datalist>';
+  var de = document.getElementById("e-destino"); if (de){ de.setAttribute("list", "e-destinos"); de.setAttribute("autocomplete", "off"); }
+  pintarDestinosActa();
 }
+/* La lista sale de los aportes (la misma que usa Banco) y se pide una vez, al
+   abrir el formulario: abrir el panel no la necesita. */
+function pintarDestinosActa(){
+  var dl = document.getElementById("e-destinos"); if (!dl || !E_DESTINOS) return;
+  dl.innerHTML = E_DESTINOS.filter(function(x){ return x.id; }).map(function(x){
+    return '<option value="' + esc(x.id) + '">' + esc(x.nombre || x.id) + "</option>"; }).join("");
+}
+function llenarDestinosActa(){
+  if (E_DESTINOS){ pintarDestinosActa(); return; }
+  fetch("/api/admin/aportes?meta=1&por=1").then(conEstado).then(function(r){
+    if (r.http !== 200 || !r.d || !r.d.opciones) return;
+    E_DESTINOS = r.d.opciones.destinos || []; pintarDestinosActa();
+  }).catch(function(){});
+}
+/* Los nombres de las columnas, dichos como los dice el formulario. */
+var E_FALTAN_ES = { destino_id: "destino", sector: "sector", fecha: "fecha del acta (AAAA-MM-DD)", resumen: "qué se entregó" };
 
 function pintarEntregas(l, sobre){
   var tb = document.getElementById("e-filas"); if (!tb) return;
@@ -42716,7 +42827,7 @@ document.addEventListener("click", function(e){
       .then(function(res){
         b.disabled = false; b.textContent = "Registrar";
         if (res.http !== 200){
-          err.textContent = res.d.faltan ? ("Faltan datos: " + res.d.faltan.join(", ") + ".")
+          err.textContent = res.d.faltan ? ("Faltan datos: " + res.d.faltan.map(function(k){ return E_FALTAN_ES[k] || k; }).join(", ") + ".")
                         : (res.d.ayuda || ("No se pudo registrar (" + (res.d.error||res.http) + ")."));
           err.style.display = "block"; return;
         }
@@ -42731,25 +42842,46 @@ document.addEventListener("click", function(e){
         /* Fase 5: el formulario vive en el cajón. Si el servidor dejó un aviso,
            el cajón se queda abierto para leerlo; si no, se cierra con su aviso. */
         if (!(res.d && res.d.aviso) && CAJON.abierto) cajonCerrar();
-        avisar("Acta " + ((res.d && res.d.numero) || "") + " registrada como borrador.");
+        /* Registrar no basta para el donante (14 dic 2026): su rastreo solo ve
+           actas PUBLICADAS, y la cola de «Hoy» sigue ahí hasta entonces. */
+        avisar("Acta " + ((res.d && res.d.numero) || "") + " registrada como borrador. Para que el donante la vea, súbele la foto del acta firmada y publícala en «Entregas».",
+          { ms: 12000 });
         pintarCampos(); cargarEntregas(); cargarSalud();
       })
-      .catch(function(){ b.disabled = false; b.textContent = "Reintentar"; });
+      /* SIN RESPUESTA NO SE SABE SI QUEDÓ (14 dic 2026). La petición pudo llegar
+         y la respuesta perderse: con «Reintentar» en el botón, el segundo clic
+         registraba la misma acta con otro número. Se dice, y se recarga la
+         lista para poder comprobarlo. */
+      .catch(function(){
+        b.disabled = false; b.textContent = "Registrar";
+        err.textContent = "No llegó la respuesta, y puede que el acta sí haya quedado registrada. Antes de volver a intentarlo, mírala en la lista de «Entregas»: cada registro gasta un número de acta.";
+        err.style.display = "block";
+        cargarEntregas();
+      });
     return;
   }
   var pb = e.target.closest("[data-pub]");
   if (pb){
-    var quiere = pb.getAttribute("data-v") === "1";
+    var quiere = pb.getAttribute("data-v") === "1", numP = pb.getAttribute("data-pub");
+    var verbo = quiere ? "publicar" : "despublicar";
     pb.disabled = true; pb.textContent = "…";
-    fetch("/api/admin/entrega/" + encodeURIComponent(pb.getAttribute("data-pub")) + "/publicar", {
+    fetch("/api/admin/entrega/" + encodeURIComponent(numP) + "/publicar", {
       method: "POST", headers: {"content-type":"application/json"},
       body: JSON.stringify({ publicar: quiere })
     }).then(function(r){ return r.json(); })
       .then(function(d){
-        /* Un error sin «ayuda» (no_encontrada, por ejemplo) se callaba. */
-        if (d.ayuda) avisar(d.ayuda); else if (d.error) avisar("No se pudo: " + d.error); else if (d.aviso) avisar(d.aviso);
+        /* Un error sin «ayuda» (no_encontrada, por ejemplo) se callaba. Y el
+           que sí la traía salía en el mismo tono que un aviso (14 dic 2026):
+           ahora un error va en rojo y en palabras, nunca con el código. */
+        if (d && d.error) avisoError(d.ayuda || (d.error === "no_encontrada"
+          ? "No encontré el acta " + numP + ": recarga la lista."
+          : "No se pudo " + verbo + " el acta " + numP + ". Recarga la lista y vuelve a intentarlo."));
+        else if (d && d.aviso) avisar(d.aviso);
         cargarEntregas(); cargarSalud(); })
-      .catch(function(){ cargarEntregas(); });
+      .catch(function(){
+        avisoError("No llegó la respuesta al " + verbo + " el acta " + numP + ". Mira la lista: si no cambió, vuelve a intentarlo.");
+        cargarEntregas();
+      });
   }
 
   /* Anular pide motivo y avisa que no se deshace, en rojo: el botón vive al
@@ -44280,6 +44412,7 @@ function abrirForma(id){
     cajonForma({ forma: "e-nueva", ey: "Entregas", titulo: "Registrar una entrega",
       pie: '<button type="button" class="pn-b1" id="e-crear">Registrar</button>' +
            '<button type="button" class="pn-b2" data-pn-cerrar="1">Cancelar</button>' });
+    llenarDestinosActa();
     return true;
   }
   if (id === "j-nueva"){
@@ -44334,7 +44467,9 @@ var TB_APORTES = tablaNueva({ id: "tb-aportes", titulo: "Aportes", servidor: tru
   filtros: [
     { k: "estado", t: "Estado", opciones: [["confirmados", "Pagados (confirmados)"], ["aprobada", "Pagado"], ["en_distribucion", "En distribución"],
       ["entregada", "Entregado"], ["reportada", "Transferencia por verificar"], ["sin_pagar", "Sin pagar (intentos y pendientes)"],
-      ["rechazada", "Rechazado"], ["anulada", "Anulado"]] },
+      ["rechazada", "Rechazado"], ["anulada", "Anulado"],
+      /* 14 dic 2026: el «Ver todo» de «Donaciones dirigidas por entregar». */
+      ["por_entregar", "Dirigidos y por entregar"]] },
     { k: "medio", t: "Medio", opciones: function(){ return opcionesDe(FIN_ETIQ.medio); } },
     { k: "tipo", t: "Tipo", opciones: function(){ return opcionesDe(FIN_ETIQ.tipo); } },
     { k: "destino", t: "Destino o programa", opciones: function(t){
@@ -44414,8 +44549,15 @@ function abrirAporte(a){
     '<p class="pn-h3">Recibo y certificado</p>' + ficha([["Recibo", reciboAporte(a)], ["Certificado", celdaCert(a)]]) +
     '<p><a class="pn-b2" href="/?g=' + encodeURIComponent(a.guia) + '#rastrea" target="_blank" rel="noopener">Ver el rastreo que ve el donante</a></p>';
   var acc = accion(a);
+  /* UNA TRANSFERENCIA POR VERIFICAR, CON SU BOTÓN (14 dic 2026). accion() no
+     devuelve nada para «reportada», así que el cajón decía «falta confirmarla
+     contra el extracto» y solo ofrecía «Crear tarea» y «Cerrar». Este botón
+     abre en el mismo cajón la confirmación que usan «Hoy» y Transferencias:
+     el oyente de data-hoy="conf" llama a abrirConfirmarTransferencia. */
+  var verif = a.estado === "reportada"
+    ? '<button type="button" class="pn-b1" data-hoy="conf" data-id="' + esc(a.guia) + '">Confirmar contra el extracto…</button>' : "";
   cajonAbrir({ ey: "Aporte", titulo: a.guia + " · " + dinero(a.monto_centavos, a.moneda), cuerpo: h,
-    pie: (acc ? acc.replace('class="copy"', 'class="pn-b1"') : "") +
+    pie: verif + (acc ? acc.replace('class="copy"', 'class="pn-b1"') : "") +
       '<button type="button" class="pn-b2" data-tarea-nueva="aporte" data-ref="' + esc(a.guia) + '" data-ref-nombre="' + esc(a.guia + (a.donante ? " · " + a.donante : "")) +
       '" data-area="finanzas">Crear tarea</button>' +
       '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
@@ -46607,7 +46749,9 @@ document.addEventListener("click", function(e){
   if (que === "correo"){ abrirCorreo(id); return; }
   if (que === "seg-hecho"){ segHecho(id, b.getAttribute("data-nombre"), b); return; }
   if (que === "seg-posponer"){ segPosponer(id, b.getAttribute("data-nombre"), b.getAttribute("data-fecha"), false); return; }
-  if (que === "ficha"){ abrirContacto(b.getAttribute("data-clave")); return; }
+  /* data-insc (14 dic 2026): desde las colas de la red, la ficha abre con esa
+     solicitud resaltada. */
+  if (que === "ficha"){ abrirContacto(b.getAttribute("data-clave"), { inscripcion: Number(b.getAttribute("data-insc")) || null }); return; }
   /* Fase 5: tareas y documentos. */
   if (que === "tarea-hecha"){ tareaHecha(Number(id), b.getAttribute("data-nombre"), b); return; }
   if (que === "tarea-posponer"){ tareaPosponer(Number(id), b.getAttribute("data-nombre"), b.getAttribute("data-fecha")); return; }
