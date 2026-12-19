@@ -40069,6 +40069,52 @@ function campoLargo(id, etiqueta, valor){
     'style="display:block;width:100%;margin-top:4px;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;font:inherit;font-size:16px;font-weight:400;background:var(--surface);color:var(--ink)">' +
     esc(valor || "") + '</textarea></label>';
 }
+/* RESERVAR UN NÚMERO PARA DRIVE. La confirmación se queda: reservar gasta un
+   número que no se devuelve. Lo que cambia (18 dic 2026):
+   · el número reservado queda a la vista en el mismo cajón, grande, con
+     «Copiar», en vez de un aviso que se iba a los 20 segundos;
+   · sin aporte, el año propuesto es el anterior de enero a marzo si ese año ya
+     tiene números (es cuando se certifica la renta del año pasado), y la ayuda
+     dice el próximo número de cada año;
+   · «Reservar otro del mismo año» vuelve a la confirmación con ese año puesto.
+   El número que se enseña es SIEMPRE el que devolvió el servidor: otra pestaña
+   pudo reservar antes. Con aporte, el año lo pone el servidor (la donación). */
+function reservarDrive(cdg, anio){
+  var hoy = hoyCO(), esteAnio = Number(hoy.slice(0, 4));
+  var tiene = function(an){ return CERT_PROXIMOS.some(function(p){ return Number(p.anio) === an; }); };
+  if (!anio) anio = Number(hoy.slice(5, 7)) <= 3 && tiene(esteAnio - 1) ? esteAnio - 1 : esteAnio;
+  var proximos = CERT_PROXIMOS.map(function(p){ return p.anio + ": " + p.numero; }).join(" · ");
+  confirmarPeligro({ ey: "Certificado en Drive", titulo: cdg ? "Reservar el número del certificado de " + cdg : "Reservar un número para Drive",
+    detalle: "<p>El panel te da el próximo número del consecutivo y lo deja gastado a nombre de Drive: úsalo en el certificado que vas a redactar " +
+      "y anótalo en el registro. " + (cdg ? "A este aporte el panel ya no le emitirá otro. " : "") + "No se devuelve.</p>",
+    extra: cdg ? "" : pnCampo("pn-cdanio", "Año de la donación", String(anio), { extra: ' inputmode="numeric"',
+      ayuda: "El número va por el año en que entró la donación, no el de hoy." + (proximos ? " Próximo de cada año: " + proximos + "." : "") }),
+    boton: "Reservar el número",
+    hacer: function(){
+      var cuerpo = { reservar: true };
+      if (cdg) cuerpo.guia = cdg; else cuerpo.anio = Number(pnValor("pn-cdanio"));
+      return postPanel("/api/admin/certificados/drive", cuerpo).then(function(d){
+        if (!d) return false;
+        cargarResumen(); cargarAportes(); cargarSalud();
+        var an = Number(String(d.numero || "").slice(3, 7)) || cuerpo.anio || "";
+        cajonAbrir({ ey: "Certificado en Drive", titulo: "Número reservado" + (cdg ? " para " + cdg : ""),
+          cuerpo: '<p class="cert-num" id="cd-num">' + esc(d.numero) + "</p>" +
+            "<p>Ya está gastado a nombre de Drive: escríbelo en el certificado y anótalo en el registro.</p>" + '<div id="cd-copia"></div>',
+          pie: '<button type="button" class="pn-b1" data-cdcopiar="' + esc(d.numero) + '">Copiar el número</button>' +
+            (cdg ? "" : '<button type="button" class="pn-b2" data-cdotro="' + esc(String(an)) + '">Reservar otro del mismo año</button>') +
+            '<button type="button" class="pn-b2" data-pn-cerrar="1">Listo</button>' });
+        /* false: confirmarPeligro no cierra; el cajón ya enseña el número. */
+        return false;
+      });
+    } });
+}
+document.addEventListener("click", function(e){
+  if (!e.target.closest) return;
+  var cc = e.target.closest("[data-cdcopiar]");
+  if (cc){ copiarAqui(cc.getAttribute("data-cdcopiar"), cc, "cd-copia"); return; }
+  var co = e.target.closest("[data-cdotro]");
+  if (co){ reservarDrive("", Number(co.getAttribute("data-cdotro"))); return; }
+});
 function cerrarCert(hecho){
   if (!hecho){ cajonCerrar(); return; }
   var pdf = "/api/admin/certificado/" + encodeURIComponent(hecho.numero) + ".pdf";
@@ -40144,25 +40190,7 @@ document.addEventListener("click", function(e){
      reparte el consecutivo: se reserva antes de redactar, y así nadie más lo
      toma. Con aporte, desde su fila; sin aporte, desde la franja. */
   var cdr = e.target.closest("[data-cdrive]");
-  if (cdr){
-    var cdg = cdr.getAttribute("data-cdrive") || "";
-    confirmarPeligro({ ey: "Certificado en Drive", titulo: cdg ? "Reservar el número del certificado de " + cdg : "Reservar un número para Drive",
-      detalle: "<p>El panel te da el próximo número del consecutivo y lo deja gastado a nombre de Drive: úsalo en el certificado que vas a redactar " +
-        "y anótalo en el registro. " + (cdg ? "A este aporte el panel ya no le emitirá otro. " : "") + "No se devuelve.</p>",
-      extra: cdg ? "" : pnCampo("pn-cdanio", "Año de la donación", String(new Date().getFullYear()), { ayuda: "El número va por el año en que entró la donación, no el de hoy." }),
-      boton: "Reservar el número",
-      hacer: function(){
-        var cuerpo = { reservar: true };
-        if (cdg) cuerpo.guia = cdg; else cuerpo.anio = Number(pnValor("pn-cdanio"));
-        return postPanel("/api/admin/certificados/drive", cuerpo).then(function(d){
-          if (!d) return false;
-          avisar("Reservado: " + d.numero + ". Úsalo en el certificado de Drive y anótalo en el registro.", { ms: 20000 });
-          cargarResumen(); cargarAportes(); cargarSalud();
-          return true;
-        });
-      } });
-    return;
-  }
+  if (cdr){ reservarDrive(cdr.getAttribute("data-cdrive") || "", ""); return; }
   /* REGISTRAR UN NÚMERO YA USADO en Drive antes de que existiera la reserva. */
   var cdv = e.target.closest("[data-cdrive-viejo]");
   if (cdv){
