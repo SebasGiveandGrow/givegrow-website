@@ -9682,7 +9682,33 @@ async function adminEnviarCertificado(request, env, numero, quien) {
   if (c.anulado_en) return json({ error: "esta_anulado", ayuda: "Un certificado anulado no se envía." }, 409);
   if (c.revision_en) return json({ error: "sin_respaldo",
     ayuda: "Perdió su respaldo: el pago se revirtió después de emitirlo. No se envía mientras esté en revisión." }, 409);
-  if (c.enviado_en) return json({ error: "ya_enviado", ayuda: "Ya salió al donante." }, 409);
+  let cuerpo = {};
+  try { cuerpo = await request.json(); } catch { /* cuerpo opcional */ }
+  /* REENVIAR UNO QUE YA SALIÓ (18 dic 2026): «no me llegó» o «lo perdí» se
+     resolvía fuera del panel, con el PDF y Gmail. Se manda otra copia del MISMO
+     certificado —el snapshot congelado, mismo número— al correo que el donante
+     tiene hoy; no se emite otro ni se toca `enviado_en`, que sigue diciendo
+     cuándo salió la primera vez. Solo si se pide explícitamente: sin `reenviar`
+     sigue el 409 de siempre, que es lo que evita mandarlo dos veces sin querer. */
+  if (c.enviado_en && cuerpo.reenviar === true) {
+    if (firmaConfigurada(env) && (!c.firma_rl_en || !c.firma_rf_en)) {
+      return json({ error: "faltan_firmas", ayuda: "No tiene las dos firmas: no se reenvía." }, 409);
+    }
+    let d = {};
+    try { d = JSON.parse(c.datos) || {}; } catch (e) { /* nada */ }
+    const a = await env.DB.prepare("SELECT email FROM donantes d JOIN aportes a ON a.donante_id = d.id WHERE a.guia = ?")
+      .bind(c.guia).first();
+    const correo = (a && a.email) || null;
+    if (!correo) return json({ error: "sin_correo", ayuda: "El donante no tiene correo registrado: descárgalo y entrégalo tú." }, 409);
+    const envio = await correoCertificado(env, Object.assign({}, d, { firma_rl_en: c.firma_rl_en, firma_rf_en: c.firma_rf_en }), correo);
+    const ok = !!(envio && envio.ok);
+    await env.DB.prepare(
+      "INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)"
+    ).bind(quien || "?", "certificado " + numero + (ok ? " REENVIADO al donante desde el panel" : " · reenvío desde el panel NO salió")).run();
+    return json({ ok: true, numero, enviado: ok, reenvio: true, correo,
+                  ...(ok ? {} : { ayuda: "No salió: mira la cola de correos en Salud." }) });
+  }
+  if (c.enviado_en) return json({ error: "ya_enviado", ayuda: "Ya salió al donante. Para mandarlo otra vez, usa «Reenviar»." }, 409);
 
   let salida;
   if (firmaConfigurada(env)) {
@@ -34493,7 +34519,8 @@ async function adminPrevia(request, env, sesion) {
     const d = parse(k.datos);
     const don = await env.DB.prepare("SELECT d.email AS email FROM donantes d JOIN aportes a ON a.donante_id = d.id WHERE a.guia = ?")
       .bind(k.guia).first();
-    let sale = !k.enviado_en;
+    /* El reenvío (18 dic 2026) enseña el mismo correo aunque ya haya salido. */
+    let sale = !k.enviado_en || (accion === "certificado-enviar" && c.reenviar === true);
     if (accion === "firmar") {
       /* Con tu firma sale solo si la otra ya está: es lo que hace `firmaFirmar`. */
       const papel = quienFirma(env, sesion && sesion.email);
@@ -39593,6 +39620,11 @@ function celdaCert(a){
       return enlace + '<br><span class="mu" style="font-size:12px">no se ha enviado</span>' +
         '<br><button class="copy" data-cenviar="' + esc(a.certificado) + '">Enviar al donante</button>' + anular;
     }
+    /* YA SALIÓ: se puede reenviar (18 dic 2026), para el «no me llegó». */
+    if (a.cert_enviado && a.correo){
+      return enlace + '<br><small class="mu">enviado</small><br><button class="copy" data-cenviar="' + esc(a.certificado) +
+        '" data-creenviar="1">Reenviar&hellip;</button>' + anular;
+    }
     return enlace + anular;
   }
   /* HECHO EN DRIVE (0073): ya tiene su papel, no se ofrece otro. */
@@ -40040,10 +40072,12 @@ document.addEventListener("click", function(e){
   var be = e.target.closest ? e.target.closest("[data-cenviar]") : null;
   if (be){
     var n2 = be.getAttribute("data-cenviar");
-    confirmarConCorreo({ origen: be, previa: { accion: "certificado-enviar", numero: n2 },
-      ey: "Certificado de donación", titulo: "Enviar " + n2 + " al donante", botonCorreo: "Enviar",
+    var re = be.getAttribute("data-creenviar") === "1";
+    confirmarConCorreo({ origen: be, previa: { accion: "certificado-enviar", numero: n2, reenviar: re },
+      ey: "Certificado de donación", titulo: (re ? "Reenviar " : "Enviar ") + n2 + " al donante", botonCorreo: re ? "Reenviar" : "Enviar",
+      intro: re ? "<p>Ya salió una vez. Sale otra copia del MISMO certificado —mismo número, no se emite otro— al correo que el donante tiene hoy en su ficha: revisa abajo a qué dirección va.</p>" : "",
       hacer: function(){
-        return postPanel("/api/admin/certificado/" + encodeURIComponent(n2) + "/enviar", {}).then(function(d){
+        return postPanel("/api/admin/certificado/" + encodeURIComponent(n2) + "/enviar", re ? { reenviar: true } : {}).then(function(d){
           if (!d) return false;
           if (d.enviado) avisar("Salió a " + (d.correo || "el donante") + ".");
           else avisoError(d.ayuda || "No salió.");
