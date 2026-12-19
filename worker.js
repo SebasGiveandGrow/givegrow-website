@@ -7781,7 +7781,7 @@ function filtroAportes(sp) {
      mover, y no a un informe anual de solo lectura. */
   else if (est === "por_entregar") w.push("a.destino_id IS NOT NULL AND a.estado IN ('aprobada','en_distribucion')");
   /* El tramo del certificado (18 dic 2026), en el mismo selector de Estado. */
-  else if (CERT_FILTROS[est]) w.push("(" + CERT_FILTROS[est] + ")");
+  else if (Object.prototype.hasOwnProperty.call(CERT_FILTROS, est)) w.push("(" + CERT_FILTROS[est] + ")");
   else if (ESTADOS_APORTE.includes(est)) { w.push("a.estado = ?"); args.push(est); }
   const medio = String(sp.get("medio") || "");
   if (ETIQ_FINANZAS.medio[medio]) { w.push(MEDIO_APORTE + " = ?"); args.push(medio); }
@@ -39849,7 +39849,13 @@ document.addEventListener("click", function(e){
   if (!e.target.closest) return;
   var cp = e.target.closest("[data-cpedir]");
   if (cp){ copiarAqui(mensajePedirDatos(cp.getAttribute("data-cpedir")), cp, cp.getAttribute("data-cpedir-en") || "c-pedir"); return; }
-  if (e.target.closest("[data-csaltar]")){ siguienteCert(); return; }
+  /* Mientras se emite no se salta: la respuesta avanzaría la cola otra vez y
+     se saltaría un certificado que nadie vio. */
+  if (e.target.closest("[data-csaltar]")){
+    var cok = document.getElementById("c-ok");
+    if (cok && cok.disabled) return;
+    siguienteCert(); return;
+  }
   if (e.target.closest("[data-csig]")){ siguienteCert(); return; }
 });
 /* El correo que saldría al emitir, si se marcó «Enviarlo». Con la firma
@@ -39965,13 +39971,15 @@ var CERT_FILTRO_ES = { cert_por_emitir: "Certificado: por emitir (lo pidió)",
   cert_sin_correo: "Certificado: emitido, sin correo (entregar a mano)",
   cert_revision: "Certificado: sin respaldo",
   cert_drive: "Certificado: hecho en Drive" };
+/* Solo las claves propias: «constructor» o «toString» no son un tramo. */
+function esTramoCert(f){ return Object.prototype.hasOwnProperty.call(CERT_FILTRO_ES, f); }
 /* El próximo número por año, de la última franja pintada: el cajón de Drive
    propone el año con él. */
 var CERT_PROXIMOS = [];
 /* Poner un tramo en la lista: se limpia todo lo demás, porque la cifra de la
    franja es de TODOS los aportes y la lista tiene que dar el mismo número. */
 function filtrarCert(filtro){
-  if (!CERT_FILTRO_ES[filtro]) return;
+  if (!esTramoCert(filtro)) return;
   TB_APORTES.q = ""; Object.keys(TB_APORTES.f).forEach(function(k){ TB_APORTES.f[k] = ""; });
   TB_APORTES.f.estado = filtro; TB_APORTES.pagina = 1;
   if (TB_APORTES.armada){ tablaBarra(TB_APORTES); tablaRefrescar(TB_APORTES); }
@@ -40153,18 +40161,26 @@ function cerrarCert(hecho){
   if (!hecho){ cajonCerrar(); return; }
   var pdf = "/api/admin/certificado/" + encodeURIComponent(hecho.numero) + ".pdf";
   var s = CERT_SEGUIDO;
+  /* Solo cuenta y avanza si lo emitido es lo que está en pantalla. Si el
+     cajón ya muestra otro aporte, se avisa del número y no se toca el cajón. */
+  if (s && hecho.guia && s.guias[s.i] !== hecho.guia){
+    avisar(hecho.numero + " emitido para " + hecho.guia + ".", { enlace: { href: pdf, texto: "Ver PDF" }, ms: 12000 });
+    return;
+  }
   if (s) s.hechos++;
   /* DE SEGUIDO, SIN «LISTO» (18 dic 2026): si salió bien —enviado, o emitido
      sin enviar porque así se pidió o porque no hay correo—, el aviso lo dice con
      el PDF y el cajón pasa al siguiente. Si espera firma o el correo NO salió,
      NO se avanza solo: esa pantalla hay que leerla. */
-  var limpio = !hecho.espera_firma && (hecho.enviado || hecho.sin_pedir || !hecho.correo);
+  /* Cualquier texto del servidor o de la firma (hecho.ayuda) se queda en la
+     pantalla de resultado: si no, un «tu firma NO quedó» se perdería. */
+  var limpio = !hecho.espera_firma && !hecho.ayuda && (hecho.enviado || hecho.sin_pedir || !hecho.correo);
   /* Y sin cola, igual: un desenlace limpio no necesita una pantalla con
      «Listo»; el aviso lleva el PDF y el cajón se cierra. */
   if (limpio){
     avisar(hecho.enviado ? hecho.numero + " emitido y enviado a " + (hecho.correo || "el donante") + "."
-      : hecho.sin_pedir ? hecho.numero + " emitido, sin enviar."
-      : hecho.numero + " emitido. El donante no tiene correo: entrégaselo tú.",
+      : !hecho.correo ? hecho.numero + " emitido. El donante no tiene correo: entrégaselo tú."
+      : hecho.numero + " emitido, sin enviar.",
       { enlace: { href: pdf, texto: "Ver PDF" }, ms: 12000 });
     if (s) siguienteCert(); else cajonCerrar();
     return;
@@ -40176,8 +40192,12 @@ function cerrarCert(hecho){
     linea = hecho.ayuda || "Emitido. Sale al donante cuando lo firmen los dos."; clase = "pn-nota";
   } else if (hecho.enviado){
     linea = "Emitido y enviado a " + (hecho.correo || ""); clase = "pn-bien";
-  } else if (hecho.sin_pedir){
-    linea = hecho.ayuda || "Emitido. No se envió porque no marcaste «Enviarlo»: descárgalo o envíalo tú."; clase = "pn-nota";
+  } else if (hecho.ayuda){
+    /* Lo que dijo la firma, y si no hay correo, que se entrega a mano. */
+    linea = hecho.ayuda + (hecho.correo ? "" : " El donante no tiene correo: entrégaselo tú.");
+    clase = hecho.firma_fallo ? "pn-error" : "pn-nota";
+  } else if (hecho.sin_pedir && hecho.correo){
+    linea = "Emitido. No se envió porque no marcaste «Enviarlo»: descárgalo o envíalo tú."; clase = "pn-nota";
   } else {
     linea = hecho.correo
       ? "Emitido. NO se envió: el correo no salió, mira la cola de correos en Salud."
@@ -40304,6 +40324,8 @@ document.addEventListener("click", function(e){
   if (ok){
     errorEnCajon("");
     ok.disabled = true; ok.textContent = "Emitiendo…";
+    var guiaEm = ok.getAttribute("data-emitir");
+    var sl = document.getElementById("c-saltar"); if (sl) sl.disabled = true;
     var env = document.getElementById("c-enviar");
     fetch("/api/admin/certificado/" + encodeURIComponent(ok.getAttribute("data-emitir")), {
       method: "POST", headers: {"content-type":"application/json"},
@@ -40331,6 +40353,7 @@ document.addEventListener("click", function(e){
               : (res.d.ayuda || ("No se pudo emitir (" + (res.d.error || res.http) + ").")));
           }
           ok.disabled = false; ok.textContent = rotuloCert(ok.getAttribute("data-rotulo") || "Emitir");
+          if (sl) sl.disabled = false;
           return;
         }
         /* QUE PASO, DICHO. El servidor ya venia contestando espera_firma y un
@@ -40347,6 +40370,7 @@ document.addEventListener("click", function(e){
         /* Se recuerda si se PIDIO enviarlo: si no, «no se envio» es lo esperado
            y no un correo caido (antes salia en rojo diciendo que fallo). */
         res.d.sin_pedir = !(env && env.checked && !env.disabled);
+        res.d.guia = guiaEm;
         var fir = document.getElementById("c-firmar");
         if (fir && fir.checked && res.d.numero){
           return firmarCert(res.d.numero).then(function(f){
@@ -40356,6 +40380,7 @@ document.addEventListener("click", function(e){
                              : "Emitido y firmado por los dos, pero el correo no salió: usa «Reenviar al donante».")
                 : "Emitido y firmado por ti. Sale al donante cuando firme " + (FIRMANTE === "rl" ? "la Revisora Fiscal" : "el Representante Legal") + ".";
             } else {
+              res.d.firma_fallo = true;
               res.d.ayuda = "Emitido, pero tu firma NO quedó: " + ((f && (f.ayuda || f.error)) || "sin respuesta") + ". Fírmalo desde la fila.";
             }
             cargarAportes(); cargarSalud();
@@ -40370,6 +40395,7 @@ document.addEventListener("click", function(e){
          contesta con su número. */
       .catch(function(x){
         ok.disabled = false; ok.textContent = "Reintentar";
+        if (sl) sl.disabled = false;
         errorEnCajon(msgFallo(x) + " Volver a pulsar no emite un segundo certificado: si el primero alcanzó a salir, te dirá su número.");
       });
     return;
@@ -40912,7 +40938,10 @@ function filtrarFase5(vista, f){
      vez; si no lo está, la pide «mostrar» ya con el filtro puesto. */
   if (vista === "finanzas/aportes"){
     /* Y los tramos del certificado (18 dic 2026), como cert_por_emitir. */
-    if (f !== "por_entregar" && !CERT_FILTRO_ES[f]) return;
+    /* Un tramo del certificado limpia la búsqueda y los demás filtros, igual
+       que desde la franja: la lista tiene que dar el número de la carta. */
+    if (esTramoCert(f)){ filtrarCert(f); return; }
+    if (f !== "por_entregar") return;
     TB_APORTES.f.estado = f; TB_APORTES.pagina = 1;
     if (TB_APORTES.armada){ tablaBarra(TB_APORTES); tablaRefrescar(TB_APORTES); }
     return;
