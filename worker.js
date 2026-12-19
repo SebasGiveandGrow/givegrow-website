@@ -31174,7 +31174,10 @@ async function adminBuscar(env, url) {
       poner("Inscripciones", { titulo: i.nombre || "(sin nombre)",
         detalle: [TIPO_INSC_ES[i.tipo] || i.tipo, i.estado, i.origen ? (ORIGENES_EVENTO[i.origen] || i.origen) + (i.puerta ? " · " + i.puerta : "") : "",
                   cuando(i.creada_en)].filter(Boolean).join(" · "),
-        abrir: k ? { tipo: "contacto", id: u.raiz(k), inscripcion: i.id } : { tipo: "red", id: i.id } });
+        /* Una solicitud de fundación abre su cajón de Fundaciones (18 dic
+           2026); su ficha de contacto sigue en «Organizaciones». */
+        abrir: i.tipo === "fundacion" ? { tipo: "fundacion", id: i.id }
+          : k ? { tipo: "contacto", id: u.raiz(k), inscripcion: i.id } : { tipo: "red", id: i.id } });
     }
   }
 
@@ -31183,10 +31186,19 @@ async function adminBuscar(env, url) {
      Fundaciones, con su caché de diez minutos; si el archivo no se pudo leer,
      el mapa llega vacío y el grupo simplemente no sale. ---- */
   if (conTexto) {
-    for (const [id, nombre] of (await fundacionesRed(env)).mapa) {
-      if (!buscable(nombre).includes(norm) && !id.includes(norm)) continue;
-      poner("Fundaciones de la red", { titulo: nombre, detalle: "Fundación de la red · " + id,
-        abrir: { tipo: "fundacion_red", id } });
+    const enRed = [...(await fundacionesRed(env)).mapa].filter(([id, nombre]) => buscable(nombre).includes(norm) || id.includes(norm));
+    /* La solicitud que apunta a cada una (18 dic 2026): con ella el panel abre
+       el cajón de ESA fundación en vez de dejar la lista entera. Una sola
+       consulta, y solo si hubo coincidencias. */
+    const vinc = new Map();
+    if (enRed.length) {
+      for (const x of (await env.DB.prepare(
+        "SELECT id, LOWER(red_id) AS r FROM inscripciones WHERE tipo = 'fundacion' AND red_id IS NOT NULL AND estado <> 'archivada' ORDER BY id"
+      ).all()).results || []) if (!vinc.has(x.r)) vinc.set(x.r, x.id);
+    }
+    for (const [id, nombre] of enRed) {
+      poner("Fundaciones de la red", { titulo: nombre, detalle: "Fundación de la red · " + id + (vinc.has(id) ? "" : " · sin solicitud vinculada"),
+        abrir: { tipo: "fundacion_red", id, inscripcion: vinc.get(id) || null } });
     }
   }
 
@@ -39674,6 +39686,7 @@ function pintarCert(guia, a){
     '<p class="pn-error" id="pn-err"></p>';
   cajonAbrir({ ey: "Certificado de donación", titulo: "Emitir certificado · " + guia, cuerpo: cuerpo, foco: "c-nombre",
     pie: '<button type="button" class="pn-b1" id="c-ok" data-emitir="' + esc(guia) + '" disabled>Emitir</button>' +
+         botonFicha(a.correo, a.telefono, guia) +
          '<button type="button" class="pn-b2" data-pn-cerrar="1">Cancelar</button>' });
   previaCert(guia);
 }
@@ -40189,6 +40202,7 @@ function pintarConfirmar(g, a, op){
     '<p class="pn-error" id="pn-err"></p>';
   cajonAbrir({ ey: "Transferencia por verificar", titulo: "Confirmar " + g + " contra el extracto", cuerpo: cuerpo, foco: "t-ref",
     pie: '<button type="button" class="pn-b1" id="t-ok" data-tconf="' + esc(g) + '" disabled>Confirmar</button>' +
+         botonFicha(a.email, a.telefono, g) +
          '<button type="button" class="pn-b2" data-pn-cerrar="1">Cancelar</button>' +
          '<p class="pn-pie-nota">Hasta que confirmes no hay recibo ni certificado. Confirmar no se deshace.</p>' });
   previaTransfer(g);
@@ -40637,7 +40651,8 @@ document.addEventListener("click", function(e){
    año y pantallas de octubre. Ahora lo diario va arriba, en «Diario», y cada
    grupo de abajo se pliega con su nombre:
    · por defecto, plegados; se abre solo el grupo de la sección en la que se
-     está (si esa sección no está ya en «Diario»), y eso no se guarda;
+     está (si esa sección no está ya en «Diario»), y eso no se guarda: al
+     salir de esa sección el grupo vuelve a como estaba;
    · lo que Sebas abra o cierre con la mano se recuerda en ESTE navegador
      (localStorage, solo el nombre del grupo y abierto/cerrado: ningún dato);
    · plegado, el grupo muestra la suma de sus insignias, en rojo si hay algo
@@ -40656,6 +40671,9 @@ function aplicarGrupos(){
 }
 function enDiario(vista){ return !!document.querySelector('.pn-diario [data-pn-ir="' + vista + '"]'); }
 function abrirGrupoDe(vista){
+  /* Primero, cada grupo como lo dejó Sebas: el que se abrió solo por la
+     sección anterior se vuelve a plegar al salir de ella. */
+  aplicarGrupos();
   if (enDiario(vista)) return;
   var a = document.querySelector('[data-pn-grupo] [data-pn-ir="' + vista + '"]');
   var g = a && a.closest("[data-pn-grupo]"); if (g) grupoPoner(g, true);
@@ -44971,6 +44989,7 @@ function cargarAportes(){
    columnas, y lo que no cabía en ninguna. */
 function abrirAporte(a){
   FILAS[a.guia] = a;
+  busReciente("aporte", a.guia, a.guia + (a.donante ? " · " + a.donante : ""));
   var conf = confirmadoAporte(a);
   var tel = a.telefono ? celDonante(a.telefono).replace("<br><small>", "").replace("</small>", "") : "";
   var h = ficha([
@@ -45009,6 +45028,7 @@ function abrirAporte(a){
     pie: verif + (acc ? acc.replace('class="copy"', 'class="pn-b1"') : "") +
       '<button type="button" class="pn-b2" data-tarea-nueva="aporte" data-ref="' + esc(a.guia) + '" data-ref-nombre="' + esc(a.guia + (a.donante ? " · " + a.donante : "")) +
       '" data-area="finanzas">Crear tarea</button>' +
+      botonFicha(a.correo, a.telefono, a.guia) +
       '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
 }
 document.addEventListener("click", function(e){
@@ -46614,10 +46634,30 @@ function refrescarContactos(){
   cargarSalud();
 }
 
+/* «VER SU FICHA» (18 dic 2026). Del aporte a la ficha del donante eran
+   cuatro pasos (Cerrar, «/», escribir el nombre, Enter): el cajón del aporte
+   tenía la clave a la mano y no ofrecía el camino. La clave es la misma regla
+   de claveContacto del Worker: el correo en minúsculas y, sin correo, «tel:» y
+   el celular sin el 57. Sin ninguno de los dos no hay botón. data-ct-desde
+   guarda la guía para que la ficha ofrezca «Volver al aporte». */
+function claveFichaDe(correo, tel){
+  var c = String(correo || "").trim().toLowerCase();
+  if (/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(c) && c.length <= 200) return c;
+  var d = String(tel || "").replace(/[^0-9]/g, "");
+  if (d.length > 10 && d.indexOf("57") === 0) d = d.slice(2);
+  return d.length >= 7 && d.length <= 15 ? "tel:" + d : "";
+}
+function botonFicha(correo, tel, guia){
+  var k = claveFichaDe(correo, tel); if (!k) return "";
+  /* Si este cajón se abrió DESDE esa ficha, ya trae «Volver a la ficha». */
+  if (CT_VOLVER && CT_FICHA && CT_FICHA.clave === k) return "";
+  return '<button type="button" class="pn-b2" data-ct-abrir="' + esc(k) + '"' + (guia ? ' data-ct-desde="' + esc(guia) + '"' : "") + ">Ver su ficha</button>";
+}
+
 /* ---- LA FICHA ---- */
 function abrirContacto(clave, op){
   op = op || {};
-  CT_FICHA = { clave: clave, resaltar: op.inscripcion || null };
+  CT_FICHA = { clave: clave, resaltar: op.inscripcion || null, desde: op.desde || null };
   cajonAbrir({ ancho: true, ey: "Contacto", titulo: "Cargando la ficha…", cuerpo: '<p class="mu">Juntando lo que la base sabe…</p>' });
   fetch("/api/admin/contacto?k=" + encodeURIComponent(clave)).then(conEstado).then(function(r){
     if (!CAJON.abierto || !CT_FICHA || CT_FICHA.clave !== clave) return;
@@ -46627,10 +46667,11 @@ function abrirContacto(clave, op){
       return;
     }
     CT_FICHA.d = r.d;
+    busReciente("contacto", clave, r.d.nombre || clave);
     pintarContacto(r.d);
   }).catch(function(){ cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
 }
-function recargarFicha(){ if (CT_FICHA && CAJON.abierto) abrirContacto(CT_FICHA.clave, { inscripcion: CT_FICHA.resaltar }); }
+function recargarFicha(){ if (CT_FICHA && CAJON.abierto) abrirContacto(CT_FICHA.clave, { inscripcion: CT_FICHA.resaltar, desde: CT_FICHA.desde }); }
 function enlacesContacto(d){
   var l = [];
   (d.emails || []).forEach(function(e){ l.push('<a href="mailto:' + esc(e) + '">' + esc(e) + "</a>"); });
@@ -46808,7 +46849,9 @@ function pintarContacto(d){
   }
   cajonCuerpo(h);
   CT_VOLVER = false;
-  cajonPie('<button type="button" class="pn-b2" data-tarea-nueva="contacto" data-ref="' + esc(d.clave) + '" data-ref-nombre="' + esc(d.nombre) +
+  /* Abierta con «Ver su ficha» desde un aporte: el camino de vuelta. */
+  cajonPie((CT_FICHA && CT_FICHA.desde ? '<button type="button" class="pn-b2" data-ct-aporte="' + esc(CT_FICHA.desde) + '">Volver al aporte</button>' : "") +
+    '<button type="button" class="pn-b2" data-tarea-nueva="contacto" data-ref="' + esc(d.clave) + '" data-ref-nombre="' + esc(d.nombre) +
     '" data-area="' + (d.org ? "alianzas" : "personas") + '">Crear tarea</button>' +
     '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' +
     '<p class="pn-pie-nota">Todo lo de esta ficha es interno. Las notas no salen en ninguna pantalla pública ni en ningún correo.</p>');
@@ -46921,7 +46964,7 @@ document.addEventListener("click", function(e){
       hacer: function(){ return postPanel("/api/admin/contacto/vinculo", { a: a1, b: b1, quitar: true }).then(function(d){ if (d){ avisar("Fichas separadas."); refrescarContactos(); } return !!d; }); } });
     return;
   }
-  if ((b = e.target.closest("[data-ct-abrir]"))){ abrirContacto(b.getAttribute("data-ct-abrir")); return; }
+  if ((b = e.target.closest("[data-ct-abrir]"))){ abrirContacto(b.getAttribute("data-ct-abrir"), { desde: b.getAttribute("data-ct-desde") || null }); return; }
   if ((b = e.target.closest("[data-ct-volver]"))){ recargarFicha(); return; }
   if ((b = e.target.closest("[data-ct-aporte]"))){ desdeFicha(); abrirAportePorGuia(b.getAttribute("data-ct-aporte")); return; }
   if ((b = e.target.closest("[data-ct-carnet]"))){ desdeFicha(); abrirCarnetPorCodigo(b.getAttribute("data-ct-carnet")); return; }
@@ -47098,7 +47141,8 @@ function busPintar(d){
   BUS.items = []; BUS.activo = -1;
   var h = "";
   if (d.tipo === "corto"){ busCerrar(); return; }
-  (d.grupos || []).forEach(function(g){
+  var ir = busIrA(d.q || "");
+  (ir.length ? [{ grupo: "Ir a", items: ir }] : []).concat(d.grupos || []).forEach(function(g){
     h += '<div class="bus-g" role="group" aria-label="' + esc(g.grupo) + '"><p class="bus-gt">' + esc(g.grupo) + "</p>";
     g.items.forEach(function(it){
       var i = BUS.items.length; BUS.items.push(it);
@@ -47150,14 +47194,67 @@ function busAbrir(it){
       pie: '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
   }
   else if (a.tipo === "reconocimiento"){ location.hash = "personas/voluntariado"; abrirJornada(a.id); }
-  else if (a.tipo === "fundacion_red") location.hash = "alianzas/fundaciones";
+  /* La fundación abre SU cajón (18 dic 2026), no la lista entera. Se cambia
+     la dirección con pushState y no con location.hash: el hashchange llegaría
+     después y cerraría el cajón recién abierto. Sin solicitud vinculada no hay
+     cajón que abrir y se queda la lista, como antes. */
+  else if (a.tipo === "fundacion_red" || a.tipo === "fundacion"){
+    var fid = a.tipo === "fundacion" ? a.id : a.inscripcion;
+    if (!fid){ location.hash = "alianzas/fundaciones"; return; }
+    if (VISTA !== "alianzas/fundaciones"){ history.pushState(null, "", "#alianzas/fundaciones"); mostrar(rutaDeHash(location.hash)); }
+    abrirFundacion(Number(fid));
+  }
+  else if (a.tipo === "ir"){ if (a.url) location.href = a.url; else location.hash = a.id; }
 }
+/* «IR A…» (18 dic 2026). Escribir «conc», «prov» o «regal» y Enter lleva a
+   Conciliar, Proveedores o Regalos sin abrir el menú ni bajar por él. Sale
+   del menú mismo (los nombres que Sebas ve), en el navegador y sin pedir nada
+   al servidor; se compara el comienzo de cada palabra para que un nombre de
+   persona no arrastre secciones. */
+function busIrA(q){
+  var n = sinTildes(q).trim(); if (n.length < 3) return [];
+  var l = [], vistos = {};
+  document.querySelectorAll("#pn-lado a.pn-it[href]").forEach(function(a){
+    var href = a.getAttribute("href"); if (vistos[href]) return;
+    var nom = a.firstChild && a.firstChild.nodeType === 3 ? a.firstChild.nodeValue.trim() : "";
+    var k = href.charAt(0) === "#" ? href.slice(1) : "", v = k ? VISTAS[k] : null;
+    if ((" " + sinTildes(nom + " " + (v ? v.titulo : ""))).indexOf(" " + n) < 0) return;
+    vistos[href] = true;
+    l.push({ titulo: "Ir a " + nom, detalle: v ? v.area : "Otra pantalla del panel", abrir: k ? { tipo: "ir", id: k } : { tipo: "ir", url: href } });
+  });
+  return l.slice(0, 4);
+}
+/* «RECIENTES» (18 dic 2026). Con la casilla vacía, el buscador enseña lo
+   último que se abrió (6 como mucho): volver al aporte o a la ficha de hace un
+   rato es un clic. Se guarda en ESTE navegador solo el tipo, la guía o la
+   clave, y la etiqueta que ya se veía; nunca una clave por documento de
+   identidad, ni nada de Regalos (sus niños no pasan por aquí). */
+var RECIENTES_CLAVE = "gg-panel-recientes";
+function recientes(){
+  try { var l = JSON.parse(localStorage.getItem(RECIENTES_CLAVE) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+}
+function busReciente(t, id, titulo){
+  if (!id || (t === "contacto" && String(id).indexOf("doc:") === 0)) return;
+  var l = recientes().filter(function(x){ return !(x && x.t === t && x.id === id); });
+  l.unshift({ t: t, id: id, titulo: String(titulo || id).slice(0, 90) });
+  try { localStorage.setItem(RECIENTES_CLAVE, JSON.stringify(l.slice(0, 6))); } catch (e) {}
+}
+function busRecientes(){
+  var DET = { contacto: "Ficha", aporte: "Aporte", fundacion: "Fundación" };
+  var l = recientes().filter(function(x){ return x && DET[x.t] && x.id; });
+  if (!l.length) return;
+  busPintar({ q: "", grupos: [{ grupo: "Abiertos hace poco", items: l.map(function(x){
+    return { titulo: String(x.titulo || x.id), detalle: DET[x.t], abrir: { tipo: x.t, id: x.id } }; }) }] });
+}
+document.addEventListener("focusin", function(e){
+  if (e.target && e.target.id === "q" && !e.target.value.trim()) busRecientes();
+});
 function busPedir(){
   var q = (document.getElementById("q") || {}).value || "";
   q = q.trim();
   if (q === BUS.q && BUS.items.length) return;
   BUS.q = q;
-  if (q.length < 2){ busCerrar(); return; }
+  if (q.length < 2){ busCerrar(); if (!q && document.activeElement && document.activeElement.id === "q") busRecientes(); return; }
   var seq = ++BUS.seq;
   fetch("/api/admin/buscar?q=" + encodeURIComponent(q)).then(conEstado).then(function(r){
     if (seq !== BUS.seq) return;
@@ -48669,6 +48766,7 @@ function fzCampo(id, etq, valor, area, max){
 }
 function abrirFundacion(id){
   pedirJSON("/api/admin/fundacion/" + id).then(function(d){
+    busReciente("fundacion", id, d.nombre);
     var h = '<p class="pn-h3">Contacto</p>' +
       fzCampo("fz-nombre", "Nombre de la fundación", d.nombre) +
       fzCampo("fz-email", "Correo de la solicitud", d.email) +
