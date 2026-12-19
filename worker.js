@@ -9281,14 +9281,34 @@ async function adminMoverEstado(request, env, guia, quien) {
 
   /* Un aporte que no llegó a aprobarse no puede pasar a distribución: sería
      mover en terreno algo que nadie pagó. */
+  const nombreEstado = ETIQ_FINANZAS.estado[fila.estado] || fila.estado;
   if (!["aprobada", "en_distribucion", "entregada"].includes(fila.estado)) {
-    return json({ error: "aporte_no_aprobado", estado: fila.estado }, 409);
+    return json({ error: "aporte_no_aprobado", estado: fila.estado,
+      ayuda: "Este aporte está «" + nombreEstado + "»: solo un aporte pagado pasa a distribución. Recarga la tabla." }, 409);
   }
 
-  await env.DB.prepare(
+  /* SOLO HACIA ADELANTE Y DESDE EL ESTADO QUE SE LEYÓ (14 dic 2026). Antes se
+     aceptaba cualquier origen y el UPDATE era «WHERE guia = ?»: una tabla
+     abierta desde ayer pulsaba «A distribución» sobre un aporte ya entregado,
+     salía un aviso verde y el rastreo del donante retrocedía de «Entregada» a
+     «En distribución». Marcar «entregada» dos veces reescribía la fecha de
+     entrega. Ningún botón pide volver atrás: el retroceso solo podía venir de
+     una pantalla vieja. Es lo mismo que ya hace adminAporteFundacion con
+     APF_PASOS. Si algún día hay que deshacer una entrega marcada por error,
+     será una acción aparte, con motivo. */
+  const PASOS = { aprobada: ["en_distribucion"], en_distribucion: ["entregada"] };
+  const yaCambio = { error: "cambio_de_estado", estado: fila.estado,
+    ayuda: "Este aporte ya está «" + nombreEstado + "»: recarga la tabla para ver su estado actual." };
+  if (!(PASOS[fila.estado] || []).includes(nuevo)) return json(yaCambio, 409);
+
+  const upd = await env.DB.prepare(
     "UPDATE aportes SET estado = ?, entregada_en = CASE WHEN ? = 'entregada' THEN datetime('now') ELSE entregada_en END, " +
-    "actualizada_en = datetime('now') WHERE guia = ?"
-  ).bind(nuevo, nuevo, guia).run();
+    "actualizada_en = datetime('now') WHERE guia = ? AND estado = ?"
+  ).bind(nuevo, nuevo, guia, fila.estado).run();
+  /* Cambió entre la lectura y la escritura (otra pestaña, el webhook). */
+  if (!upd.meta || !upd.meta.changes) {
+    return json({ error: "cambio_de_estado", ayuda: "El aporte cambió mientras lo mirabas: recarga la tabla." }, 409);
+  }
 
   /* Queda rastro de quién lo movió: el panel es de una sola persona hoy, pero el
      día que sean dos, "quién marcó esta entrega" es la primera pregunta. */
@@ -9700,7 +9720,10 @@ async function adminEmitirCertificado(request, env, guia, quien) {
   const yaHay = await env.DB.prepare(
     "SELECT numero FROM certificados WHERE guia = ? AND anulado_en IS NULL"
   ).bind(guia).first();
-  if (yaHay) return json({ error: "ya_emitido", numero: yaHay.numero }, 409);
+  /* Con su ayuda (14 dic 2026): el panel enseñaba «No se pudo emitir
+     (ya_emitido)», y es justo lo que ve quien reintenta tras un fallo de red. */
+  if (yaHay) return json({ error: "ya_emitido", numero: yaHay.numero,
+    ayuda: "Este aporte ya tiene certificado (" + yaHay.numero + "): pudo salir con un clic anterior. Recarga la tabla para verlo." }, 409);
   const enDrive = await env.DB.prepare("SELECT numero FROM certificados_drive WHERE guia = ?").bind(guia).first();
   if (enDrive) return json({ error: "certificado_en_drive", numero: enDrive.numero,
     ayuda: "Este aporte ya tiene su certificado hecho en Drive (" + enDrive.numero + "). No se le emite otro: " +
@@ -18569,13 +18592,18 @@ async function adminCorregirCaso(request, env, numero, quien) {
     /* Estos tres son lo que identifica a la familia y lo que permite llegar:
        vaciarlos deja un caso al que nadie puede volver. */
     if (!v && (campo === "sector" || campo === "contacto_nombre" || campo === "contacto_tel")) {
-      return json({ error: "campo_requerido", campo }, 422);
+      /* Con su ayuda (14 dic 2026): el panel enseñaba el código y el nombre
+         interno del campo. */
+      const legible = { sector: "el sector", contacto_nombre: "el nombre de contacto", contacto_tel: "el teléfono de contacto" }[campo];
+      return json({ error: "campo_requerido", campo,
+        ayuda: "No se puede dejar vacío " + legible + ": sin ese dato nadie puede volver a encontrar a la familia." }, 422);
     }
     sets.push(campo + " = ?"); vals.push(v); cambiados.push(campo);
   }
   if ("contacto_email" in c && c.contacto_email &&
       !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(limpiar(c.contacto_email, 200))) {
-    return json({ error: "email_invalido" }, 422);
+    return json({ error: "email_invalido", campo: "contacto_email",
+      ayuda: "Ese correo no parece válido: revísalo o déjalo vacío." }, 422);
   }
   if ("material" in c) {
     const v = MATERIALES.includes(c.material) ? c.material : null;
@@ -24207,8 +24235,13 @@ async function adminAporteFundacion(request, env, id, quien) {
     "UPDATE aportes_fundacion SET estado = ?, nota_equipo = COALESCE(?, nota_equipo), revisado_por = ?, revisado_en = datetime('now'), actualizado = datetime('now') WHERE id = ? AND estado = ?"
   ).bind(c.estado, nota, quien || null, id, a.estado).run();
   if (!upd.meta || !upd.meta.changes) return json({ error: "cambio_de_estado", ayuda: "El aporte cambió mientras lo mirabas: recarga la tabla." }, 409);
+  /* EL PORQUÉ DE UNA ANULACIÓN QUEDA ESCRITO (14 dic 2026). Anular no tiene
+     vuelta atrás y saca el aporte del portal de las dos fundaciones; la línea
+     de auditoría solo decía «→ anulado» y después no había cómo explicar el
+     cambio en la cifra de la red. El panel lo pide siempre; aquí es opcional
+     para no romper una pestaña abierta con el panel de antes. */
   await env.DB.prepare("INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)")
-    .bind(quien || "?", "aporte entre fundaciones " + id + " · " + a.estado + " → " + c.estado).run();
+    .bind(quien || "?", "aporte entre fundaciones " + id + " · " + a.estado + " → " + c.estado + (nota ? " · " + nota : "")).run();
   return json({ ok: true });
 }
 
@@ -38988,8 +39021,35 @@ function fallo(http, d){
   avisoError((d && (d.ayuda || d.error)) || "No se pudo. Intenta otra vez.");
   return true;
 }
-/* Los cuatro sitios repiten el mismo gesto: leer estado y cuerpo a la vez. */
-function conEstado(r){ return r.json().then(function(d){ return { http: r.status, d: d }; }); }
+/* Los cuatro sitios repiten el mismo gesto: leer estado y cuerpo a la vez.
+
+   UNA RESPUESTA QUE NO ES JSON ES, CASI SIEMPRE, LA SESIÓN (14 dic 2026). Los
+   errores de /api/admin/* salen como JSON (el catch del enrutador también), así
+   que lo que llega en HTML viene de Access o del borde: la sesión venció y lo
+   que contesta es la página de entrada. Antes r.json() reventaba igual y cada
+   botón decía «revisa la conexión»; la persona reintentaba, al final recargaba
+   —que es lo que lo arregla— y perdía lo escrito. El error sale marcado para
+   que msgFallo diga lo que de verdad pasa. Ningún llamador lee una respuesta
+   sin JSON a propósito: todos hacían r.json(). */
+function conEstado(r){
+  var ct = (r && r.headers && r.headers.get("content-type")) || "";
+  if (ct.indexOf("json") < 0){
+    var x = new Error("El panel no recibió una respuesta que pueda leer: puede que tu sesión haya vencido.");
+    x.sesion = true;
+    throw x;
+  }
+  return r.json().then(function(d){ return { http: r.status, d: d }; });
+}
+/* Qué decir cuando un botón no obtuvo respuesta. Con Access vencido, el fetch a
+   menudo ni llega a la página de entrada: la redirección va a otro dominio y el
+   navegador la corta como fallo de red. Por eso el texto «de conexión» también
+   nombra la sesión, y los dos dicen el remedio que NO borra lo escrito: entrar
+   en otra pestaña y volver a pulsar aquí. */
+function msgFallo(x){
+  return x && x.sesion
+    ? "El panel no recibió una respuesta que pueda leer: lo más probable es que tu sesión haya vencido. Abre /admin en otra pestaña, entra de nuevo y vuelve aquí a intentarlo, sin recargar esta: lo que escribiste sigue aquí."
+    : "No se pudo: revisa la conexión. Si llevas rato con el panel abierto, puede que tu sesión haya vencido: abre /admin en otra pestaña, entra de nuevo y vuelve aquí a intentarlo, sin recargar esta.";
+}
 
 /* ==== EL CAJÓN, LOS AVISOS Y LA VISTA PREVIA (Fase 1 del panel, oct 2026) ====
    Tres piezas que usa todo el panel:
@@ -39101,7 +39161,16 @@ function pnMarcar(id, mensaje){
   if (e) e.textContent = mensaje || "";
 }
 function pnValor(id){ var e = document.getElementById(id); return e ? String(e.value || "").trim() : ""; }
-function errorEnCajon(t){ var e = document.getElementById("pn-err"); if (e) e.textContent = t || ""; else if (t) avisoError(t); }
+/* El error se trae a la vista (14 dic 2026). #pn-err va al final del cajón, y en
+   los largos —la ficha de una fundación tiene tres botones de guardar a mitad
+   del perfil— quedaba varias pantallas más abajo: el botón volvía a su estado
+   y no se veía nada, así que parecía guardado. «nearest» no mueve nada si ya se
+   ve, y sin texto no se desplaza. */
+function errorEnCajon(t){
+  var e = document.getElementById("pn-err");
+  if (e){ e.textContent = t || ""; if (t && e.scrollIntoView) e.scrollIntoView({ block: "nearest" }); }
+  else if (t) avisoError(t);
+}
 
 /* LA VISTA PREVIA DE LOS CORREOS. */
 function pedirPrevia(cuerpo){
@@ -39147,8 +39216,11 @@ function confirmarConCorreo(op){
     });
   }).catch(function(x){
     if (b) b.disabled = false;
-    /* Sin vista previa no se manda a ciegas: es justo lo que esto evita. */
-    avisoError("No se pudo saber qué correos saldrían (" + (x && x.message) + "). No se hizo nada: recarga e inténtalo otra vez.");
+    /* Sin vista previa no se manda a ciegas: es justo lo que esto evita. Si fue
+       la sesión, «recarga» borraría lo escrito: se dice el otro camino. */
+    avisoError(x && x.sesion
+      ? "No se pudo saber qué correos saldrían, así que no se hizo nada. " + msgFallo(x)
+      : "No se pudo saber qué correos saldrían (" + (x && x.message) + "). No se hizo nada: recarga e inténtalo otra vez.");
   });
 }
 /* confirmarPeligro({ titulo, detalle, motivo, etiquetaMotivo, ayudaMotivo, boton, volver, hacer(motivo, boton) })
@@ -39182,7 +39254,7 @@ function postPanel(url, cuerpo, metodo){
       if (r.http >= 200 && r.http < 300 && !(r.d && r.d.error)) return r.d || {};
       errorEnCajon((r.d && (r.d.ayuda || r.d.error)) || "No se pudo (HTTP " + r.http + ").");
       return null;
-    }).catch(function(){ errorEnCajon("No se pudo: revisa la conexión."); return null; });
+    }).catch(function(x){ errorEnCajon(msgFallo(x)); return null; });
 }
 
 /* UNA LISTA QUE NO LLEGA NO ESTA VACIA. Hasta el 28 sep 2026 cada bandeja hacia
@@ -39755,7 +39827,7 @@ document.addEventListener("click", function(e){
           avisar(d.numero + " registrado como hecho en Drive. El próximo del panel para ese año es el " + d.proximo + ".");
           cargarResumen(); cargarAportes(); cargarSalud();
           return true;
-        }).catch(function(){ errorEnCajon("No se pudo: revisa la conexión."); return false; });
+        }).catch(function(x){ errorEnCajon(msgFallo(x)); return false; });
     };
     confirmarPeligro({ ey: "Certificado hecho en Drive", titulo: cvg ? "El aporte " + cvg + " ya tiene certificado" : "Registrar un número ya usado en Drive",
       detalle: "<p>Solo para certificados que ya se hicieron a mano con su número. Para uno nuevo, usa «Reservar». " +
@@ -39824,7 +39896,7 @@ document.addEventListener("click", function(e){
         motivo_cambio: (document.getElementById("c-motivo") || {}).value || "",
         enviar: !!(env && env.checked && !env.disabled)
       })
-    }).then(function(r){ return r.json().then(function(d){ return { http: r.status, d: d }; }); })
+    }).then(conEstado)
       .then(function(res){
         if (res.http !== 200){
           /* El error se muestra en el formulario y NO se cierra: quien emite
@@ -39873,12 +39945,22 @@ document.addEventListener("click", function(e){
         }
         cerrarCert(res.d);
       })
-      .catch(function(){ ok.disabled = false; ok.textContent = "Reintentar"; });
+      /* Sin respuesta no se sabe si salió (14 dic 2026): antes solo cambiaba el
+         botón a «Reintentar», sin una palabra. Reintentar es seguro: el
+         servidor no emite dos para el mismo aporte y, si el primero salió,
+         contesta con su número. */
+      .catch(function(x){
+        ok.disabled = false; ok.textContent = "Reintentar";
+        errorEnCajon(msgFallo(x) + " Volver a pulsar no emite un segundo certificado: si el primero alcanzó a salir, te dirá su número.");
+      });
     return;
   }
 
   var b = e.target.closest("[data-guia]");
   if (b){
+    /* Si falla, el botón vuelve a su texto (14 dic 2026): antes se quedaba en
+       «…» y la persona no sabía si había pasado algo. */
+    var antes = b.textContent;
     b.disabled = true; b.textContent = "…";
     fetch("/api/admin/aporte/" + encodeURIComponent(b.getAttribute("data-guia")) + "/estado", {
       method: "POST", headers: {"content-type":"application/json"},
@@ -39887,9 +39969,15 @@ document.addEventListener("click", function(e){
        el panel recargaba la bandeja pasara lo que pasara, así que un 409
        —marcar «entregada» algo que nadie pagó— se veía igual que un acierto, y
        el aviso nuevo de «no hay acta para esto» se habría perdido igual. */
-    }).then(function(r){ return r.json(); })
-      .then(function(d){
-        if (d && d.error){ avisoError("No se pudo: " + (d.ayuda || d.error)); b.disabled = false; return; }
+    }).then(conEstado)
+      .then(function(res){
+        var d = res.d;
+        if (res.http < 200 || res.http >= 300 || (d && d.error)){
+          /* El servidor ya no deja retroceder ni repetir un paso: si la tabla
+             estaba vieja, se recarga para que se vea el estado de verdad. */
+          avisoError((d && d.ayuda) || "No se pudo cambiar el estado: recarga la tabla y vuelve a intentarlo.");
+          b.disabled = false; b.textContent = antes; cargarAportes(); return;
+        }
         /* Desde el cajón del aporte, el cajón se cierra: lo que se ve detrás
            ya es el estado nuevo. */
         if (CAJON.abierto) cajonCerrar();
@@ -39897,7 +39985,7 @@ document.addEventListener("click", function(e){
         else avisar(b.getAttribute("data-guia") + (b.getAttribute("data-a") === "entregada" ? " quedó entregado." : " pasó a distribución."));
         cargarResumen(); cargarAportes(); cargarSalud();
       })
-      .catch(function(){ b.disabled = false; b.textContent = "Reintentar"; });
+      .catch(function(x){ b.disabled = false; b.textContent = antes; avisoError(msgFallo(x)); });
   }
 
   /* Conciliar contra la API de Wompi: en el cajón, con el número de
@@ -40017,7 +40105,7 @@ function enviarConfirmacion(g, b){
     avisar("Transferencia " + g + " confirmada" + (T_MOV ? " y conciliada con el extracto" : "") + (a.email ? ". Recibo enviado a " + a.email + "." : "."));
     T_MOV = null;
     cargarReportadas(); cargarResumen(); cargarAportes(); recargarBanco();
-  }).catch(function(){ b.disabled = false; errorEnCajon("No se pudo: revisa la conexión."); });
+  }).catch(function(x){ b.disabled = false; errorEnCajon(msgFallo(x)); });
 }
 
 document.addEventListener("click", function(e){
@@ -41931,18 +42019,24 @@ function guardarCaso(numero){
   btn.disabled = true; btn.textContent = "Guardando…";
   fetch("/api/admin/caso/" + encodeURIComponent(numero) + "/corregir", {
     method: "POST", headers: {"content-type":"application/json"}, body: JSON.stringify(cuerpo)
-  }).then(function(r){ return r.json(); }).then(function(d){
+  /* Con palabras, no con códigos (14 dic 2026): antes se leía
+     «campo_requerido (contacto_tel)» o «email_invalido». El servidor ya manda
+     la ayuda; el campo que falló recibe el foco. */
+  }).then(conEstado).then(function(r){
+    var d = r.d || {};
     btn.disabled = false; btn.textContent = "Guardar";
-    if (d.error){
+    if (d.error || r.http < 200 || r.http >= 300){
       err.style.display = "block";
       err.textContent = d.error === "sin_cambios" ? "No cambiaste nada." :
-        (d.error + (d.campo ? " (" + d.campo + ")" : ""));
+        (d.ayuda || "No se pudo guardar: recarga la ficha e inténtalo otra vez.");
+      var fc = d.campo ? document.getElementById("f-" + d.campo) : null;
+      if (fc) fc.focus();
       return;
     }
     cargarCasos(); abrirCaso(numero); cargarSalud();
-  }).catch(function(){
+  }).catch(function(x){
     btn.disabled = false; btn.textContent = "Guardar";
-    err.style.display = "block"; err.textContent = "No se pudo guardar.";
+    err.style.display = "block"; err.textContent = msgFallo(x);
   });
 }
 
@@ -42350,15 +42444,21 @@ document.addEventListener("click", function(e){
   var ip = e.target.closest("[data-inspdf]");
   if (ip){
     ip.disabled = true; ip.textContent = "Emitiendo…";
+    /* Un fallo se dice en rojo y el botón vuelve a servir (14 dic 2026). Antes
+       quedaba en «No se pudo» por las dos ramas del ternario, el motivo salía
+       como aviso neutro y, sin red, no se decía nada. Si ya estaba emitido, la
+       lista se recarga para que aparezca su enlace. */
     fetch("/api/admin/inspeccion/" + encodeURIComponent(ip.getAttribute("data-inspdf")) + "/pdf",
       { method: "POST" })
-      .then(function(r){ return r.json(); })
-      .then(function(d){
+      .then(conEstado)
+      .then(function(r){
+        var d = r.d || {};
         if (d.ok) { cargarInspecciones(); return; }
-        ip.disabled = false; ip.textContent = d.ayuda ? "No se pudo" : "No se pudo";
-        avisar(d.ayuda || d.error || "No se pudo emitir el documento.");
+        ip.disabled = false; ip.textContent = "Emitirlo";
+        avisoError(d.ayuda || "No se pudo emitir el documento: recarga la lista e inténtalo otra vez.");
+        if (d.error === "ya_existe") cargarInspecciones();
       })
-      .catch(function(){ ip.disabled = false; ip.textContent = "No se pudo"; });
+      .catch(function(x){ ip.disabled = false; ip.textContent = "Reintentar"; avisoError(msgFallo(x)); });
     return;
   }
 
@@ -42392,11 +42492,17 @@ document.addEventListener("click", function(e){
     fetch("/api/admin/entrega/" + encodeURIComponent(ent) + "/caso", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ caso: num })
-    }).then(function(r){ return r.json(); }).then(function(d){
+    /* En rojo, con palabras y también sin red (14 dic 2026): antes el fallo
+       salía como aviso neutro, a veces con el código crudo («ya_estaba_atado»),
+       y sin respuesta el botón volvía a «atar» sin decir nada. */
+    }).then(conEstado).then(function(r){
+      var d = r.d || {};
       at.disabled = false; at.textContent = "atar";
       if (d.ok){ if (caja) caja.value = ""; cargarEntregas(); cargarSalud(); return; }
-      avisar(d.ayuda || d.error || "No se pudo atar.");
-    }).catch(function(){ at.disabled = false; at.textContent = "atar"; });
+      avisoError(d.ayuda || (d.error === "ya_estaba_atado" ? "Ese caso ya estaba atado a esta entrega."
+        : d.error === "entrega_no_encontrada" ? "No encontré esa entrega: recarga la lista."
+        : "No se pudo atar el caso: revisa el número e inténtalo otra vez."));
+    }).catch(function(x){ at.disabled = false; at.textContent = "atar"; avisoError(msgFallo(x)); });
     return;
   }
 
@@ -42563,7 +42669,7 @@ function moverInscripcion(id, estado, b, op){
         if (PEDIDAS["o-filas"]) cargarOfrecimientos();
         cargarSalud();
         return true;
-      }).catch(function(){ if (boton) boton.disabled = false; errorEnCajon("No se pudo: revisa la conexión."); return false; });
+      }).catch(function(x){ if (boton) boton.disabled = false; errorEnCajon(msgFallo(x)); return false; });
     } });
 }
 
@@ -45742,7 +45848,7 @@ function importarBanco(b){
       cajonCerrar(); IMP = null;
       avisar(r.d.nuevos ? "Importados " + numCO(r.d.nuevos) + (r.d.nuevos === 1 ? " movimiento" : " movimientos") + (r.d.repetidos ? " · " + numCO(r.d.repetidos) + " ya estaban" : "") + "." : (r.d.ayuda || "Nada nuevo."));
       recargarBanco();
-    }).catch(function(){ b.disabled = false; b.textContent = "Importar"; errorEnCajon("No se pudo: revisa la conexión."); });
+    }).catch(function(x){ b.disabled = false; b.textContent = "Importar"; errorEnCajon(msgFallo(x)); });
 }
 document.addEventListener("change", function(e){
   if (!e.target || !e.target.closest) return;
@@ -46498,14 +46604,14 @@ function guardarSeguimiento(b){
       }
       avisar(cuerpo.proximo_fecha ? "Guardado. El próximo paso sale en «Hoy» el " + fechaCorta(cuerpo.proximo_fecha) + "." : "Guardado en la ficha.");
       recargarFicha(); refrescarContactos();
-    }).catch(function(){ b.disabled = false; if (e) e.textContent = "No se pudo: revisa la conexión."; });
+    }).catch(function(x){ b.disabled = false; if (e) e.textContent = msgFallo(x); });
 }
 function accionSeguimiento(id, cuerpo){
   return fetch("/api/admin/seguimiento/" + id, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) })
     .then(conEstado).then(function(r){
       if (r.http !== 200 || !r.d || r.d.error){ avisoError((r.d && (r.d.ayuda || r.d.error)) || "No se pudo (HTTP " + r.http + ")."); return null; }
       return r.d;
-    }).catch(function(){ avisoError("No se pudo: revisa la conexión."); return null; });
+    }).catch(function(x){ avisoError(msgFallo(x)); return null; });
 }
 function segHecho(id, nombre, b){
   if (b) b.disabled = true;
@@ -47082,7 +47188,7 @@ function guardarTarea(t, ref, b){
       avisar(t ? "Tarea guardada." : (cuerpo.fecha_limite ? "Tarea anotada para el " + fechaCorta(cuerpo.fecha_limite) + "." : "Tarea anotada, sin fecha."));
       if (CT_FICHA && CT_VOLVER){ CT_VOLVER = false; recargarFicha(); } else cajonCerrar();
       refrescarTareas();
-    }).catch(function(){ b.disabled = false; errorEnCajon("No se pudo: revisa la conexión."); });
+    }).catch(function(x){ b.disabled = false; errorEnCajon(msgFallo(x)); });
 }
 function refrescarTareas(){
   if (PEDIDAS["tb-tareas"]) cargarTareas();
@@ -47093,7 +47199,7 @@ function accionTarea(id, cuerpo){
     .then(conEstado).then(function(r){
       if (r.http !== 200 || !r.d || r.d.error){ avisoError((r.d && (r.d.ayuda || r.d.error)) || "No se pudo (HTTP " + r.http + ")."); return null; }
       return r.d;
-    }).catch(function(){ avisoError("No se pudo: revisa la conexión."); return null; });
+    }).catch(function(x){ avisoError(msgFallo(x)); return null; });
 }
 function tareaHecha(id, nombre, b){
   if (b) b.disabled = true;
@@ -47444,7 +47550,7 @@ function guardarDocumento(x, b){
         if (!s.ok){ abrirDocumentoPorId(id, "El documento quedó registrado, pero el archivo no: " + s.error); return; }
         avisar("Documento registrado con su archivo."); cajonCerrar();
       });
-    }).catch(function(){ b.disabled = false; errorEnCajon("No se pudo: revisa la conexión."); });
+    }).catch(function(x){ b.disabled = false; errorEnCajon(msgFallo(x)); });
 }
 function documentoNoAplica(tipo, periodo, titulo){
   pedirTexto({ ey: "Documentos", titulo: "«" + titulo + "» no aplica", etiqueta: "Por qué no aplica", obligatorio: true, boton: "Marcar «No aplica»",
@@ -47693,7 +47799,7 @@ function guardarMedicion(b, sugerido){
         });
       } });
       cajonCerrar(); refrescarMeal();
-    }).catch(function(){ b.disabled = false; errorEnCajon("No se pudo: revisa la conexión."); });
+    }).catch(function(x){ b.disabled = false; errorEnCajon(msgFallo(x)); });
 }
 /* El borrador se corrige aquí: nombre, fuente, frecuencia, metas, el cálculo
    del sistema que lo sugiere y la marca de «validado». */
@@ -47855,7 +47961,7 @@ function formAsesor(x){
         }
         avisar(nuevo ? "«" + c.nombre + "» quedó en el Board." : "Asesor guardado.");
         cajonCerrar(); refrescarBoard();
-      }).catch(function(){ b.disabled = false; errorEnCajon("No se pudo: revisa la conexión."); });
+      }).catch(function(x){ b.disabled = false; errorEnCajon(msgFallo(x)); });
   });
 }
 function opcionesTrimestres(d, actual){
@@ -48699,7 +48805,7 @@ function cargarAportesFund(){
 function pintarAportesFund(){
   var caja = document.getElementById("tb-apf"); if (!caja || !APFA) return;
   var L = APFA.aportes || [];
-  var boton = function(x, estado, texto){ return '<button type="button" class="copy" data-apf-id="' + x.id + '" data-apf-estado="' + estado + '">' + texto + "</button> "; };
+  var boton = function(x, estado, texto){ return '<button type="button" class="copy" data-apf-id="' + x.id + '" data-apf-estado="' + estado + '" data-apf-titulo="' + esc(x.titulo) + '">' + texto + "</button> "; };
   caja.innerHTML = L.length ? '<div class="med-tw"><table class="med-tbl"><thead><tr><th scope="col">Qué</th><th scope="col">Da</th><th scope="col">Recibe</th>' +
     '<th scope="col">Cantidad</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col"></th></tr></thead><tbody>' +
     L.map(function(x){
@@ -48719,9 +48825,27 @@ document.addEventListener("click", function(e){
   var b = e.target.closest && e.target.closest("[data-apf-estado]");
   if (!b) return;
   var estado = b.getAttribute("data-apf-estado");
-  if (estado === "anulado" && !window.confirm("¿Anular este aporte? Deja de verse en el portal de la fundación.")) return;
+  var url = "/api/admin/aporte-fundacion/" + b.getAttribute("data-apf-id");
+  /* ANULAR VA POR EL CAJÓN ROJO Y CON MOTIVO (14 dic 2026), como las demás
+     anulaciones del panel. Era un window.confirm en la misma celda que
+     «Confirmar»: un toque de más en el celular y el aporte desaparecía de los
+     dos portales para siempre, sin que quedara escrito por qué. */
+  if (estado === "anulado"){
+    confirmarPeligro({ titulo: "Anular el aporte «" + (b.getAttribute("data-apf-titulo") || "") + "»",
+      detalle: "<p>Deja de verse y de sumar en el portal de las fundaciones. No se puede reactivar.</p>",
+      motivo: true, ayudaMotivo: "Queda escrito en la auditoría, con tu correo. La fundación no lo ve.",
+      boton: "Anular el aporte",
+      hacer: function(m){
+        return postPanel(url, { estado: "anulado", nota: m }).then(function(r){
+          if (!r) return false;
+          avisar("Aporte anulado."); cargarAportesFund();
+          return true;
+        });
+      } });
+    return;
+  }
   b.disabled = true;
-  postPanel("/api/admin/aporte-fundacion/" + b.getAttribute("data-apf-id"), { estado: estado }).then(function(r){
+  postPanel(url, { estado: estado }).then(function(r){
     b.disabled = false; if (!r) return;
     avisar(estado === "confirmado" ? "Confirmado: ya suma en el portal de las dos fundaciones." : estado === "entregado" ? "Marcado como entregado." : "Anulado.");
     cargarAportesFund();
@@ -49020,7 +49144,9 @@ function abrirBoletin(id){
       pnCampo("bo-ce", "Texto en español (deja una línea en blanco entre párrafos)", b ? b.cuerpo_es : "", { area: true, filas: 10 }) +
       pnCampo("bo-ai", "Asunto en inglés (opcional)", b && b.asunto_en ? b.asunto_en : "", { extra: ' maxlength="140"' }) +
       pnCampo("bo-ci", "Texto en inglés (opcional; sin él, a quien pidió inglés le llega en español)", b && b.cuerpo_en ? b.cuerpo_en : "", { area: true, filas: 6 }) +
-      '<p class="mu">Nunca datos de un niño en particular: ni nombre, ni foto, ni código. Cada correo lleva solo su enlace para darse de baja.</p><p class="pn-error" id="pn-err"></p>';
+      '<p class="mu">Nunca datos de un niño en particular: ni nombre, ni foto, ni código. Cada correo lleva solo su enlace para darse de baja.</p>' +
+      (b && !BO.suscritos ? '<p class="mu">Todavía nadie ha autorizado recibir noticias: el botón de enviar aparece cuando haya al menos una persona.</p>' : "") +
+      '<p class="pn-error" id="pn-err"></p>';
   } else {
     h += ficha([["Asunto", esc(b.asunto_es) + (b.asunto_en ? "<small>EN: " + esc(b.asunto_en) + "</small>" : "")],
       ["Estado", (b.estado === "enviado" ? "Enviado" : "Enviándose") + "<small>" + b.enviados + " enviados" + (b.fallidos ? " · " + b.fallidos + " fallaron" : "") + "</small>"],
@@ -49029,10 +49155,27 @@ function abrirBoletin(id){
   var pie = "";
   if (editable) pie += '<button type="button" class="pn-b2" data-bo-guardar="1">Guardar borrador</button>';
   if (b) pie += '<button type="button" class="pn-b2" data-bo-prueba="1">Mandarme una prueba</button>';
-  if (b && b.estado !== "enviado") pie += '<button type="button" class="pn-b1" data-bo-enviar="1">' + (b.estado === "enviando" ? "Seguir enviando" : "Enviar a " + BO.suscritos + (BO.suscritos === 1 ? " persona" : " personas")) + "</button>";
+  /* Un borrador sin nadie suscrito no ofrece «Enviar» (14 dic 2026): el
+     servidor lo marcaba «enviado» con cero correos y ya no se podía editar. */
+  if (b && (b.estado === "enviando" || (b.estado === "borrador" && BO.suscritos > 0))) pie += '<button type="button" class="pn-b1" data-bo-enviar="1">' + (b.estado === "enviando" ? "Seguir enviando" : "Enviar a " + BO.suscritos + (BO.suscritos === 1 ? " persona" : " personas")) + "</button>";
   if (b && editable) pie += '<button type="button" class="pn-b2" data-bo-borrar="1">Borrar</button>';
   pie += '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>';
   cajonAbrir({ ey: "Boletín", titulo: b ? b.asunto_es : "Nuevo boletín", cuerpo: h, pie: pie, ancho: true });
+  /* LO QUE SALE ES LO GUARDADO, NO LO QUE ESTÁ EN PANTALLA (14 dic 2026). La
+     prueba y el envío arman el correo con la fila de la base; los campos de
+     aquí no viajan. El ciclo normal —probar, ver la errata, corregir y volver a
+     probar o enviar— mandaba el texto viejo, y la corrección se perdía al
+     cerrarse el cajón. Un correo masivo a donantes no se retira.
+     No se guarda solo antes de enviar: saldría una versión que nadie probó.
+     La foto se toma DESPUÉS de pintar los campos y se compara con ellos, no con
+     el boletín: el servidor colapsa espacios y eso daría cambios falsos. */
+  var boFoto = function(){ return [pnValor("bo-ae"), pnValor("bo-ce"), pnValor("bo-ai"), pnValor("bo-ci")].join(String.fromCharCode(1)); };
+  var foto = editable && b ? boFoto() : null;
+  var sucio = function(){
+    if (foto === null || boFoto() === foto) return false;
+    errorEnCajon("Tienes cambios sin guardar, y lo que sale es la versión guardada. Pulsa «Guardar borrador», mándate una prueba y después envía.");
+    return true;
+  };
   var q = function(s){ return document.querySelector(s); };
   if (q("[data-bo-guardar]")) q("[data-bo-guardar]").addEventListener("click", function(){
     var bt = this; bt.disabled = true;
@@ -49040,18 +49183,30 @@ function abrirBoletin(id){
       .then(function(r){ bt.disabled = false; if (!r) return; avisar("Borrador guardado. Mándate una prueba antes de enviarlo."); cargarBoletin().then(function(){ abrirBoletin(r.id); }); });
   });
   if (q("[data-bo-prueba]")) q("[data-bo-prueba]").addEventListener("click", function(){
+    if (sucio()) return;
     var bt = this; bt.disabled = true;
     postPanel("/api/admin/boletin/" + b.id + "/prueba", {}).then(function(r){ bt.disabled = false; if (r) avisar("Prueba enviada a " + r.para + " (" + r.salidas.join(" y ") + ")."); });
   });
+  /* La confirmación dice QUÉ sale y que no se retira (14 dic 2026); antes era un
+     window.confirm que solo hablaba de tandas. Al terminar, o al cancelar, se
+     vuelve al boletín ya recargado: con «Seguir enviando» si quedan tandas. */
   if (q("[data-bo-enviar]")) q("[data-bo-enviar]").addEventListener("click", function(){
-    if (!confirm("Se envía a quienes autorizaron noticias, en tandas de " + BO.tanda + ". ¿Seguir?")) return;
-    var bt = this; bt.disabled = true;
-    postPanel("/api/admin/boletin/" + b.id + "/enviar", { confirmo: true }).then(function(r){
-      bt.disabled = false; if (!r) return;
-      avisar(r.enviados + " enviados" + (r.fallidos ? ", " + r.fallidos + " fallaron" : "") + (r.quedan ? ". Quedan " + r.quedan + ": toca «Seguir enviando»." : ". Listo: le llegó a todos.") +
-        (r.sin_cupo ? " Se detuvo por el cupo de correo de hoy." : ""));
-      cajonCerrar(); cargarBoletin();
-    });
+    if (sucio()) return;
+    var seguir = b.estado === "enviando";
+    var cuantos = BO.suscritos + (BO.suscritos === 1 ? " persona" : " personas");
+    confirmarSimple({ ey: "Boletín", titulo: seguir ? "Seguir enviando el boletín" : "Enviar a " + cuantos,
+      detalle: "<p>Sale la versión guardada: «" + esc(b.asunto_es) + "»" + (b.asunto_en ? " y, en inglés, «" + esc(b.asunto_en) + "»" : "") + ".</p>" +
+        "<p>Va solo a quienes autorizaron noticias, en tandas de " + esc(BO.tanda) + ". Un correo enviado no se puede retirar: si no te mandaste una prueba de esta versión, cancela y hazlo primero.</p>",
+      boton: seguir ? "Enviar la siguiente tanda" : "Enviar a " + cuantos,
+      volver: function(){ cargarBoletin().then(function(){ abrirBoletin(b.id); }); },
+      hacer: function(){
+        return postPanel("/api/admin/boletin/" + b.id + "/enviar", { confirmo: true }).then(function(r){
+          if (!r) return false;
+          avisar(r.enviados + " enviados" + (r.fallidos ? ", " + r.fallidos + " fallaron" : "") + (r.quedan ? ". Quedan " + r.quedan + ": toca «Seguir enviando»." : ". Listo: le llegó a todos.") +
+            (r.sin_cupo ? " Se detuvo por el cupo de correo de hoy." : ""));
+          return true;
+        });
+      } });
   });
   if (q("[data-bo-borrar]")) q("[data-bo-borrar]").addEventListener("click", function(){
     if (!confirm("¿Borrar este borrador?")) return;
