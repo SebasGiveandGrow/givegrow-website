@@ -40079,12 +40079,14 @@ function cerrarCert(hecho){
      el PDF y el cajón pasa al siguiente. Si espera firma o el correo NO salió,
      NO se avanza solo: esa pantalla hay que leerla. */
   var limpio = !hecho.espera_firma && (hecho.enviado || hecho.sin_pedir || !hecho.correo);
-  if (s && limpio){
+  /* Y sin cola, igual: un desenlace limpio no necesita una pantalla con
+     «Listo»; el aviso lleva el PDF y el cajón se cierra. */
+  if (limpio){
     avisar(hecho.enviado ? hecho.numero + " emitido y enviado a " + (hecho.correo || "el donante") + "."
       : hecho.sin_pedir ? hecho.numero + " emitido, sin enviar."
       : hecho.numero + " emitido. El donante no tiene correo: entrégaselo tú.",
       { enlace: { href: pdf, texto: "Ver PDF" }, ms: 12000 });
-    siguienteCert();
+    if (s) siguienteCert(); else cajonCerrar();
     return;
   }
   /* Tres desenlaces y ninguno se parece: espera firma, salió al donante, o se
@@ -40455,12 +40457,66 @@ function enviarConfirmacion(g, b){
     if (res.http < 200 || res.http >= 300 || (res.d && res.d.error)){
       errorEnCajon((res.d && (res.d.ayuda || res.d.error)) || "No se pudo confirmar."); return;
     }
-    cajonCerrar();
     delete REPORTADAS[g];
     avisar("Transferencia " + g + " confirmada" + (T_MOV ? " y conciliada con el extracto" : "") + (a.email ? ". Recibo enviado a " + a.email + "." : "."));
     T_MOV = null;
     cargarReportadas(); cargarResumen(); cargarAportes(); recargarBanco();
+    /* LO QUE SIGUE, EN EL MISMO CAJÓN (18 dic 2026). Antes se cerraba: «Hoy»
+       seguía enseñando la transferencia (no se recargaba) y, si pedía
+       certificado, había que ir a Aportes a buscar la guía. La fila en caché es
+       la de «reportada», con el monto REPORTADO: se borra para que el
+       certificado se pinte con la fila fresca. */
+    delete FILAS[g];
+    cargarSalud();
+    trasConfirmar(g, a);
   }).catch(function(x){ b.disabled = false; errorEnCajon(msgFallo(x)); });
+}
+/* Solo después del 200 de /confirmar, con el aporte ya confirmado contra el
+   extracto, se ofrece su certificado. Si lo pidió y están su documento y su
+   ciudad, el cajón pasa directo al formulario de emisión (que sigue pidiendo
+   revisar y emitir); si faltan, lo dice con el mensaje para pedirlos. Si no lo
+   pidió, ofrece la siguiente transferencia por confirmar. */
+function trasConfirmar(g, a){
+  var ok = '<p class="pn-bien">Transferencia ' + esc(g) + " confirmada" + (a.email ? ": el recibo salió a " + esc(a.email) : "") + ".</p>";
+  if (!a.quiere_certificado){
+    var sig = Object.keys(REPORTADAS).filter(function(x){ return x !== g; })[0];
+    if (!sig){ cajonCerrar(); return; }
+    var r = REPORTADAS[sig] || {};
+    cajonAbrir({ ey: "Transferencia confirmada", titulo: g + " confirmada", cuerpo: ok,
+      pie: '<button type="button" class="pn-b1" data-conf="' + esc(sig) + '">Siguiente transferencia (' + esc(sig) + ", " + pesos(r.monto_centavos) + ")</button>" +
+           '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
+    return;
+  }
+  cajonAbrir({ ey: "Certificado de donación", titulo: g + " confirmada", cuerpo: ok + '<p class="mu">Pidió certificado: cargando sus datos…</p>' });
+  fetch("/api/admin/aportes?guia=" + encodeURIComponent(g)).then(conEstado).then(function(rs){
+    var f = rs.d && rs.d.aportes && rs.d.aportes[0];
+    if (rs.http !== 200 || !f){
+      cajonCuerpo(ok + '<p class="pn-error">No se pudo cargar el aporte para su certificado: queda en «Certificados por emitir».</p>');
+      cajonPie('<button type="button" class="pn-b1" data-pn-cerrar="1">Cerrar</button>');
+      return;
+    }
+    FIRMA_ACTIVA = !!rs.d.firma_activa; FIRMANTE = rs.d.firmante || null;
+    FILAS[g] = f;
+    var pre = f.cert_pre || {};
+    var mon = String(f.moneda || "COP").toUpperCase();
+    if (mon !== "COP" || (pre.doc_numero && pre.ciudad && pre.nombre)){ abrirCert(g, { solo: true }); return; }
+    /* Una transferencia casi nunca trae el documento: el formulario público
+       no lo pide. Abrir el formulario con el campo vacío era un callejón. */
+    var faltan = [];
+    if (!pre.doc_numero) faltan.push("su número de documento");
+    if (!pre.ciudad) faltan.push("su ciudad de domicilio");
+    if (!pre.nombre) faltan.push("su nombre");
+    cajonCuerpo(ok + '<p class="pn-nota"><strong>Pidió certificado y falta ' + esc(faltan.join(" y ")) + ".</strong> " +
+      "Pídeselo con este mensaje; cuando lo tengas, el certificado está en «Certificados por emitir».</p>" +
+      '<p><button type="button" class="copy" data-cpedir="' + esc(g) + '" data-cpedir-en="t-pedir">Copiar mensaje para pedírselo</button></p><div id="t-pedir"></div>');
+    cajonPie('<button type="button" class="pn-b1" data-cert="' + esc(g) + '">Ya los tengo: emitir&hellip;</button>' +
+      '<button type="button" class="pn-b2" data-tarea-nueva="aporte" data-ref="' + esc(g) + '" data-ref-nombre="' + esc(g + (f.donante ? " · " + f.donante : "")) +
+      '" data-area="finanzas">Crear tarea</button>' +
+      '<button type="button" class="pn-b2" data-pn-cerrar="1">Ahora no</button>');
+  }).catch(function(){
+    cajonCuerpo(ok + '<p class="pn-error">No se pudo cargar el aporte para su certificado: queda en «Certificados por emitir».</p>');
+    cajonPie('<button type="button" class="pn-b1" data-pn-cerrar="1">Cerrar</button>');
+  });
 }
 
 document.addEventListener("click", function(e){
