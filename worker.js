@@ -37603,6 +37603,24 @@ textarea { font-size: 16px }
   background:var(--gl);color:var(--gd);font-variant-numeric:tabular-nums;line-height:1.5}
 .pn-n:empty{display:none}
 .pn-n.urge{background:var(--amberl);color:var(--err)}
+/* EL MENÚ CORTO (18 dic 2026). Arriba, «Diario»: lo de todos los días, siempre
+   a la vista. Debajo, los grupos de siempre se pliegan con su nombre; plegado,
+   el grupo muestra la suma de lo que espera dentro (sin contar lo que ya se ve
+   en «Diario») y en rojo si algo es urgente, para que nada quede escondido. */
+.pn-diario{padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--bds)}
+.pn-gb{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:7px 22px 6px;border:0;background:none;
+  font-family:inherit;text-align:left;cursor:pointer}
+.pn-gb:hover{color:var(--ink)}
+.pn-gb:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.pn-gb>span:first-child{flex:1 1 auto;min-width:0}
+.pn-gb .pn-n{letter-spacing:0;text-transform:none}
+.pn-gb[aria-expanded="true"] .pn-n{display:none}
+/* La flecha es un borde girado, no un carácter: no depende de la fuente. */
+.pn-gb::after{content:"";flex:0 0 auto;width:6px;height:6px;margin:0 2px 2px 4px;border-right:1.5px solid currentColor;
+  border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s var(--ease)}
+.pn-gb[aria-expanded="true"]::after{transform:rotate(45deg)}
+@media (pointer:coarse){ .pn-gb{min-height:44px} }
+@media (prefers-reduced-motion:reduce){ .pn-gb::after{transition:none} }
 
 .pn-cuerpo{min-width:0;display:flex;flex-direction:column}
 .pn-barra{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;padding:10px 40px;
@@ -38319,31 +38337,49 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <div role="navigation" aria-label="Secciones del panel">
 <!-- EL MENÚ POR TAREAS (ítem 44, 30 oct 2026). Antes eran 10 grupos por
      departamento; ahora, cinco por lo que se va a HACER, más Inicio. Ninguna
-     sección cambió de dirección (#vista): solo de grupo. -->
-<div class="pn-grupo">
-  <p class="pn-gt">Inicio</p>
+     sección cambió de dirección (#vista): solo de grupo.
+     «DIARIO» (18 dic 2026): Inicio pasó a ser este bloque, con lo que se usa
+     todos los días SIEMPRE a la vista. Aportes, Transferencias, Conciliar,
+     Contactos y Fundaciones están aquí Y en su grupo de siempre (enlaces
+     duplicados, misma dirección): quien los busca donde estaban los sigue
+     encontrando. Los grupos de abajo se pliegan; ver «LOS GRUPOS PLEGABLES» en
+     el JS. Regalos de diciembre sale de aquí a mano cuando cierre la campaña
+     (sigue en «Otras pantallas»). -->
+<div class="pn-grupo pn-diario">
+  <p class="pn-gt">Diario</p>
   <a class="pn-it" href="#hoy" data-pn-ir="hoy">Hoy<span class="pn-n" data-pn-n="hoy"></span></a>
   <a class="pn-it" href="#tareas" data-pn-ir="tareas">Tareas<span class="pn-n" data-pn-n="tareas"></span></a>
+  <a class="pn-it" href="#finanzas/aportes" data-pn-ir="finanzas/aportes">Aportes<span class="pn-n" data-pn-n="finanzas/aportes"></span></a>
+  <a class="pn-it" href="#finanzas/transferencias" data-pn-ir="finanzas/transferencias">Transferencias<span class="pn-n" data-pn-n="finanzas/transferencias"></span></a>
+  <a class="pn-it" href="#finanzas/conciliar" data-pn-ir="finanzas/conciliar">Conciliar<span class="pn-n" data-pn-n="finanzas/conciliar"></span></a>
+  <a class="pn-it" href="#personas/contactos" data-pn-ir="personas/contactos">Contactos<span class="pn-n" data-pn-n="personas/contactos"></span></a>
+  <a class="pn-it" href="#alianzas/fundaciones" data-pn-ir="alianzas/fundaciones">Fundaciones</a>
+  <a class="pn-it" href="/admin/regalos">Regalos de diciembre<span class="pn-n" data-pn-n="regalos"></span></a>
 </div>
 <!-- Atender: lo que llega de afuera y espera una respuesta a una persona. -->
-<div class="pn-grupo">
-  <p class="pn-gt">Atender</p>
+<div class="pn-grupo" data-pn-grupo="atender">
+  <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-atender"><span>Atender</span><span class="pn-n" data-pn-gn="atender"></span></button>
+  <div class="pn-gl" id="pn-g-atender">
   <a class="pn-it" href="#alianzas/red" data-pn-ir="alianzas/red">Solicitudes a la red<span class="pn-n" data-pn-n="alianzas/red"></span></a>
   <a class="pn-it" href="#quejas/ordinaria" data-pn-ir="quejas/ordinaria">Quejas y sugerencias<span class="pn-n" data-pn-n="quejas/ordinaria"></span></a>
   <a class="pn-it" href="#quejas/confidencial" data-pn-ir="quejas/confidencial">Ruta confidencial</a>
   <a class="pn-it" href="#mmc/casas" data-pn-ir="mmc/casas">Casas de Mira Mi Casa<span class="pn-n" data-pn-n="mmc/casas"></span></a>
   <a class="pn-it" href="#alianzas/ofrecimientos" data-pn-ir="alianzas/ofrecimientos">Ofrecimientos en especie<span class="pn-n" data-pn-n="alianzas/ofrecimientos"></span></a>
   <a class="pn-it" href="#alianzas/socialfest" data-pn-ir="alianzas/socialfest">Social Fest<span class="pn-n" data-pn-n="alianzas/socialfest"></span></a>
+  </div>
 </div>
 <!-- Revisar y aprobar: lo que espera una decisión del equipo antes de publicarse o de contar. -->
-<div class="pn-grupo">
-  <p class="pn-gt">Revisar y aprobar</p>
+<div class="pn-grupo" data-pn-grupo="revisar">
+  <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-revisar"><span>Revisar y aprobar</span><span class="pn-n" data-pn-gn="revisar"></span></button>
+  <div class="pn-gl" id="pn-g-revisar">
   <a class="pn-it" href="#revisar" data-pn-ir="revisar">Bandeja de revisión<span class="pn-n" data-pn-n="revisar"></span></a>
   <a class="pn-it" href="#alianzas/apadrinamiento" data-pn-ir="alianzas/apadrinamiento">Apadrinamiento<span class="pn-n" data-pn-n="alianzas/apadrinamiento"></span></a>
   <a class="pn-it" href="#meal/red" data-pn-ir="meal/red">Indicadores de la red<span class="pn-n" data-pn-n="meal/red"></span></a>
+  </div>
 </div>
-<div class="pn-grupo">
-  <p class="pn-gt">Cuidar el dinero</p>
+<div class="pn-grupo" data-pn-grupo="dinero">
+  <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-dinero"><span>Cuidar el dinero</span><span class="pn-n" data-pn-gn="dinero"></span></button>
+  <div class="pn-gl" id="pn-g-dinero">
   <a class="pn-it" href="#finanzas/resumen" data-pn-ir="finanzas/resumen">Resumen<span class="pn-n" data-pn-n="finanzas/resumen"></span></a>
   <a class="pn-it" href="#finanzas/banco" data-pn-ir="finanzas/banco">Banco<span class="pn-n" data-pn-n="finanzas/banco"></span></a>
   <a class="pn-it" href="#finanzas/conciliar" data-pn-ir="finanzas/conciliar">Conciliar<span class="pn-n" data-pn-n="finanzas/conciliar"></span></a>
@@ -38355,10 +38391,12 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   <a class="pn-it" href="#finanzas/egresos" data-pn-ir="finanzas/egresos">Egresos<span class="pn-n" data-pn-n="finanzas/egresos"></span></a>
   <a class="pn-it" href="#finanzas/proveedores" data-pn-ir="finanzas/proveedores">Proveedores<span class="pn-n" data-pn-n="finanzas/proveedores"></span></a>
   <a class="pn-it" href="#finanzas/paypal" data-pn-ir="finanzas/paypal">PayPal<span class="pn-n" data-pn-n="finanzas/paypal"></span></a>
+  </div>
 </div>
 <!-- Acompañar la red: las fichas de quienes ya son parte: se consultan y se editan. -->
-<div class="pn-grupo">
-  <p class="pn-gt">Acompañar la red</p>
+<div class="pn-grupo" data-pn-grupo="red">
+  <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-red"><span>Acompañar la red</span><span class="pn-n" data-pn-gn="red"></span></button>
+  <div class="pn-gl" id="pn-g-red">
   <a class="pn-it" href="#alianzas/fundaciones" data-pn-ir="alianzas/fundaciones">Fundaciones</a>
   <a class="pn-it" href="#alianzas/dar" data-pn-ir="alianzas/dar">Dar y recibir<span class="pn-n" data-pn-n="alianzas/dar"></span></a>
   <a class="pn-it" href="#alianzas/costos" data-pn-ir="alianzas/costos">Costos de impacto</a>
@@ -38368,10 +38406,12 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   <a class="pn-it" href="#personas/ingenieros" data-pn-ir="personas/ingenieros">Ingenieros<span class="pn-n" data-pn-n="personas/ingenieros"></span></a>
   <a class="pn-it" href="#mmc/inspecciones" data-pn-ir="mmc/inspecciones">Inspecciones en terreno<span class="pn-n" data-pn-n="mmc/inspecciones"></span></a>
   <a class="pn-it" href="#entregas" data-pn-ir="entregas">Actas de entrega<span class="pn-n" data-pn-n="entregas"></span></a>
+  </div>
 </div>
 <!-- Rendir cuentas: lo que se le muestra a otros: la contadora, el Board de Asesores, un financiador. -->
-<div class="pn-grupo">
-  <p class="pn-gt">Rendir cuentas</p>
+<div class="pn-grupo" data-pn-grupo="cuentas">
+  <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-cuentas"><span>Rendir cuentas</span><span class="pn-n" data-pn-gn="cuentas"></span></button>
+  <div class="pn-gl" id="pn-g-cuentas">
   <a class="pn-it" href="#reportes/donaciones" data-pn-ir="reportes/donaciones">Donaciones del año</a>
   <a class="pn-it" href="#reportes/donantes" data-pn-ir="reportes/donantes">Donantes del año</a>
   <a class="pn-it" href="#reportes/fundaciones" data-pn-ir="reportes/fundaciones">Por fundación</a>
@@ -38382,19 +38422,24 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   <a class="pn-it" href="#meal/board" data-pn-ir="meal/board">Board de Asesores<span class="pn-n" data-pn-n="meal/board"></span></a>
   <a class="pn-it" href="#cuentas/boletin" data-pn-ir="cuentas/boletin">Boletín a donantes</a>
   <a class="pn-it" href="#legal/documentos" data-pn-ir="legal/documentos">Documentos legales<span class="pn-n" data-pn-n="legal/documentos"></span></a>
+  </div>
 </div>
-<div class="pn-grupo">
-  <p class="pn-gt">Sistema</p>
+<div class="pn-grupo" data-pn-grupo="sistema">
+  <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-sistema"><span>Sistema</span><span class="pn-n" data-pn-gn="sistema"></span></button>
+  <div class="pn-gl" id="pn-g-sistema">
   <a class="pn-it" href="#sistema/salud" data-pn-ir="sistema/salud">Salud<span class="pn-n" data-pn-n="sistema/salud"></span></a>
   <a class="pn-it" href="#sistema/correos" data-pn-ir="sistema/correos">Correos<span class="pn-n" data-pn-n="sistema/correos"></span></a>
+  </div>
 </div>
 <!-- Las otras pantallas internas, que viven fuera de este panel. -->
-<div class="pn-grupo">
-  <p class="pn-gt">Otras pantallas</p>
+<div class="pn-grupo" data-pn-grupo="otras">
+  <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-otras"><span>Otras pantallas</span><span class="pn-n" data-pn-gn="otras"></span></button>
+  <div class="pn-gl" id="pn-g-otras">
   <a class="pn-it fuera" href="/triaje">Triaje de casas</a>
   <a class="pn-it fuera" href="/admin/ruta">Ruta de visitas</a>
   <a class="pn-it fuera" href="/admin/regalos">Regalos de diciembre</a>
   <a class="pn-it fuera" href="/firma">Firma de certificados</a>
+  </div>
 </div>
 </div>
 </aside>
@@ -40482,6 +40527,7 @@ function mostrar(ruta){
     a.classList.toggle("on", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
+  abrirGrupoDe(vista);
   var cambio = VISTA !== vista;
   VISTA = vista;
   pintarCabecera();
@@ -40584,6 +40630,59 @@ document.addEventListener("click", function(e){
   var l = e.target && e.target.closest ? e.target.closest("[data-tb-limpiar]") : null;
   if (l && TABLAS[l.getAttribute("data-tb-limpiar")]) TABLAS[l.getAttribute("data-tb-limpiar")].deCola = null;
 });
+
+/* ==== LOS GRUPOS PLEGABLES DEL MENÚ (18 dic 2026) ====
+   Sebas: «es muy tedioso». La barra tenía 47 enlaces abiertos y lo diario
+   (Aportes, Transferencias, Conciliar, Regalos) se perdía entre informes del
+   año y pantallas de octubre. Ahora lo diario va arriba, en «Diario», y cada
+   grupo de abajo se pliega con su nombre:
+   · por defecto, plegados; se abre solo el grupo de la sección en la que se
+     está (si esa sección no está ya en «Diario»), y eso no se guarda;
+   · lo que Sebas abra o cierre con la mano se recuerda en ESTE navegador
+     (localStorage, solo el nombre del grupo y abierto/cerrado: ningún dato);
+   · plegado, el grupo muestra la suma de sus insignias, en rojo si hay algo
+     urgente. No se cuenta lo que ya se ve en «Diario», para no avisar dos veces.
+   Ninguna dirección cambia: los marcadores y los enlaces de correos viejos
+   siguen sirviendo. */
+var GRUPOS_CLAVE = "gg-panel-grupos";
+function gruposGuardados(){ try { return JSON.parse(localStorage.getItem(GRUPOS_CLAVE) || "{}") || {}; } catch (e) { return {}; } }
+function grupoPoner(g, abierto){
+  var b = g.querySelector(".pn-gb"), l = g.querySelector(".pn-gl"); if (!b || !l) return;
+  b.setAttribute("aria-expanded", abierto ? "true" : "false"); l.hidden = !abierto;
+}
+function aplicarGrupos(){
+  var s = gruposGuardados();
+  document.querySelectorAll("[data-pn-grupo]").forEach(function(g){ grupoPoner(g, s[g.getAttribute("data-pn-grupo")] === true); });
+}
+function enDiario(vista){ return !!document.querySelector('.pn-diario [data-pn-ir="' + vista + '"]'); }
+function abrirGrupoDe(vista){
+  if (enDiario(vista)) return;
+  var a = document.querySelector('[data-pn-grupo] [data-pn-ir="' + vista + '"]');
+  var g = a && a.closest("[data-pn-grupo]"); if (g) grupoPoner(g, true);
+}
+function pintarGrupos(){
+  document.querySelectorAll("[data-pn-grupo]").forEach(function(g){
+    var n = 0, urge = false;
+    g.querySelectorAll(".pn-gl [data-pn-n]").forEach(function(x){
+      var a = x.closest("[data-pn-ir]");
+      if (a && enDiario(a.getAttribute("data-pn-ir"))) return;
+      var v = Number(x.textContent) || 0; n += v;
+      if (v && x.classList.contains("urge")) urge = true;
+    });
+    var s = g.querySelector("[data-pn-gn]"); if (!s) return;
+    s.textContent = n ? String(n) : ""; s.classList.toggle("urge", urge);
+    s.title = n ? n + (n === 1 ? " pendiente" : " pendientes") + " en este grupo" + (urge ? ", algo urgente" : "") : "";
+  });
+}
+document.addEventListener("click", function(e){
+  var b = e.target && e.target.closest ? e.target.closest(".pn-gb") : null; if (!b) return;
+  var g = b.closest("[data-pn-grupo]"); if (!g) return;
+  var abre = b.getAttribute("aria-expanded") !== "true";
+  grupoPoner(g, abre);
+  var s = gruposGuardados(); s[g.getAttribute("data-pn-grupo")] = abre;
+  try { localStorage.setItem(GRUPOS_CLAVE, JSON.stringify(s)); } catch (err) {}
+});
+aplicarGrupos();
 
 /* La barra lateral en el teléfono. */
 function cerrarMenu(){
@@ -40728,6 +40827,7 @@ function pintarInsignias(pend){
     n.classList.toggle("urge", !!urge[v]);
     n.title = por[v] ? por[v] + (por[v] === 1 ? " pendiente" : " pendientes") + (urge[v] ? ", algo urgente" : "") : "";
   });
+  pintarGrupos();
 }
 
 /* LA CABECERA de la sección abierta: área, título, una línea, lo que espera
