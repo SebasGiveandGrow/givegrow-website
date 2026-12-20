@@ -6576,10 +6576,35 @@ cargar();
 /* Y un aporte que ya tiene su certificado HECHO EN DRIVE (0073) tampoco está
    por emitir: emitirle otro sería entregarle dos papeles por la misma plata. */
 const CERT_EN_DRIVE = "EXISTS (SELECT 1 FROM certificados_drive x WHERE x.guia = a.guia)";
-const CERT_POR_EMITIR =
-  "FROM aportes a WHERE a.quiere_certificado = 1 " +
+/* La condición sola, sin el FROM (18 dic 2026): el filtro «Certificado» de la
+   lista de Aportes la reusa TAL CUAL para que su número y el de «Hoy» y la
+   franja sean el mismo. Si cambia, cambia aquí. */
+const CERT_POR_EMITIR_SI =
+  "a.quiere_certificado = 1 " +
   "AND a.estado IN ('aprobada','en_distribucion','entregada') AND NOT EXISTS " +
   "(SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) AND NOT " + CERT_EN_DRIVE;
+const CERT_POR_EMITIR = "FROM aportes a WHERE " + CERT_POR_EMITIR_SI;
+/* LO QUE FALTA DE CADA CERTIFICADO, como filtro de la lista de Aportes (18 dic
+   2026). Antes había que poner «Pagados», subir a 100 por página y barrer la
+   columna con la vista. Cada condición es la misma que cuenta la franja
+   (`conteoCertificados`), para que el número y la lista no se contradigan.
+   «Sin enviar» se parte en dos por el correo: sin él no hay botón que lo
+   mande, y mezclarlos dejaba ruido permanente en la lista. Necesitan el JOIN
+   con `donantes d`, que la lista y el CSV ya hacen. */
+const CERT_VIVO_SIN_ENVIAR = "EXISTS (SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL " +
+  "AND c.revision_en IS NULL AND c.enviado_en IS NULL)";
+const CERT_FILTROS = Object.freeze({
+  cert_por_emitir: CERT_POR_EMITIR_SI,
+  /* La minuta es solo para pesos (ver `adminEmitirCertificado`): estos se hacen
+     en Drive. Son un pedazo de «por emitir», no una cifra aparte. */
+  cert_otra_moneda: CERT_POR_EMITIR_SI + " AND COALESCE(a.moneda, 'COP') <> 'COP'",
+  cert_sin_pedir: "a.quiere_certificado = 0 AND a.estado IN ('aprobada','en_distribucion','entregada') AND NOT EXISTS " +
+    "(SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) AND NOT " + CERT_EN_DRIVE,
+  cert_sin_enviar: CERT_VIVO_SIN_ENVIAR + " AND COALESCE(d.email, '') <> ''",
+  cert_sin_correo: CERT_VIVO_SIN_ENVIAR + " AND COALESCE(d.email, '') = ''",
+  cert_revision: "EXISTS (SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL AND c.revision_en IS NOT NULL)",
+  cert_drive: CERT_EN_DRIVE
+});
 
 async function adminResumen(env) {
   const porEstado = await env.DB.prepare(
@@ -6698,8 +6723,10 @@ const ITEMS_COLA = {
   convenios_por_firmar: "i.id AS id, i.nombre AS titulo, COALESCE(i.ciudad, '') AS detalle, " + CLAVE_CORREO_SQL("i."),
   transferencias_sin_verificar: "guia AS id, " + NOMBRE_DONANTE_SQL + " AS titulo, " +
     "COALESCE(referencia_pago, '') AS detalle, monto_centavos AS monto",
+  /* Con la moneda (18 dic 2026): uno en dólares no se emite aquí, se hace en
+     Drive, y la carta tiene que ofrecer ese botón y no «Emitir…». */
   certificados_por_emitir: "a.guia AS id, (SELECT d.nombre FROM donantes d WHERE d.id = a.donante_id) AS titulo, " +
-    "'' AS detalle, a.monto_centavos AS monto",
+    "'' AS detalle, a.monto_centavos AS monto, a.moneda AS moneda",
   certificados_sin_firmar: "numero AS id, json_extract(datos, '$.donante_nombre') AS titulo, " +
     "guia AS detalle, json_extract(datos, '$.monto_centavos') AS monto",
   certificados_en_revision: "numero AS id, json_extract(datos, '$.donante_nombre') AS titulo, " +
@@ -6733,7 +6760,10 @@ const ITEMS_COLA = {
      ni cuánto. Cada fila abre el aporte, cuyo cajón ya trae «A distribución» y
      «Marcar entregada». */
   dirigidos_por_entregar: "a.guia AS id, (SELECT d.nombre FROM donantes d WHERE d.id = a.donante_id) AS titulo, " +
-    "COALESCE(a.proyecto, a.destino_id) AS detalle, a.monto_centavos AS monto, a.moneda AS moneda",
+    "COALESCE(a.proyecto, a.destino_id) AS detalle, a.monto_centavos AS monto, a.moneda AS moneda, " +
+    /* 18 dic 2026: con el estado, la fila de «Hoy» trae su paso siguiente
+       («A distribución» o «Marcar entregada») sin abrir el cajón. */
+    "a.estado AS estado",
   actas_sin_donante: "g.numero AS id, COALESCE(g.sector, '') AS titulo, g.destino_id AS detalle",
   casos_sin_evaluar: "numero AS id, contacto_nombre AS titulo, sector AS detalle",
   espera_sin_correo: "numero AS id, contacto_nombre AS titulo, sector AS detalle",
@@ -7049,7 +7079,11 @@ async function adminSalud(env, opciones) {
      Prioridad por delante de «por emitir»: ahí falta un acto nuestro; aquí ya se
      emitió, el donante ya sabe que viene, y lo único que falta es que alguien
      mire un papel que ya está escrito. */
-  await enCola("certificados_sin_firmar",
+  /* SOLO CON LA FIRMA ENCENDIDA (18 dic 2026). Apagada, ningún certificado
+     tendrá firmas nunca: la cola contaba TODOS los emitidos para siempre, ya
+     enviados incluidos, y con peso 68 salía en «Hoy» por encima de «por
+     emitir». Era ruido permanente con una sola acción, «Ver PDF». */
+  if (firmaConfigurada(env)) await enCola("certificados_sin_firmar",
     "SELECT COUNT(*) AS n, MIN(emitido_en) AS masViejo FROM certificados " +
     "WHERE anulado_en IS NULL AND (firma_rl_en IS NULL OR firma_rf_en IS NULL)",
     /* A la lista de aportes y no a /firma: el Representante Legal firma ahi
@@ -7649,7 +7683,6 @@ async function adminSalud(env, opciones) {
    lista de aportes. Sin esto, «no veo certificados» no se distinguia de
    «no hay ninguno» (28 sep 2026: no habia ninguno). */
 async function conteoCertificados(env) {
-  const PAGADA = "estado IN ('aprobada','en_distribucion','entregada')";
   const r = await env.DB.prepare(
     "SELECT " +
     /* La MISMA condición que «Hoy» y las insignias: ver CERT_POR_EMITIR. */
@@ -7659,8 +7692,14 @@ async function conteoCertificados(env) {
     "(SELECT COUNT(*) FROM certificados WHERE anulado_en IS NULL AND revision_en IS NULL AND enviado_en IS NULL " +
     " AND firma_rl_en IS NOT NULL AND firma_rf_en IS NOT NULL) AS sin_salir, " +
     "(SELECT COUNT(*) FROM certificados WHERE anulado_en IS NULL) AS vivos, " +
-    "(SELECT COUNT(*) FROM aportes a WHERE a.quiere_certificado = 0 AND a." + PAGADA + " AND NOT EXISTS " +
-    " (SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) AND NOT " + CERT_EN_DRIVE + ") AS sin_pedir, " +
+    "(SELECT COUNT(*) FROM aportes a WHERE " + CERT_FILTROS.cert_sin_pedir + ") AS sin_pedir, " +
+    /* Los tramos que la franja convierte en enlace al filtro de la lista (18
+       dic 2026): con la MISMA condición que ese filtro, para que el número y
+       la lista digan lo mismo. */
+    "(SELECT COUNT(*) FROM aportes a WHERE " + CERT_FILTROS.cert_otra_moneda + ") AS por_emitir_otra, " +
+    "(SELECT COUNT(*) FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id WHERE " + CERT_FILTROS.cert_sin_enviar + ") AS sin_enviar, " +
+    "(SELECT COUNT(*) FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id WHERE " + CERT_FILTROS.cert_sin_correo + ") AS sin_correo, " +
+    "(SELECT COUNT(*) FROM aportes a WHERE " + CERT_FILTROS.cert_revision + ") AS revision, " +
     /* Lo hecho en Drive y el número que sigue en el panel (0073): con eso se ve
        de un vistazo si el panel quedó al día con el registro. */
     "(SELECT COUNT(*) FROM certificados_drive) AS drive, " +
@@ -7748,6 +7787,8 @@ function filtroAportes(sp) {
      2026), para que su «Ver todo» lleve a una lista donde cada aporte se puede
      mover, y no a un informe anual de solo lectura. */
   else if (est === "por_entregar") w.push("a.destino_id IS NOT NULL AND a.estado IN ('aprobada','en_distribucion')");
+  /* El tramo del certificado (18 dic 2026), en el mismo selector de Estado. */
+  else if (Object.prototype.hasOwnProperty.call(CERT_FILTROS, est)) w.push("(" + CERT_FILTROS[est] + ")");
   else if (ESTADOS_APORTE.includes(est)) { w.push("a.estado = ?"); args.push(est); }
   const medio = String(sp.get("medio") || "");
   if (ETIQ_FINANZAS.medio[medio]) { w.push(MEDIO_APORTE + " = ?"); args.push(medio); }
@@ -7764,9 +7805,13 @@ function filtroAportes(sp) {
   const q = limpiar(sp.get("q"), 80);
   if (q) {
     const p = "%" + q.replace(/[\\%_]/g, (c) => "\\" + c) + "%";
+    /* Y por el número del certificado, del panel o de Drive (18 dic 2026): «el
+       CD-2026-041 no me llegó» se busca así, y antes no encontraba nada. */
     w.push("(a.guia LIKE ? ESCAPE '\\' OR d.nombre LIKE ? ESCAPE '\\' OR d.email LIKE ? ESCAPE '\\' " +
-           "OR a.referencia_pago LIKE ? ESCAPE '\\' OR d.telefono LIKE ? ESCAPE '\\' OR a.proyecto LIKE ? ESCAPE '\\')");
-    args.push(p, p, p, p, p, p);
+           "OR a.referencia_pago LIKE ? ESCAPE '\\' OR d.telefono LIKE ? ESCAPE '\\' OR a.proyecto LIKE ? ESCAPE '\\' " +
+           "OR EXISTS (SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.numero LIKE ? ESCAPE '\\') " +
+           "OR EXISTS (SELECT 1 FROM certificados_drive x WHERE x.guia = a.guia AND x.numero LIKE ? ESCAPE '\\'))");
+    args.push(p, p, p, p, p, p, p, p);
   }
   return { where: w.length ? " WHERE " + w.join(" AND ") : "", args };
 }
@@ -9644,7 +9689,33 @@ async function adminEnviarCertificado(request, env, numero, quien) {
   if (c.anulado_en) return json({ error: "esta_anulado", ayuda: "Un certificado anulado no se envía." }, 409);
   if (c.revision_en) return json({ error: "sin_respaldo",
     ayuda: "Perdió su respaldo: el pago se revirtió después de emitirlo. No se envía mientras esté en revisión." }, 409);
-  if (c.enviado_en) return json({ error: "ya_enviado", ayuda: "Ya salió al donante." }, 409);
+  let cuerpo = {};
+  try { cuerpo = await request.json(); } catch { /* cuerpo opcional */ }
+  /* REENVIAR UNO QUE YA SALIÓ (18 dic 2026): «no me llegó» o «lo perdí» se
+     resolvía fuera del panel, con el PDF y Gmail. Se manda otra copia del MISMO
+     certificado —el snapshot congelado, mismo número— al correo que el donante
+     tiene hoy; no se emite otro ni se toca `enviado_en`, que sigue diciendo
+     cuándo salió la primera vez. Solo si se pide explícitamente: sin `reenviar`
+     sigue el 409 de siempre, que es lo que evita mandarlo dos veces sin querer. */
+  if (c.enviado_en && cuerpo.reenviar === true) {
+    if (firmaConfigurada(env) && (!c.firma_rl_en || !c.firma_rf_en)) {
+      return json({ error: "faltan_firmas", ayuda: "No tiene las dos firmas: no se reenvía." }, 409);
+    }
+    let d = {};
+    try { d = JSON.parse(c.datos) || {}; } catch (e) { /* nada */ }
+    const a = await env.DB.prepare("SELECT email FROM donantes d JOIN aportes a ON a.donante_id = d.id WHERE a.guia = ?")
+      .bind(c.guia).first();
+    const correo = (a && a.email) || null;
+    if (!correo) return json({ error: "sin_correo", ayuda: "El donante no tiene correo registrado: descárgalo y entrégalo tú." }, 409);
+    const envio = await correoCertificado(env, Object.assign({}, d, { firma_rl_en: c.firma_rl_en, firma_rf_en: c.firma_rf_en }), correo);
+    const ok = !!(envio && envio.ok);
+    await env.DB.prepare(
+      "INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)"
+    ).bind(quien || "?", "certificado " + numero + (ok ? " REENVIADO al donante desde el panel" : " · reenvío desde el panel NO salió")).run();
+    return json({ ok: true, numero, enviado: ok, reenvio: true, correo,
+                  ...(ok ? {} : { ayuda: "No salió: mira la cola de correos en Salud." }) });
+  }
+  if (c.enviado_en) return json({ error: "ya_enviado", ayuda: "Ya salió al donante. Para mandarlo otra vez, usa «Reenviar»." }, 409);
 
   let salida;
   if (firmaConfigurada(env)) {
@@ -18720,7 +18791,11 @@ async function adminComprobante(env, guia) {
   });
 }
 
-async function adminReportadas(env) {
+async function adminReportadas(env, url) {
+  /* ?guias=GG-…,GG-… (hasta 20): la pista de «Hoy» pide solo las que enseña su
+     carta, y no la bandeja entera con su cruce contra el extracto. */
+  const solo = [...new Set(String((url && url.searchParams.get("guias")) || "").toUpperCase().split(",")
+    .map((g) => g.trim()).filter((g) => /^GG-\d{4}-\d{6}$/.test(g)))].slice(0, 20);
   const r = await env.DB.prepare(
     "SELECT a.guia, a.monto_centavos, a.modo, a.destino_id, a.proyecto, a.quiere_certificado, " +
     "a.referencia_pago, a.comprobante, a.creada_en, a.fecha_pago, d.nombre, d.email, d.telefono, " +
@@ -18730,14 +18805,159 @@ async function adminReportadas(env) {
        «hace 22 dias» si. Las mas viejas salen primero por lo mismo. */
     "CAST(julianday('now') - julianday(a.creada_en) AS INTEGER) AS dias " +
     "FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id " +
-    "WHERE a.estado = 'reportada' ORDER BY a.creada_en ASC LIMIT " + TOPE_BANDEJA
-  ).all();
+    "WHERE a.estado = 'reportada'" + (solo.length ? " AND a.guia IN (" + solo.map(() => "?").join(", ") + ")" : "") +
+    " ORDER BY a.creada_en ASC LIMIT " + TOPE_BANDEJA
+  ).bind(...solo).all();
   /* EL TOTAL, con el mismo filtro que la lista: un total calculado sobre otra
      condición miente de otra manera. */
   const tot = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM aportes WHERE estado = 'reportada'"
   ).first();
-  return json({ reportadas: r.results || [], total: (tot && tot.n) || 0, tope: TOPE_BANDEJA });
+  const filas = r.results || [];
+  let cobertura = null;
+  try { cobertura = await extractoParaReportadas(env, filas); }
+  catch (e) { if (!/no such (table|column)/i.test(String(e && e.message))) throw e; }
+  try { await regalosVencidosEnReportadas(env, filas); }
+  catch (e) { if (!/no such (table|column)/i.test(String(e && e.message))) throw e; }
+  return json({ reportadas: filas, total: (tot && tot.n) || 0, tope: TOPE_BANDEJA, extracto: cobertura });
+}
+
+/* «¿YA APARECE EN EL EXTRACTO?», para toda la bandeja de una vez (18 dic 2026).
+   Confirmar en lote necesita saber, por fila, si el banco ya dice lo mismo que
+   el donante. Con la regla de «Confirmar…» (adminBancoCandidatos: abono sin
+   conciliar, el mismo monto al peso, a ±7 días), para que la columna y el
+   cajón de una fila nunca se contradigan. Pero con UNA consulta para toda la
+   ventana y el cruce aquí: una consulta por fila eran cien por recarga, y la
+   bandeja se recarga tras cada confirmación.
+
+   OJO, Conciliar es más estricto: allí una reportada solo se sugiere con el
+   abono a ±3 días, y el motor reparte los abonos en orden. Por eso el lote de
+   Conciliar no se fía de «cuadra»: exige además que su propia sugerencia sea
+   esta guía con confianza alta (planConciliar). Y cuando el abono está a más
+   de 3 días, la fila lo dice («a N días de lo que dijo el donante»).
+
+   «cuadra» es más estricto que «hay un candidato»: un solo movimiento, y ese
+   movimiento no le sirve a nadie más. Ni a otra reportada por el mismo monto
+   (dos guías de $50.000 la misma semana y un solo abono: ¿de cuál es?), ni a
+   una transferencia ya confirmada o a un pago sin guía que todavía no se
+   enlazaron (es la cuenta del motor de Conciliar, poolsConciliacion: el abono
+   puede ser de ellos). Lo que no cuadra no entra al lote: se mira en su cajón.
+
+   «parecidos» (19 dic 2026): cuando no hay ninguno por el mismo monto, los
+   abonos sin conciliar de la misma ventana POR OTRO MONTO que se parecen:
+   hasta un 15 % de diferencia, o hasta un 60 % si el banco dice que vienen
+   del exterior. Un pedido de regalos pagado desde afuera llega por otro
+   monto (cambio, comisiones), y sin esto salía «Aún no aparece» y entraba al
+   descarte en lote con un motivo que afirmaba algo falso. No cuenta el abono
+   que es exactamente el de otra reportada de esos días: ese ya tiene dueño.
+
+   Devuelve hasta dónde llega lo importado: «aún no aparece» y «ese día todavía
+   no se ha importado» son dos respuestas distintas. */
+const PARECIDO_PCT = 0.15, PARECIDO_EXTERIOR_PCT = 0.6;
+const RE_EXTERIOR = /\b(EXTERIOR|EXTERIORES|INTERNACIONAL|INTERNACIONALES|INTL|SWIFT|DIVISA|DIVISAS|GIRO|GIROS|REMESA|REMESAS|WESTERN|MONEYGRAM|USD|EUR|DOLARES|EUROS|MONEDA EXTRANJERA)\b/;
+async function extractoParaReportadas(env, filas) {
+  const fechaDe = (a) => a.fecha_pago || enCOFecha(a.creada_en);
+  const cob = await env.DB.prepare(
+    "SELECT MIN(periodo_desde) AS desde, MAX(periodo_hasta) AS hasta FROM lotes_banco WHERE deshecho_en IS NULL").first();
+  const cobertura = cob && cob.hasta ? { desde: cob.desde, hasta: cob.hasta } : null;
+  if (!filas.length) return cobertura;
+  /* La ventana es la de las filas que se piden, no la de todas las
+     reportadas: los pedidos de regalos que nadie pagó se quedan «reportada»
+     para siempre y la estiraban meses. */
+  const fechas = filas.map(fechaDe).filter(Boolean).sort();
+  if (!fechas.length) return cobertura;
+  const desde = fechaMasDias(fechas[0], -7), hasta = fechaMasDias(fechas[fechas.length - 1], 7);
+  /* Las rivales, en cambio, son todas: la rival puede ser una que no se ve. */
+  const todas = ((await env.DB.prepare(
+    "SELECT guia, monto_centavos, COALESCE(fecha_pago, date(creada_en, '-5 hours')) AS fecha FROM aportes " +
+    "WHERE estado = 'reportada' AND COALESCE(fecha_pago, date(creada_en, '-5 hours')) BETWEEN ? AND ?"
+  ).bind(fechaMasDias(desde, -7), fechaMasDias(hasta, 7)).all()).results || []);
+  const movs = ((await env.DB.prepare(
+    "SELECT id, fecha, descripcion, referencia, valor_centavos FROM movimientos_banco " +
+    "WHERE estado = 'sin_conciliar' AND valor_centavos > 0 AND fecha BETWEEN ? AND ? ORDER BY fecha, id"
+  ).bind(desde, hasta).all()).results || []);
+  const cerca = (m, f) => Math.abs(diasEntre(m.fecha, f)) <= 7;
+  const porFila = filas.map((a) => {
+    const f = fechaDe(a), V = Number(a.monto_centavos);
+    const ventana = f ? movs.filter((m) => cerca(m, f)) : [];
+    const lejos = (m) => Math.abs(diasEntre(m.fecha, f));
+    const cand = ventana.filter((m) => m.valor_centavos === V).sort((x, y) => lejos(x) - lejos(y) || x.id - y.id);
+    const deOtra = (m) => todas.some((o) => o.guia !== a.guia && Number(o.monto_centavos) === m.valor_centavos && o.fecha && cerca(m, o.fecha));
+    const parecidos = cand.length ? [] : ventana.filter((m) => m.valor_centavos !== V && !deOtra(m) &&
+      Math.abs(m.valor_centavos - V) <= V * (RE_EXTERIOR.test(normalTexto(m.descripcion + " " + (m.referencia || ""))) ? PARECIDO_EXTERIOR_PCT : PARECIDO_PCT))
+      .sort((x, y) => Math.abs(x.valor_centavos - V) - Math.abs(y.valor_centavos - V) || lejos(x) - lejos(y));
+    return { a, f, cand, parecidos };
+  });
+  /* Lo ya confirmado por transferencia o registrado sin guía que nadie ha
+     enlazado, y lo que el motor de Conciliar sugiere para cada abono (un lote
+     de Wompi, PayPal, rendimientos…): si Conciliar dice que ese abono es otra
+     cosa, aquí no puede decir «cuadra». La ventana del motor se arma solo
+     alrededor de los abonos que cuadran por monto (es la lectura cara: todos
+     los aportes y los eventos de Wompi del periodo). */
+  let otros = [], sug = {};
+  const clave = porFila.filter((x) => x.cand.length).map((x) => x.cand[0]);
+  if (clave.length) {
+    const fs = clave.map((m) => m.fecha).sort();
+    const p = await poolsConciliacion(env, fechaMasDias(fs[0], -50), fechaMasDias(fs[fs.length - 1], 10));
+    otros = p.aportes.filter((a) => a.moneda === "COP" && a.medio === "transferencia")
+      .concat(p.sinGuia.filter((x) => x.moneda === "COP"));
+    sug = sugerirParaMovimientos(movs.filter((m) => m.fecha >= fechaMasDias(fs[0], -10) && m.fecha <= fechaMasDias(fs[fs.length - 1], 10)), p);
+  }
+  const OTRA_COSA = { wompi: "un lote de Wompi", paypal: "un retiro de PayPal", ignorar: "algo que se deja fuera",
+                      transferencia: "una transferencia ya confirmada", sin_guia: "un pago sin guía" };
+  const corto = (m) => ({ id: m.id, fecha: m.fecha, referencia: m.referencia || "", descripcion: m.descripcion || "", valor_centavos: m.valor_centavos });
+  for (const { a, f, cand, parecidos } of porFila) {
+    const x = { n: cand.length, cuadra: false, por: "" };
+    if (parecidos.length) x.parecidos = parecidos.slice(0, 3).map(corto);
+    if (cand.length) {
+      const m = cand[0];
+      x.mov = corto(m);
+      x.dias = Math.abs(diasEntre(m.fecha, f));
+      const rivales = todas.filter((o) => o.guia !== a.guia && Number(o.monto_centavos) === m.valor_centavos && o.fecha && cerca(m, o.fecha));
+      const ajenos = otros.filter((o) => o.monto_centavos === m.valor_centavos && o.fecha && cerca(m, o.fecha));
+      if (cand.length > 1) x.por = "hay " + cand.length + " abonos por ese monto en el extracto";
+      else if (rivales.length) x.por = "ese abono también cuadra con " + rivales.map((o) => o.guia).slice(0, 3).join(", ");
+      else if (ajenos.length) x.por = "ese abono también puede ser de " + (ajenos[0].tipo === "pago_sin_guia" ? "un pago sin guía" : ajenos[0].ref) + ", ya registrado";
+      else {
+        const s0 = (sug[m.id] || [])[0];
+        if (s0 && !(s0.tipo === "reportada" && s0.items && s0.items[0] && s0.items[0].ref === a.guia)) {
+          x.por = "en Conciliar ese abono se explica con " + (OTRA_COSA[s0.tipo] || s0.tipo);
+        } else x.cuadra = true;
+      }
+    } else if (parecidos.length) {
+      const m = parecidos[0];
+      x.por = "no hay un abono por ese monto, pero hay " + (parecidos.length === 1 ? "uno" : parecidos.length) + " sin conciliar por otro monto en esos días: " +
+        fmtPesos(m.valor_centavos) + " el " + m.fecha + (m.descripcion ? " («" + m.descripcion + "»)" : "") + ". Puede ser este pago (desde el exterior llega por otro monto)";
+    } else if (cobertura && f && cobertura.hasta < f) {
+      x.por = "lo importado llega hasta el " + cobertura.hasta;
+    }
+    a.extracto = x;
+  }
+  return cobertura;
+}
+function enCOFecha(t) {
+  const d = new Date(String(t || "").replace(" ", "T") + "Z");
+  return isNaN(d) ? "" : new Date(d.getTime() - 5 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/* LOS PEDIDOS DE REGALOS QUE NADIE PAGÓ (18 dic 2026). Un pedido «al banco»
+   (0070) entra como transferencia reportada aunque el donante todavía no haya
+   transferido, y cuando vencen sus 72 h solo se sueltan los regalos: el aporte
+   se queda «reportada» para siempre. Se marca para que se pueda filtrar y
+   descartar en lote. Vencida = pedido pendiente, que no es de la bolsa común
+   (esa no aparta nada), con más de 72 h y sin un solo regalo todavía apartado
+   a su nombre (la reserva se alarga mientras la transferencia está en curso). */
+async function regalosVencidosEnReportadas(env, filas) {
+  if (!filas.length) return;
+  const l = ((await env.DB.prepare(
+    "SELECT p.guia, p.ref, CASE WHEN p.estado = 'pendiente' AND COALESCE(p.bolsa, 0) = 0 " +
+    "AND p.creado_en <= datetime('now', ?) AND NOT EXISTS (SELECT 1 FROM regalos r WHERE r.reserva_ref = p.ref " +
+    "AND r.estado = 'publicado' AND r.reservado_hasta >= datetime('now')) THEN 1 ELSE 0 END AS vencida " +
+    "FROM regalo_pedidos p JOIN aportes a ON a.guia = p.guia WHERE a.estado = 'reportada' AND p.canal = 'banco'"
+  ).bind("-" + REGALOS_RESERVA_USD_H + " hours").all()).results || []);
+  const por = {};
+  l.forEach((x) => { por[x.guia] = x; });
+  filas.forEach((a) => { const x = por[a.guia]; if (x) a.regalos = { ref: x.ref, vencida: !!x.vencida }; });
 }
 
 /* Confirmar es contrastar contra el extracto y dejarlo firmado con nombre. Por
@@ -29557,8 +29777,11 @@ async function datosReporte(env, tipo, anio) {
          se firma y se manda a mano, fuera del panel. */
       "SUM((SELECT COUNT(*) FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) + " +
       "(SELECT COUNT(*) FROM certificados_drive x WHERE x.guia = a.guia)) AS emitidos, " +
-      "SUM((SELECT COUNT(*) FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL AND c.firma_rl_en IS NOT NULL " +
-      "AND c.firma_rf_en IS NOT NULL AND c.enviado_en IS NOT NULL) + " +
+      /* «Enviado» exige las dos firmas solo si la firma está encendida (18 dic
+         2026). Apagada, nadie firma en el panel, y el reporte decía «falta
+         firma o envío» de certificados que ya le habían llegado al donante. */
+      "SUM((SELECT COUNT(*) FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL " +
+      (firmaConfigurada(env) ? "AND c.firma_rl_en IS NOT NULL AND c.firma_rf_en IS NOT NULL " : "") + "AND c.enviado_en IS NOT NULL) + " +
       "(SELECT COUNT(*) FROM certificados_drive x WHERE x.guia = a.guia)) AS enviados, " +
       "SUM((SELECT COUNT(*) FROM certificados_drive x WHERE x.guia = a.guia)) AS en_drive " +
       "FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id WHERE " + APORTE_CONFIRMADO + " AND " + EN +
@@ -29569,7 +29792,7 @@ async function datosReporte(env, tipo, anio) {
       n_cop: x.n_cop, cop: x.cop, n_usd: x.n_usd, usd: x.usd,
       certificado: (x.id == null ? "" : !x.piden ? (x.emitidos ? "no lo pidió al donar · emitido" : "no lo pidió al donar")
         : x.enviados >= x.piden ? "pedido · emitido y enviado"
-        : x.emitidos >= x.piden ? "pedido · emitido, falta firma o envío"
+        : x.emitidos >= x.piden ? (firmaConfigurada(env) ? "pedido · emitido, falta firma o envío" : "pedido · emitido, falta enviarlo")
         : x.emitidos ? "pedido · emitido en parte (" + x.emitidos + " de " + x.piden + ")" : "pedido · SIN EMITIR") +
         (x.en_drive ? " (" + x.en_drive + " hecho(s) en Drive)" : ""),
       piden: x.piden, emitidos: x.emitidos
@@ -34501,7 +34724,8 @@ async function adminPrevia(request, env, sesion) {
     const d = parse(k.datos);
     const don = await env.DB.prepare("SELECT d.email AS email FROM donantes d JOIN aportes a ON a.donante_id = d.id WHERE a.guia = ?")
       .bind(k.guia).first();
-    let sale = !k.enviado_en;
+    /* El reenvío (18 dic 2026) enseña el mismo correo aunque ya haya salido. */
+    let sale = !k.enviado_en || (accion === "certificado-enviar" && c.reenviar === true);
     if (accion === "firmar") {
       /* Con tu firma sale solo si la otra ya está: es lo que hace `firmaFirmar`. */
       const papel = quienFirma(env, sesion && sesion.email);
@@ -37774,6 +37998,8 @@ textarea { font-size: 16px }
 .hoy-it-q strong{display:block;font-size:var(--fs-14);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hoy-it-q small{display:block;font-size:var(--fs-12);color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hoy-it-d{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.hoy-ext{font-size:var(--fs-12);font-weight:600;color:var(--g)}
+.hoy-ext[hidden]{display:none}
 .hoy-it-t{font-size:var(--fs-12);color:var(--mu);white-space:nowrap;font-variant-numeric:tabular-nums;margin-right:4px}
 .hoy-it .pn-b1,.hoy-it .pn-b2{padding:5px 11px;font-size:var(--fs-13);border-radius:7px}
 .hoy-mas{margin:4px 0 0;font-size:var(--fs-12);color:var(--mu)}
@@ -37847,6 +38073,8 @@ textarea { font-size: 16px }
 .pn-aviso span{flex:1 1 auto;min-width:0}
 .pn-aviso button{appearance:none;background:none;border:0;color:var(--on-dark);font:inherit;font-size:var(--fs-13);font-weight:700;
   text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:2px 4px;white-space:nowrap}
+/* El enlace del aviso (el PDF recién emitido, 18 dic 2026), igual que sus botones. */
+.pn-aviso a{color:var(--on-dark);font-size:var(--fs-13);font-weight:700;text-decoration:underline;text-underline-offset:2px;padding:2px 4px;white-space:nowrap}
 
 /* La barra de acciones del libro de egresos: filtro, rango y descarga. */
 .eg-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 8px}
@@ -37971,6 +38199,14 @@ textarea { font-size: 16px }
 .cert-estado:empty{display:none}
 .cert-estado p{margin:0}
 .cert-estado p+p{margin-top:4px;font-size:var(--fs-13)}
+/* Las cifras de la franja que llevan a su lista (18 dic 2026): se leen como
+   texto subrayado, no como un botón más en una franja que ya tiene dos. */
+.cert-ir{appearance:none;background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--acc);
+  text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.cert-ir:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* El número reservado para Drive, grande y seleccionable: es lo único que
+   importa de esa pantalla y hay que copiarlo al papel. */
+.cert-num{font-family:var(--font-display);font-size:var(--fs-h3);font-weight:600;letter-spacing:.02em;margin:6px 0 12px;user-select:all}
 /* La lista de pasos de un voluntario, dentro de su fila. */
 .vpasos{margin-top:8px;line-height:1.9}
 .vpasos .copy{font-size:var(--fs-12)}
@@ -38123,6 +38359,23 @@ textarea { font-size: 16px }
 .tb-t .tb-conf{color:var(--g);font-weight:600}
 .tb-t .tb-mal{color:var(--err);font-weight:600}
 .tb-t .copy{font-size:var(--fs-12);padding:3px 9px}
+/* EL LOTE (18 dic 2026): la barra de lo elegido, encima de la tabla, y una
+   casilla grande por fila (toda la celda es la casilla: 40 px de blanco). */
+.tb-lote{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0 0 10px;padding:8px 12px;border:1px solid var(--bd);
+  border-left:3px solid var(--g);border-radius:8px;background:var(--surface);font-size:var(--fs-14)}
+.tb-lote[hidden]{display:none}
+.tb-lote small{flex:1 1 100%;font-size:var(--fs-12);color:var(--mu)}
+.tb-lote .pn-b1,.tb-lote .pn-b2{padding:6px 12px;font-size:var(--fs-13)}
+.tb-t th.tb-sel,.tb-t td.tb-sel{width:1%;padding:0}
+.tb-sel-l{display:flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:9px 10px;margin:0;cursor:pointer}
+.tb-sel-l input{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--g)}
+.tb-t tr.tb-lote-fila td{padding:4px 12px 9px;font-size:var(--fs-13);background:var(--amberl)}
+.tb-lote-lista{margin:0 0 14px;padding-left:18px;font-size:var(--fs-13)}
+.tb-lote-lista li{margin:0 0 4px}
+.tb-lote-actas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.tb-ext{min-width:12.5rem}
+.tb-ref{display:block;width:100%;max-width:13rem;height:34px;margin-top:4px;padding:4px 8px;border:1px solid var(--bd);border-radius:6px;
+  font:inherit;background:var(--surface);color:var(--ink)}
 .tb-vacio{padding:34px 20px;text-align:center;cursor:default}
 .tb-vacio b{display:block;font-size:var(--fs-16);margin:0 0 4px;color:var(--ink)}
 .tb-vacio span{display:block;font-size:var(--fs-14);color:var(--mu);max-width:56ch;margin:0 auto 10px}
@@ -38306,6 +38559,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   .tb-tarjetas td.tb-arriba{order:-1;flex:1 1 40%}
   .tb-tarjetas td.tb-arriba.num{text-align:right}
   .tb-tarjetas td.tb-vacio{padding:24px 8px;text-align:center}
+  .tb-tarjetas td.tb-sel{order:-2;flex:0 0 auto;width:auto}
   .tb-tarjetas tbody tr[data-tb-fila]:hover{background:var(--bg)}
   .tb-tarjetas tfoot tr{background:var(--gl);border-top:1px solid var(--bd);border-bottom:0}
   .tb-tarjetas tfoot td{position:static;border:0;flex:1 1 auto}
@@ -39326,7 +39580,10 @@ function avisar(texto, op){
   d.className = "pn-aviso" + (op.tono === "error" ? " error" : "");
   d.id = id;
   d.setAttribute("role", op.tono === "error" ? "alert" : "status");
-  d.innerHTML = "<span></span>" + (op.deshacer ? '<button type="button" data-pn-deshacer="' + id + '">Deshacer</button>' : "") +
+  /* Un enlace opcional (18 dic 2026): el PDF del certificado recién emitido,
+     que antes solo estaba en la pantalla de «Listo». */
+  d.innerHTML = "<span></span>" + (op.enlace ? '<a href="' + esc(op.enlace.href) + '" target="_blank" rel="noopener">' + esc(op.enlace.texto) + "</a>" : "") +
+    (op.deshacer ? '<button type="button" data-pn-deshacer="' + id + '">Deshacer</button>' : "") +
     '<button type="button" data-pn-quitar="' + id + '">Cerrar</button>';
   d.firstChild.textContent = String(texto == null ? "" : texto);
   caja.appendChild(d);
@@ -39633,6 +39890,11 @@ function celdaCert(a){
       return enlace + '<br><span class="mu" style="font-size:12px">no se ha enviado</span>' +
         '<br><button class="copy" data-cenviar="' + esc(a.certificado) + '">Enviar al donante</button>' + anular;
     }
+    /* YA SALIÓ: se puede reenviar (18 dic 2026), para el «no me llegó». */
+    if (a.cert_enviado && a.correo){
+      return enlace + '<br><small class="mu">enviado</small><br><button class="copy" data-cenviar="' + esc(a.certificado) +
+        '" data-creenviar="1">Reenviar&hellip;</button>' + anular;
+    }
     return enlace + anular;
   }
   /* HECHO EN DRIVE (0073): ya tiene su papel, no se ofrece otro. */
@@ -39642,6 +39904,15 @@ function celdaCert(a){
   }
   var yaDrive = '<br><button class="copy" data-cdrive="' + esc(a.guia) + '">Hacerlo en Drive&hellip;</button>' +
     ' <button class="copy" data-cdrive-viejo="' + esc(a.guia) + '">Ya tiene uno&hellip;</button>';
+  /* EN OTRA MONEDA SE HACE EN DRIVE (18 dic 2026). La minuta dice «M/cte.»
+     y el servidor contesta moneda_no_certificable después de llenar todo el
+     formulario: el botón que sirve va primero, y se dice por qué. */
+  if (APROBADOS.indexOf(a.estado) >= 0 && String(a.moneda || "COP").toUpperCase() !== "COP"){
+    return '<button class="copy" data-cdrive="' + esc(a.guia) + '">Hacerlo en Drive&hellip;</button>' +
+      ' <button class="copy" data-cdrive-viejo="' + esc(a.guia) + '">Ya tiene uno&hellip;</button>' +
+      '<br><small class="mu">' + (a.quiere_certificado ? "lo pidió · " : "") + "en " + esc(String(a.moneda).toUpperCase()) +
+      ": la minuta es solo para pesos</small>";
+  }
   if (a.quiere_certificado && APROBADOS.indexOf(a.estado) >= 0){
     return '<button class="copy" data-cert="' + esc(a.guia) + '">Emitir&hellip;</button>' + yaDrive;
   }
@@ -39682,7 +39953,64 @@ function celDonante(tel){
    a mil píxeles del botón, sin mover la pantalla: parecía que no pasaba nada.
    Y se abre igual desde «Hoy», donde la fila puede no estar entre las cien que
    carga la tabla: por eso se pide sola con ?guia=. */
-function abrirCert(guia){
+/* EMITIR DE SEGUIDO (18 dic 2026). Cada certificado era «Emitir…», «Emitir y
+   enviar», «Listo» y vuelta a la carta de «Hoy», que solo enseña cinco: diez
+   certificados eran treinta clics y del sexto en adelante había que ir a
+   buscarlos. Ahora, si el que se abre está entre los que piden certificado y
+   faltan (en pesos), el cajón trae la cola entera: al emitir sale un aviso
+   con el PDF y el MISMO cajón carga el siguiente, con sus datos y su vista
+   previa. Cada uno se sigue revisando y emitiendo uno por uno —el documento se
+   firma bajo juramento—; lo que desaparece es el ir y volver. Sin atajo de
+   teclado: el botón recibe el foco cuando todo está listo, y nada más.
+   CERT_SEGUIDO = { guias, i, hechos } o null si se abrió uno suelto. */
+var CERT_SEGUIDO = null;
+/* op.solo: sin cola (lo abre el encadenado de una transferencia recién
+   confirmada, que es un trámite de un solo aporte). */
+function abrirCert(guia, op){
+  op = op || {};
+  CERT_SEGUIDO = null;
+  traerCert(guia);
+  if (!op.solo) colaCert(guia);
+}
+/* La cola sale del filtro «por emitir» de Aportes, en pesos y del más viejo al
+   más nuevo, con el abierto primero. Llega después de pintar: el cajón no
+   espera por ella, y si el abierto no está en la lista, no hay cola. */
+function colaCert(guia){
+  fetch("/api/admin/aportes?estado=cert_por_emitir&moneda=COP&orden=fecha&dir=asc&por=200").then(conEstado).then(function(r){
+    var l = (r.http === 200 && r.d && r.d.aportes) || [];
+    var guias = l.map(function(a){ return a.guia; });
+    if (guias.indexOf(guia) < 0 || guias.length < 2) return;
+    l.forEach(function(a){ if (!FILAS[a.guia]) FILAS[a.guia] = a; });
+    var ok = document.getElementById("c-ok");
+    if (!ok || ok.getAttribute("data-emitir") !== guia) return;
+    CERT_SEGUIDO = { guias: [guia].concat(guias.filter(function(g){ return g !== guia; })), i: 0, hechos: 0 };
+    marcarCola();
+  }).catch(function(){ /* sin cola se emite igual, uno suelto */ });
+}
+/* «(2 de 7)» en el botón y «Saltar este» a su lado. */
+function rotuloCert(base){
+  var s = CERT_SEGUIDO;
+  return base + (s && s.guias.length > 1 ? " (" + (s.i + 1) + " de " + s.guias.length + ")" : "");
+}
+function marcarCola(){
+  var ok = document.getElementById("c-ok"); if (!ok || !CERT_SEGUIDO) return;
+  if (!ok.disabled) ok.textContent = rotuloCert(ok.getAttribute("data-rotulo") || "Emitir");
+  if (!document.getElementById("c-saltar"))
+    ok.insertAdjacentHTML("afterend", '<button type="button" class="pn-b2" id="c-saltar" data-csaltar="1">Saltar este</button>');
+}
+/* El siguiente de la cola en el mismo cajón; al terminar, se cierra y la tabla
+   se queda en su página y su filtro. */
+function siguienteCert(){
+  var s = CERT_SEGUIDO; if (!s) { cajonCerrar(); return; }
+  s.i++;
+  if (s.i >= s.guias.length){
+    CERT_SEGUIDO = null; cajonCerrar();
+    avisar(s.hechos ? "Terminaste la tanda: " + s.hechos + (s.hechos === 1 ? " certificado emitido." : " certificados emitidos.") : "No quedan más en la cola.");
+    return;
+  }
+  traerCert(s.guias[s.i]);
+}
+function traerCert(guia){
   if (FILAS[guia]){ pintarCert(guia, FILAS[guia]); return; }
   cajonAbrir({ ey: "Certificado de donación", titulo: "Emitir certificado · " + guia, cuerpo: '<p class="mu">Cargando el aporte…</p>' });
   fetch("/api/admin/aportes?guia=" + encodeURIComponent(guia)).then(conEstado).then(function(r){
@@ -39695,6 +40023,29 @@ function abrirCert(guia){
 }
 function pintarCert(guia, a){
   var pre = a.cert_pre || {};
+  /* EN OTRA MONEDA NO HAY FORMULARIO (18 dic 2026): la minuta dice «M/cte.» y
+     el servidor lo rechaza con moneda_no_certificable después de llenarlo
+     todo. Se dice de entrada y se ofrece lo que sí sirve. */
+  var mon = String(a.moneda || "COP").toUpperCase();
+  if (mon !== "COP"){
+    cajonAbrir({ ey: "Certificado de donación", titulo: "Certificado · " + guia,
+      cuerpo: '<dl class="pn-ficha"><dt>Aporte</dt><dd>' + esc(guia) + "</dd><dt>Monto</dt><dd>" + dinero(a.monto_centavos, mon) +
+        "</dd><dt>Donante</dt><dd>" + esc(a.donante || "—") + "</dd></dl>" +
+        '<p class="pn-nota"><strong>Esta minuta es solo para pesos.</strong> El aporte es en ' + esc(mon) +
+        ": el texto del certificado dice «M/cte.» y declara una transferencia a la cuenta de Bancolombia. " +
+        "Se hace en Drive, con un número del consecutivo que reserva el panel.</p>",
+      pie: '<button type="button" class="pn-b1" data-cdrive="' + esc(guia) + '">Reservar número para Drive&hellip;</button>' +
+           '<button type="button" class="pn-b2" data-cdrive-viejo="' + esc(guia) + '">Ya tiene uno&hellip;</button>' +
+           '<button type="button" class="pn-b2" data-pn-cerrar="1">Cancelar</button>' });
+    return;
+  }
+  var vNom = pre.nombre || a.donante || "", vDoc = pre.doc_numero || a.doc_numero || "", vCiu = pre.ciudad || a.ciudad || "";
+  /* El foco al primer dato que falta: Wompi no entrega domicilio, y caer en el
+     nombre obligaba a un clic más para llegar a la ciudad. */
+  var foco = !vNom ? "c-nombre" : !vDoc ? "c-doc" : !vCiu ? "c-ciudad" : null;
+  var faltan = [];
+  if (!vDoc) faltan.push("su número de documento");
+  if (!vCiu) faltan.push("su ciudad de domicilio");
   var cuerpo =
     '<dl class="pn-ficha"><dt>Aporte</dt><dd>' + esc(guia) + "</dd><dt>Monto</dt><dd>" + pesos(a.monto_centavos) +
     "</dd><dt>Donante</dt><dd>" + esc(a.donante || "—") + (a.correo ? "<br><small>" + esc(a.correo) + "</small>" : "") + "</dd></dl>" +
@@ -39704,10 +40055,15 @@ function pintarCert(guia, a){
     /* LO QUE PROPONE EL SERVIDOR (cert_pre), con la misma regla con la que
        emitirá: lo que el donante pidió al donar, la identidad de la pasarela
        para este pago y, sin ella, la ficha. */
-    pnCampo("c-nombre", "Nombre o razón social", pre.nombre || a.donante) +
+    /* PEDIR LO QUE FALTA, con el mensaje listo (18 dic 2026): el panel no
+       escribe correos a mano, así que se copia para WhatsApp o el correo. Solo
+       lleva el nombre y la guía de ESTE donante. */
+    (faltan.length ? '<p class="pn-nota"><strong>Falta ' + esc(faltan.join(" y ")) + ".</strong> Sin eso el certificado no sale. " +
+      '<button type="button" class="copy" data-cpedir="' + esc(guia) + '">Copiar mensaje para pedírselo</button></p><div id="c-pedir"></div>' : "") +
+    pnCampo("c-nombre", "Nombre o razón social", vNom) +
     selectorDoc(pre.doc_tipo || a.doc_tipo || "CC") +
-    pnCampo("c-doc", "Número de documento", pre.doc_numero || a.doc_numero) +
-    pnCampo("c-ciudad", "Domicilio del donante", pre.ciudad || a.ciudad) +
+    pnCampo("c-doc", "Número de documento", vDoc) +
+    pnCampo("c-ciudad", "Domicilio del donante", vCiu) +
     /* Solo aparece si el emisor se aparta de lo que validó la pasarela. */
     '<div id="c-div" hidden><p class="pn-nota"><strong>Cambiaste la identidad que validó la pasarela.</strong> ' +
       "El descuento tributario le corresponde a quien donó: explica por qué.</p>" + pnCampo("c-motivo", "Motivo del cambio", "") + "</div>" +
@@ -39721,12 +40077,58 @@ function pintarCert(guia, a){
       : "") +
     '<p class="pn-h3">Lo que se envía</p><div id="c-previa"><p class="mu">Mirando qué correo saldría…</p></div>' +
     '<p class="pn-error" id="pn-err"></p>';
-  cajonAbrir({ ey: "Certificado de donación", titulo: "Emitir certificado · " + guia, cuerpo: cuerpo, foco: "c-nombre",
-    pie: '<button type="button" class="pn-b1" id="c-ok" data-emitir="' + esc(guia) + '" disabled>Emitir</button>' +
+  cajonAbrir({ ey: "Certificado de donación", titulo: "Emitir certificado · " + guia, cuerpo: cuerpo, foco: foco,
+    pie: '<button type="button" class="pn-b1" id="c-ok" data-emitir="' + esc(guia) + '" data-rotulo="Emitir" disabled>' + esc(rotuloCert("Emitir")) + "</button>" +
          botonFicha(a.correo, a.telefono, guia) +
          '<button type="button" class="pn-b2" data-pn-cerrar="1">Cancelar</button>' });
+  if (CERT_SEGUIDO) marcarCola();
   previaCert(guia);
 }
+/* El botón queda listo: rótulo con la cola y, si no falta nada y nadie está
+   escribiendo, el foco en él. Enter sobre un botón con foco lo pulsa, pero
+   solo cuando la vista previa ya cargó y los tres datos están llenos. */
+function certListo(b, base){
+  b.setAttribute("data-rotulo", base);
+  b.disabled = false; b.textContent = rotuloCert(base);
+  var ae = document.activeElement, escribiendo = ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);
+  if (!escribiendo && pnValor("c-nombre") && pnValor("c-doc") && pnValor("c-ciudad")) b.focus();
+}
+function mensajePedirDatos(a){
+  var f = FILAS[a] || {}, pre = f.cert_pre || {};
+  var nombre = String(pre.nombre || f.donante || "").split(" ")[0];
+  var faltan = [];
+  if (!(pre.doc_numero || f.doc_numero)) faltan.push("tu tipo y número de documento");
+  if (!(pre.ciudad || f.ciudad)) faltan.push("tu ciudad de domicilio");
+  return "Hola" + (nombre ? ", " + nombre : "") + ". Gracias por tu donación a la Fundación Give&Grow International (guía " + a + "). " +
+    "Para emitir tu certificado de donación necesitamos " + (faltan.join(" y ") || "confirmar tus datos") +
+    ". Puedes responder a este mensaje. ¡Gracias!";
+}
+/* Copiar un texto; si el navegador no deja, se enseña seleccionado en el sitio
+   indicado, sin cambiar de cajón (copiarEnlace abre otro y se perdería el
+   formulario a medio llenar). */
+function copiarAqui(texto, boton, dondeId){
+  var aMano = function(){
+    var d = document.getElementById(dondeId); if (!d) return;
+    d.innerHTML = pnCampo(dondeId + "-t", "Cópialo con Ctrl+C (o Cmd+C en Mac)", texto, { area: true, extra: " readonly" });
+    var t = document.getElementById(dondeId + "-t"); if (t){ t.readOnly = true; t.focus(); t.select(); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(texto).then(function(){ if (boton) boton.textContent = "Copiado"; avisar("Mensaje copiado: pégalo en WhatsApp o en el correo."); }, aMano);
+  } else aMano();
+}
+document.addEventListener("click", function(e){
+  if (!e.target.closest) return;
+  var cp = e.target.closest("[data-cpedir]");
+  if (cp){ copiarAqui(mensajePedirDatos(cp.getAttribute("data-cpedir")), cp, cp.getAttribute("data-cpedir-en") || "c-pedir"); return; }
+  /* Mientras se emite no se salta: la respuesta avanzaría la cola otra vez y
+     se saltaría un certificado que nadie vio. */
+  if (e.target.closest("[data-csaltar]")){
+    var cok = document.getElementById("c-ok");
+    if (cok && cok.disabled) return;
+    siguienteCert(); return;
+  }
+  if (e.target.closest("[data-csig]")){ siguienteCert(); return; }
+});
 /* El correo que saldría al emitir, si se marcó «Enviarlo». Con la firma
    encendida no sale nada al emitir, y la vista previa lo dice. */
 function previaCert(guia){
@@ -39735,13 +40137,15 @@ function previaCert(guia){
   var b = document.getElementById("c-ok");
   if (!(env && env.checked && !env.disabled)){
     box.innerHTML = '<p class="pn-bien">No se envía ningún correo: solo se emite.</p>';
-    if (b){ b.disabled = false; b.textContent = "Emitir"; }
+    if (b) certListo(b, "Emitir");
     return;
   }
   if (b) b.disabled = true;
   pedirPrevia({ accion: "certificado", guia: guia }).then(function(r){
+    /* El cajón pudo pasar a otro aporte mientras llegaba (Saltar este). */
+    if (!b || !document.contains(b)) return;
     box.innerHTML = htmlCorreos(r);
-    if (b){ b.disabled = false; b.textContent = hayCorreos(r) ? "Emitir y enviar" : "Emitir"; }
+    certListo(b, hayCorreos(r) ? "Emitir y enviar" : "Emitir");
   }).catch(function(){
     box.innerHTML = '<p class="pn-error">No se pudo armar la vista previa del correo. Desmarca «Enviarlo» para emitir sin enviar, o recarga.</p>';
   });
@@ -39828,6 +40232,36 @@ document.addEventListener("click", function(e){
     boton: "Desmarcar", hacer: function(){ return mandar(idd, cuerpoDoc); } });
 });
 
+/* LOS TRAMOS DEL CERTIFICADO como filtro de la lista (18 dic 2026). Viven en
+   el mismo selector de Estado de Aportes, no en una barra nueva; el servidor
+   los resuelve con CERT_FILTROS, la misma condición que cuenta la franja. */
+var CERT_FILTRO_ES = { cert_por_emitir: "Certificado: por emitir (lo pidió)",
+  cert_otra_moneda: "Certificado: pedido en otra moneda (va a Drive)",
+  cert_sin_pedir: "Certificado: pagado y no lo pidió",
+  cert_sin_enviar: "Certificado: emitido y sin enviar",
+  cert_sin_correo: "Certificado: emitido, sin correo (entregar a mano)",
+  cert_revision: "Certificado: sin respaldo",
+  cert_drive: "Certificado: hecho en Drive" };
+/* Solo las claves propias: «constructor» o «toString» no son un tramo. */
+function esTramoCert(f){ return Object.prototype.hasOwnProperty.call(CERT_FILTRO_ES, f); }
+/* El próximo número por año, de la última franja pintada: el cajón de Drive
+   propone el año con él. */
+var CERT_PROXIMOS = [];
+/* Poner un tramo en la lista: se limpia todo lo demás, porque la cifra de la
+   franja es de TODOS los aportes y la lista tiene que dar el mismo número. */
+function filtrarCert(filtro){
+  if (!esTramoCert(filtro)) return;
+  TB_APORTES.q = ""; Object.keys(TB_APORTES.f).forEach(function(k){ TB_APORTES.f[k] = ""; });
+  TB_APORTES.f.estado = filtro; TB_APORTES.pagina = 1;
+  if (TB_APORTES.armada){ tablaBarra(TB_APORTES); tablaRefrescar(TB_APORTES); }
+}
+document.addEventListener("click", function(e){
+  var b = e.target.closest ? e.target.closest("[data-cfiltro]") : null;
+  if (!b) return;
+  filtrarCert(b.getAttribute("data-cfiltro"));
+  var t = document.getElementById("tb-aportes"); if (t && t.scrollIntoView) t.scrollIntoView({ block: "start" });
+});
+
 /* LA FRANJA DE CERTIFICADOS, arriba de la lista. Dice en que mundo esta la
    firma, que papel tiene quien mira y cuanto hay en cada tramo. Los ceros se
    dicen: «0 por emitir» es la respuesta a «no veo certificados». */
@@ -39846,17 +40280,30 @@ function pintarEstadoCert(d){
             ? "Ojo: tu correo no coincide con el del Representante Legal ni con el de la Revisora Fiscal configurados."
             : ""));
   var n = function(x){ return Number(x || 0); };
-  var partes = [n(c.por_emitir) + " por emitir"];
+  /* CADA CIFRA LLEVA A SU LISTA (18 dic 2026). Eran solo texto: para ver los
+     «7 por emitir» había que filtrar por Estado, subir a 100 por página y
+     barrer la columna con la vista. Ahora un clic pone el filtro. El cero no
+     es enlace: no hay nada que ver. */
+  var ir = function(cuantos, filtro, texto){
+    var t = esc(cuantos + texto);
+    return cuantos ? '<button type="button" class="cert-ir" data-cfiltro="' + filtro + '">' + t + "</button>" : t;
+  };
+  CERT_PROXIMOS = c.proximos || [];
+  var partes = [ir(n(c.por_emitir), "cert_por_emitir", " por emitir") +
+    (n(c.por_emitir_otra) ? " (" + ir(n(c.por_emitir_otra), "cert_otra_moneda", " en otra moneda: van a Drive") + ")" : "")];
   if (d.firma_activa){
-    partes.push(n(c.sin_rl) + " sin la firma del Representante Legal");
-    partes.push(n(c.sin_rf) + " sin la de la Revisora Fiscal");
-    partes.push(n(c.sin_salir) + " firmados que no salieron");
+    partes.push(esc(n(c.sin_rl) + " sin la firma del Representante Legal"));
+    partes.push(esc(n(c.sin_rf) + " sin la de la Revisora Fiscal"));
+    partes.push(esc(n(c.sin_salir) + " firmados que no salieron"));
   }
-  partes.push(n(c.vivos) + " emitidos en total");
-  if (n(c.sin_pedir)) partes.push(n(c.sin_pedir) + " pagadas que no lo pidieron (también se pueden emitir)");
-  if (n(c.drive)) partes.push(n(c.drive) + " hechos en Drive");
-  (c.proximos || []).forEach(function(p){ partes.push("el próximo para donaciones de " + p.anio + " es el " + p.numero); });
-  box.innerHTML = "<p>" + linea1 + "</p>" + '<p class="mu">' + esc(partes.join(" · ")) + ".</p>" +
+  if (n(c.sin_enviar)) partes.push(ir(n(c.sin_enviar), "cert_sin_enviar", " emitidos sin enviar"));
+  if (n(c.sin_correo)) partes.push(ir(n(c.sin_correo), "cert_sin_correo", " emitidos sin correo del donante (entregar a mano)"));
+  if (n(c.revision)) partes.push(ir(n(c.revision), "cert_revision", " sin respaldo"));
+  partes.push(esc(n(c.vivos) + " emitidos en total"));
+  if (n(c.sin_pedir)) partes.push(ir(n(c.sin_pedir), "cert_sin_pedir", " pagadas que no lo pidieron") + " (también se pueden emitir)");
+  if (n(c.drive)) partes.push(ir(n(c.drive), "cert_drive", " hechos en Drive"));
+  (c.proximos || []).forEach(function(p){ partes.push(esc("el próximo para donaciones de " + p.anio + " es el " + p.numero)); });
+  box.innerHTML = "<p>" + linea1 + "</p>" + '<p class="mu">' + partes.join(" · ") + ".</p>" +
     '<p class="mu">¿Vas a hacer un certificado a mano, en Drive? Reserva su número aquí ANTES de redactarlo, para que nadie más lo use ' +
     '(si el aporte está en el panel, desde su fila). <button class="copy" type="button" data-cdrive="">Reservar un número para Drive&hellip;</button> ' +
     '<button class="copy" type="button" data-cdrive-viejo="">Registrar uno ya usado&hellip;</button></p>' +
@@ -39904,10 +40351,12 @@ document.addEventListener("click", function(e){
   var be = e.target.closest ? e.target.closest("[data-cenviar]") : null;
   if (be){
     var n2 = be.getAttribute("data-cenviar");
-    confirmarConCorreo({ origen: be, previa: { accion: "certificado-enviar", numero: n2 },
-      ey: "Certificado de donación", titulo: "Enviar " + n2 + " al donante", botonCorreo: "Enviar",
+    var re = be.getAttribute("data-creenviar") === "1";
+    confirmarConCorreo({ origen: be, previa: { accion: "certificado-enviar", numero: n2, reenviar: re },
+      ey: "Certificado de donación", titulo: (re ? "Reenviar " : "Enviar ") + n2 + " al donante", botonCorreo: re ? "Reenviar" : "Enviar",
+      intro: re ? "<p>Ya salió una vez. Sale otra copia del MISMO certificado —mismo número, no se emite otro— al correo que el donante tiene hoy en su ficha: revisa abajo a qué dirección va.</p>" : "",
       hacer: function(){
-        return postPanel("/api/admin/certificado/" + encodeURIComponent(n2) + "/enviar", {}).then(function(d){
+        return postPanel("/api/admin/certificado/" + encodeURIComponent(n2) + "/enviar", re ? { reenviar: true } : {}).then(function(d){
           if (!d) return false;
           if (d.enviado) avisar("Salió a " + (d.correo || "el donante") + ".");
           else avisoError(d.ayuda || "No salió.");
@@ -39933,9 +40382,80 @@ function campoLargo(id, etiqueta, valor){
     'style="display:block;width:100%;margin-top:4px;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;font:inherit;font-size:16px;font-weight:400;background:var(--surface);color:var(--ink)">' +
     esc(valor || "") + '</textarea></label>';
 }
+/* RESERVAR UN NÚMERO PARA DRIVE. La confirmación se queda: reservar gasta un
+   número que no se devuelve. Lo que cambia (18 dic 2026):
+   · el número reservado queda a la vista en el mismo cajón, grande, con
+     «Copiar», en vez de un aviso que se iba a los 20 segundos;
+   · sin aporte, el año propuesto es el anterior de enero a marzo si ese año ya
+     tiene números (es cuando se certifica la renta del año pasado), y la ayuda
+     dice el próximo número de cada año;
+   · «Reservar otro del mismo año» vuelve a la confirmación con ese año puesto.
+   El número que se enseña es SIEMPRE el que devolvió el servidor: otra pestaña
+   pudo reservar antes. Con aporte, el año lo pone el servidor (la donación). */
+function reservarDrive(cdg, anio){
+  var hoy = hoyCO(), esteAnio = Number(hoy.slice(0, 4));
+  var tiene = function(an){ return CERT_PROXIMOS.some(function(p){ return Number(p.anio) === an; }); };
+  if (!anio) anio = Number(hoy.slice(5, 7)) <= 3 && tiene(esteAnio - 1) ? esteAnio - 1 : esteAnio;
+  var proximos = CERT_PROXIMOS.map(function(p){ return p.anio + ": " + p.numero; }).join(" · ");
+  confirmarPeligro({ ey: "Certificado en Drive", titulo: cdg ? "Reservar el número del certificado de " + cdg : "Reservar un número para Drive",
+    detalle: "<p>El panel te da el próximo número del consecutivo y lo deja gastado a nombre de Drive: úsalo en el certificado que vas a redactar " +
+      "y anótalo en el registro. " + (cdg ? "A este aporte el panel ya no le emitirá otro. " : "") + "No se devuelve.</p>",
+    extra: cdg ? "" : pnCampo("pn-cdanio", "Año de la donación", String(anio), { extra: ' inputmode="numeric"',
+      ayuda: "El número va por el año en que entró la donación, no el de hoy." + (proximos ? " Próximo de cada año: " + proximos + "." : "") }),
+    boton: "Reservar el número",
+    hacer: function(){
+      var cuerpo = { reservar: true };
+      if (cdg) cuerpo.guia = cdg; else cuerpo.anio = Number(pnValor("pn-cdanio"));
+      return postPanel("/api/admin/certificados/drive", cuerpo).then(function(d){
+        if (!d) return false;
+        cargarResumen(); cargarAportes(); cargarSalud();
+        var an = Number(String(d.numero || "").slice(3, 7)) || cuerpo.anio || "";
+        cajonAbrir({ ey: "Certificado en Drive", titulo: "Número reservado" + (cdg ? " para " + cdg : ""),
+          cuerpo: '<p class="cert-num" id="cd-num">' + esc(d.numero) + "</p>" +
+            "<p>Ya está gastado a nombre de Drive: escríbelo en el certificado y anótalo en el registro.</p>" + '<div id="cd-copia"></div>',
+          pie: '<button type="button" class="pn-b1" data-cdcopiar="' + esc(d.numero) + '">Copiar el número</button>' +
+            (cdg ? "" : '<button type="button" class="pn-b2" data-cdotro="' + esc(String(an)) + '">Reservar otro del mismo año</button>') +
+            '<button type="button" class="pn-b2" data-pn-cerrar="1">Listo</button>' });
+        /* false: confirmarPeligro no cierra; el cajón ya enseña el número. */
+        return false;
+      });
+    } });
+}
+document.addEventListener("click", function(e){
+  if (!e.target.closest) return;
+  var cc = e.target.closest("[data-cdcopiar]");
+  if (cc){ copiarAqui(cc.getAttribute("data-cdcopiar"), cc, "cd-copia"); return; }
+  var co = e.target.closest("[data-cdotro]");
+  if (co){ reservarDrive("", Number(co.getAttribute("data-cdotro"))); return; }
+});
 function cerrarCert(hecho){
   if (!hecho){ cajonCerrar(); return; }
   var pdf = "/api/admin/certificado/" + encodeURIComponent(hecho.numero) + ".pdf";
+  var s = CERT_SEGUIDO;
+  /* Solo cuenta y avanza si lo emitido es lo que está en pantalla. Si el
+     cajón ya muestra otro aporte, se avisa del número y no se toca el cajón. */
+  if (s && hecho.guia && s.guias[s.i] !== hecho.guia){
+    avisar(hecho.numero + " emitido para " + hecho.guia + ".", { enlace: { href: pdf, texto: "Ver PDF" }, ms: 12000 });
+    return;
+  }
+  if (s) s.hechos++;
+  /* DE SEGUIDO, SIN «LISTO» (18 dic 2026): si salió bien —enviado, o emitido
+     sin enviar porque así se pidió o porque no hay correo—, el aviso lo dice con
+     el PDF y el cajón pasa al siguiente. Si espera firma o el correo NO salió,
+     NO se avanza solo: esa pantalla hay que leerla. */
+  /* Cualquier texto del servidor o de la firma (hecho.ayuda) se queda en la
+     pantalla de resultado: si no, un «tu firma NO quedó» se perdería. */
+  var limpio = !hecho.espera_firma && !hecho.ayuda && (hecho.enviado || hecho.sin_pedir || !hecho.correo);
+  /* Y sin cola, igual: un desenlace limpio no necesita una pantalla con
+     «Listo»; el aviso lleva el PDF y el cajón se cierra. */
+  if (limpio){
+    avisar(hecho.enviado ? hecho.numero + " emitido y enviado a " + (hecho.correo || "el donante") + "."
+      : !hecho.correo ? hecho.numero + " emitido. El donante no tiene correo: entrégaselo tú."
+      : hecho.numero + " emitido, sin enviar.",
+      { enlace: { href: pdf, texto: "Ver PDF" }, ms: 12000 });
+    if (s) siguienteCert(); else cajonCerrar();
+    return;
+  }
   /* Tres desenlaces y ninguno se parece: espera firma, salió al donante, o se
      emitió y no salió a nadie porque no hay correo. */
   var linea, clase;
@@ -39943,8 +40463,12 @@ function cerrarCert(hecho){
     linea = hecho.ayuda || "Emitido. Sale al donante cuando lo firmen los dos."; clase = "pn-nota";
   } else if (hecho.enviado){
     linea = "Emitido y enviado a " + (hecho.correo || ""); clase = "pn-bien";
-  } else if (hecho.sin_pedir){
-    linea = hecho.ayuda || "Emitido. No se envió porque no marcaste «Enviarlo»: descárgalo o envíalo tú."; clase = "pn-nota";
+  } else if (hecho.ayuda){
+    /* Lo que dijo la firma, y si no hay correo, que se entrega a mano. */
+    linea = hecho.ayuda + (hecho.correo ? "" : " El donante no tiene correo: entrégaselo tú.");
+    clase = hecho.firma_fallo ? "pn-error" : "pn-nota";
+  } else if (hecho.sin_pedir && hecho.correo){
+    linea = "Emitido. No se envió porque no marcaste «Enviarlo»: descárgalo o envíalo tú."; clase = "pn-nota";
   } else {
     linea = hecho.correo
       ? "Emitido. NO se envió: el correo no salió, mira la cola de correos en Salud."
@@ -39955,7 +40479,11 @@ function cerrarCert(hecho){
   document.getElementById("pn-cajon-t").textContent = "Certificado " + hecho.numero;
   cajonCuerpo('<p class="' + clase + '">' + esc(linea) + "</p>" +
     '<p><a class="pn-b2" href="' + pdf + '" target="_blank" rel="noopener">Ver el documento</a></p>');
-  cajonPie('<button type="button" class="pn-b1" data-pn-cerrar="1">Listo</button>');
+  /* En la cola, el siguiente queda a un clic aunque aquí no se avance solo. */
+  var sig = s && s.i + 1 < s.guias.length ? s.guias[s.i + 1] : "";
+  cajonPie((sig ? '<button type="button" class="pn-b1" data-csig="1">Seguir con el siguiente (' + esc(sig) + ")</button>" : "") +
+    '<button type="button" class="' + (sig ? "pn-b2" : "pn-b1") + '" data-pn-cerrar="1">' + (sig ? "Terminar aquí" : "Listo") + "</button>");
+  if (!sig) CERT_SEGUIDO = null;
   avisar("Certificado " + hecho.numero + " emitido.", { tono: clase === "pn-error" ? "error" : "" });
 }
 
@@ -39987,25 +40515,7 @@ document.addEventListener("click", function(e){
      reparte el consecutivo: se reserva antes de redactar, y así nadie más lo
      toma. Con aporte, desde su fila; sin aporte, desde la franja. */
   var cdr = e.target.closest("[data-cdrive]");
-  if (cdr){
-    var cdg = cdr.getAttribute("data-cdrive") || "";
-    confirmarPeligro({ ey: "Certificado en Drive", titulo: cdg ? "Reservar el número del certificado de " + cdg : "Reservar un número para Drive",
-      detalle: "<p>El panel te da el próximo número del consecutivo y lo deja gastado a nombre de Drive: úsalo en el certificado que vas a redactar " +
-        "y anótalo en el registro. " + (cdg ? "A este aporte el panel ya no le emitirá otro. " : "") + "No se devuelve.</p>",
-      extra: cdg ? "" : pnCampo("pn-cdanio", "Año de la donación", String(new Date().getFullYear()), { ayuda: "El número va por el año en que entró la donación, no el de hoy." }),
-      boton: "Reservar el número",
-      hacer: function(){
-        var cuerpo = { reservar: true };
-        if (cdg) cuerpo.guia = cdg; else cuerpo.anio = Number(pnValor("pn-cdanio"));
-        return postPanel("/api/admin/certificados/drive", cuerpo).then(function(d){
-          if (!d) return false;
-          avisar("Reservado: " + d.numero + ". Úsalo en el certificado de Drive y anótalo en el registro.", { ms: 20000 });
-          cargarResumen(); cargarAportes(); cargarSalud();
-          return true;
-        });
-      } });
-    return;
-  }
+  if (cdr){ reservarDrive(cdr.getAttribute("data-cdrive") || "", ""); return; }
   /* REGISTRAR UN NÚMERO YA USADO en Drive antes de que existiera la reserva. */
   var cdv = e.target.closest("[data-cdrive-viejo]");
   if (cdv){
@@ -40085,6 +40595,8 @@ document.addEventListener("click", function(e){
   if (ok){
     errorEnCajon("");
     ok.disabled = true; ok.textContent = "Emitiendo…";
+    var guiaEm = ok.getAttribute("data-emitir");
+    var sl = document.getElementById("c-saltar"); if (sl) sl.disabled = true;
     var env = document.getElementById("c-enviar");
     fetch("/api/admin/certificado/" + encodeURIComponent(ok.getAttribute("data-emitir")), {
       method: "POST", headers: {"content-type":"application/json"},
@@ -40111,7 +40623,8 @@ document.addEventListener("click", function(e){
               ? "Faltan datos obligatorios: " + res.d.faltan.join(", ") + "."
               : (res.d.ayuda || ("No se pudo emitir (" + (res.d.error || res.http) + ").")));
           }
-          ok.disabled = false; ok.textContent = "Emitir";
+          ok.disabled = false; ok.textContent = rotuloCert(ok.getAttribute("data-rotulo") || "Emitir");
+          if (sl) sl.disabled = false;
           return;
         }
         /* QUE PASO, DICHO. El servidor ya venia contestando espera_firma y un
@@ -40128,6 +40641,7 @@ document.addEventListener("click", function(e){
         /* Se recuerda si se PIDIO enviarlo: si no, «no se envio» es lo esperado
            y no un correo caido (antes salia en rojo diciendo que fallo). */
         res.d.sin_pedir = !(env && env.checked && !env.disabled);
+        res.d.guia = guiaEm;
         var fir = document.getElementById("c-firmar");
         if (fir && fir.checked && res.d.numero){
           return firmarCert(res.d.numero).then(function(f){
@@ -40137,6 +40651,7 @@ document.addEventListener("click", function(e){
                              : "Emitido y firmado por los dos, pero el correo no salió: usa «Reenviar al donante».")
                 : "Emitido y firmado por ti. Sale al donante cuando firme " + (FIRMANTE === "rl" ? "la Revisora Fiscal" : "el Representante Legal") + ".";
             } else {
+              res.d.firma_fallo = true;
               res.d.ayuda = "Emitido, pero tu firma NO quedó: " + ((f && (f.ayuda || f.error)) || "sin respuesta") + ". Fírmalo desde la fila.";
             }
             cargarAportes(); cargarSalud();
@@ -40151,6 +40666,7 @@ document.addEventListener("click", function(e){
          contesta con su número. */
       .catch(function(x){
         ok.disabled = false; ok.textContent = "Reintentar";
+        if (sl) sl.disabled = false;
         errorEnCajon(msgFallo(x) + " Volver a pulsar no emite un segundo certificado: si el primero alcanzó a salir, te dirá su número.");
       });
     return;
@@ -40178,9 +40694,12 @@ document.addEventListener("click", function(e){
           avisoError((d && d.ayuda) || "No se pudo cambiar el estado: recarga la tabla y vuelve a intentarlo.");
           b.disabled = false; b.textContent = antes; cargarAportes(); return;
         }
-        /* Desde el cajón del aporte, el cajón se cierra: lo que se ve detrás
-           ya es el estado nuevo. */
-        if (CAJON.abierto) cajonCerrar();
+        /* Desde el cajón del aporte, el cajón SE QUEDA (18 dic 2026) y se
+           vuelve a pintar con el estado nuevo: «A distribución» y enseguida
+           «Marcar entregada», sin volver a buscar el aporte. Antes se cerraba
+           y había que abrirlo otra vez para el segundo paso. */
+        if (CAJON.abierto && b.closest("#pn-cajon")) abrirAportePorGuia(b.getAttribute("data-guia"));
+        else if (CAJON.abierto) cajonCerrar();
         if (d && d.aviso) avisar(d.aviso, { tono: "error" });
         else avisar(b.getAttribute("data-guia") + (b.getAttribute("data-a") === "entregada" ? " quedó entregado." : " pasó a distribución."));
         cargarResumen(); cargarAportes(); cargarSalud();
@@ -40301,12 +40820,66 @@ function enviarConfirmacion(g, b){
     if (res.http < 200 || res.http >= 300 || (res.d && res.d.error)){
       errorEnCajon((res.d && (res.d.ayuda || res.d.error)) || "No se pudo confirmar."); return;
     }
-    cajonCerrar();
     delete REPORTADAS[g];
     avisar("Transferencia " + g + " confirmada" + (T_MOV ? " y conciliada con el extracto" : "") + (a.email ? ". Recibo enviado a " + a.email + "." : "."));
     T_MOV = null;
     cargarReportadas(); cargarResumen(); cargarAportes(); recargarBanco();
+    /* LO QUE SIGUE, EN EL MISMO CAJÓN (18 dic 2026). Antes se cerraba: «Hoy»
+       seguía enseñando la transferencia (no se recargaba) y, si pedía
+       certificado, había que ir a Aportes a buscar la guía. La fila en caché es
+       la de «reportada», con el monto REPORTADO: se borra para que el
+       certificado se pinte con la fila fresca. */
+    delete FILAS[g];
+    cargarSalud();
+    trasConfirmar(g, a);
   }).catch(function(x){ b.disabled = false; errorEnCajon(msgFallo(x)); });
+}
+/* Solo después del 200 de /confirmar, con el aporte ya confirmado contra el
+   extracto, se ofrece su certificado. Si lo pidió y están su documento y su
+   ciudad, el cajón pasa directo al formulario de emisión (que sigue pidiendo
+   revisar y emitir); si faltan, lo dice con el mensaje para pedirlos. Si no lo
+   pidió, ofrece la siguiente transferencia por confirmar. */
+function trasConfirmar(g, a){
+  var ok = '<p class="pn-bien">Transferencia ' + esc(g) + " confirmada" + (a.email ? ": el recibo salió a " + esc(a.email) : "") + ".</p>";
+  if (!a.quiere_certificado){
+    var sig = Object.keys(REPORTADAS).filter(function(x){ return x !== g; })[0];
+    if (!sig){ cajonCerrar(); return; }
+    var r = REPORTADAS[sig] || {};
+    cajonAbrir({ ey: "Transferencia confirmada", titulo: g + " confirmada", cuerpo: ok,
+      pie: '<button type="button" class="pn-b1" data-conf="' + esc(sig) + '">Siguiente transferencia (' + esc(sig) + ", " + pesos(r.monto_centavos) + ")</button>" +
+           '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
+    return;
+  }
+  cajonAbrir({ ey: "Certificado de donación", titulo: g + " confirmada", cuerpo: ok + '<p class="mu">Pidió certificado: cargando sus datos…</p>' });
+  fetch("/api/admin/aportes?guia=" + encodeURIComponent(g)).then(conEstado).then(function(rs){
+    var f = rs.d && rs.d.aportes && rs.d.aportes[0];
+    if (rs.http !== 200 || !f){
+      cajonCuerpo(ok + '<p class="pn-error">No se pudo cargar el aporte para su certificado: queda en «Certificados por emitir».</p>');
+      cajonPie('<button type="button" class="pn-b1" data-pn-cerrar="1">Cerrar</button>');
+      return;
+    }
+    FIRMA_ACTIVA = !!rs.d.firma_activa; FIRMANTE = rs.d.firmante || null;
+    FILAS[g] = f;
+    var pre = f.cert_pre || {};
+    var mon = String(f.moneda || "COP").toUpperCase();
+    if (mon !== "COP" || (pre.doc_numero && pre.ciudad && pre.nombre)){ abrirCert(g, { solo: true }); return; }
+    /* Una transferencia casi nunca trae el documento: el formulario público
+       no lo pide. Abrir el formulario con el campo vacío era un callejón. */
+    var faltan = [];
+    if (!pre.doc_numero) faltan.push("su número de documento");
+    if (!pre.ciudad) faltan.push("su ciudad de domicilio");
+    if (!pre.nombre) faltan.push("su nombre");
+    cajonCuerpo(ok + '<p class="pn-nota"><strong>Pidió certificado y falta ' + esc(faltan.join(" y ")) + ".</strong> " +
+      "Pídeselo con este mensaje; cuando lo tengas, el certificado está en «Certificados por emitir».</p>" +
+      '<p><button type="button" class="copy" data-cpedir="' + esc(g) + '" data-cpedir-en="t-pedir">Copiar mensaje para pedírselo</button></p><div id="t-pedir"></div>');
+    cajonPie('<button type="button" class="pn-b1" data-cert="' + esc(g) + '">Ya los tengo: emitir&hellip;</button>' +
+      '<button type="button" class="pn-b2" data-tarea-nueva="aporte" data-ref="' + esc(g) + '" data-ref-nombre="' + esc(g + (f.donante ? " · " + f.donante : "")) +
+      '" data-area="finanzas">Crear tarea</button>' +
+      '<button type="button" class="pn-b2" data-pn-cerrar="1">Ahora no</button>');
+  }).catch(function(){
+    cajonCuerpo(ok + '<p class="pn-error">No se pudo cargar el aporte para su certificado: queda en «Certificados por emitir».</p>');
+    cajonPie('<button type="button" class="pn-b1" data-pn-cerrar="1">Cerrar</button>');
+  });
 }
 
 document.addEventListener("click", function(e){
@@ -40657,8 +41230,12 @@ function filtrarFase5(vista, f){
      filtra en el servidor, así que basta con que esté armada para pedirla otra
      vez; si no lo está, la pide «mostrar» ya con el filtro puesto. */
   if (vista === "finanzas/aportes"){
+    /* Y los tramos del certificado (18 dic 2026), como cert_por_emitir. */
+    /* Un tramo del certificado limpia la búsqueda y los demás filtros, igual
+       que desde la franja: la lista tiene que dar el número de la carta. */
+    if (esTramoCert(f)){ filtrarCert(f); return; }
     if (f !== "por_entregar") return;
-    TB_APORTES.f.estado = "por_entregar"; TB_APORTES.pagina = 1;
+    TB_APORTES.f.estado = f; TB_APORTES.pagina = 1;
     if (TB_APORTES.armada){ tablaBarra(TB_APORTES); tablaRefrescar(TB_APORTES); }
     return;
   }
@@ -40872,7 +41449,9 @@ var COLA_FILTRO = { fundaciones_sin_respuesta: "respuesta", empresas_sin_respues
   tareas_pendientes: "vencidas", documentos_vencidos: "atencion", documentos_por_vencer: "atencion",
   meal_indicadores_pendientes: "pendientes", portal_por_revisar: "portal", unidades_por_revisar: "unidad",
   reportes_unidad_por_revisar: "reporte", mediciones_fundacion_por_revisar: "medicion", unidades_impacto_por_revisar: "costo", tarjetas_por_revisar: "tarjeta",
-  dirigidos_por_entregar: "por_entregar" };
+  dirigidos_por_entregar: "por_entregar",
+  /* 18 dic 2026: llega con el filtro de certificado puesto, no a la lista entera. */
+  certificados_por_emitir: "cert_por_emitir" };
 var DESTINO_ES = { "/triaje": "Abrir el triaje", "/admin/ruta": "Abrir la ruta de visitas", "/firma": "Abrir la firma" };
 
 /* LAS INSIGNIAS salen de la MISMA lista que pinta «Hoy»: si un día cambia la
@@ -40961,8 +41540,17 @@ function textoArreglo(c){
 function accionesItem(clave, it){
   var id = esc(String(it.id == null ? "" : it.id));
   var nombre = esc(String(it.titulo || it.id || ""));
-  if (clave === "transferencias_sin_verificar")
-    return '<button type="button" class="pn-b1" data-hoy="conf" data-id="' + id + '">Confirmar…</button>';
+  if (clave === "transferencias_sin_verificar"){
+    /* 18 dic 2026: si ya cuadra con el extracto, la fila lo dice (lo llena
+       pistasExtractoHoy con la misma respuesta que la tabla). */
+    programarPistasHoy();
+    return '<span class="hoy-ext" data-hoy-ext="' + id + '" hidden></span>' +
+      '<button type="button" class="pn-b1" data-hoy="conf" data-id="' + id + '">Confirmar…</button>';
+  }
+  /* En otra moneda, Drive (18 dic 2026): «Emitir…» llevaba a llenar el
+     formulario entero para que el servidor dijera moneda_no_certificable. */
+  if (clave === "certificados_por_emitir" && it.moneda && String(it.moneda).toUpperCase() !== "COP")
+    return '<button type="button" class="pn-b2" data-cdrive="' + id + '">Hacerlo en Drive…</button>';
   if (clave === "certificados_por_emitir")
     return '<button type="button" class="pn-b1" data-hoy="cert" data-id="' + id + '">Emitir…</button>';
   if (clave === "certificados_sin_firmar" || clave === "certificados_en_revision")
@@ -41014,11 +41602,43 @@ function accionesItem(clave, it){
   if (clave === "entregadas_sin_acta")
     return '<button type="button" class="pn-b1" data-hoy="acta" data-destino="' + esc(it.destino || "") + '">Registrar el acta…</button>' +
       '<button type="button" class="pn-b2" data-hoy="aporte" data-id="' + id + '">Ver aporte</button>';
+  /* 18 dic 2026: el paso siguiente en la misma fila (el oyente de data-guia es
+     el de siempre, y la carta se repinta con el estado nuevo). De cuatro clics
+     por aporte a dos. */
   if (clave === "dirigidos_por_entregar")
-    return '<button type="button" class="pn-b2" data-hoy="aporte" data-id="' + id + '">Abrir</button>';
+    return (it.estado ? accion({ guia: String(it.id == null ? "" : it.id), estado: it.estado }).replace('class="copy"', 'type="button" class="pn-b1"') : "") +
+      '<button type="button" class="pn-b2" data-hoy="aporte" data-id="' + id + '">Abrir</button>';
   if (["convenios_por_firmar", "convenios_en_curso", "fundaciones_detenidas", "voluntarios_detenidos"].indexOf(clave) >= 0)
     return it.clave ? '<button type="button" class="pn-b2" data-hoy="ficha" data-clave="' + esc(it.clave) + '" data-insc="' + id + '">Abrir ficha</button>' : "";
   return "";
+}
+/* «Cuadra con el extracto» en las filas de «Transferencias sin verificar».
+   Una sola petición por repintado de «Hoy», y solo si la carta está. */
+var PISTAS_HOY = 0;
+function programarPistasHoy(){
+  if (PISTAS_HOY) return;
+  PISTAS_HOY = setTimeout(function(){ PISTAS_HOY = 0; pistasExtractoHoy(); }, 0);
+}
+function pistasExtractoHoy(){
+  /* Solo las guías que enseña la carta (el servidor acepta hasta 20): la
+     bandeja entera con su cruce contra el extracto era demasiado para un adorno. */
+  var vis = document.querySelectorAll("[data-hoy-ext]"), g = [];
+  for (var j = 0; j < vis.length && g.length < 20; j++){ var v = vis[j].getAttribute("data-hoy-ext"); if (v && g.indexOf(v) < 0) g.push(v); }
+  if (!g.length) return;
+  fetch("/api/admin/reportadas?guias=" + encodeURIComponent(g.join(","))).then(conEstado).then(function(r){
+    if (r.http !== 200 || !r.d || r.d.error) return;
+    var por = {};
+    (r.d.reportadas || []).forEach(function(a){ REPORTADAS[a.guia] = a; por[a.guia] = a; });
+    var l = document.querySelectorAll("[data-hoy-ext]");
+    for (var i = 0; i < l.length; i++){
+      var a = por[l[i].getAttribute("data-hoy-ext")], x = a && a.extracto;
+      /* Solo lo que cuadra: el porqué de las demás es largo y se lee en su cajón. */
+      if (!x || !x.cuadra){ l[i].hidden = true; continue; }
+      l[i].textContent = "Cuadra con el extracto";
+      l[i].title = fechaCorta(x.mov.fecha) + " · " + pesos(x.mov.valor_centavos) + (x.mov.referencia ? " · ref. " + x.mov.referencia : "");
+      l[i].hidden = false;
+    }
+  }).catch(function(){ /* la pista es un adorno: sin ella, la fila es la de siempre */ });
 }
 function cartaCola(c){
   var vista = COLA_MOD[c.clave];
@@ -44568,7 +45188,8 @@ var TB_RELOJ = {};
 var FIN_ETIQ = { medio: {}, tipo: {}, estado: {}, categoria: {} };
 function tablaNueva(cfg){
   var t = { cfg: cfg, todas: null, vista: [], filas: [], total: 0, pagina: 1, por: cfg.por || 25,
-            orden: cfg.orden || "", dir: cfg.dir || "desc", q: "", f: {}, seq: 0, resp: null, opc: null, armada: false };
+            orden: cfg.orden || "", dir: cfg.dir || "desc", q: "", f: {}, seq: 0, resp: null, opc: null, armada: false,
+            sel: {}, desmarcadas: {}, marca: {} };
   (cfg.filtros || []).forEach(function(x){ t.f[x.k] = x.def || ""; });
   TABLAS[cfg.id] = t;
   return t;
@@ -44617,6 +45238,7 @@ function tablaArmar(t, caja){
   if (!caja) return;
   var c = t.cfg;
   caja.innerHTML = '<div class="tb-barra" id="' + c.id + '-barra"></div><p class="tb-aviso" id="' + c.id + '-aviso"></p>' +
+    (c.lote ? '<div class="tb-lote" id="' + c.id + '-lote" hidden></div>' : "") +
     '<div class="tb-caja"><table class="tb-t' + (c.tarjetas ? " tb-tarjetas" : "") + '"' + (c.titulo ? ' aria-label="' + esc(c.titulo) + '"' : "") + ">" +
     '<thead id="' + c.id + '-cab"></thead><tbody id="' + c.id + '-cuerpo"><tr><td class="mu" colspan="' + c.columnas.length +
     '">Pidiendo la lista…</td></tr></tbody><tfoot id="' + c.id + '-tot"></tfoot></table></div>' +
@@ -44713,7 +45335,11 @@ function tablaPintar(t){
   var cab = document.getElementById(c.id + "-cab"), cuerpo = document.getElementById(c.id + "-cuerpo");
   var tot = document.getElementById(c.id + "-tot"), pie = document.getElementById(c.id + "-pie");
   if (!cuerpo || !cab) return;
-  cab.innerHTML = "<tr>" + c.columnas.map(function(k){
+  /* LAS CASILLAS DEL LOTE (18 dic 2026): una columna más al principio, solo
+     en las tablas con cfg.lote y mientras su cfg.lote.activo lo diga. */
+  var lote = loteActivo(t), mas = lote ? 1 : 0;
+  if (lote) lotePodar(t);
+  cab.innerHTML = "<tr>" + (lote ? loteCabecera(t) : "") + c.columnas.map(function(k){
     var sort = t.orden === k.k ? (t.dir === "asc" ? "ascending" : "descending") : "";
     var dentro = k.orden === false ? "<span>" + esc(k.t) + "</span>"
       : '<button type="button" data-tb-orden="' + c.id + '" data-k="' + esc(k.k) + '">' + esc(k.t) + "</button>";
@@ -44722,20 +45348,20 @@ function tablaPintar(t){
   if (!t.filas.length){
     var nada = c.servidor ? (!t.total && !tablaFiltrada(t)) : !(t.todas || []).length;
     var v = nada ? c.vacio : { titulo: "Nada con estos filtros.", texto: "Prueba con otro rango de fechas o quita algún filtro.", limpiar: true };
-    cuerpo.innerHTML = '<tr><td class="tb-vacio" colspan="' + c.columnas.length + '"><b>' + esc(v.titulo) + "</b><span>" + esc(v.texto || "") +
+    cuerpo.innerHTML = '<tr><td class="tb-vacio" colspan="' + (c.columnas.length + mas) + '"><b>' + esc(v.titulo) + "</b><span>" + esc(v.texto || "") +
       "</span>" + (v.limpiar ? '<button type="button" class="pn-b2" data-tb-limpiar="' + c.id + '">Limpiar filtros</button>' : "") + "</td></tr>";
   } else {
     cuerpo.innerHTML = t.filas.map(function(r, i){
       var cls = c.claseFila ? c.claseFila(r) : "";
       return '<tr data-tb-fila="' + c.id + '" data-i="' + i + '" tabindex="0"' + (cls ? ' class="' + esc(cls) + '"' : "") +
-        ' aria-label="' + esc(c.etiquetaFila ? c.etiquetaFila(r) : "Abrir el detalle") + '">' +
+        ' aria-label="' + esc(c.etiquetaFila ? c.etiquetaFila(r) : "Abrir el detalle") + '">' + (lote ? loteCelda(t, r) : "") +
         c.columnas.map(function(k){
           /* 14 dic 2026: data-label es el nombre de la columna que la tarjeta del
              teléfono pinta encima de cada celda; «tarjetas» dice qué columnas
              suben arriba (ver .tb-tarjetas en la hoja). */
           var cl = (k.num ? "num" : k.nw ? "nw" : "") + (c.tarjetas && c.tarjetas.indexOf(k.k) >= 0 ? " tb-arriba" : "");
           return '<td data-label="' + esc(k.t) + '"' + (cl ? ' class="' + cl.trim() + '"' : "") + ">" + k.celda(r) + "</td>";
-        }).join("") + "</tr>";
+        }).join("") + "</tr>" + (lote ? loteNotaFila(t, r, c.columnas.length + 1) : "");
     }).join("");
   }
   /* LOS TOTALES, del filtro entero. La etiqueta ocupa las columnas que hay
@@ -44747,7 +45373,7 @@ function tablaPintar(t){
       var primera = -1;
       c.columnas.forEach(function(k, i){ if (primera < 0 && tt.celdas && tt.celdas[k.k] != null) primera = i; });
       if (primera < 1) primera = 1;
-      tot.innerHTML = "<tr>" + '<td colspan="' + primera + '">' + esc(tt.etiqueta || "Total") + "</td>" +
+      tot.innerHTML = "<tr>" + '<td colspan="' + (primera + mas) + '">' + esc(tt.etiqueta || "Total") + "</td>" +
         c.columnas.slice(primera).map(function(k){
           return tt.celdas && tt.celdas[k.k] != null ? '<td class="num">' + tt.celdas[k.k] + "</td>" : "<td></td>";
         }).join("") + "</tr>";
@@ -44769,6 +45395,7 @@ function tablaPintar(t){
   if (av) av.innerHTML = c.aviso ? c.aviso(t) : "";
   var lim = document.querySelector("#" + c.id + "-barra [data-tb-limpiar]");
   if (lim) lim.hidden = !tablaFiltrada(t);
+  if (c.lote) tablaLotePintar(t);
 }
 function tablaAbrirFila(fila){
   var t = TABLAS[fila.getAttribute("data-tb-fila")]; if (!t) return;
@@ -44828,6 +45455,170 @@ document.addEventListener("keydown", function(e){
   if (!fila) return;
   e.preventDefault(); tablaAbrirFila(fila);
 });
+
+/* ==== ACTUAR SOBRE VARIAS FILAS A LA VEZ (18 dic 2026) ====
+   «Es muy tedioso»: diez transferencias que ya cuadran con el extracto eran
+   veinte clics iguales, y diez aportes de un mismo destino, cuarenta. Una
+   tabla con cfg.lote gana una columna de casillas, «elegir todas» en la
+   cabecera y una barra con las acciones:
+
+     lote: { clave(r), activo(t)?, preseleccion(r)?, acciones: [
+       { texto(n), peligro?, elegible(r) -> "" o el porqué no, hacer(filas, fuera) } ] }
+
+   Las reglas que no se negocian viven aquí y no en cada tabla:
+   · Elegir no hace nada: cada acción abre un cajón con la lista exacta de lo
+     que entra (y lo que no, con su porqué) antes de tocar nada.
+   · Cada fila va al servidor por la MISMA ruta que su botón, una detrás de
+     otra (loteSerie): el servidor la valida igual que si se pulsara sola.
+   · Solo se elige lo que se ve: al cambiar un filtro, lo que queda fuera de la
+     vista se suelta. En las tablas que paginan en el servidor, «elegir todas»
+     pide 100 por página y lo dice si aun así quedan más.
+   · Lo que una tabla preselecciona (las transferencias que cuadran) se puede
+     desmarcar y se queda desmarcado. Descartar nunca preselecciona. */
+function loteActivo(t){ var L = t.cfg.lote; return !!L && (!L.activo || !!L.activo(t)); }
+function loteVisibles(t){ return t.cfg.servidor ? (t.filas || []) : (t.vista || []); }
+function lotePodar(t){
+  var L = t.cfg.lote, vis = {}, n = {};
+  loteVisibles(t).forEach(function(r){ vis[L.clave(r)] = r; });
+  Object.keys(t.sel).forEach(function(k){ if (vis[k]) n[k] = vis[k]; });
+  if (t.elegirTodas){ Object.keys(vis).forEach(function(k){ n[k] = vis[k]; delete t.desmarcadas[k]; }); t.elegirTodas = false; }
+  if (L.preseleccion) Object.keys(vis).forEach(function(k){ if (!t.desmarcadas[k] && L.preseleccion(vis[k])) n[k] = vis[k]; });
+  t.sel = n;
+}
+function loteElegidas(t){ return Object.keys(t.sel).map(function(k){ return t.sel[k]; }); }
+function loteTodasMarcadas(t){
+  var vis = loteVisibles(t), L = t.cfg.lote;
+  return vis.length > 0 && vis.every(function(r){ return !!t.sel[L.clave(r)]; });
+}
+function loteCabecera(t){
+  return '<th scope="col" class="tb-sel"><label class="tb-sel-l"><input type="checkbox" data-tb-todas="' + t.cfg.id + '"' +
+    (loteTodasMarcadas(t) ? " checked" : "") + ' aria-label="Elegir todas las filas del filtro"></label></th>';
+}
+function loteCelda(t, r){
+  var k = t.cfg.lote.clave(r);
+  return '<td class="tb-sel"><label class="tb-sel-l"><input type="checkbox" data-tb-sel="' + t.cfg.id + '" data-k="' + esc(k) + '"' +
+    (t.sel[k] ? " checked" : "") + ' aria-label="Elegir ' + esc(k) + '"></label></td>';
+}
+/* Lo que pasó con esa fila en el último lote, debajo de ella: queda a la vista
+   para revisarla sola, en su cajón. */
+function loteNotaFila(t, r, cols){
+  var m = t.marca[t.cfg.lote.clave(r)];
+  return m ? '<tr class="tb-lote-fila"><td colspan="' + cols + '"><span class="tb-mal">' + esc(m) + "</span></td></tr>" : "";
+}
+function tablaLotePintar(t){
+  var c = t.cfg, L = c.lote, el = document.getElementById(c.id + "-lote");
+  if (!el) return;
+  if (!loteActivo(t)){ el.hidden = true; el.innerHTML = ""; return; }
+  var sel = loteElegidas(t), n = sel.length;
+  var h = '<span class="tb-lote-n">' + (n ? "<strong>" + numCO(n) + (n === 1 ? " elegida" : " elegidas") + "</strong>"
+    : (L.vacio || "Marca las casillas para actuar sobre varias a la vez.")) + "</span>";
+  L.acciones.forEach(function(a, i){
+    var ok = sel.filter(function(r){ return !a.elegible || !a.elegible(r); }).length;
+    h += '<button type="button" class="' + (a.peligro ? "pn-b2 pn-peligro" : "pn-b1") + '" data-tb-lote="' + c.id + '" data-i="' + i + '"' +
+      (ok ? "" : " disabled") + ">" + esc(a.texto(ok)) + "</button>";
+  });
+  if (n) h += '<button type="button" class="pn-b2" data-tb-nada="' + c.id + '">Quitar la selección</button>';
+  if (c.servidor && t.total > (t.filas || []).length)
+    h += "<small>«Elegir todas» toma las " + numCO((t.filas || []).length) + " de esta página, de " + numCO(t.total) + " en el filtro.</small>";
+  if (L.nota) h += "<small>" + L.nota(t) + "</small>";
+  el.innerHTML = h; el.hidden = false;
+}
+/* Marcar o desmarcar una sola, sin repintar la tabla: repintarla le quitaría
+   el foco a la casilla o al campo en que se está escribiendo. */
+function loteMarcar(t, k, on){
+  var r = null;
+  loteVisibles(t).forEach(function(x){ if (t.cfg.lote.clave(x) === k) r = x; });
+  if (!r) return;
+  if (on){ t.sel[k] = r; delete t.desmarcadas[k]; } else { delete t.sel[k]; t.desmarcadas[k] = true; }
+  var cajas = document.querySelectorAll('[data-tb-sel="' + t.cfg.id + '"]');
+  for (var i = 0; i < cajas.length; i++) if (cajas[i].getAttribute("data-k") === k) cajas[i].checked = !!on;
+  var todas = document.querySelector('[data-tb-todas="' + t.cfg.id + '"]');
+  if (todas) todas.checked = loteTodasMarcadas(t);
+  tablaLotePintar(t);
+}
+document.addEventListener("change", function(e){
+  if (!e.target || !e.target.closest) return;
+  var s = e.target.closest("[data-tb-sel]");
+  if (s){ var t = TABLAS[s.getAttribute("data-tb-sel")]; if (t) loteMarcar(t, s.getAttribute("data-k"), s.checked); return; }
+  var a = e.target.closest("[data-tb-todas]");
+  if (a){
+    var t2 = TABLAS[a.getAttribute("data-tb-todas")]; if (!t2) return;
+    var L = t2.cfg.lote;
+    if (a.checked && t2.cfg.servidor && t2.total > (t2.filas || []).length && t2.por < 100){
+      /* Paginada en el servidor: se piden 100 por página y se eligen al llegar. */
+      t2.por = 100; t2.pagina = 1; t2.elegirTodas = true; tablaRefrescar(t2); return;
+    }
+    loteVisibles(t2).forEach(function(r){
+      var k = L.clave(r);
+      if (a.checked){ t2.sel[k] = r; delete t2.desmarcadas[k]; } else { delete t2.sel[k]; t2.desmarcadas[k] = true; }
+    });
+    tablaPintar(t2);
+  }
+});
+document.addEventListener("click", function(e){
+  if (!e.target.closest) return;
+  var b = e.target.closest("[data-tb-lote]");
+  if (b){
+    var t = TABLAS[b.getAttribute("data-tb-lote")]; if (!t) return;
+    var a = t.cfg.lote.acciones[Number(b.getAttribute("data-i"))]; if (!a) return;
+    var dentro = [], fuera = [];
+    loteElegidas(t).forEach(function(r){ var por = a.elegible ? a.elegible(r) : ""; if (por) fuera.push({ r: r, por: por }); else dentro.push(r); });
+    if (dentro.length) a.hacer(dentro, fuera, t);
+    return;
+  }
+  var q = e.target.closest("[data-tb-nada]");
+  if (q){
+    var t2 = TABLAS[q.getAttribute("data-tb-nada")]; if (!t2) return;
+    Object.keys(t2.sel).forEach(function(k){ t2.desmarcadas[k] = true; });
+    t2.sel = {}; tablaPintar(t2);
+  }
+});
+/* Una detrás de otra, nunca en paralelo: los frenos del servidor contra el
+   doble recibo se saltan en paralelo (medido). «una(r)» devuelve una promesa
+   con null si pasó, o el porqué si no. Un fallo no detiene a las demás. */
+function loteSerie(lista, una, alAvanzar){
+  var hechos = [], fallos = [];
+  var paso = function(i){
+    if (i >= lista.length) return Promise.resolve({ hechos: hechos, fallos: fallos });
+    if (alAvanzar) alAvanzar(i, lista.length);
+    return Promise.resolve().then(function(){ return una(lista[i]); }).then(function(por){
+      if (por) fallos.push({ r: lista[i], por: String(por) }); else hechos.push(lista[i]);
+    }, function(){
+      fallos.push({ r: lista[i], por: "No hubo respuesta del servidor: recarga para ver si quedó antes de repetirla." });
+    }).then(function(){ return paso(i + 1); });
+  };
+  return paso(0);
+}
+/* Un POST de una fila del lote: null si pasó; si no, la frase del servidor. */
+function lotePost(url, cuerpo){
+  return fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo || {}) })
+    .then(conEstado).then(function(r){
+      if (r.http >= 200 && r.http < 300 && !(r.d && r.d.error)) return null;
+      return (r.d && (r.d.ayuda || r.d.error)) || "No se pudo (HTTP " + r.http + ").";
+    });
+}
+/* El resultado se queda en el cajón (no en un aviso que se va solo a los
+   seis segundos): cuántas pasaron, cuáles no y por qué. Las que no pasaron
+   quedan señaladas debajo de su fila y SIN elegir: repetir el lote no las
+   vuelve a mandar, se miran solas en su cajón. */
+function loteResultado(t, op, res){
+  var L = t.cfg.lote;
+  t.marca = {};
+  res.hechos.forEach(function(r){ var k = L.clave(r); delete t.sel[k]; t.desmarcadas[k] = true; });
+  res.fallos.forEach(function(f){ var k = L.clave(f.r); t.marca[k] = "No se hizo: " + f.por; delete t.sel[k]; t.desmarcadas[k] = true; });
+  var h = (res.hechos.length ? '<p class="pn-bien"><strong>' + esc(op.hechos(res.hechos.length)) + "</strong></p>" : "") +
+    (res.fallos.length ? '<p class="pn-nota"><strong>' + numCO(res.fallos.length) + (res.fallos.length === 1 ? " no se hizo" : " no se hicieron") +
+      "</strong>: quedan señaladas en la tabla, sin elegir, para revisarlas una por una.</p>" +
+      '<ul class="tb-lote-lista">' + res.fallos.map(function(f){ return "<li><strong>" + esc(op.nombre(f.r)) + "</strong> · " + esc(f.por) + "</li>"; }).join("") + "</ul>" : "") +
+    (op.extra || "");
+  cajonAbrir({ ey: op.ey, titulo: op.titulo, cuerpo: h,
+    pie: (op.pie || "") + '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
+}
+function loteFueraHTML(fuera, nombre){
+  if (!fuera.length) return "";
+  return '<p class="pn-h3">No entran (' + numCO(fuera.length) + ")</p>" +
+    '<ul class="tb-lote-lista">' + fuera.map(function(f){ return "<li><strong>" + esc(nombre(f.r)) + "</strong> · " + esc(f.por) + "</li>"; }).join("") + "</ul>";
+}
 
 /* Piezas de la ficha del cajón. */
 function ficha(pares){
@@ -44977,13 +45768,13 @@ var TB_APORTES = tablaNueva({ id: "tb-aportes", titulo: "Aportes", servidor: tru
   /* En el teléfono, cada aporte es una tarjeta con el estado y el monto arriba:
      a 375 px la tabla medía 1.167 px y eso quedaba fuera de la vista. */
   tarjetas: ["estado", "monto"],
-  buscar: "Guía, nombre, correo, teléfono o referencia",
+  buscar: "Guía, nombre, correo, teléfono, referencia o certificado",
   filtros: [
     { k: "estado", t: "Estado", opciones: [["confirmados", "Pagados (confirmados)"], ["aprobada", "Pagado"], ["en_distribucion", "En distribución"],
       ["entregada", "Entregado"], ["reportada", "Transferencia por verificar"], ["sin_pagar", "Sin pagar (intentos y pendientes)"],
       ["rechazada", "Rechazado"], ["anulada", "Anulado"],
       /* 14 dic 2026: el «Ver todo» de «Donaciones dirigidas por entregar». */
-      ["por_entregar", "Dirigidos y por entregar"]] },
+      ["por_entregar", "Dirigidos y por entregar"]].concat(opcionesDe(CERT_FILTRO_ES)) },
     { k: "medio", t: "Medio", opciones: function(){ return opcionesDe(FIN_ETIQ.medio); } },
     { k: "tipo", t: "Tipo", opciones: function(){ return opcionesDe(FIN_ETIQ.tipo); } },
     { k: "destino", t: "Destino o programa", opciones: function(t){
@@ -45025,12 +45816,105 @@ var TB_APORTES = tablaNueva({ id: "tb-aportes", titulo: "Aportes", servidor: tru
   },
   extra: function(){ return '<button type="button" class="pn-b2" id="ap-csv" title="Con los mismos filtros de la tabla">Descargar CSV</button>'; },
   vacio: { titulo: "Todavía no ha entrado ningún aporte.", texto: "Cuando alguien abra el pago en el sitio o reporte una transferencia, aparece aquí." },
-  abrir: function(a){ abrirAporte(a); }
+  abrir: function(a){ abrirAporte(a); },
+  /* 18 dic 2026: mover en lote lo de un destino («todo lo de Leticia ya se
+     entregó»). Las casillas solo salen con un filtro de estado que tenga algo
+     por mover; ver moverLoteAportes. */
+  lote: {
+    clave: function(a){ return a.guia; },
+    activo: function(t){ return ["por_entregar", "aprobada", "en_distribucion", "confirmados"].indexOf(t.f.estado) >= 0; },
+    acciones: [
+      { texto: function(n){ return n ? "Pasar " + numCO(n) + " a distribución…" : "Pasar a distribución…"; },
+        elegible: function(a){ return a.estado === "aprobada" ? "" : "no está «Pagado»: está «" + (ESTADO_APORTE_ES[a.estado] || a.estado) + "»"; },
+        hacer: function(l, fuera, t){ moverLoteAportes(l, fuera, t, "en_distribucion"); } },
+      { texto: function(n){ return n ? "Marcar " + numCO(n) + (n === 1 ? " entregada…" : " entregadas…") : "Marcar entregadas…"; },
+        elegible: function(a){ return a.estado === "aprobada" || a.estado === "en_distribucion" ? "" : "no está por entregar: está «" + (ESTADO_APORTE_ES[a.estado] || a.estado) + "»"; },
+        hacer: function(l, fuera, t){ moverLoteAportes(l, fuera, t, "entregada"); } }
+    ]
+  }
 });
 function cargarAportes(){
   var caja = document.getElementById("tb-aportes");
   if (!TB_APORTES.armada) tablaArmar(TB_APORTES, caja);
   tablaRefrescar(TB_APORTES);
+}
+/* MOVER EN LOTE (18 dic 2026). Cada aporte va por POST /aporte/<guía>/estado,
+   el mismo de su botón, y el servidor sigue aplicando PASOS uno por uno: solo
+   hacia adelante y desde el estado leído. «Entregado» desde «Pagado» son DOS
+   llamadas (el servidor exige pasar por distribución); si la segunda falla, se
+   dice que quedó en distribución. Antes de confirmar se mira si cada destino
+   tiene un acta publicada —la misma pregunta que hace el rastreo del donante—
+   y, si no, se ofrece registrarla con el destino ya escrito. */
+function destinoActa(a){ return a.modo === "dirigida" && a.destino_id ? String(a.destino_id) : ""; }
+function moverLoteAportes(l, fuera, t, destino){
+  var entregar = destino === "entregada";
+  var nombreA = function(a){ return a.guia + (a.donante ? " · " + a.donante : ""); };
+  var filas = l.map(function(a){
+    return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.donante || "—") + "</small></td><td>" + esc(destinoAporte(a)) + "</td>" +
+      '<td class="num">' + dinero(a.monto_centavos, a.moneda) + "</td><td>" + esc(ESTADO_APORTE_ES[a.estado] || a.estado) + " → " +
+      esc(ESTADO_APORTE_ES[destino]) + "</td></tr>";
+  }).join("");
+  /* Destino → su nombre de persona (el id es el que pide el acta). */
+  var destinos = [], nombres = {};
+  l.forEach(function(a){ var d = destinoActa(a); if (destinos.indexOf(d) < 0){ destinos.push(d); nombres[d] = d ? (a.proyecto || d) : ""; } });
+  confirmarSimple({ ey: "Aportes", titulo: (entregar ? "Marcar entregados " : "Pasar a distribución ") + (l.length === 1 ? "1 aporte" : numCO(l.length) + " aportes"),
+    detalle: "<p>Cada aporte avanza por la misma ruta que su botón, uno detrás de otro, y el servidor vuelve a comprobar cada paso: solo hacia adelante. " +
+      (entregar ? "Los que están «Pagado» pasan primero por «En distribución». Su rastreo dirá «Entregada». " : "") +
+      "No se deshace desde el panel. No le escribe a nadie.</p>" +
+      (entregar ? '<div id="lm-actas"><p class="mu">Mirando si cada destino tiene un acta publicada…</p></div>' : "") +
+      '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Guía</th><th scope="col">Destino</th><th scope="col" class="num">Monto</th><th scope="col">Cambio</th></tr></thead><tbody>' +
+      filas + "</tbody></table></div>" + loteFueraHTML(fuera, nombreA),
+    boton: (entregar ? "Marcar " + numCO(l.length) + (l.length === 1 ? " entregado" : " entregados") : "Pasar " + numCO(l.length) + " a distribución"),
+    hacer: function(ok){
+      var avisos = {};
+      var post = function(g, est){ return lotePost("/api/admin/aporte/" + encodeURIComponent(g) + "/estado", { estado: est }); };
+      return loteSerie(l, function(a){
+        if (!entregar) return post(a.guia, "en_distribucion");
+        var paso1 = a.estado === "aprobada" ? post(a.guia, "en_distribucion") : Promise.resolve(null);
+        return paso1.then(function(por){
+          if (por) return por;
+          return fetch("/api/admin/aporte/" + encodeURIComponent(a.guia) + "/estado", { method: "POST",
+            headers: { "content-type": "application/json" }, body: JSON.stringify({ estado: "entregada" }) }).then(conEstado).then(function(r){
+            if (r.http >= 200 && r.http < 300 && !(r.d && r.d.error)){ if (r.d && r.d.aviso) avisos[destinoActa(a)] = true; return null; }
+            var p = (r.d && (r.d.ayuda || r.d.error)) || "No se pudo (HTTP " + r.http + ").";
+            if (a.estado === "aprobada") return "quedó «En distribución»; no pasó a entregado: " + p;
+            return p;
+          });
+        });
+      }, function(i, n){ ok.textContent = (entregar ? "Marcando " : "Pasando ") + (i + 1) + " de " + n + "…"; }).then(function(res){
+        var sinActa = Object.keys(avisos);
+        loteResultado(t, { ey: "Aportes", titulo: "Así quedó",
+          hechos: function(n){ return entregar ? (n === 1 ? "1 marcado entregado." : numCO(n) + " marcados entregados.") : (n === 1 ? "1 pasó a distribución." : numCO(n) + " pasaron a distribución."); },
+          nombre: nombreA,
+          extra: sinActa.length ? '<p class="pn-nota">' + (sinActa.length === 1 ? "Un destino no tiene" : sinActa.length + " destinos no tienen") +
+            " acta publicada: su rastreo dice «Entregada» y debajo, sin evidencia. Regístrala ahora:</p>" : "",
+          pie: sinActa.map(function(d){ return botonActa(d, nombres[d]); }).join("") }, res);
+        cargarResumen(); cargarAportes(); cargarSalud();
+        return false;
+      });
+    } });
+  if (!entregar) return;
+  /* Lo que va a ver el donante, antes de confirmar: /api/entregas con su
+     destino (o sin él, si es del fondo general), igual que su rastreo. */
+  Promise.all(destinos.map(function(d){
+    return fetch("/api/entregas?limite=1" + (d ? "&destino=" + encodeURIComponent(d) : "")).then(conEstado)
+      .then(function(r){ return { d: d, hay: !!(r.d && r.d.entregas && r.d.entregas.length), ok: r.http === 200 }; })
+      .catch(function(){ return { d: d, ok: false }; });
+  })).then(function(rs){
+    var box = document.getElementById("lm-actas"); if (!box) return;
+    var sin = rs.filter(function(x){ return x.ok && !x.hay; }), dudas = rs.filter(function(x){ return !x.ok; });
+    box.innerHTML = (sin.length
+      ? '<p class="pn-nota"><strong>Sin acta publicada:</strong> ' + sin.map(function(x){ return esc(nombres[x.d] || "el fondo general (ninguna acta)"); }).join(", ") +
+        ". Quedan como entregados igual, pero su rastreo dirá «Entregada» sin evidencia debajo. Puedes registrar el acta antes o después.</p>" +
+        '<p class="tb-lote-actas">' + sin.map(function(x){ return botonActa(x.d, nombres[x.d]); }).join("") + "</p>"
+      : dudas.length ? "" : '<p class="pn-bien">Cada destino tiene al menos un acta publicada.</p>') +
+      (dudas.length ? '<p class="mu">No se pudo comprobar el acta de ' + dudas.map(function(x){ return esc(nombres[x.d] || "el fondo general"); }).join(", ") + ".</p>" : "");
+  });
+}
+/* El mismo botón que la carta «Marcadas entregadas y sin acta» de «Hoy»: el
+   oyente de data-hoy="acta" abre el formulario con el destino ya escrito. */
+function botonActa(d, nombre){
+  return '<button type="button" class="pn-b2" data-hoy="acta" data-destino="' + esc(d) + '">Registrar el acta' + (d ? " de " + esc(nombre || d) : "") + "…</button>";
 }
 /* EL APORTE ENTERO, en el cajón: lo que antes había que deducir de nueve
    columnas, y lo que no cabía en ninguna. */
@@ -45136,25 +46020,61 @@ var TB_TRANSF = tablaNueva({ id: "tb-transferencias", titulo: "Transferencias po
     { k: "cert", t: "Certificado", opciones: [["si", "Lo pide"], ["no", "No lo pide"]], prueba: function(a, v){ return (a.quiere_certificado ? "si" : "no") === v; } },
     { k: "comp", t: "Comprobante", opciones: [["si", "Subido"], ["no", "Sin subir"]], prueba: function(a, v){ return (a.comprobante ? "si" : "no") === v; } },
     { k: "desde", t: "Reportada desde", tipo: "fecha", fecha: function(a){ return enCO(a.creada_en, 10); } },
-    { k: "hasta", t: "Hasta", tipo: "fecha", fecha: function(a){ return enCO(a.creada_en, 10); } }
+    { k: "hasta", t: "Hasta", tipo: "fecha", fecha: function(a){ return enCO(a.creada_en, 10); } },
+    /* 18 dic 2026: lo que dice el extracto de cada una, y los pedidos de
+       regalos que nadie pagó (para descartarlos juntos al cerrar la campaña). */
+    { k: "ext", t: "En el extracto", opciones: [["cuadra", "Cuadra con un abono"], ["revisar", "Hay que mirarla"], ["no", "Aún no aparece"]],
+      prueba: function(a, v){ return estadoExtracto(a) === v; } },
+    { k: "reg", t: "Pedido de regalos", opciones: [["vencida", "Con la reserva vencida"], ["si", "Todos los pedidos de regalos"]],
+      prueba: function(a, v){ return !!a.regalos && (v === "si" || !!a.regalos.vencida); } }
   ],
   columnas: [
     { k: "guia", t: "Guía", nw: true, valor: function(a){ return a.guia; }, celda: function(a){
-      return "<strong>" + esc(a.guia) + "</strong>" + (a.dias >= 3 ? '<small class="tb-mal">esperando ' + a.dias + " días</small>" : "<small>" + esc(antiguedad(a.dias)) + "</small>"); } },
+      return "<strong>" + esc(a.guia) + "</strong>" + (a.dias >= 3 ? '<small class="tb-mal">esperando ' + a.dias + " días</small>" : "<small>" + esc(antiguedad(a.dias)) + "</small>") +
+        (a.regalos ? "<small" + (a.regalos.vencida ? ' class="tb-mal">pedido ' + esc(a.regalos.ref) + " · reserva vencida" : ">pedido de regalos " + esc(a.regalos.ref)) + "</small>" : ""); } },
     { k: "creada", t: "Reportada", valor: function(a){ return a.creada_en; }, celda: function(a){
       return esc(enCO(a.creada_en, 16)) + (a.fecha_pago ? "<small>dice que transfirió el " + esc(a.fecha_pago) + "</small>" : ""); } },
     { k: "donante", t: "Donante", valor: function(a){ return a.nombre; }, celda: function(a){ return celdaPersona(a.nombre, a.email); } },
+    /* 18 dic 2026: lo que dijo el donante junto a lo que dice el banco, a la
+       vista sin deslizar la tabla de lado. */
+    { k: "monto", t: "Según el donante", num: true, valor: function(a){ return Number(a.monto_centavos || 0); }, celda: function(a){ return pesos(a.monto_centavos); } },
+    { k: "ext", t: "En el extracto", valor: function(a){ return { cuadra: 0, revisar: 1, no: 2 }[estadoExtracto(a)]; }, celda: celdaExtracto },
     { k: "destino", t: "Destino", valor: function(a){ return a.modo === "dirigida" ? (a.proyecto || a.destino_id) : "Fondo general"; },
       celda: function(a){ return esc(a.modo === "dirigida" ? (a.proyecto || a.destino_id || "?") : "Fondo general"); } },
     { k: "ref", t: "Referencia", valor: function(a){ return a.referencia_pago; }, celda: function(a){ return esc(a.referencia_pago || "—"); } },
     { k: "comp", t: "Comprobante", orden: false, celda: function(a){ return a.comprobante
       ? '<a href="/api/admin/comprobante/' + esc(a.guia) + '" target="_blank" rel="noopener">ver</a>' : '<span class="tb-mal">sin subir</span>'; } },
     { k: "cert", t: "Cert.", valor: function(a){ return a.quiere_certificado ? 1 : 0; }, celda: function(a){ return a.quiere_certificado ? "lo pide" : "—"; } },
-    { k: "monto", t: "Según el donante", num: true, valor: function(a){ return Number(a.monto_centavos || 0); }, celda: function(a){ return pesos(a.monto_centavos); } },
     { k: "acc", t: "Acción", orden: false, celda: function(a){
       return '<button type="button" class="pn-b1" data-conf="' + esc(a.guia) + '">Confirmar…</button> ' +
         '<button type="button" class="copy pn-peligro" data-desc="' + esc(a.guia) + '">Descartar…</button>'; } }
   ],
+  /* EN LOTE (18 dic 2026). Vienen elegidas solo las que cuadran con UN abono
+     que no le sirve a nadie más y que trae su referencia; la que cuadra sin
+     referencia se elige al escribirla en su fila. Las acciones son las de la
+     fila, por la misma ruta: confirmar (con lo del extracto) y descartar. */
+  lote: {
+    clave: function(a){ return a.guia; },
+    preseleccion: function(a){ return !!(a.extracto && a.extracto.cuadra && a.extracto.mov && a.extracto.mov.referencia); },
+    vacio: "Las que cuadran con el extracto vienen elegidas; marca o desmarca las que quieras.",
+    acciones: [
+      { texto: function(n){ return n ? "Confirmar " + (n === 1 ? "la que cuadra" : "las " + numCO(n) + " que cuadran") + "…" : "Confirmar las que cuadran…"; },
+        elegible: function(a){
+          if (!a.extracto || !a.extracto.cuadra) return "no cuadra con un solo abono del extracto: se confirma en su cajón";
+          return refLote(a) ? "" : "falta el número del comprobante: escríbelo en su fila";
+        },
+        hacer: function(l, fuera, t){ confirmarLoteTransfer(l, fuera, t); } },
+      { peligro: true, texto: function(n){ return n ? "Descartar " + numCO(n) + "…" : "Descartar…"; },
+        elegible: function(a){
+          var x = a.extracto;
+          if (x && x.n) return "esta sí aparece en el banco: no se descarta";
+          if (x && x.parecidos && x.parecidos.length) return "hay un abono de " + pesos(x.parecidos[0].valor_centavos) + " el " + fechaCorta(x.parecidos[0].fecha) +
+            " sin conciliar, por otro monto: puede ser este pago. Míralo antes en su cajón";
+          return "";
+        },
+        hacer: function(l, fuera, t){ descartarLoteTransfer(l, fuera, t); } }
+    ]
+  },
   totales: function(t){
     var s = 0; t.vista.forEach(function(a){ s += Number(a.monto_centavos || 0); });
     return { etiqueta: "Reportado en el filtro · " + t.vista.length + (t.vista.length === 1 ? " transferencia" : " transferencias"), celdas: { monto: pesos(s) } };
@@ -45175,6 +46095,144 @@ function cargarReportadas(){
     TB_TRANSF.resp = d;
     tablaCargar(TB_TRANSF, d.reportadas || []);
   });
+}
+
+/* ---- Transferencias: lo que dice el extracto, y el lote (18 dic 2026) ----
+   «extracto» lo calcula el servidor (extractoParaReportadas) con la misma
+   regla que el cajón de una sola: el mismo monto al peso, a ±7 días, sin
+   conciliar. «cuadra» = un solo abono, y ese abono no le sirve a nadie más.
+   «parecidos» = abonos sin conciliar de esos días por OTRO monto (lo que se
+   paga desde el exterior llega así): no cuadran, pero la fila hay que mirarla
+   y no se descarta en lote. */
+var LOTE_REF = {};
+function estadoExtracto(a){
+  var x = a.extracto;
+  return x && x.cuadra ? "cuadra" : x && (x.n || (x.parecidos && x.parecidos.length)) ? "revisar" : "no";
+}
+/* LA REFERENCIA DEL LOTE es la del extracto o la que se escribe en la fila,
+   NUNCA la que dio el donante: el certificado la cita bajo juramento. */
+function refLote(a){
+  var m = a.extracto && a.extracto.mov;
+  return m ? String(m.referencia || LOTE_REF[a.guia] || "").trim() : "";
+}
+function celdaExtracto(a){ return '<div class="tb-ext">' + textoExtracto(a) + "</div>"; }
+function textoExtracto(a){
+  var x = a.extracto, cob = TB_TRANSF.resp && TB_TRANSF.resp.extracto;
+  if (!x) return '<span class="mu">' + (cob ? "Aún no aparece" : "No hay extracto importado") + "</span>";
+  if (x.mov){
+    var m = x.mov, linea = fechaCorta(m.fecha) + " · " + pesos(m.valor_centavos) + (m.referencia ? " · ref. " + m.referencia : "");
+    var lejos = x.dias > 3 ? "<small>a " + esc(String(x.dias)) + " días de lo que dijo el donante: en Conciliar no sale sugerida</small>" : "";
+    if (x.cuadra) return '<span class="tb-conf">Cuadra</span><small>' + esc(linea) + "</small>" + lejos + (m.referencia ? ""
+      : "<small>El extracto no trae la referencia: escríbela para elegirla.</small>" +
+        '<input class="tb-ref" data-tr-ref="' + esc(a.guia) + '" value="' + esc(LOTE_REF[a.guia] || "") +
+        '" placeholder="Número del comprobante" aria-label="Número del comprobante de ' + esc(a.guia) + '" autocomplete="off" spellcheck="false">');
+    return '<span class="tb-mal">Hay que mirarla</span><small>' + esc(x.por || "") + "</small><small>" + esc(linea) + "</small>" + lejos;
+  }
+  if (x.parecidos && x.parecidos.length) return '<span class="tb-mal">Hay que mirarla</span><small>' + esc(x.por || "") + "</small>";
+  return '<span class="mu">Aún no aparece</span><small>' + esc(x.por || "ningún abono por ese monto a ±7 días") + "</small>";
+}
+document.addEventListener("input", function(e){
+  var i = e.target && e.target.closest ? e.target.closest("[data-tr-ref]") : null; if (!i) return;
+  var g = i.getAttribute("data-tr-ref");
+  LOTE_REF[g] = i.value;
+  loteMarcar(TB_TRANSF, g, !!String(i.value).trim());
+});
+function nombreTransfer(a){ return a.guia + (a.nombre ? " · " + a.nombre : ""); }
+function confirmarLoteTransfer(l, fuera, t){
+  var conCorreo = l.filter(function(a){ return !!a.email; }).length;
+  var filas = l.map(function(a){
+    var m = a.extracto.mov;
+    return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.nombre || "—") + "</small></td>" +
+      '<td class="num">' + pesos(a.monto_centavos) + "<br><small>" + esc(a.fecha_pago ? "el " + fechaCorta(a.fecha_pago) : "sin fecha") + "</small></td>" +
+      '<td class="num">' + pesos(m.valor_centavos) + "<br><small>" + esc(fechaCorta(m.fecha) + " · ref. " + refLote(a)) + "</small>" +
+      (a.extracto.dias > 3 ? '<br><small class="tb-mal">a ' + esc(String(a.extracto.dias)) + " días de lo que dijo el donante</small>" : "") + "</td>" +
+      "<td>" + (a.email ? esc(a.email) : '<span class="tb-mal">sin correo: no sale recibo</span>') + "</td></tr>";
+  }).join("");
+  var suma = 0; l.forEach(function(a){ suma += Number(a.extracto.mov.valor_centavos || 0); });
+  confirmarSimple({ ey: "Transferencias por verificar",
+    titulo: "Confirmar " + (l.length === 1 ? "1 transferencia" : numCO(l.length) + " transferencias") + " contra el extracto",
+    detalle: "<p>Cada una se confirma por la misma ruta que su cajón, una detrás de otra. El servidor vuelve a comprobar en cada una que siga esperando, que el abono siga sin conciliar y por el mismo monto, y que su referencia no haya confirmado ya otra guía. Quedan con la fecha, el monto y la referencia <strong>del extracto</strong>, y el abono queda conciliado.</p>" +
+      '<p class="pn-nota"><strong>' + (conCorreo === 1 ? "Sale 1 recibo" : "Salen " + numCO(conCorreo) + " recibos") + "</strong>, cada uno al correo de su fila. Confirmar no se deshace.</p>" +
+      '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Guía</th><th scope="col" class="num">Reportó</th><th scope="col" class="num">El extracto</th><th scope="col">El recibo va a</th></tr></thead><tbody>' +
+      filas + '</tbody><tfoot><tr><td>Total</td><td></td><td class="num">' + pesos(suma) + "</td><td></td></tr></tfoot></table></div>" +
+      loteFueraHTML(fuera, nombreTransfer) +
+      '<p class="pn-h3">Así se ve uno de los recibos (' + esc(l[0].guia) + ')</p><div id="lt-previa"><p class="mu">Armando el recibo…</p></div>',
+    boton: "Confirmar " + numCO(l.length) + (conCorreo ? " y enviar " + numCO(conCorreo) + (conCorreo === 1 ? " recibo" : " recibos") : ""),
+    hacer: function(ok){
+      return loteSerie(l, function(a){
+        var m = a.extracto.mov;
+        return lotePost("/api/admin/transferencia/" + encodeURIComponent(a.guia) + "/confirmar",
+          { referencia: refLote(a), fecha: m.fecha, monto: String(Math.round(m.valor_centavos / 100)), movimiento_id: m.id });
+      }, function(i, n){ ok.textContent = "Confirmando " + (i + 1) + " de " + n + "…"; }).then(function(res){
+        var cert = res.hechos.filter(function(a){ return !!a.quiere_certificado; }).length;
+        res.hechos.forEach(function(a){ delete REPORTADAS[a.guia]; delete LOTE_REF[a.guia]; });
+        loteResultado(t, { ey: "Transferencias por verificar", titulo: "Así quedó la confirmación",
+          hechos: function(n){ return n === 1 ? "1 confirmada y conciliada con el extracto; su recibo salió." : numCO(n) + " confirmadas y conciliadas con el extracto; sus recibos salieron."; },
+          nombre: nombreTransfer,
+          extra: cert ? "<p>" + (cert === 1 ? "1 pidió certificado: queda" : numCO(cert) + " pidieron certificado: quedan") + " en «Certificados por emitir», en «Hoy».</p>" : "" }, res);
+        cargarReportadas(); cargarResumen(); cargarAportes(); recargarBanco();
+        return false;
+      });
+    } });
+  var b = document.getElementById("pn-ok"); if (b) b.disabled = true;
+  /* Sin la vista previa no se confirma: es lo que se le manda a cada donante. */
+  pedirPrevia({ accion: "transferencia", guia: l[0].guia, monto: String(Math.round(l[0].extracto.mov.valor_centavos / 100)) }).then(function(r){
+    var box = document.getElementById("lt-previa"); if (!box) return;
+    box.innerHTML = htmlCorreos(r);
+    var b2 = document.getElementById("pn-ok"); if (b2) b2.disabled = false;
+  }).catch(function(){
+    var box = document.getElementById("lt-previa");
+    if (box) box.innerHTML = '<p class="pn-error">No se pudo armar la vista previa del recibo. Sin ella no se confirma: recarga e inténtalo otra vez.</p>';
+  });
+}
+/* DESCARTAR EN LOTE. Nunca viene nada elegido para esto, se salta de entrada
+   lo que sí aparece en el extracto (por ese monto, o por uno parecido: lo que
+   llega del exterior), y el motivo lo escribe la persona. La única
+   excepción: si TODAS son pedidos de regalos con la reserva vencida, el
+   motivo viene propuesto (y se puede cambiar), porque es el mismo para todas
+   y es lo que pasa al cerrar la campaña. El motivo dice SOLO lo comprobado:
+   del extracto habla únicamente si lo importado cubre a todas, y entonces
+   dice exactamente lo que se miró. */
+function descartarLoteTransfer(l, fuera, t){
+  var cob = TB_TRANSF.resp && TB_TRANSF.resp.extracto;
+  var vencidas = l.every(function(a){ return a.regalos && a.regalos.vencida; });
+  var suma = 0; l.forEach(function(a){ suma += Number(a.monto_centavos || 0); });
+  var filas = l.map(function(a){
+    var f = a.fecha_pago || enCO(a.creada_en, 10);
+    var nota = !cob ? "" : cob.hasta < f ? "el extracto importado llega hasta el " + fechaCorta(cob.hasta) : "";
+    return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.nombre || "—") + "</small>" +
+      (a.regalos ? "<br><small>pedido " + esc(a.regalos.ref) + (a.regalos.vencida ? " · reserva vencida" : "") + "</small>" : "") + "</td>" +
+      '<td class="num">' + pesos(a.monto_centavos) + "</td><td>" + esc(antiguedad(a.dias)) +
+      (nota ? '<br><small class="tb-mal">' + esc(nota) + "</small>" : "") + "</td></tr>";
+  }).join("");
+  var n = l.length;
+  confirmarPeligro({ titulo: "Descartar " + (n === 1 ? "1 transferencia" : numCO(n) + " transferencias"),
+    detalle: "<p>Cada una queda como rechazada: no habrá recibo ni certificado, y si era un pedido de regalos, sus regalos se sueltan. Va por la misma ruta que su botón «Descartar…», con el mismo motivo para todas, y queda en la auditoría de cada una. <strong>No se deshace.</strong></p>" +
+      (cob ? "" : '<p class="pn-nota">No hay ningún extracto importado: el panel no puede comprobar que el dinero no llegó. Míralo en la app del banco antes de descartar.</p>') +
+      '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Guía</th><th scope="col" class="num">Reportó</th><th scope="col">Esperando</th></tr></thead><tbody>' +
+      filas + '</tbody><tfoot><tr><td>Total</td><td class="num">' + pesos(suma) + "</td><td></td></tr></tfoot></table></div>" +
+      loteFueraHTML(fuera, nombreTransfer),
+    motivo: true, etiquetaMotivo: "Por qué se descartan (un solo motivo para todas)",
+    ayudaMotivo: vencidas ? "Viene escrito porque todas son pedidos de regalos con la reserva vencida: cámbialo si hace falta. Queda en la auditoría de cada una."
+      : "Por ejemplo: «no aparece en el extracto del 1 al 18 de diciembre». Queda en la auditoría de cada una.",
+    boton: "Descartar " + (n === 1 ? "1 transferencia" : numCO(n) + " transferencias"),
+    hacer: function(motivo, ok){
+      return loteSerie(l, function(a){
+        return lotePost("/api/admin/transferencia/" + encodeURIComponent(a.guia) + "/confirmar", { descartar: true, motivo: motivo });
+      }, function(i, tot){ ok.textContent = "Descartando " + (i + 1) + " de " + tot + "…"; }).then(function(res){
+        res.hechos.forEach(function(a){ delete REPORTADAS[a.guia]; });
+        loteResultado(t, { ey: "Transferencias por verificar", titulo: "Así quedó el descarte",
+          hechos: function(k){ return k === 1 ? "1 descartada." : numCO(k) + " descartadas."; }, nombre: nombreTransfer }, res);
+        cargarReportadas(); cargarResumen(); cargarAportes(); cargarSalud();
+        return false;
+      });
+    } });
+  if (vencidas){
+    var mo = document.getElementById("pn-motivo");
+    var cubre = cob && l.every(function(a){ var f = a.fecha_pago || enCO(a.creada_en, 10); return !!f && cob.desde <= f && cob.hasta >= f && !!a.extracto; });
+    if (mo) mo.value = "Pedido de regalos sin pagar: venció la reserva de 72 horas." +
+      (cubre ? " En el extracto importado (del " + fechaCorta(cob.desde) + " al " + fechaCorta(cob.hasta) + ") no hay, cerca de la fecha del pedido, un abono sin conciliar por ese monto ni por uno parecido." : "");
+  }
 }
 
 /* ---- Pagos sin aporte: el enlace directo de Wompi y lo registrado desde el banco ---- */
@@ -46146,9 +47204,15 @@ function importarBanco(b){
   fetch("/api/admin/banco/leer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpoLeer(true)) })
     .then(conEstado).then(function(r){
       if (r.http !== 200 || !r.d || r.d.error){ b.disabled = false; b.textContent = "Importar"; errorEnCajon((r.d && (r.d.ayuda || r.d.error)) || "No se pudo importar."); return; }
-      cajonCerrar(); IMP = null;
-      avisar(r.d.nuevos ? "Importados " + numCO(r.d.nuevos) + (r.d.nuevos === 1 ? " movimiento" : " movimientos") + (r.d.repetidos ? " · " + numCO(r.d.repetidos) + " ya estaban" : "") + "." : (r.d.ayuda || "Nada nuevo."));
+      IMP = null;
+      /* 18 dic 2026: el cajón no se cierra. Se queda con el resumen de lo que
+         ya cuadra y un botón que lleva a conciliarlo de una vez (antes: un
+         aviso de seis segundos, y luego Conciliar, a mano, desde el menú). */
+      var dijo = r.d.nuevos ? "Importados " + numCO(r.d.nuevos) + (r.d.nuevos === 1 ? " movimiento" : " movimientos") + (r.d.repetidos ? " · " + numCO(r.d.repetidos) + " ya estaban" : "") + "." : (r.d.ayuda || "Nada nuevo.");
+      cajonCuerpo('<p class="pn-bien"><strong>' + esc(dijo) + '</strong></p><div id="bi-cuadra-res"><p class="mu">Mirando qué cuadra ya con lo que hay en el panel…</p></div>');
+      cajonPie('<button type="button" class="pn-b1" id="bi-cuadra" disabled>Conciliar lo que cuadra…</button><button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>');
       recargarBanco();
+      resumenTrasImportar();
     }).catch(function(x){ b.disabled = false; b.textContent = "Importar"; errorEnCajon(msgFallo(x)); });
 }
 document.addEventListener("change", function(e){
@@ -46214,7 +47278,9 @@ var TB_CONC = tablaNueva({ id: "tb-conc", titulo: "Movimientos sin conciliar", o
 function cargarConciliar(){
   var caja = document.getElementById("tb-conc");
   if (!TB_CONC.armada) tablaArmar(TB_CONC, caja);
-  pedirJSON("/api/admin/banco/conciliar", "tb-conc-cuerpo").then(function(d){
+  /* Devuelve la promesa (18 dic 2026): el resumen de la importación la
+     encadena para contar lo que cuadra y abrir el lote. */
+  return pedirJSON("/api/admin/banco/conciliar", "tb-conc-cuerpo").then(function(d){
     BANCO.conc = d; etiqBanco(d);
     TB_CONC.resp = d; tablaCargar(TB_CONC, d.movimientos || []);
     var con = (d.movimientos || []).filter(function(m){ return mejorSugerencia(m); });
@@ -46223,6 +47289,7 @@ function cargarConciliar(){
     if (r) r.innerHTML = (d.movimientos || []).length
       ? "<p><strong>" + numCO(d.movimientos.length) + " sin conciliar</strong> · " + numCO(con.length) + " con sugerencia (" + numCO(alta.length) + " de confianza alta) · " +
         numCO(d.movimientos.length - con.length) + " para mirar a mano.</p>" : "";
+    return d;
   });
 }
 function movDeLista(id){
@@ -48579,8 +49646,10 @@ document.addEventListener("click", function(e){
    Lo que antes eran veinte clics iguales. Se enseña la lista entera antes de
    aceptar, se aceptan una por una por las MISMAS rutas que el botón de cada
    fila (así el servidor valida cada una igual), y un solo «Deshacer» las
-   devuelve todas. Las transferencias reportadas no entran: confirmarlas le
-   escribe al donante, y eso se hace en su cajón, con el recibo a la vista. */
+   devuelve todas. Las transferencias reportadas van aparte, en su propio
+   bloque, sin «Deshacer» y con su propia casilla que viene SIN marcar (ver
+   planConciliar): confirmarlas le escribe al donante. Sin marcarla, este
+   botón hace lo de siempre y no le escribe a nadie. */
 function cuerpoSugerencia(m, s){
   if (s.tipo === "ignorar") return { url: "/api/admin/banco/movimiento/" + m.id + "/ignorar", cuerpo: { motivo: s.motivo, nota: "" } };
   return { url: "/api/admin/banco/movimiento/" + m.id + "/conciliar", cuerpo: {
@@ -48588,46 +49657,168 @@ function cuerpoSugerencia(m, s){
     diferencia: s.diferencia_centavos ? (s.tipo === "wompi" ? "comision" : "ajuste") : "",
     nota: s.diferencia_centavos ? (s.tipo === "wompi" ? "Comisión de Wompi" : "Retenciones: el banco pagó el total del egreso") : "" } };
 }
+/* LO QUE CUADRA, EN DOS BLOQUES (18 dic 2026). Las transferencias
+   reportadas ya no quedan fuera: entran en un segundo bloque, aparte y
+   contado aparte, porque confirmarlas le escribe al donante y no se deshace.
+     1 · Lo que no le escribe a nadie: lotes de Wompi, PayPal, egresos, dejar
+         fuera. Un solo «Deshacer» lo devuelve todo.
+     2 · Las transferencias que cuadran con UN abono, y solo si Conciliar
+         también las sugiere para ese abono con confianza alta (allí se
+         buscan a ±3 días; en Transferencias, a ±7). Con «salen K recibos»,
+         su muestra y una casilla aparte que viene sin marcar.
+   El primero va antes, y una reportada cuyo abono ya se explica en él no
+   entra al segundo. Lo que se desmarcó en Transferencias tampoco entra: se
+   queda desmarcado aquí también. */
+function planConciliar(conc, reps){
+  var movs = (conc && conc.movimientos) || [];
+  var altas = movs.filter(function(m){ var s = mejorSugerencia(m); return s && s.confianza === "alta"; });
+  var b1 = altas.filter(function(m){ return mejorSugerencia(m).tipo !== "reportada"; });
+  var usados = {}; b1.forEach(function(m){ usados[m.id] = true; });
+  var altaPara = {};
+  altas.forEach(function(m){ var s = mejorSugerencia(m);
+    if (s.tipo === "reportada" && s.items && s.items[0]) altaPara[m.id] = s.items[0].ref; });
+  var b2 = [], sinRef = [], desmarcadas = 0, aMano = 0;
+  (reps || []).forEach(function(a){
+    var x = a.extracto;
+    if (!x || !x.cuadra || !x.mov || usados[x.mov.id]) return;
+    if (TB_TRANSF.desmarcadas[a.guia]){ desmarcadas++; return; }
+    if (altaPara[x.mov.id] !== a.guia){ aMano++; return; }
+    if (refLote(a)) b2.push(a); else sinRef.push(a);
+  });
+  return { b1: b1, b2: b2, sinRef: sinRef, desmarcadas: desmarcadas, aMano: aMano };
+}
+function pedirReportadas(){
+  return fetch("/api/admin/reportadas").then(conEstado).then(function(r){
+    if (r.http !== 200 || !r.d || r.d.error) throw new Error((r.d && (r.d.ayuda || r.d.error)) || "HTTP " + r.http);
+    (r.d.reportadas || []).forEach(function(a){ REPORTADAS[a.guia] = a; });
+    return r.d;
+  });
+}
+/* El cajón de la importación, ya importado: cuánto se explica solo. */
+function resumenTrasImportar(){
+  Promise.all([cargarConciliar(), pedirReportadas()]).then(function(v){
+    var p = planConciliar(v[0], v[1].reportadas), box = document.getElementById("bi-cuadra-res"), b = document.getElementById("bi-cuadra");
+    if (!box) return;
+    var sin = ((v[0] && v[0].movimientos) || []).length;
+    box.innerHTML = "<p><strong>" + numCO(sin) + " sin conciliar</strong> en total · " +
+      numCO(p.b1.length) + (p.b1.length === 1 ? " se explica solo" : " se explican solos") + " (Wompi, PayPal, egresos, gastos del banco) · " +
+      numCO(p.b2.length) + (p.b2.length === 1 ? " transferencia reportada cuadra" : " transferencias reportadas cuadran") + ".</p>" +
+      (p.sinRef.length ? '<p class="mu">' + numCO(p.sinRef.length) + (p.sinRef.length === 1 ? " cuadra" : " cuadran") + " pero el extracto no trae la referencia: se escribe en Transferencias.</p>" : "") +
+      "<p>Lo demás se queda en Conciliar para mirarlo a mano.</p>";
+    if (b){
+      var n = p.b1.length + p.b2.length;
+      b.disabled = !n;
+      b.textContent = n ? "Conciliar lo que cuadra (" + numCO(n) + ")…" : "Nada cuadra solo";
+    }
+  }).catch(function(){
+    var box = document.getElementById("bi-cuadra-res");
+    if (box) box.innerHTML = '<p class="mu">No se pudo mirar qué cuadra. Ve a Conciliar.</p>';
+  });
+}
+document.addEventListener("click", function(e){
+  if (!e.target || e.target.id !== "bi-cuadra") return;
+  /* pushState y no location.hash: el hashchange cerraría el cajón que se va a
+     abrir (es lo mismo que hace data-hoy="importar"). */
+  history.pushState(null, "", "#finanzas/conciliar"); mostrar(rutaDeHash(location.hash));
+  aceptarTodasAltas();
+});
 function aceptarTodasAltas(){
-  var todas = ((BANCO.conc && BANCO.conc.movimientos) || []).filter(function(m){ var s = mejorSugerencia(m); return s && s.confianza === "alta"; });
-  var l = todas.filter(function(m){ return mejorSugerencia(m).tipo !== "reportada"; });
-  var rep = todas.length - l.length;
-  if (!l.length){ avisar(rep ? "Las de confianza alta que quedan son transferencias reportadas: se confirman una por una, con el recibo a la vista." : "No hay sugerencias de confianza alta por aceptar."); return; }
-  confirmarSimple({ ey: "Conciliar con el banco", titulo: "Aceptar " + l.length + (l.length === 1 ? " sugerencia" : " sugerencias") + " de confianza alta",
-    detalle: "<p>Cada una se guarda como si la aceptaras desde su fila. <strong>Un solo «Deshacer»</strong> las devuelve todas a «sin conciliar».</p>" +
-      (rep ? '<p class="pn-nota">' + rep + (rep === 1 ? " transferencia reportada no entra" : " transferencias reportadas no entran") + ": confirmarlas le escribe al donante, y se hace en su cajón.</p>" : "") +
+  pedirReportadas().then(function(d){ abrirLoteConciliar(planConciliar(BANCO.conc, d.reportadas)); },
+    function(){ abrirLoteConciliar(planConciliar(BANCO.conc, [])); });
+}
+function abrirLoteConciliar(p){
+  var l = p.b1, rep = p.b2;
+  if (!l.length && !rep.length){
+    avisar(p.sinRef.length ? "Lo que cuadra son transferencias cuyo abono no trae referencia: escríbela en Transferencias, en «En el extracto»."
+      : p.aMano || p.desmarcadas ? "Nada de confianza alta aquí. Las transferencias que cuadran se confirman en Transferencias." : "No hay nada de confianza alta por conciliar.");
+    return;
+  }
+  var conCorreo = rep.filter(function(a){ return !!a.email; }).length;
+  var tabla1 = l.length ? '<p class="pn-h3">1 · Sin correos: ' + numCO(l.length) + (l.length === 1 ? " movimiento" : " movimientos") + "</p>" +
+      "<p>Cada uno se guarda como si lo aceptaras desde su fila. <strong>Un solo «Deshacer»</strong> los devuelve todos a «sin conciliar».</p>" +
       '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Fecha</th><th scope="col">Movimiento</th><th scope="col" class="num">Valor</th><th scope="col">Se explica con</th></tr></thead><tbody>' +
       l.map(function(m){ var s = mejorSugerencia(m);
         return "<tr><td>" + esc(m.fecha) + "</td><td>" + esc(m.descripcion || "—") + '</td><td class="num">' + esc(valorBanco(m.valor_centavos)) + "</td><td>" + esc(textoSugerencia(s)) + "</td></tr>"; }).join("") +
-      "</tbody></table></div>",
-    boton: "Aceptar " + (l.length === 1 ? "la sugerencia" : "las " + l.length),
-    hacer: function(){
-      var hechos = [], fallos = [];
-      var uno = function(i){
-        if (i >= l.length) return Promise.resolve();
-        var m = l[i], c = cuerpoSugerencia(m, mejorSugerencia(m));
-        return fetch(c.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(c.cuerpo) }).then(conEstado).then(function(r){
-          if (r.http >= 200 && r.http < 300 && !(r.d && r.d.error)) hechos.push(m); else fallos.push({ m: m, e: (r.d && (r.d.ayuda || r.d.error)) || "HTTP " + r.http });
-        }).catch(function(){ fallos.push({ m: m, e: "sin conexión" }); }).then(function(){ return uno(i + 1); });
-      };
-      return uno(0).then(function(){
-        cajonCerrar();
-        var ids = hechos.map(function(m){ return m.id; });
-        avisar(hechos.length + (hechos.length === 1 ? " movimiento conciliado" : " movimientos conciliados") +
-          (fallos.length ? " · " + fallos.length + " no se pudieron (" + fallos.map(function(f){ return f.m.fecha + ": " + f.e; }).join("; ") + ")" : "") + ".",
-          { ms: 20000, deshacer: ids.length ? function(){
-            var vuelven = 0;
-            var des = function(i){
-              if (i >= ids.length) return Promise.resolve();
-              return fetch("/api/admin/banco/movimiento/" + ids[i] + "/deshacer", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
-                .then(conEstado).then(function(r){ if (r.http === 200 && !(r.d && r.d.error)) vuelven++; }).catch(function(){}).then(function(){ return des(i + 1); });
-            };
-            des(0).then(function(){ avisar(vuelven + " de " + ids.length + " vuelven a estar sin conciliar."); recargarBanco(); });
-          } : null });
-        recargarBanco();
+      "</tbody></table></div>" : "";
+  var tabla2 = rep.length ? '<p class="pn-h3">' + (l.length ? "2 · " : "") + "Transferencias reportadas: " + numCO(rep.length) + "</p>" +
+      '<label class="pn-casilla"><input type="checkbox" id="lc-rep"> <span>Confirmar también ' + (rep.length === 1 ? "esta transferencia y enviar su recibo" : "estas " + numCO(rep.length) + " transferencias y enviar sus recibos") + "</span></label>" +
+      '<p class="pn-nota">Si la marcas, <strong>' + (conCorreo === 1 ? "sale 1 recibo" : "salen " + numCO(conCorreo) + " recibos") + "</strong>, cada uno al correo de su fila. Confirmar no se deshace. Quedan con la fecha, el monto y la referencia del extracto. Sin marcarla, no se le escribe a nadie.</p>" +
+      '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Guía</th><th scope="col" class="num">El extracto</th><th scope="col">El recibo va a</th></tr></thead><tbody>' +
+      rep.map(function(a){ var m = a.extracto.mov;
+        return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.nombre || "—") + '</small></td><td class="num">' + pesos(m.valor_centavos) +
+          "<br><small>" + esc(fechaCorta(m.fecha) + " · ref. " + refLote(a)) + "</small></td><td>" + (a.email ? esc(a.email) : '<span class="tb-mal">sin correo</span>') + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="pn-h3">Así se ve uno de los recibos (' + esc(rep[0].guia) + ')</p><div id="lt-previa"><p class="mu">Armando el recibo…</p></div>' : "";
+  confirmarSimple({ ey: "Conciliar con el banco", titulo: "Conciliar lo que cuadra",
+    detalle: tabla1 + tabla2 +
+      (p.sinRef.length ? '<p class="mu">' + numCO(p.sinRef.length) + (p.sinRef.length === 1 ? " transferencia cuadra" : " transferencias cuadran") + " pero el extracto no trae la referencia: escríbela en Transferencias.</p>" : "") +
+      (p.aMano ? '<p class="mu">' + (p.aMano === 1 ? "1 transferencia cuadra en Transferencias, pero aquí no sale sugerida" : numCO(p.aMano) + " transferencias cuadran en Transferencias, pero aquí no salen sugeridas") +
+        " con confianza alta (el abono está a más de 3 días, o hay otra candidata): " + (p.aMano === 1 ? "confírmala" : "confírmalas") + " allí.</p>" : "") +
+      (p.desmarcadas ? '<p class="mu">' + (p.desmarcadas === 1 ? "1 transferencia que cuadra la desmarcaste en Transferencias: no entra." : numCO(p.desmarcadas) + " transferencias que cuadran las desmarcaste en Transferencias: no entran.") + "</p>" : ""),
+    boton: botonLoteConciliar(l.length, 0, 0),
+    hacer: function(ok){
+      var chk = document.getElementById("lc-rep");
+      var rep2 = chk && chk.checked ? rep : [];
+      if (!l.length && !rep2.length) return false;
+      return loteSerie(l, function(m){
+        var c = cuerpoSugerencia(m, mejorSugerencia(m));
+        return lotePost(c.url, c.cuerpo);
+      }, function(i, n){ ok.textContent = "Conciliando " + (i + 1) + " de " + n + "…"; }).then(function(r1){
+        return loteSerie(rep2, function(a){
+          var m = a.extracto.mov;
+          return lotePost("/api/admin/transferencia/" + encodeURIComponent(a.guia) + "/confirmar",
+            { referencia: refLote(a), fecha: m.fecha, monto: String(Math.round(m.valor_centavos / 100)), movimiento_id: m.id });
+        }, function(i, n){ ok.textContent = "Confirmando " + (i + 1) + " de " + n + "…"; }).then(function(r2){ return [r1, r2]; });
+      }).then(function(rs){
+        var r1 = rs[0], r2 = rs[1], ids = r1.hechos.map(function(m){ return m.id; });
+        r2.hechos.forEach(function(a){ delete REPORTADAS[a.guia]; delete LOTE_REF[a.guia]; });
+        var fallos = r1.fallos.map(function(f){ return "<li><strong>" + esc(f.r.fecha + " · " + valorBanco(f.r.valor_centavos)) + "</strong> · " + esc(f.por) + "</li>"; })
+          .concat(r2.fallos.map(function(f){ return "<li><strong>" + esc(nombreTransfer(f.r)) + "</strong> · " + esc(f.por) + "</li>"; }));
+        cajonAbrir({ ey: "Conciliar con el banco", titulo: "Así quedó",
+          cuerpo: (r1.hechos.length ? '<p class="pn-bien"><strong>' + numCO(r1.hechos.length) + (r1.hechos.length === 1 ? " movimiento conciliado" : " movimientos conciliados") + "</strong>, sin correos.</p>" : "") +
+            (r2.hechos.length ? '<p class="pn-bien"><strong>' + numCO(r2.hechos.length) + (r2.hechos.length === 1 ? " transferencia confirmada</strong>; su recibo salió.</p>" : " transferencias confirmadas</strong>; sus recibos salieron.</p>") : "") +
+            (fallos.length ? '<p class="pn-nota"><strong>' + numCO(fallos.length) + (fallos.length === 1 ? " no se hizo" : " no se hicieron") + "</strong>: siguen en Conciliar o en Transferencias para revisarlas solas.</p>" +
+              '<ul class="tb-lote-lista">' + fallos.join("") + "</ul>" : "") +
+            "<p>Lo que no cuadraba se queda en Conciliar para mirarlo a mano.</p>",
+          pie: (ids.length ? '<button type="button" class="pn-b2" id="lc-deshacer">Deshacer lo conciliado (' + numCO(ids.length) + ")</button>" : "") +
+            '<button type="button" class="pn-b1" data-pn-cerrar="1">Listo</button>' });
+        var u = document.getElementById("lc-deshacer");
+        if (u) u.addEventListener("click", function(){
+          /* Solo el primer bloque: confirmar una transferencia no se deshace. */
+          u.disabled = true; u.textContent = "Deshaciendo…";
+          loteSerie(ids, function(id){ return lotePost("/api/admin/banco/movimiento/" + id + "/deshacer", {}); }).then(function(rd){
+            avisar(numCO(rd.hechos.length) + " de " + numCO(ids.length) + " vuelven a estar sin conciliar.");
+            u.textContent = "Deshecho"; recargarBanco();
+          });
+        });
+        recargarBanco(); cargarReportadas(); cargarResumen(); cargarAportes();
         return false;
       });
     } });
+  if (!rep.length) return;
+  /* El botón sigue a la casilla. Marcada, no se confirma sin la vista previa
+     del recibo: es lo que se le manda a cada donante. */
+  var previa = false, chk = document.getElementById("lc-rep");
+  var alBoton = function(){
+    var b = document.getElementById("pn-ok"); if (!b || !chk) return;
+    b.textContent = botonLoteConciliar(l.length, chk.checked ? rep.length : 0, conCorreo);
+    b.disabled = chk.checked ? !previa : !l.length;
+  };
+  if (chk) chk.addEventListener("change", alBoton);
+  alBoton();
+  pedirPrevia({ accion: "transferencia", guia: rep[0].guia, monto: String(Math.round(rep[0].extracto.mov.valor_centavos / 100)) }).then(function(r){
+    var box = document.getElementById("lt-previa"); if (!box) return;
+    box.innerHTML = htmlCorreos(r);
+    previa = true; alBoton();
+  }).catch(function(){
+    var box = document.getElementById("lt-previa");
+    if (box) box.innerHTML = '<p class="pn-error">No se pudo armar la vista previa del recibo. Sin ella no se confirman las transferencias: recarga e inténtalo otra vez.</p>';
+  });
+}
+function botonLoteConciliar(n1, n2, correos){
+  if (!n1 && !n2) return "Marca la casilla para confirmar";
+  if (!n2) return "Conciliar " + numCO(n1) + " (sin correos)";
+  var conf = "confirmar " + numCO(n2) + (correos ? " y enviar " + numCO(correos) + (correos === 1 ? " recibo" : " recibos") : "");
+  return n1 ? "Conciliar " + numCO(n1) + " · " + conf : conf.charAt(0).toUpperCase() + conf.slice(1);
 }
 document.addEventListener("click", function(e){
   if (e.target && e.target.id === "bk-altas") aceptarTodasAltas();
@@ -54103,7 +55294,7 @@ export default {
         if (mia) return await adminInspeccionAtendida(request, env, mia[1], sesion.email);
         if (ruta === "/api/admin/miembros") return await adminMiembros(env);
         if (ruta === "/api/admin/miembros/honor") return await adminEmitirHonor(request, env, sesion.email);
-        if (ruta === "/api/admin/reportadas") return await adminReportadas(env);
+        if (ruta === "/api/admin/reportadas") return await adminReportadas(env, url);
         const rc = ruta.match(/^\/api\/admin\/comprobante\/(GG-\d{4}-\d{6})$/i);
         if (rc) return await adminComprobante(env, rc[1].toUpperCase());
         const rt = ruta.match(/^\/api\/admin\/transferencia\/(GG-\d{4}-\d{6})\/confirmar$/i);
