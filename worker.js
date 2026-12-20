@@ -6576,10 +6576,35 @@ cargar();
 /* Y un aporte que ya tiene su certificado HECHO EN DRIVE (0073) tampoco está
    por emitir: emitirle otro sería entregarle dos papeles por la misma plata. */
 const CERT_EN_DRIVE = "EXISTS (SELECT 1 FROM certificados_drive x WHERE x.guia = a.guia)";
-const CERT_POR_EMITIR =
-  "FROM aportes a WHERE a.quiere_certificado = 1 " +
+/* La condición sola, sin el FROM (18 dic 2026): el filtro «Certificado» de la
+   lista de Aportes la reusa TAL CUAL para que su número y el de «Hoy» y la
+   franja sean el mismo. Si cambia, cambia aquí. */
+const CERT_POR_EMITIR_SI =
+  "a.quiere_certificado = 1 " +
   "AND a.estado IN ('aprobada','en_distribucion','entregada') AND NOT EXISTS " +
   "(SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) AND NOT " + CERT_EN_DRIVE;
+const CERT_POR_EMITIR = "FROM aportes a WHERE " + CERT_POR_EMITIR_SI;
+/* LO QUE FALTA DE CADA CERTIFICADO, como filtro de la lista de Aportes (18 dic
+   2026). Antes había que poner «Pagados», subir a 100 por página y barrer la
+   columna con la vista. Cada condición es la misma que cuenta la franja
+   (`conteoCertificados`), para que el número y la lista no se contradigan.
+   «Sin enviar» se parte en dos por el correo: sin él no hay botón que lo
+   mande, y mezclarlos dejaba ruido permanente en la lista. Necesitan el JOIN
+   con `donantes d`, que la lista y el CSV ya hacen. */
+const CERT_VIVO_SIN_ENVIAR = "EXISTS (SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL " +
+  "AND c.revision_en IS NULL AND c.enviado_en IS NULL)";
+const CERT_FILTROS = Object.freeze({
+  cert_por_emitir: CERT_POR_EMITIR_SI,
+  /* La minuta es solo para pesos (ver `adminEmitirCertificado`): estos se hacen
+     en Drive. Son un pedazo de «por emitir», no una cifra aparte. */
+  cert_otra_moneda: CERT_POR_EMITIR_SI + " AND COALESCE(a.moneda, 'COP') <> 'COP'",
+  cert_sin_pedir: "a.quiere_certificado = 0 AND a.estado IN ('aprobada','en_distribucion','entregada') AND NOT EXISTS " +
+    "(SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) AND NOT " + CERT_EN_DRIVE,
+  cert_sin_enviar: CERT_VIVO_SIN_ENVIAR + " AND COALESCE(d.email, '') <> ''",
+  cert_sin_correo: CERT_VIVO_SIN_ENVIAR + " AND COALESCE(d.email, '') = ''",
+  cert_revision: "EXISTS (SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL AND c.revision_en IS NOT NULL)",
+  cert_drive: CERT_EN_DRIVE
+});
 
 async function adminResumen(env) {
   const porEstado = await env.DB.prepare(
@@ -6698,8 +6723,10 @@ const ITEMS_COLA = {
   convenios_por_firmar: "i.id AS id, i.nombre AS titulo, COALESCE(i.ciudad, '') AS detalle, " + CLAVE_CORREO_SQL("i."),
   transferencias_sin_verificar: "guia AS id, " + NOMBRE_DONANTE_SQL + " AS titulo, " +
     "COALESCE(referencia_pago, '') AS detalle, monto_centavos AS monto",
+  /* Con la moneda (18 dic 2026): uno en dólares no se emite aquí, se hace en
+     Drive, y la carta tiene que ofrecer ese botón y no «Emitir…». */
   certificados_por_emitir: "a.guia AS id, (SELECT d.nombre FROM donantes d WHERE d.id = a.donante_id) AS titulo, " +
-    "'' AS detalle, a.monto_centavos AS monto",
+    "'' AS detalle, a.monto_centavos AS monto, a.moneda AS moneda",
   certificados_sin_firmar: "numero AS id, json_extract(datos, '$.donante_nombre') AS titulo, " +
     "guia AS detalle, json_extract(datos, '$.monto_centavos') AS monto",
   certificados_en_revision: "numero AS id, json_extract(datos, '$.donante_nombre') AS titulo, " +
@@ -7048,7 +7075,11 @@ async function adminSalud(env, opciones) {
      Prioridad por delante de «por emitir»: ahí falta un acto nuestro; aquí ya se
      emitió, el donante ya sabe que viene, y lo único que falta es que alguien
      mire un papel que ya está escrito. */
-  await enCola("certificados_sin_firmar",
+  /* SOLO CON LA FIRMA ENCENDIDA (18 dic 2026). Apagada, ningún certificado
+     tendrá firmas nunca: la cola contaba TODOS los emitidos para siempre, ya
+     enviados incluidos, y con peso 68 salía en «Hoy» por encima de «por
+     emitir». Era ruido permanente con una sola acción, «Ver PDF». */
+  if (firmaConfigurada(env)) await enCola("certificados_sin_firmar",
     "SELECT COUNT(*) AS n, MIN(emitido_en) AS masViejo FROM certificados " +
     "WHERE anulado_en IS NULL AND (firma_rl_en IS NULL OR firma_rf_en IS NULL)",
     /* A la lista de aportes y no a /firma: el Representante Legal firma ahi
@@ -7648,7 +7679,6 @@ async function adminSalud(env, opciones) {
    lista de aportes. Sin esto, «no veo certificados» no se distinguia de
    «no hay ninguno» (28 sep 2026: no habia ninguno). */
 async function conteoCertificados(env) {
-  const PAGADA = "estado IN ('aprobada','en_distribucion','entregada')";
   const r = await env.DB.prepare(
     "SELECT " +
     /* La MISMA condición que «Hoy» y las insignias: ver CERT_POR_EMITIR. */
@@ -7658,8 +7688,14 @@ async function conteoCertificados(env) {
     "(SELECT COUNT(*) FROM certificados WHERE anulado_en IS NULL AND revision_en IS NULL AND enviado_en IS NULL " +
     " AND firma_rl_en IS NOT NULL AND firma_rf_en IS NOT NULL) AS sin_salir, " +
     "(SELECT COUNT(*) FROM certificados WHERE anulado_en IS NULL) AS vivos, " +
-    "(SELECT COUNT(*) FROM aportes a WHERE a.quiere_certificado = 0 AND a." + PAGADA + " AND NOT EXISTS " +
-    " (SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) AND NOT " + CERT_EN_DRIVE + ") AS sin_pedir, " +
+    "(SELECT COUNT(*) FROM aportes a WHERE " + CERT_FILTROS.cert_sin_pedir + ") AS sin_pedir, " +
+    /* Los tramos que la franja convierte en enlace al filtro de la lista (18
+       dic 2026): con la MISMA condición que ese filtro, para que el número y
+       la lista digan lo mismo. */
+    "(SELECT COUNT(*) FROM aportes a WHERE " + CERT_FILTROS.cert_otra_moneda + ") AS por_emitir_otra, " +
+    "(SELECT COUNT(*) FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id WHERE " + CERT_FILTROS.cert_sin_enviar + ") AS sin_enviar, " +
+    "(SELECT COUNT(*) FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id WHERE " + CERT_FILTROS.cert_sin_correo + ") AS sin_correo, " +
+    "(SELECT COUNT(*) FROM aportes a WHERE " + CERT_FILTROS.cert_revision + ") AS revision, " +
     /* Lo hecho en Drive y el número que sigue en el panel (0073): con eso se ve
        de un vistazo si el panel quedó al día con el registro. */
     "(SELECT COUNT(*) FROM certificados_drive) AS drive, " +
@@ -7747,6 +7783,8 @@ function filtroAportes(sp) {
      2026), para que su «Ver todo» lleve a una lista donde cada aporte se puede
      mover, y no a un informe anual de solo lectura. */
   else if (est === "por_entregar") w.push("a.destino_id IS NOT NULL AND a.estado IN ('aprobada','en_distribucion')");
+  /* El tramo del certificado (18 dic 2026), en el mismo selector de Estado. */
+  else if (Object.prototype.hasOwnProperty.call(CERT_FILTROS, est)) w.push("(" + CERT_FILTROS[est] + ")");
   else if (ESTADOS_APORTE.includes(est)) { w.push("a.estado = ?"); args.push(est); }
   const medio = String(sp.get("medio") || "");
   if (ETIQ_FINANZAS.medio[medio]) { w.push(MEDIO_APORTE + " = ?"); args.push(medio); }
@@ -7763,9 +7801,13 @@ function filtroAportes(sp) {
   const q = limpiar(sp.get("q"), 80);
   if (q) {
     const p = "%" + q.replace(/[\\%_]/g, (c) => "\\" + c) + "%";
+    /* Y por el número del certificado, del panel o de Drive (18 dic 2026): «el
+       CD-2026-041 no me llegó» se busca así, y antes no encontraba nada. */
     w.push("(a.guia LIKE ? ESCAPE '\\' OR d.nombre LIKE ? ESCAPE '\\' OR d.email LIKE ? ESCAPE '\\' " +
-           "OR a.referencia_pago LIKE ? ESCAPE '\\' OR d.telefono LIKE ? ESCAPE '\\' OR a.proyecto LIKE ? ESCAPE '\\')");
-    args.push(p, p, p, p, p, p);
+           "OR a.referencia_pago LIKE ? ESCAPE '\\' OR d.telefono LIKE ? ESCAPE '\\' OR a.proyecto LIKE ? ESCAPE '\\' " +
+           "OR EXISTS (SELECT 1 FROM certificados c WHERE c.guia = a.guia AND c.numero LIKE ? ESCAPE '\\') " +
+           "OR EXISTS (SELECT 1 FROM certificados_drive x WHERE x.guia = a.guia AND x.numero LIKE ? ESCAPE '\\'))");
+    args.push(p, p, p, p, p, p, p, p);
   }
   return { where: w.length ? " WHERE " + w.join(" AND ") : "", args };
 }
@@ -9643,7 +9685,33 @@ async function adminEnviarCertificado(request, env, numero, quien) {
   if (c.anulado_en) return json({ error: "esta_anulado", ayuda: "Un certificado anulado no se envía." }, 409);
   if (c.revision_en) return json({ error: "sin_respaldo",
     ayuda: "Perdió su respaldo: el pago se revirtió después de emitirlo. No se envía mientras esté en revisión." }, 409);
-  if (c.enviado_en) return json({ error: "ya_enviado", ayuda: "Ya salió al donante." }, 409);
+  let cuerpo = {};
+  try { cuerpo = await request.json(); } catch { /* cuerpo opcional */ }
+  /* REENVIAR UNO QUE YA SALIÓ (18 dic 2026): «no me llegó» o «lo perdí» se
+     resolvía fuera del panel, con el PDF y Gmail. Se manda otra copia del MISMO
+     certificado —el snapshot congelado, mismo número— al correo que el donante
+     tiene hoy; no se emite otro ni se toca `enviado_en`, que sigue diciendo
+     cuándo salió la primera vez. Solo si se pide explícitamente: sin `reenviar`
+     sigue el 409 de siempre, que es lo que evita mandarlo dos veces sin querer. */
+  if (c.enviado_en && cuerpo.reenviar === true) {
+    if (firmaConfigurada(env) && (!c.firma_rl_en || !c.firma_rf_en)) {
+      return json({ error: "faltan_firmas", ayuda: "No tiene las dos firmas: no se reenvía." }, 409);
+    }
+    let d = {};
+    try { d = JSON.parse(c.datos) || {}; } catch (e) { /* nada */ }
+    const a = await env.DB.prepare("SELECT email FROM donantes d JOIN aportes a ON a.donante_id = d.id WHERE a.guia = ?")
+      .bind(c.guia).first();
+    const correo = (a && a.email) || null;
+    if (!correo) return json({ error: "sin_correo", ayuda: "El donante no tiene correo registrado: descárgalo y entrégalo tú." }, 409);
+    const envio = await correoCertificado(env, Object.assign({}, d, { firma_rl_en: c.firma_rl_en, firma_rf_en: c.firma_rf_en }), correo);
+    const ok = !!(envio && envio.ok);
+    await env.DB.prepare(
+      "INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)"
+    ).bind(quien || "?", "certificado " + numero + (ok ? " REENVIADO al donante desde el panel" : " · reenvío desde el panel NO salió")).run();
+    return json({ ok: true, numero, enviado: ok, reenvio: true, correo,
+                  ...(ok ? {} : { ayuda: "No salió: mira la cola de correos en Salud." }) });
+  }
+  if (c.enviado_en) return json({ error: "ya_enviado", ayuda: "Ya salió al donante. Para mandarlo otra vez, usa «Reenviar»." }, 409);
 
   let salida;
   if (firmaConfigurada(env)) {
@@ -29689,8 +29757,11 @@ async function datosReporte(env, tipo, anio) {
          se firma y se manda a mano, fuera del panel. */
       "SUM((SELECT COUNT(*) FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL) + " +
       "(SELECT COUNT(*) FROM certificados_drive x WHERE x.guia = a.guia)) AS emitidos, " +
-      "SUM((SELECT COUNT(*) FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL AND c.firma_rl_en IS NOT NULL " +
-      "AND c.firma_rf_en IS NOT NULL AND c.enviado_en IS NOT NULL) + " +
+      /* «Enviado» exige las dos firmas solo si la firma está encendida (18 dic
+         2026). Apagada, nadie firma en el panel, y el reporte decía «falta
+         firma o envío» de certificados que ya le habían llegado al donante. */
+      "SUM((SELECT COUNT(*) FROM certificados c WHERE c.guia = a.guia AND c.anulado_en IS NULL " +
+      (firmaConfigurada(env) ? "AND c.firma_rl_en IS NOT NULL AND c.firma_rf_en IS NOT NULL " : "") + "AND c.enviado_en IS NOT NULL) + " +
       "(SELECT COUNT(*) FROM certificados_drive x WHERE x.guia = a.guia)) AS enviados, " +
       "SUM((SELECT COUNT(*) FROM certificados_drive x WHERE x.guia = a.guia)) AS en_drive " +
       "FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id WHERE " + APORTE_CONFIRMADO + " AND " + EN +
@@ -29701,7 +29772,7 @@ async function datosReporte(env, tipo, anio) {
       n_cop: x.n_cop, cop: x.cop, n_usd: x.n_usd, usd: x.usd,
       certificado: (x.id == null ? "" : !x.piden ? (x.emitidos ? "no lo pidió al donar · emitido" : "no lo pidió al donar")
         : x.enviados >= x.piden ? "pedido · emitido y enviado"
-        : x.emitidos >= x.piden ? "pedido · emitido, falta firma o envío"
+        : x.emitidos >= x.piden ? (firmaConfigurada(env) ? "pedido · emitido, falta firma o envío" : "pedido · emitido, falta enviarlo")
         : x.emitidos ? "pedido · emitido en parte (" + x.emitidos + " de " + x.piden + ")" : "pedido · SIN EMITIR") +
         (x.en_drive ? " (" + x.en_drive + " hecho(s) en Drive)" : ""),
       piden: x.piden, emitidos: x.emitidos
@@ -34600,7 +34671,8 @@ async function adminPrevia(request, env, sesion) {
     const d = parse(k.datos);
     const don = await env.DB.prepare("SELECT d.email AS email FROM donantes d JOIN aportes a ON a.donante_id = d.id WHERE a.guia = ?")
       .bind(k.guia).first();
-    let sale = !k.enviado_en;
+    /* El reenvío (18 dic 2026) enseña el mismo correo aunque ya haya salido. */
+    let sale = !k.enviado_en || (accion === "certificado-enviar" && c.reenviar === true);
     if (accion === "firmar") {
       /* Con tu firma sale solo si la otra ya está: es lo que hace `firmaFirmar`. */
       const papel = quienFirma(env, sesion && sesion.email);
@@ -37930,6 +38002,8 @@ textarea { font-size: 16px }
 .pn-aviso span{flex:1 1 auto;min-width:0}
 .pn-aviso button{appearance:none;background:none;border:0;color:var(--on-dark);font:inherit;font-size:var(--fs-13);font-weight:700;
   text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:2px 4px;white-space:nowrap}
+/* El enlace del aviso (el PDF recién emitido, 18 dic 2026), igual que sus botones. */
+.pn-aviso a{color:var(--on-dark);font-size:var(--fs-13);font-weight:700;text-decoration:underline;text-underline-offset:2px;padding:2px 4px;white-space:nowrap}
 
 /* La barra de acciones del libro de egresos: filtro, rango y descarga. */
 .eg-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 8px}
@@ -38054,6 +38128,14 @@ textarea { font-size: 16px }
 .cert-estado:empty{display:none}
 .cert-estado p{margin:0}
 .cert-estado p+p{margin-top:4px;font-size:var(--fs-13)}
+/* Las cifras de la franja que llevan a su lista (18 dic 2026): se leen como
+   texto subrayado, no como un botón más en una franja que ya tiene dos. */
+.cert-ir{appearance:none;background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--acc);
+  text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.cert-ir:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* El número reservado para Drive, grande y seleccionable: es lo único que
+   importa de esa pantalla y hay que copiarlo al papel. */
+.cert-num{font-family:var(--font-display);font-size:var(--fs-h3);font-weight:600;letter-spacing:.02em;margin:6px 0 12px;user-select:all}
 /* La lista de pasos de un voluntario, dentro de su fila. */
 .vpasos{margin-top:8px;line-height:1.9}
 .vpasos .copy{font-size:var(--fs-12)}
@@ -39400,7 +39482,10 @@ function avisar(texto, op){
   d.className = "pn-aviso" + (op.tono === "error" ? " error" : "");
   d.id = id;
   d.setAttribute("role", op.tono === "error" ? "alert" : "status");
-  d.innerHTML = "<span></span>" + (op.deshacer ? '<button type="button" data-pn-deshacer="' + id + '">Deshacer</button>' : "") +
+  /* Un enlace opcional (18 dic 2026): el PDF del certificado recién emitido,
+     que antes solo estaba en la pantalla de «Listo». */
+  d.innerHTML = "<span></span>" + (op.enlace ? '<a href="' + esc(op.enlace.href) + '" target="_blank" rel="noopener">' + esc(op.enlace.texto) + "</a>" : "") +
+    (op.deshacer ? '<button type="button" data-pn-deshacer="' + id + '">Deshacer</button>' : "") +
     '<button type="button" data-pn-quitar="' + id + '">Cerrar</button>';
   d.firstChild.textContent = String(texto == null ? "" : texto);
   caja.appendChild(d);
@@ -39707,6 +39792,11 @@ function celdaCert(a){
       return enlace + '<br><span class="mu" style="font-size:12px">no se ha enviado</span>' +
         '<br><button class="copy" data-cenviar="' + esc(a.certificado) + '">Enviar al donante</button>' + anular;
     }
+    /* YA SALIÓ: se puede reenviar (18 dic 2026), para el «no me llegó». */
+    if (a.cert_enviado && a.correo){
+      return enlace + '<br><small class="mu">enviado</small><br><button class="copy" data-cenviar="' + esc(a.certificado) +
+        '" data-creenviar="1">Reenviar&hellip;</button>' + anular;
+    }
     return enlace + anular;
   }
   /* HECHO EN DRIVE (0073): ya tiene su papel, no se ofrece otro. */
@@ -39716,6 +39806,15 @@ function celdaCert(a){
   }
   var yaDrive = '<br><button class="copy" data-cdrive="' + esc(a.guia) + '">Hacerlo en Drive&hellip;</button>' +
     ' <button class="copy" data-cdrive-viejo="' + esc(a.guia) + '">Ya tiene uno&hellip;</button>';
+  /* EN OTRA MONEDA SE HACE EN DRIVE (18 dic 2026). La minuta dice «M/cte.»
+     y el servidor contesta moneda_no_certificable después de llenar todo el
+     formulario: el botón que sirve va primero, y se dice por qué. */
+  if (APROBADOS.indexOf(a.estado) >= 0 && String(a.moneda || "COP").toUpperCase() !== "COP"){
+    return '<button class="copy" data-cdrive="' + esc(a.guia) + '">Hacerlo en Drive&hellip;</button>' +
+      ' <button class="copy" data-cdrive-viejo="' + esc(a.guia) + '">Ya tiene uno&hellip;</button>' +
+      '<br><small class="mu">' + (a.quiere_certificado ? "lo pidió · " : "") + "en " + esc(String(a.moneda).toUpperCase()) +
+      ": la minuta es solo para pesos</small>";
+  }
   if (a.quiere_certificado && APROBADOS.indexOf(a.estado) >= 0){
     return '<button class="copy" data-cert="' + esc(a.guia) + '">Emitir&hellip;</button>' + yaDrive;
   }
@@ -39756,7 +39855,64 @@ function celDonante(tel){
    a mil píxeles del botón, sin mover la pantalla: parecía que no pasaba nada.
    Y se abre igual desde «Hoy», donde la fila puede no estar entre las cien que
    carga la tabla: por eso se pide sola con ?guia=. */
-function abrirCert(guia){
+/* EMITIR DE SEGUIDO (18 dic 2026). Cada certificado era «Emitir…», «Emitir y
+   enviar», «Listo» y vuelta a la carta de «Hoy», que solo enseña cinco: diez
+   certificados eran treinta clics y del sexto en adelante había que ir a
+   buscarlos. Ahora, si el que se abre está entre los que piden certificado y
+   faltan (en pesos), el cajón trae la cola entera: al emitir sale un aviso
+   con el PDF y el MISMO cajón carga el siguiente, con sus datos y su vista
+   previa. Cada uno se sigue revisando y emitiendo uno por uno —el documento se
+   firma bajo juramento—; lo que desaparece es el ir y volver. Sin atajo de
+   teclado: el botón recibe el foco cuando todo está listo, y nada más.
+   CERT_SEGUIDO = { guias, i, hechos } o null si se abrió uno suelto. */
+var CERT_SEGUIDO = null;
+/* op.solo: sin cola (lo abre el encadenado de una transferencia recién
+   confirmada, que es un trámite de un solo aporte). */
+function abrirCert(guia, op){
+  op = op || {};
+  CERT_SEGUIDO = null;
+  traerCert(guia);
+  if (!op.solo) colaCert(guia);
+}
+/* La cola sale del filtro «por emitir» de Aportes, en pesos y del más viejo al
+   más nuevo, con el abierto primero. Llega después de pintar: el cajón no
+   espera por ella, y si el abierto no está en la lista, no hay cola. */
+function colaCert(guia){
+  fetch("/api/admin/aportes?estado=cert_por_emitir&moneda=COP&orden=fecha&dir=asc&por=200").then(conEstado).then(function(r){
+    var l = (r.http === 200 && r.d && r.d.aportes) || [];
+    var guias = l.map(function(a){ return a.guia; });
+    if (guias.indexOf(guia) < 0 || guias.length < 2) return;
+    l.forEach(function(a){ if (!FILAS[a.guia]) FILAS[a.guia] = a; });
+    var ok = document.getElementById("c-ok");
+    if (!ok || ok.getAttribute("data-emitir") !== guia) return;
+    CERT_SEGUIDO = { guias: [guia].concat(guias.filter(function(g){ return g !== guia; })), i: 0, hechos: 0 };
+    marcarCola();
+  }).catch(function(){ /* sin cola se emite igual, uno suelto */ });
+}
+/* «(2 de 7)» en el botón y «Saltar este» a su lado. */
+function rotuloCert(base){
+  var s = CERT_SEGUIDO;
+  return base + (s && s.guias.length > 1 ? " (" + (s.i + 1) + " de " + s.guias.length + ")" : "");
+}
+function marcarCola(){
+  var ok = document.getElementById("c-ok"); if (!ok || !CERT_SEGUIDO) return;
+  if (!ok.disabled) ok.textContent = rotuloCert(ok.getAttribute("data-rotulo") || "Emitir");
+  if (!document.getElementById("c-saltar"))
+    ok.insertAdjacentHTML("afterend", '<button type="button" class="pn-b2" id="c-saltar" data-csaltar="1">Saltar este</button>');
+}
+/* El siguiente de la cola en el mismo cajón; al terminar, se cierra y la tabla
+   se queda en su página y su filtro. */
+function siguienteCert(){
+  var s = CERT_SEGUIDO; if (!s) { cajonCerrar(); return; }
+  s.i++;
+  if (s.i >= s.guias.length){
+    CERT_SEGUIDO = null; cajonCerrar();
+    avisar(s.hechos ? "Terminaste la tanda: " + s.hechos + (s.hechos === 1 ? " certificado emitido." : " certificados emitidos.") : "No quedan más en la cola.");
+    return;
+  }
+  traerCert(s.guias[s.i]);
+}
+function traerCert(guia){
   if (FILAS[guia]){ pintarCert(guia, FILAS[guia]); return; }
   cajonAbrir({ ey: "Certificado de donación", titulo: "Emitir certificado · " + guia, cuerpo: '<p class="mu">Cargando el aporte…</p>' });
   fetch("/api/admin/aportes?guia=" + encodeURIComponent(guia)).then(conEstado).then(function(r){
@@ -39769,6 +39925,29 @@ function abrirCert(guia){
 }
 function pintarCert(guia, a){
   var pre = a.cert_pre || {};
+  /* EN OTRA MONEDA NO HAY FORMULARIO (18 dic 2026): la minuta dice «M/cte.» y
+     el servidor lo rechaza con moneda_no_certificable después de llenarlo
+     todo. Se dice de entrada y se ofrece lo que sí sirve. */
+  var mon = String(a.moneda || "COP").toUpperCase();
+  if (mon !== "COP"){
+    cajonAbrir({ ey: "Certificado de donación", titulo: "Certificado · " + guia,
+      cuerpo: '<dl class="pn-ficha"><dt>Aporte</dt><dd>' + esc(guia) + "</dd><dt>Monto</dt><dd>" + dinero(a.monto_centavos, mon) +
+        "</dd><dt>Donante</dt><dd>" + esc(a.donante || "—") + "</dd></dl>" +
+        '<p class="pn-nota"><strong>Esta minuta es solo para pesos.</strong> El aporte es en ' + esc(mon) +
+        ": el texto del certificado dice «M/cte.» y declara una transferencia a la cuenta de Bancolombia. " +
+        "Se hace en Drive, con un número del consecutivo que reserva el panel.</p>",
+      pie: '<button type="button" class="pn-b1" data-cdrive="' + esc(guia) + '">Reservar número para Drive&hellip;</button>' +
+           '<button type="button" class="pn-b2" data-cdrive-viejo="' + esc(guia) + '">Ya tiene uno&hellip;</button>' +
+           '<button type="button" class="pn-b2" data-pn-cerrar="1">Cancelar</button>' });
+    return;
+  }
+  var vNom = pre.nombre || a.donante || "", vDoc = pre.doc_numero || a.doc_numero || "", vCiu = pre.ciudad || a.ciudad || "";
+  /* El foco al primer dato que falta: Wompi no entrega domicilio, y caer en el
+     nombre obligaba a un clic más para llegar a la ciudad. */
+  var foco = !vNom ? "c-nombre" : !vDoc ? "c-doc" : !vCiu ? "c-ciudad" : null;
+  var faltan = [];
+  if (!vDoc) faltan.push("su número de documento");
+  if (!vCiu) faltan.push("su ciudad de domicilio");
   var cuerpo =
     '<dl class="pn-ficha"><dt>Aporte</dt><dd>' + esc(guia) + "</dd><dt>Monto</dt><dd>" + pesos(a.monto_centavos) +
     "</dd><dt>Donante</dt><dd>" + esc(a.donante || "—") + (a.correo ? "<br><small>" + esc(a.correo) + "</small>" : "") + "</dd></dl>" +
@@ -39778,10 +39957,15 @@ function pintarCert(guia, a){
     /* LO QUE PROPONE EL SERVIDOR (cert_pre), con la misma regla con la que
        emitirá: lo que el donante pidió al donar, la identidad de la pasarela
        para este pago y, sin ella, la ficha. */
-    pnCampo("c-nombre", "Nombre o razón social", pre.nombre || a.donante) +
+    /* PEDIR LO QUE FALTA, con el mensaje listo (18 dic 2026): el panel no
+       escribe correos a mano, así que se copia para WhatsApp o el correo. Solo
+       lleva el nombre y la guía de ESTE donante. */
+    (faltan.length ? '<p class="pn-nota"><strong>Falta ' + esc(faltan.join(" y ")) + ".</strong> Sin eso el certificado no sale. " +
+      '<button type="button" class="copy" data-cpedir="' + esc(guia) + '">Copiar mensaje para pedírselo</button></p><div id="c-pedir"></div>' : "") +
+    pnCampo("c-nombre", "Nombre o razón social", vNom) +
     selectorDoc(pre.doc_tipo || a.doc_tipo || "CC") +
-    pnCampo("c-doc", "Número de documento", pre.doc_numero || a.doc_numero) +
-    pnCampo("c-ciudad", "Domicilio del donante", pre.ciudad || a.ciudad) +
+    pnCampo("c-doc", "Número de documento", vDoc) +
+    pnCampo("c-ciudad", "Domicilio del donante", vCiu) +
     /* Solo aparece si el emisor se aparta de lo que validó la pasarela. */
     '<div id="c-div" hidden><p class="pn-nota"><strong>Cambiaste la identidad que validó la pasarela.</strong> ' +
       "El descuento tributario le corresponde a quien donó: explica por qué.</p>" + pnCampo("c-motivo", "Motivo del cambio", "") + "</div>" +
@@ -39795,11 +39979,57 @@ function pintarCert(guia, a){
       : "") +
     '<p class="pn-h3">Lo que se envía</p><div id="c-previa"><p class="mu">Mirando qué correo saldría…</p></div>' +
     '<p class="pn-error" id="pn-err"></p>';
-  cajonAbrir({ ey: "Certificado de donación", titulo: "Emitir certificado · " + guia, cuerpo: cuerpo, foco: "c-nombre",
-    pie: '<button type="button" class="pn-b1" id="c-ok" data-emitir="' + esc(guia) + '" disabled>Emitir</button>' +
+  cajonAbrir({ ey: "Certificado de donación", titulo: "Emitir certificado · " + guia, cuerpo: cuerpo, foco: foco,
+    pie: '<button type="button" class="pn-b1" id="c-ok" data-emitir="' + esc(guia) + '" data-rotulo="Emitir" disabled>' + esc(rotuloCert("Emitir")) + "</button>" +
          '<button type="button" class="pn-b2" data-pn-cerrar="1">Cancelar</button>' });
+  if (CERT_SEGUIDO) marcarCola();
   previaCert(guia);
 }
+/* El botón queda listo: rótulo con la cola y, si no falta nada y nadie está
+   escribiendo, el foco en él. Enter sobre un botón con foco lo pulsa, pero
+   solo cuando la vista previa ya cargó y los tres datos están llenos. */
+function certListo(b, base){
+  b.setAttribute("data-rotulo", base);
+  b.disabled = false; b.textContent = rotuloCert(base);
+  var ae = document.activeElement, escribiendo = ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);
+  if (!escribiendo && pnValor("c-nombre") && pnValor("c-doc") && pnValor("c-ciudad")) b.focus();
+}
+function mensajePedirDatos(a){
+  var f = FILAS[a] || {}, pre = f.cert_pre || {};
+  var nombre = String(pre.nombre || f.donante || "").split(" ")[0];
+  var faltan = [];
+  if (!(pre.doc_numero || f.doc_numero)) faltan.push("tu tipo y número de documento");
+  if (!(pre.ciudad || f.ciudad)) faltan.push("tu ciudad de domicilio");
+  return "Hola" + (nombre ? ", " + nombre : "") + ". Gracias por tu donación a la Fundación Give&Grow International (guía " + a + "). " +
+    "Para emitir tu certificado de donación necesitamos " + (faltan.join(" y ") || "confirmar tus datos") +
+    ". Puedes responder a este mensaje. ¡Gracias!";
+}
+/* Copiar un texto; si el navegador no deja, se enseña seleccionado en el sitio
+   indicado, sin cambiar de cajón (copiarEnlace abre otro y se perdería el
+   formulario a medio llenar). */
+function copiarAqui(texto, boton, dondeId){
+  var aMano = function(){
+    var d = document.getElementById(dondeId); if (!d) return;
+    d.innerHTML = pnCampo(dondeId + "-t", "Cópialo con Ctrl+C (o Cmd+C en Mac)", texto, { area: true, extra: " readonly" });
+    var t = document.getElementById(dondeId + "-t"); if (t){ t.readOnly = true; t.focus(); t.select(); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(texto).then(function(){ if (boton) boton.textContent = "Copiado"; avisar("Mensaje copiado: pégalo en WhatsApp o en el correo."); }, aMano);
+  } else aMano();
+}
+document.addEventListener("click", function(e){
+  if (!e.target.closest) return;
+  var cp = e.target.closest("[data-cpedir]");
+  if (cp){ copiarAqui(mensajePedirDatos(cp.getAttribute("data-cpedir")), cp, cp.getAttribute("data-cpedir-en") || "c-pedir"); return; }
+  /* Mientras se emite no se salta: la respuesta avanzaría la cola otra vez y
+     se saltaría un certificado que nadie vio. */
+  if (e.target.closest("[data-csaltar]")){
+    var cok = document.getElementById("c-ok");
+    if (cok && cok.disabled) return;
+    siguienteCert(); return;
+  }
+  if (e.target.closest("[data-csig]")){ siguienteCert(); return; }
+});
 /* El correo que saldría al emitir, si se marcó «Enviarlo». Con la firma
    encendida no sale nada al emitir, y la vista previa lo dice. */
 function previaCert(guia){
@@ -39808,13 +40038,15 @@ function previaCert(guia){
   var b = document.getElementById("c-ok");
   if (!(env && env.checked && !env.disabled)){
     box.innerHTML = '<p class="pn-bien">No se envía ningún correo: solo se emite.</p>';
-    if (b){ b.disabled = false; b.textContent = "Emitir"; }
+    if (b) certListo(b, "Emitir");
     return;
   }
   if (b) b.disabled = true;
   pedirPrevia({ accion: "certificado", guia: guia }).then(function(r){
+    /* El cajón pudo pasar a otro aporte mientras llegaba (Saltar este). */
+    if (!b || !document.contains(b)) return;
     box.innerHTML = htmlCorreos(r);
-    if (b){ b.disabled = false; b.textContent = hayCorreos(r) ? "Emitir y enviar" : "Emitir"; }
+    certListo(b, hayCorreos(r) ? "Emitir y enviar" : "Emitir");
   }).catch(function(){
     box.innerHTML = '<p class="pn-error">No se pudo armar la vista previa del correo. Desmarca «Enviarlo» para emitir sin enviar, o recarga.</p>';
   });
@@ -39901,6 +40133,36 @@ document.addEventListener("click", function(e){
     boton: "Desmarcar", hacer: function(){ return mandar(idd, cuerpoDoc); } });
 });
 
+/* LOS TRAMOS DEL CERTIFICADO como filtro de la lista (18 dic 2026). Viven en
+   el mismo selector de Estado de Aportes, no en una barra nueva; el servidor
+   los resuelve con CERT_FILTROS, la misma condición que cuenta la franja. */
+var CERT_FILTRO_ES = { cert_por_emitir: "Certificado: por emitir (lo pidió)",
+  cert_otra_moneda: "Certificado: pedido en otra moneda (va a Drive)",
+  cert_sin_pedir: "Certificado: pagado y no lo pidió",
+  cert_sin_enviar: "Certificado: emitido y sin enviar",
+  cert_sin_correo: "Certificado: emitido, sin correo (entregar a mano)",
+  cert_revision: "Certificado: sin respaldo",
+  cert_drive: "Certificado: hecho en Drive" };
+/* Solo las claves propias: «constructor» o «toString» no son un tramo. */
+function esTramoCert(f){ return Object.prototype.hasOwnProperty.call(CERT_FILTRO_ES, f); }
+/* El próximo número por año, de la última franja pintada: el cajón de Drive
+   propone el año con él. */
+var CERT_PROXIMOS = [];
+/* Poner un tramo en la lista: se limpia todo lo demás, porque la cifra de la
+   franja es de TODOS los aportes y la lista tiene que dar el mismo número. */
+function filtrarCert(filtro){
+  if (!esTramoCert(filtro)) return;
+  TB_APORTES.q = ""; Object.keys(TB_APORTES.f).forEach(function(k){ TB_APORTES.f[k] = ""; });
+  TB_APORTES.f.estado = filtro; TB_APORTES.pagina = 1;
+  if (TB_APORTES.armada){ tablaBarra(TB_APORTES); tablaRefrescar(TB_APORTES); }
+}
+document.addEventListener("click", function(e){
+  var b = e.target.closest ? e.target.closest("[data-cfiltro]") : null;
+  if (!b) return;
+  filtrarCert(b.getAttribute("data-cfiltro"));
+  var t = document.getElementById("tb-aportes"); if (t && t.scrollIntoView) t.scrollIntoView({ block: "start" });
+});
+
 /* LA FRANJA DE CERTIFICADOS, arriba de la lista. Dice en que mundo esta la
    firma, que papel tiene quien mira y cuanto hay en cada tramo. Los ceros se
    dicen: «0 por emitir» es la respuesta a «no veo certificados». */
@@ -39919,17 +40181,30 @@ function pintarEstadoCert(d){
             ? "Ojo: tu correo no coincide con el del Representante Legal ni con el de la Revisora Fiscal configurados."
             : ""));
   var n = function(x){ return Number(x || 0); };
-  var partes = [n(c.por_emitir) + " por emitir"];
+  /* CADA CIFRA LLEVA A SU LISTA (18 dic 2026). Eran solo texto: para ver los
+     «7 por emitir» había que filtrar por Estado, subir a 100 por página y
+     barrer la columna con la vista. Ahora un clic pone el filtro. El cero no
+     es enlace: no hay nada que ver. */
+  var ir = function(cuantos, filtro, texto){
+    var t = esc(cuantos + texto);
+    return cuantos ? '<button type="button" class="cert-ir" data-cfiltro="' + filtro + '">' + t + "</button>" : t;
+  };
+  CERT_PROXIMOS = c.proximos || [];
+  var partes = [ir(n(c.por_emitir), "cert_por_emitir", " por emitir") +
+    (n(c.por_emitir_otra) ? " (" + ir(n(c.por_emitir_otra), "cert_otra_moneda", " en otra moneda: van a Drive") + ")" : "")];
   if (d.firma_activa){
-    partes.push(n(c.sin_rl) + " sin la firma del Representante Legal");
-    partes.push(n(c.sin_rf) + " sin la de la Revisora Fiscal");
-    partes.push(n(c.sin_salir) + " firmados que no salieron");
+    partes.push(esc(n(c.sin_rl) + " sin la firma del Representante Legal"));
+    partes.push(esc(n(c.sin_rf) + " sin la de la Revisora Fiscal"));
+    partes.push(esc(n(c.sin_salir) + " firmados que no salieron"));
   }
-  partes.push(n(c.vivos) + " emitidos en total");
-  if (n(c.sin_pedir)) partes.push(n(c.sin_pedir) + " pagadas que no lo pidieron (también se pueden emitir)");
-  if (n(c.drive)) partes.push(n(c.drive) + " hechos en Drive");
-  (c.proximos || []).forEach(function(p){ partes.push("el próximo para donaciones de " + p.anio + " es el " + p.numero); });
-  box.innerHTML = "<p>" + linea1 + "</p>" + '<p class="mu">' + esc(partes.join(" · ")) + ".</p>" +
+  if (n(c.sin_enviar)) partes.push(ir(n(c.sin_enviar), "cert_sin_enviar", " emitidos sin enviar"));
+  if (n(c.sin_correo)) partes.push(ir(n(c.sin_correo), "cert_sin_correo", " emitidos sin correo del donante (entregar a mano)"));
+  if (n(c.revision)) partes.push(ir(n(c.revision), "cert_revision", " sin respaldo"));
+  partes.push(esc(n(c.vivos) + " emitidos en total"));
+  if (n(c.sin_pedir)) partes.push(ir(n(c.sin_pedir), "cert_sin_pedir", " pagadas que no lo pidieron") + " (también se pueden emitir)");
+  if (n(c.drive)) partes.push(ir(n(c.drive), "cert_drive", " hechos en Drive"));
+  (c.proximos || []).forEach(function(p){ partes.push(esc("el próximo para donaciones de " + p.anio + " es el " + p.numero)); });
+  box.innerHTML = "<p>" + linea1 + "</p>" + '<p class="mu">' + partes.join(" · ") + ".</p>" +
     '<p class="mu">¿Vas a hacer un certificado a mano, en Drive? Reserva su número aquí ANTES de redactarlo, para que nadie más lo use ' +
     '(si el aporte está en el panel, desde su fila). <button class="copy" type="button" data-cdrive="">Reservar un número para Drive&hellip;</button> ' +
     '<button class="copy" type="button" data-cdrive-viejo="">Registrar uno ya usado&hellip;</button></p>' +
@@ -39977,10 +40252,12 @@ document.addEventListener("click", function(e){
   var be = e.target.closest ? e.target.closest("[data-cenviar]") : null;
   if (be){
     var n2 = be.getAttribute("data-cenviar");
-    confirmarConCorreo({ origen: be, previa: { accion: "certificado-enviar", numero: n2 },
-      ey: "Certificado de donación", titulo: "Enviar " + n2 + " al donante", botonCorreo: "Enviar",
+    var re = be.getAttribute("data-creenviar") === "1";
+    confirmarConCorreo({ origen: be, previa: { accion: "certificado-enviar", numero: n2, reenviar: re },
+      ey: "Certificado de donación", titulo: (re ? "Reenviar " : "Enviar ") + n2 + " al donante", botonCorreo: re ? "Reenviar" : "Enviar",
+      intro: re ? "<p>Ya salió una vez. Sale otra copia del MISMO certificado —mismo número, no se emite otro— al correo que el donante tiene hoy en su ficha: revisa abajo a qué dirección va.</p>" : "",
       hacer: function(){
-        return postPanel("/api/admin/certificado/" + encodeURIComponent(n2) + "/enviar", {}).then(function(d){
+        return postPanel("/api/admin/certificado/" + encodeURIComponent(n2) + "/enviar", re ? { reenviar: true } : {}).then(function(d){
           if (!d) return false;
           if (d.enviado) avisar("Salió a " + (d.correo || "el donante") + ".");
           else avisoError(d.ayuda || "No salió.");
@@ -40006,9 +40283,80 @@ function campoLargo(id, etiqueta, valor){
     'style="display:block;width:100%;margin-top:4px;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;font:inherit;font-size:16px;font-weight:400;background:var(--surface);color:var(--ink)">' +
     esc(valor || "") + '</textarea></label>';
 }
+/* RESERVAR UN NÚMERO PARA DRIVE. La confirmación se queda: reservar gasta un
+   número que no se devuelve. Lo que cambia (18 dic 2026):
+   · el número reservado queda a la vista en el mismo cajón, grande, con
+     «Copiar», en vez de un aviso que se iba a los 20 segundos;
+   · sin aporte, el año propuesto es el anterior de enero a marzo si ese año ya
+     tiene números (es cuando se certifica la renta del año pasado), y la ayuda
+     dice el próximo número de cada año;
+   · «Reservar otro del mismo año» vuelve a la confirmación con ese año puesto.
+   El número que se enseña es SIEMPRE el que devolvió el servidor: otra pestaña
+   pudo reservar antes. Con aporte, el año lo pone el servidor (la donación). */
+function reservarDrive(cdg, anio){
+  var hoy = hoyCO(), esteAnio = Number(hoy.slice(0, 4));
+  var tiene = function(an){ return CERT_PROXIMOS.some(function(p){ return Number(p.anio) === an; }); };
+  if (!anio) anio = Number(hoy.slice(5, 7)) <= 3 && tiene(esteAnio - 1) ? esteAnio - 1 : esteAnio;
+  var proximos = CERT_PROXIMOS.map(function(p){ return p.anio + ": " + p.numero; }).join(" · ");
+  confirmarPeligro({ ey: "Certificado en Drive", titulo: cdg ? "Reservar el número del certificado de " + cdg : "Reservar un número para Drive",
+    detalle: "<p>El panel te da el próximo número del consecutivo y lo deja gastado a nombre de Drive: úsalo en el certificado que vas a redactar " +
+      "y anótalo en el registro. " + (cdg ? "A este aporte el panel ya no le emitirá otro. " : "") + "No se devuelve.</p>",
+    extra: cdg ? "" : pnCampo("pn-cdanio", "Año de la donación", String(anio), { extra: ' inputmode="numeric"',
+      ayuda: "El número va por el año en que entró la donación, no el de hoy." + (proximos ? " Próximo de cada año: " + proximos + "." : "") }),
+    boton: "Reservar el número",
+    hacer: function(){
+      var cuerpo = { reservar: true };
+      if (cdg) cuerpo.guia = cdg; else cuerpo.anio = Number(pnValor("pn-cdanio"));
+      return postPanel("/api/admin/certificados/drive", cuerpo).then(function(d){
+        if (!d) return false;
+        cargarResumen(); cargarAportes(); cargarSalud();
+        var an = Number(String(d.numero || "").slice(3, 7)) || cuerpo.anio || "";
+        cajonAbrir({ ey: "Certificado en Drive", titulo: "Número reservado" + (cdg ? " para " + cdg : ""),
+          cuerpo: '<p class="cert-num" id="cd-num">' + esc(d.numero) + "</p>" +
+            "<p>Ya está gastado a nombre de Drive: escríbelo en el certificado y anótalo en el registro.</p>" + '<div id="cd-copia"></div>',
+          pie: '<button type="button" class="pn-b1" data-cdcopiar="' + esc(d.numero) + '">Copiar el número</button>' +
+            (cdg ? "" : '<button type="button" class="pn-b2" data-cdotro="' + esc(String(an)) + '">Reservar otro del mismo año</button>') +
+            '<button type="button" class="pn-b2" data-pn-cerrar="1">Listo</button>' });
+        /* false: confirmarPeligro no cierra; el cajón ya enseña el número. */
+        return false;
+      });
+    } });
+}
+document.addEventListener("click", function(e){
+  if (!e.target.closest) return;
+  var cc = e.target.closest("[data-cdcopiar]");
+  if (cc){ copiarAqui(cc.getAttribute("data-cdcopiar"), cc, "cd-copia"); return; }
+  var co = e.target.closest("[data-cdotro]");
+  if (co){ reservarDrive("", Number(co.getAttribute("data-cdotro"))); return; }
+});
 function cerrarCert(hecho){
   if (!hecho){ cajonCerrar(); return; }
   var pdf = "/api/admin/certificado/" + encodeURIComponent(hecho.numero) + ".pdf";
+  var s = CERT_SEGUIDO;
+  /* Solo cuenta y avanza si lo emitido es lo que está en pantalla. Si el
+     cajón ya muestra otro aporte, se avisa del número y no se toca el cajón. */
+  if (s && hecho.guia && s.guias[s.i] !== hecho.guia){
+    avisar(hecho.numero + " emitido para " + hecho.guia + ".", { enlace: { href: pdf, texto: "Ver PDF" }, ms: 12000 });
+    return;
+  }
+  if (s) s.hechos++;
+  /* DE SEGUIDO, SIN «LISTO» (18 dic 2026): si salió bien —enviado, o emitido
+     sin enviar porque así se pidió o porque no hay correo—, el aviso lo dice con
+     el PDF y el cajón pasa al siguiente. Si espera firma o el correo NO salió,
+     NO se avanza solo: esa pantalla hay que leerla. */
+  /* Cualquier texto del servidor o de la firma (hecho.ayuda) se queda en la
+     pantalla de resultado: si no, un «tu firma NO quedó» se perdería. */
+  var limpio = !hecho.espera_firma && !hecho.ayuda && (hecho.enviado || hecho.sin_pedir || !hecho.correo);
+  /* Y sin cola, igual: un desenlace limpio no necesita una pantalla con
+     «Listo»; el aviso lleva el PDF y el cajón se cierra. */
+  if (limpio){
+    avisar(hecho.enviado ? hecho.numero + " emitido y enviado a " + (hecho.correo || "el donante") + "."
+      : !hecho.correo ? hecho.numero + " emitido. El donante no tiene correo: entrégaselo tú."
+      : hecho.numero + " emitido, sin enviar.",
+      { enlace: { href: pdf, texto: "Ver PDF" }, ms: 12000 });
+    if (s) siguienteCert(); else cajonCerrar();
+    return;
+  }
   /* Tres desenlaces y ninguno se parece: espera firma, salió al donante, o se
      emitió y no salió a nadie porque no hay correo. */
   var linea, clase;
@@ -40016,8 +40364,12 @@ function cerrarCert(hecho){
     linea = hecho.ayuda || "Emitido. Sale al donante cuando lo firmen los dos."; clase = "pn-nota";
   } else if (hecho.enviado){
     linea = "Emitido y enviado a " + (hecho.correo || ""); clase = "pn-bien";
-  } else if (hecho.sin_pedir){
-    linea = hecho.ayuda || "Emitido. No se envió porque no marcaste «Enviarlo»: descárgalo o envíalo tú."; clase = "pn-nota";
+  } else if (hecho.ayuda){
+    /* Lo que dijo la firma, y si no hay correo, que se entrega a mano. */
+    linea = hecho.ayuda + (hecho.correo ? "" : " El donante no tiene correo: entrégaselo tú.");
+    clase = hecho.firma_fallo ? "pn-error" : "pn-nota";
+  } else if (hecho.sin_pedir && hecho.correo){
+    linea = "Emitido. No se envió porque no marcaste «Enviarlo»: descárgalo o envíalo tú."; clase = "pn-nota";
   } else {
     linea = hecho.correo
       ? "Emitido. NO se envió: el correo no salió, mira la cola de correos en Salud."
@@ -40028,7 +40380,11 @@ function cerrarCert(hecho){
   document.getElementById("pn-cajon-t").textContent = "Certificado " + hecho.numero;
   cajonCuerpo('<p class="' + clase + '">' + esc(linea) + "</p>" +
     '<p><a class="pn-b2" href="' + pdf + '" target="_blank" rel="noopener">Ver el documento</a></p>');
-  cajonPie('<button type="button" class="pn-b1" data-pn-cerrar="1">Listo</button>');
+  /* En la cola, el siguiente queda a un clic aunque aquí no se avance solo. */
+  var sig = s && s.i + 1 < s.guias.length ? s.guias[s.i + 1] : "";
+  cajonPie((sig ? '<button type="button" class="pn-b1" data-csig="1">Seguir con el siguiente (' + esc(sig) + ")</button>" : "") +
+    '<button type="button" class="' + (sig ? "pn-b2" : "pn-b1") + '" data-pn-cerrar="1">' + (sig ? "Terminar aquí" : "Listo") + "</button>");
+  if (!sig) CERT_SEGUIDO = null;
   avisar("Certificado " + hecho.numero + " emitido.", { tono: clase === "pn-error" ? "error" : "" });
 }
 
@@ -40060,25 +40416,7 @@ document.addEventListener("click", function(e){
      reparte el consecutivo: se reserva antes de redactar, y así nadie más lo
      toma. Con aporte, desde su fila; sin aporte, desde la franja. */
   var cdr = e.target.closest("[data-cdrive]");
-  if (cdr){
-    var cdg = cdr.getAttribute("data-cdrive") || "";
-    confirmarPeligro({ ey: "Certificado en Drive", titulo: cdg ? "Reservar el número del certificado de " + cdg : "Reservar un número para Drive",
-      detalle: "<p>El panel te da el próximo número del consecutivo y lo deja gastado a nombre de Drive: úsalo en el certificado que vas a redactar " +
-        "y anótalo en el registro. " + (cdg ? "A este aporte el panel ya no le emitirá otro. " : "") + "No se devuelve.</p>",
-      extra: cdg ? "" : pnCampo("pn-cdanio", "Año de la donación", String(new Date().getFullYear()), { ayuda: "El número va por el año en que entró la donación, no el de hoy." }),
-      boton: "Reservar el número",
-      hacer: function(){
-        var cuerpo = { reservar: true };
-        if (cdg) cuerpo.guia = cdg; else cuerpo.anio = Number(pnValor("pn-cdanio"));
-        return postPanel("/api/admin/certificados/drive", cuerpo).then(function(d){
-          if (!d) return false;
-          avisar("Reservado: " + d.numero + ". Úsalo en el certificado de Drive y anótalo en el registro.", { ms: 20000 });
-          cargarResumen(); cargarAportes(); cargarSalud();
-          return true;
-        });
-      } });
-    return;
-  }
+  if (cdr){ reservarDrive(cdr.getAttribute("data-cdrive") || "", ""); return; }
   /* REGISTRAR UN NÚMERO YA USADO en Drive antes de que existiera la reserva. */
   var cdv = e.target.closest("[data-cdrive-viejo]");
   if (cdv){
@@ -40158,6 +40496,8 @@ document.addEventListener("click", function(e){
   if (ok){
     errorEnCajon("");
     ok.disabled = true; ok.textContent = "Emitiendo…";
+    var guiaEm = ok.getAttribute("data-emitir");
+    var sl = document.getElementById("c-saltar"); if (sl) sl.disabled = true;
     var env = document.getElementById("c-enviar");
     fetch("/api/admin/certificado/" + encodeURIComponent(ok.getAttribute("data-emitir")), {
       method: "POST", headers: {"content-type":"application/json"},
@@ -40184,7 +40524,8 @@ document.addEventListener("click", function(e){
               ? "Faltan datos obligatorios: " + res.d.faltan.join(", ") + "."
               : (res.d.ayuda || ("No se pudo emitir (" + (res.d.error || res.http) + ").")));
           }
-          ok.disabled = false; ok.textContent = "Emitir";
+          ok.disabled = false; ok.textContent = rotuloCert(ok.getAttribute("data-rotulo") || "Emitir");
+          if (sl) sl.disabled = false;
           return;
         }
         /* QUE PASO, DICHO. El servidor ya venia contestando espera_firma y un
@@ -40201,6 +40542,7 @@ document.addEventListener("click", function(e){
         /* Se recuerda si se PIDIO enviarlo: si no, «no se envio» es lo esperado
            y no un correo caido (antes salia en rojo diciendo que fallo). */
         res.d.sin_pedir = !(env && env.checked && !env.disabled);
+        res.d.guia = guiaEm;
         var fir = document.getElementById("c-firmar");
         if (fir && fir.checked && res.d.numero){
           return firmarCert(res.d.numero).then(function(f){
@@ -40210,6 +40552,7 @@ document.addEventListener("click", function(e){
                              : "Emitido y firmado por los dos, pero el correo no salió: usa «Reenviar al donante».")
                 : "Emitido y firmado por ti. Sale al donante cuando firme " + (FIRMANTE === "rl" ? "la Revisora Fiscal" : "el Representante Legal") + ".";
             } else {
+              res.d.firma_fallo = true;
               res.d.ayuda = "Emitido, pero tu firma NO quedó: " + ((f && (f.ayuda || f.error)) || "sin respuesta") + ". Fírmalo desde la fila.";
             }
             cargarAportes(); cargarSalud();
@@ -40224,6 +40567,7 @@ document.addEventListener("click", function(e){
          contesta con su número. */
       .catch(function(x){
         ok.disabled = false; ok.textContent = "Reintentar";
+        if (sl) sl.disabled = false;
         errorEnCajon(msgFallo(x) + " Volver a pulsar no emite un segundo certificado: si el primero alcanzó a salir, te dirá su número.");
       });
     return;
@@ -40376,12 +40720,66 @@ function enviarConfirmacion(g, b){
     if (res.http < 200 || res.http >= 300 || (res.d && res.d.error)){
       errorEnCajon((res.d && (res.d.ayuda || res.d.error)) || "No se pudo confirmar."); return;
     }
-    cajonCerrar();
     delete REPORTADAS[g];
     avisar("Transferencia " + g + " confirmada" + (T_MOV ? " y conciliada con el extracto" : "") + (a.email ? ". Recibo enviado a " + a.email + "." : "."));
     T_MOV = null;
     cargarReportadas(); cargarResumen(); cargarAportes(); recargarBanco();
+    /* LO QUE SIGUE, EN EL MISMO CAJÓN (18 dic 2026). Antes se cerraba: «Hoy»
+       seguía enseñando la transferencia (no se recargaba) y, si pedía
+       certificado, había que ir a Aportes a buscar la guía. La fila en caché es
+       la de «reportada», con el monto REPORTADO: se borra para que el
+       certificado se pinte con la fila fresca. */
+    delete FILAS[g];
+    cargarSalud();
+    trasConfirmar(g, a);
   }).catch(function(x){ b.disabled = false; errorEnCajon(msgFallo(x)); });
+}
+/* Solo después del 200 de /confirmar, con el aporte ya confirmado contra el
+   extracto, se ofrece su certificado. Si lo pidió y están su documento y su
+   ciudad, el cajón pasa directo al formulario de emisión (que sigue pidiendo
+   revisar y emitir); si faltan, lo dice con el mensaje para pedirlos. Si no lo
+   pidió, ofrece la siguiente transferencia por confirmar. */
+function trasConfirmar(g, a){
+  var ok = '<p class="pn-bien">Transferencia ' + esc(g) + " confirmada" + (a.email ? ": el recibo salió a " + esc(a.email) : "") + ".</p>";
+  if (!a.quiere_certificado){
+    var sig = Object.keys(REPORTADAS).filter(function(x){ return x !== g; })[0];
+    if (!sig){ cajonCerrar(); return; }
+    var r = REPORTADAS[sig] || {};
+    cajonAbrir({ ey: "Transferencia confirmada", titulo: g + " confirmada", cuerpo: ok,
+      pie: '<button type="button" class="pn-b1" data-conf="' + esc(sig) + '">Siguiente transferencia (' + esc(sig) + ", " + pesos(r.monto_centavos) + ")</button>" +
+           '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
+    return;
+  }
+  cajonAbrir({ ey: "Certificado de donación", titulo: g + " confirmada", cuerpo: ok + '<p class="mu">Pidió certificado: cargando sus datos…</p>' });
+  fetch("/api/admin/aportes?guia=" + encodeURIComponent(g)).then(conEstado).then(function(rs){
+    var f = rs.d && rs.d.aportes && rs.d.aportes[0];
+    if (rs.http !== 200 || !f){
+      cajonCuerpo(ok + '<p class="pn-error">No se pudo cargar el aporte para su certificado: queda en «Certificados por emitir».</p>');
+      cajonPie('<button type="button" class="pn-b1" data-pn-cerrar="1">Cerrar</button>');
+      return;
+    }
+    FIRMA_ACTIVA = !!rs.d.firma_activa; FIRMANTE = rs.d.firmante || null;
+    FILAS[g] = f;
+    var pre = f.cert_pre || {};
+    var mon = String(f.moneda || "COP").toUpperCase();
+    if (mon !== "COP" || (pre.doc_numero && pre.ciudad && pre.nombre)){ abrirCert(g, { solo: true }); return; }
+    /* Una transferencia casi nunca trae el documento: el formulario público
+       no lo pide. Abrir el formulario con el campo vacío era un callejón. */
+    var faltan = [];
+    if (!pre.doc_numero) faltan.push("su número de documento");
+    if (!pre.ciudad) faltan.push("su ciudad de domicilio");
+    if (!pre.nombre) faltan.push("su nombre");
+    cajonCuerpo(ok + '<p class="pn-nota"><strong>Pidió certificado y falta ' + esc(faltan.join(" y ")) + ".</strong> " +
+      "Pídeselo con este mensaje; cuando lo tengas, el certificado está en «Certificados por emitir».</p>" +
+      '<p><button type="button" class="copy" data-cpedir="' + esc(g) + '" data-cpedir-en="t-pedir">Copiar mensaje para pedírselo</button></p><div id="t-pedir"></div>');
+    cajonPie('<button type="button" class="pn-b1" data-cert="' + esc(g) + '">Ya los tengo: emitir&hellip;</button>' +
+      '<button type="button" class="pn-b2" data-tarea-nueva="aporte" data-ref="' + esc(g) + '" data-ref-nombre="' + esc(g + (f.donante ? " · " + f.donante : "")) +
+      '" data-area="finanzas">Crear tarea</button>' +
+      '<button type="button" class="pn-b2" data-pn-cerrar="1">Ahora no</button>');
+  }).catch(function(){
+    cajonCuerpo(ok + '<p class="pn-error">No se pudo cargar el aporte para su certificado: queda en «Certificados por emitir».</p>');
+    cajonPie('<button type="button" class="pn-b1" data-pn-cerrar="1">Cerrar</button>');
+  });
 }
 
 document.addEventListener("click", function(e){
@@ -40714,8 +41112,12 @@ function filtrarFase5(vista, f){
      filtra en el servidor, así que basta con que esté armada para pedirla otra
      vez; si no lo está, la pide «mostrar» ya con el filtro puesto. */
   if (vista === "finanzas/aportes"){
+    /* Y los tramos del certificado (18 dic 2026), como cert_por_emitir. */
+    /* Un tramo del certificado limpia la búsqueda y los demás filtros, igual
+       que desde la franja: la lista tiene que dar el número de la carta. */
+    if (esTramoCert(f)){ filtrarCert(f); return; }
     if (f !== "por_entregar") return;
-    TB_APORTES.f.estado = "por_entregar"; TB_APORTES.pagina = 1;
+    TB_APORTES.f.estado = f; TB_APORTES.pagina = 1;
     if (TB_APORTES.armada){ tablaBarra(TB_APORTES); tablaRefrescar(TB_APORTES); }
     return;
   }
@@ -40851,7 +41253,9 @@ var COLA_FILTRO = { fundaciones_sin_respuesta: "respuesta", empresas_sin_respues
   tareas_pendientes: "vencidas", documentos_vencidos: "atencion", documentos_por_vencer: "atencion",
   meal_indicadores_pendientes: "pendientes", portal_por_revisar: "portal", unidades_por_revisar: "unidad",
   reportes_unidad_por_revisar: "reporte", mediciones_fundacion_por_revisar: "medicion", unidades_impacto_por_revisar: "costo", tarjetas_por_revisar: "tarjeta",
-  dirigidos_por_entregar: "por_entregar" };
+  dirigidos_por_entregar: "por_entregar",
+  /* 18 dic 2026: llega con el filtro de certificado puesto, no a la lista entera. */
+  certificados_por_emitir: "cert_por_emitir" };
 var DESTINO_ES = { "/triaje": "Abrir el triaje", "/admin/ruta": "Abrir la ruta de visitas", "/firma": "Abrir la firma" };
 
 /* LAS INSIGNIAS salen de la MISMA lista que pinta «Hoy»: si un día cambia la
@@ -40946,6 +41350,10 @@ function accionesItem(clave, it){
     return '<span class="hoy-ext" data-hoy-ext="' + id + '" hidden></span>' +
       '<button type="button" class="pn-b1" data-hoy="conf" data-id="' + id + '">Confirmar…</button>';
   }
+  /* En otra moneda, Drive (18 dic 2026): «Emitir…» llevaba a llenar el
+     formulario entero para que el servidor dijera moneda_no_certificable. */
+  if (clave === "certificados_por_emitir" && it.moneda && String(it.moneda).toUpperCase() !== "COP")
+    return '<button type="button" class="pn-b2" data-cdrive="' + id + '">Hacerlo en Drive…</button>';
   if (clave === "certificados_por_emitir")
     return '<button type="button" class="pn-b1" data-hoy="cert" data-id="' + id + '">Emitir…</button>';
   if (clave === "certificados_sin_firmar" || clave === "certificados_en_revision")
@@ -45163,13 +45571,13 @@ var TB_APORTES = tablaNueva({ id: "tb-aportes", titulo: "Aportes", servidor: tru
   /* En el teléfono, cada aporte es una tarjeta con el estado y el monto arriba:
      a 375 px la tabla medía 1.167 px y eso quedaba fuera de la vista. */
   tarjetas: ["estado", "monto"],
-  buscar: "Guía, nombre, correo, teléfono o referencia",
+  buscar: "Guía, nombre, correo, teléfono, referencia o certificado",
   filtros: [
     { k: "estado", t: "Estado", opciones: [["confirmados", "Pagados (confirmados)"], ["aprobada", "Pagado"], ["en_distribucion", "En distribución"],
       ["entregada", "Entregado"], ["reportada", "Transferencia por verificar"], ["sin_pagar", "Sin pagar (intentos y pendientes)"],
       ["rechazada", "Rechazado"], ["anulada", "Anulado"],
       /* 14 dic 2026: el «Ver todo» de «Donaciones dirigidas por entregar». */
-      ["por_entregar", "Dirigidos y por entregar"]] },
+      ["por_entregar", "Dirigidos y por entregar"]].concat(opcionesDe(CERT_FILTRO_ES)) },
     { k: "medio", t: "Medio", opciones: function(){ return opcionesDe(FIN_ETIQ.medio); } },
     { k: "tipo", t: "Tipo", opciones: function(){ return opcionesDe(FIN_ETIQ.tipo); } },
     { k: "destino", t: "Destino o programa", opciones: function(t){
