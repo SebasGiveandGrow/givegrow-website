@@ -254,12 +254,36 @@ botón de atrás. En el teléfono la barra lateral se abre con «Menú».
 > **Menú por tareas desde el 29 oct 2026** (#645–#647). Los grupos dejaron de
 > ser áreas (Finanzas, Alianzas, Personas…) y pasaron a ser lo que se hace con
 > cada cosa. Las direcciones (`#finanzas/banco`…) no cambiaron. Tabla puesta al
-> día con el menú de `worker.js` el 3 dic 2026.
+> día con el menú de `worker.js` el 20 dic 2026.
+
+> **Menú corto desde el 18 dic 2026** (#751). El menú tenía 46 entradas a la
+> vista y lo de todos los días se perdía entre informes del año. Ahora:
+>
+> - **Arriba, el bloque «Diario»**, siempre abierto: Hoy, Tareas, Aportes,
+>   Transferencias, Conciliar, Contactos, Fundaciones y Regalos de diciembre
+>   (esta última abre su propia pantalla). Aportes, Transferencias, Conciliar,
+>   Contactos y Fundaciones siguen **también** en su grupo de siempre, con la
+>   misma dirección: quien los busca donde estaban los encuentra.
+> - **Los demás grupos se pliegan** con un clic en su nombre. Plegado, el grupo
+>   muestra la **suma de sus pendientes** (sin contar lo que ya se ve en
+>   «Diario», para no avisar dos veces), **en rojo si algo es urgente**: nada
+>   queda escondido.
+> - **Se abre solo el grupo de la sección en la que estás**, y al salir de ella
+>   vuelve a como estaba. La excepción: si la sección también está en «Diario»
+>   (Aportes, Transferencias, Conciliar, Contactos, Fundaciones), ya se ve y no
+>   se abre ningún grupo. **Lo que abres o cierras a mano se recuerda en ese
+>   navegador** (solo el nombre del grupo y si está abierto: ningún dato).
+> - **En el computador, «Cuidar el dinero» viene abierto**: es el grupo que más
+>   se usa fuera de «Diario». En el teléfono viene plegado como los demás.
+> - Ninguna dirección cambió: los marcadores y los enlaces de correos viejos
+>   siguen sirviendo.
 
 | grupo | entrada (dirección) | qué hay dentro |
 |---|---|---|
-| Inicio | Hoy (`#hoy`) | La bandeja de entrada: todas las colas, en tres franjas |
+| Diario | Hoy (`#hoy`) | La bandeja de entrada: todas las colas, en tres franjas |
 | | Tareas (`#tareas`) | Lo que hay que hacer, con o sin alguien; «Esta semana» y la tabla (Fase 5) |
+| | Aportes · Transferencias · Conciliar · Contactos · Fundaciones | Atajos a las mismas secciones de sus grupos (ver abajo) |
+| | Regalos de diciembre (`/admin/regalos`) | Su propia pantalla, fuera del panel (ver `ops/regalos.md`). Sale de «Diario» a mano cuando cierre la campaña |
 | Atender | Solicitudes a la red (`#alianzas/red`) | Quién quiere entrar: fundaciones, empresas, voluntarios, padrinos; desde aquí, el portal de cada solicitud |
 | | Quejas y sugerencias (`#quejas/ordinaria`) · Ruta confidencial (`#quejas/confidencial`) | Lo del formulario público, y aparte, solo para el punto focal de salvaguarda, los reportes de conductas inapropiadas |
 | | Casas de Mira Mi Casa (`#mmc/casas`) | Casos de vivienda |
@@ -303,8 +327,11 @@ siguen abriendo su sección: las llevan correos ya enviados.
 
 **«Hoy».** Las colas salen de `/api/admin/salud?items=1`. Cada una trae su
 conteo, desde cuándo espera la más vieja, cómo se arregla, su **franja**
-(`bandaDeCola`: Urgente, Hoy o Esta semana) y sus **cinco filas más viejas**,
-que salen de la misma consulta que el número (`itemsDeCola` + `ITEMS_COLA`).
+(`bandaDeCola`: Urgente, Hoy o Esta semana) y sus **ocho filas más viejas**
+(`ITEMS_POR_COLA`; eran cinco hasta el 18 dic 2026, y en diciembre la carta de
+certificados o de transferencias se acababa a media mañana), que salen de la
+misma consulta que el número (`itemsDeCola` + `ITEMS_COLA`). Lo que pase de
+ocho sigue en «Ver todo (N)».
 Dentro de cada franja manda el **peso** de la cola y después la fecha: ya no
 sube primero todo lo vencido pesara lo que pesara. Donde el panel ya sabe
 hacerlo, la acción está en la fila: confirmar una transferencia, emitir un
@@ -312,6 +339,38 @@ certificado, abrir un caso, «Ya la atendimos», marcar un vencimiento. Las
 insignias de la barra lateral salen de esa misma respuesta (`COLA_MOD` dice de
 qué sección es cada cola). El resumen diario por correo sigue igual: llama a
 `adminSalud` sin filas.
+
+Lo que cambió en «Hoy» del 18 al 19 dic 2026 (#749–#752):
+
+- **«Transferencias sin verificar»**: la fila dice **«Cuadra con el extracto»**
+  cuando la transferencia ya cuadra con un abono importado (el detalle, al pasar
+  el ratón). Solo eso: el porqué de las que no cuadran es largo y se lee en su
+  cajón.
+- **«Donaciones dirigidas por entregar»**: cada fila trae directamente **«A
+  distribución»** o **«Marcar entregada»**, según su estado, además de «Abrir».
+- **«Certificados por emitir»**: si el aporte es en dólares o euros, la fila
+  ofrece **«Hacerlo en Drive…»** en vez de «Emitir…» (ver «Certificados de
+  seguido», abajo). Su «Ver todo» llega a Aportes con el filtro «Certificado:
+  por emitir» puesto, no a la lista entera.
+- **«Hoy» se recarga solo después de confirmar una transferencia.** Antes
+  quedaba viejo.
+- **El filtro de «Ver todo» ya no se queda pegado.** Aportes, Tareas y
+  Documentos son una sola tabla para todo el panel: después del «Ver todo» de
+  una cola, entrar a esa sección desde el menú seguía enseñando solo esa cola, y
+  no se veía por qué faltaban filas. Ahora, al volver sin filtro en la
+  dirección, los filtros quedan como estaban antes. Si cambiaste un filtro a
+  mano entretanto, se respeta.
+- **Tres colas de Regalos de diciembre**, sin ningún dato de un niño en la fila
+  (solo el pedido RG y su donante, o la campaña): **«Regalos: cartas y videos
+  por revisar»** (franja Hoy, sin plazo; solo de pedidos pendientes o pagados,
+  con «Revisar»), **«Regalos: la campaña sigue abierta después de su cierre»**
+  (Esta semana: sin cerrarla no se pueden eliminar los datos de los niños) y
+  **«Regalos: eliminar los datos de los niños»** (sale 30 días antes del plazo
+  de la Política, seis meses después de la última entrega; pasado el plazo,
+  Urgente y al correo diario). Las dos últimas llevan «Abrir», a «Campaña y
+  valores». Se apagan solas al cerrar la campaña y al borrar los datos.
+- **«Certificados esperando firma» solo sale con la firma encendida.** Apagada,
+  contaba para siempre todos los emitidos, ya enviados incluidos.
 
 **Un solo número.** «Certificados por emitir» sale de `CERT_POR_EMITIR` en
 `worker.js`, que usan «Hoy», la franja de Aportes y el resumen. Antes eran tres
@@ -327,7 +386,7 @@ fuera pregunta primero a `/api/admin/previa`, que arma los correos con **las
 mismas plantillas** sin enviarlos ni anotarlos, y el cajón enseña a quién, con
 qué asunto y qué dice. Cubre: mover una fundación (Aceptar, Visita hecha,
 Iniciar convenio, Marcar vinculada), confirmar una transferencia (el recibo),
-emitir y enviar un certificado, firmarlo cuando con esa firma sale, verificar
+emitir y enviar un certificado (y reenviarlo, desde el 18 dic 2026), firmarlo cuando con esa firma sale, verificar
 una matrícula y reenviar su aviso, reenviar el enlace del convenio, cerrar o
 descartar un caso y, desde la Fase 2, conciliar con Wompi, emitir un carnet de
 honor, subir el texto del convenio, el agradecimiento de una jornada y sus
@@ -392,6 +451,176 @@ Cada cambio manual deja rastro de quién lo hizo, en la tabla `consentimientos`
 con tipo `auditoria`. Hoy el panel es de una sola persona; el día que sean dos,
 «quién marcó esta entrega» es la primera pregunta.
 
+### Varias filas a la vez (desde el 18 dic 2026, #749)
+
+Sebas pidió menos clics: diez transferencias que ya cuadraban con el extracto
+eran veinte clics iguales, y diez aportes de un mismo destino, cuarenta. Algunas
+tablas ganaron **una columna de casillas**, «elegir todas» en la cabecera y una
+barra encima con las acciones. Las reglas son las mismas en todas las tablas
+(`tablaArmar` en `adminJS`, con `cfg.lote`):
+
+- **Marcar una casilla no hace nada.** Cada acción abre primero un cajón con la
+  lista exacta de lo que entra, y aparte, en «No entran», lo que no entra con
+  su motivo.
+- **Cada fila va al servidor por la MISMA ruta que su botón, una detrás de
+  otra** (`loteSerie`), nunca en paralelo: los frenos del servidor contra el
+  doble recibo se saltan en paralelo. El servidor vuelve a comprobar cada fila
+  como si se pulsara sola.
+- **Al final, el cajón dice cuáles pasaron y cuáles no, con el motivo.** Las
+  que no pasaron quedan señaladas debajo de su fila y **sin elegir**: repetir el
+  lote no las vuelve a mandar, se miran una por una en su cajón.
+- **Solo se elige lo que se ve.** Al cambiar un filtro, lo que queda fuera de
+  la vista se suelta. En Aportes, que pagina en el servidor, «elegir todas» pide
+  100 por página y dice si aun así quedan más en el filtro.
+- **Nada se preselecciona para descartar.**
+
+**Aportes por entregar.** Con el filtro de Estado en «Pagados (confirmados)»,
+«Pagado», «En distribución» o «Dirigidos y por entregar», la lista trae las
+casillas y dos acciones: **«Pasar N a distribución…»** y **«Marcar N
+entregadas…»**. Se sigue avanzando solo hacia adelante (`ESTADOS_MANUALES`): un
+aporte «Pagado» que se marca entregado hace dos llamadas, primero a
+distribución, y si la segunda falla el resultado dice que quedó «En
+distribución». No le escribe a nadie y no se deshace desde el panel.
+
+Antes de marcar entregados, **el cajón mira si cada destino tiene un acta
+publicada** —la misma pregunta que hace el rastreo del donante— y, si alguno no
+la tiene, lo dice y trae **«Registrar el acta de …»** con el destino ya puesto.
+Se pueden marcar igual: el rastreo dirá «Entregada» sin evidencia debajo hasta
+que el acta exista.
+
+**En el cajón de un aporte, «A distribución» ya no lo cierra.** Se vuelve a
+pintar con el estado nuevo y queda listo para «Marcar entregada».
+
+### Certificados de seguido (desde el 18 dic 2026, #750)
+
+Cada certificado era «Emitir…», «Emitir y enviar», «Listo» y vuelta a «Hoy», que
+solo enseñaba cinco. **Siguen emitiéndose uno por uno**, revisando cada uno:
+el documento se firma bajo juramento. Lo que desaparece es el ir y volver.
+
+- **La cola.** Si el certificado que abres está entre los que piden
+  certificado y faltan, en pesos, el botón dice **«Emitir y enviar (2 de 7)»** y
+  al lado sale **«Saltar este»**. Al emitir, un aviso da el número con **«Ver
+  PDF»** y el mismo cajón carga el siguiente, con sus datos y su vista previa.
+  Al terminar: «Terminaste la tanda». Si el certificado queda esperando firma,
+  si el correo no salió o si el servidor dijo algo, **no avanza solo**: esa
+  pantalla hay que leerla, y trae «Seguir con el siguiente (GG-…)» y «Terminar
+  aquí».
+- **Sin atajo de teclado ni emisión en lote**, a propósito. El botón solo
+  recibe el foco cuando la vista previa ya cargó y están el nombre, el documento
+  y la ciudad.
+- **Si falta el documento o la ciudad**, el cajón lo dice, pone el cursor en el
+  primer dato que falta y ofrece **«Copiar mensaje para pedírselo»**: un texto
+  para WhatsApp o el correo que solo lleva el nombre y la guía de ese donante (el
+  panel no escribe correos a mano).
+- **Filtro «Certificado: …» en Aportes**, dentro del mismo selector de Estado:
+  por emitir (lo pidió), pedido en otra moneda (va a Drive), pagado y no lo
+  pidió, emitido y sin enviar, emitido sin correo (entregar a mano), sin
+  respaldo y hecho en Drive. Cada uno usa la misma condición que cuenta la
+  franja (`CERT_FILTROS`), así que el número y la lista no se contradicen.
+  Desde las cifras de la franja o desde el «Ver todo» de «Hoy», el filtro
+  limpia la búsqueda y los demás filtros, para que la lista dé la misma cifra.
+  Elegido a mano en el selector, se suma a los filtros que ya estén puestos: con
+  una moneda o unas fechas elegidas, la lista puede dar menos que la franja.
+- **Las cifras de los tramos de la franja de certificados son enlaces** que
+  ponen ese filtro: por emitir, en otra moneda, emitidos sin enviar, sin correo,
+  sin respaldo, pagadas que no lo pidieron y hechos en Drive. El cero no es
+  enlace: no hay nada que ver. Las demás cifras son solo texto: las de las
+  firmas (cuando la firma está encendida), «emitidos en total» y el próximo
+  número de cada año.
+- **El buscador de la tabla de Aportes encuentra los `CD-AAAA-NNN`**, del panel o
+  de Drive: «el CD-… no me llegó» se busca así.
+- **Confirmar una transferencia que pidió certificado** sigue en el mismo
+  cajón: si están el documento, la ciudad y el nombre, pasa al formulario de
+  emisión (que sigue pidiendo revisar y emitir). Si falta algo, lo dice, con
+  «Copiar mensaje para pedírselo», «Ya los tengo: emitir…», «Crear tarea» y
+  «Ahora no». Si no pidió certificado, ofrece «Siguiente transferencia (GG-…)».
+- **«Reenviar…»**, en la columna del certificado, para el que ya salió y el
+  donante dice que no le llegó. Va el **mismo** certificado, con el mismo número,
+  al correo que el donante tiene hoy en su ficha, y antes de mandarlo se muestra
+  el correo. No emite otro ni cambia la fecha del primer envío. Con la firma
+  encendida exige las dos firmas. Queda en la auditoría.
+- **Aportes en dólares o euros que piden certificado**: la minuta es solo para
+  pesos (dice «M/cte.»), y antes el formulario entero se llenaba para que el
+  servidor lo rechazara. Ahora ofrecen **«Hacerlo en Drive…»** (y «Ya tiene
+  uno…»), y su cajón explica por qué y trae «Reservar número para Drive…».
+- **El número reservado para Drive queda grande en el cajón**, con **«Copiar el
+  número»** (antes era un aviso que se iba a los 20 segundos) y, sin aporte,
+  «Reservar otro del mismo año». Reservar sigue pidiendo confirmación: el número
+  queda gastado y no se devuelve. Sin aporte, **de enero a marzo propone el año
+  anterior** si ese año ya tiene números (es cuando se certifica la renta del
+  año pasado), y la ayuda dice el próximo número de cada año.
+
+No cambió el texto del certificado ni el consecutivo.
+
+### La ficha a un clic (desde el 18 dic 2026, #751)
+
+Los cajones del aporte, del certificado y de confirmar transferencia traen
+**«Ver su ficha»** (antes eran cuatro pasos: cerrar, «/», escribir el nombre,
+Enter). La clave es la de la ficha: el correo en minúsculas o, sin correo, el
+celular; sin ninguno de los dos no hay botón. La ficha abierta así trae
+**«Volver al aporte»**. El buscador también cambió: ver «El buscador de la
+barra», más abajo.
+
+### Regalos de diciembre con menos clics (desde el 18 dic 2026, #752)
+
+La pantalla vive en `/admin/regalos` y su manual es `ops/regalos.md`. Lo que
+cambió para quien la usa:
+
+- **«Lo que sigue»**, arriba de «Niños y regalos»: un botón por paso y por zona,
+  con su conteo («Por comprar: <zona> · 12»). Los pasos son «Listos para
+  publicar», «Por comprar», «Por despachar» y «Por entregar». Un clic filtra la
+  lista, selecciona a esos niños y deja puesto el paso: falta revisar y
+  «Aplicar». **«Por entregar» exige escoger antes la comunidad**: un acta va
+  por comunidad, y «entregado» no se deshace y le escribe a cada donante. Al
+  escoger la comunidad, quedan seleccionados sus niños.
+- **El acta `AE-` y el egreso `EG-` se escogen de una lista** (antes se
+  copiaban de otra pestaña). Cada opción dice fecha, lugar y cuántos regalos ya
+  la usan, para ver si se está reutilizando. Queda la opción de escribir el
+  número a mano, y el servidor lo sigue validando igual. **El acta sugerida es
+  la más reciente que nombra la comunidad** de los seleccionados (o la zona, si
+  no tienen comunidad registrada). Si son de varias comunidades no sugiere
+  nada. Si escoges un acta de otro lugar, la confirmación empieza con **«OJO»**.
+  El acta, el egreso y la guía de envío se limpian después de aplicar: no pasan
+  a la siguiente tanda.
+- **Filtro «Comunidad»**: la planilla y las etiquetas salen de un solo lugar.
+  **«Etiquetas y planilla»** imprime las dos juntas. Sin niños seleccionados se
+  imprime lo que muestra la lista, después de decir cuántas hojas y de dónde.
+  La «Lista de compras (CSV)» baja solo la zona del filtro cuando hay una.
+- **Fotos y autorizaciones soltando los archivos** en la zona de «Niños y
+  regalos». Cada archivo va al niño que dice su **nombre de archivo** (la misma
+  regla de «Cargar la hoja»), nunca a la fila sobre la que cae: caer en la fila
+  vecina subiría la foto de un niño a la ficha de otro. Antes de subir se
+  muestra a quién va cada uno, y los que no dicen de quién son no se suben. Al
+  terminar aparece **«Publicar los N que quedaron listos»**, solo con los que
+  subieron sin error y cumplen lo que el servidor exige para publicar.
+- **Navegación.** Enlace **«Volver al panel»**. Las pestañas tienen dirección
+  (`#cartas`, `#pedidos`, `#ajustes`…): recargar ya no devuelve a Niños, y «Hoy»
+  lleva a la pestaña justa. En la dirección solo va el nombre de la pestaña,
+  nunca un dato de un niño. Las pestañas avisan **«Cartas y videos · N por
+  revisar»** y **«Pedidos · N por confirmar»**, y un pedido al banco trae
+  «Confirmar en Transferencias».
+- **«Bajar el recorrido para el informe (CSV)»**, en «Campaña y valores»
+  (`/api/admin/regalos/recorrido.csv`), para tenerlo antes del borrado. Lleva
+  código interno, zona, tipo, estado, pedido, egreso, guía de envío, acta y las
+  fechas de cada paso. **No lleva nombres, fotos, deseos, acudientes ni
+  comunidad.**
+
+Los datos de los niños no van en direcciones ni en el almacenamiento del
+navegador. No cambiaron el cierre ni el borrado.
+
+### Lo que quedó fuera a propósito (dic 2026)
+
+- **Crear un aporte desde un abono del extracto.** «Registrar como pago sin
+  guía» sigue sin crear aporte, sin correo y sin certificado. Falta decidir
+  cómo queda registrada la autorización del donante antes de que un abono
+  pueda volverse aporte (y abrir la puerta a un certificado).
+- **Emitir certificados en lote.** Es un documento jurado: se revisa y se
+  emite uno por uno, aunque sea de seguido.
+- **Un atajo de teclado propio para emitir.** Por la misma razón. Ojo: cuando
+  la vista previa cargó y están el nombre, el documento y la ciudad, el foco cae
+  en el botón «Emitir», y **Enter sobre ese botón lo pulsa**. Revisa antes de
+  tocar Enter.
+
 ## Conciliar con el banco (Fase 3, oct 2026)
 
 **Decisión del fundador (8 oct 2026): el extracto de Bancolombia es la cifra
@@ -448,6 +677,14 @@ solo agrega lo nuevo. **Deshacer una importación** (columnas cruzadas, la cuent
 equivocada): desde su fila en «Importaciones», mientras nada de ella se haya
 conciliado; si ya, primero se deshacen esas conciliaciones.
 
+**Al terminar, el cajón no se cierra** (desde el 18 dic 2026). Dice cuántos
+movimientos entraron y cuánto se explica solo: cuántos quedan sin conciliar en
+total, cuántos se explican con Wompi, PayPal, egresos o gastos del banco, y
+cuántas transferencias reportadas cuadran. Trae **«Conciliar lo que cuadra
+(N)…»**, que lleva a Conciliar y abre el mismo cajón que «Aceptar todas las de
+confianza alta…» (ver abajo). Si nada cuadra solo, el botón dice «Nada cuadra
+solo». Antes era un aviso de seis segundos y luego ir a Conciliar a mano.
+
 ### 3 · Conciliar
 
 *Conciliar* enseña los movimientos sin explicar, del más viejo al más nuevo,
@@ -483,6 +720,71 @@ este» llena la fecha, el monto y la referencia con lo del extracto y lo deja
 conciliado al confirmar. Si no, dice **«Aún no aparece en el extracto
 importado»** y hasta dónde llega lo importado: no bloquea, porque el extracto
 puede no estar importado todavía.
+
+**«Aceptar todas las de confianza alta…»** (y «Conciliar lo que cuadra», al
+importar) abre un cajón **en dos bloques** desde el 18 dic 2026:
+
+1. **Sin correos:** lotes de Wompi, PayPal, egresos y lo que se deja fuera.
+   Cada uno se guarda como si lo aceptaras desde su fila, y **un solo
+   «Deshacer lo conciliado (N)»** los devuelve todos a «sin conciliar».
+2. **Transferencias reportadas.** Antes no entraban; ahora entran **con su
+   propia casilla, que viene SIN marcar**, porque confirmarlas le escribe al
+   donante y no se deshace. El bloque dice cuántos recibos salen y a qué correo,
+   y enseña uno de muestra; marcada la casilla, sin esa vista previa no se
+   confirma. Sin marcarla, el botón hace lo de siempre y no le escribe a nadie.
+   Solo entra una transferencia si cuadra con un solo abono **y** Conciliar
+   también la sugiere para ese abono con confianza alta (aquí se busca a ±3
+   días; en Transferencias, a ±7). Las demás se nombran aparte: las que cuadran
+   pero el extracto no trae la referencia, las que aquí no salen sugeridas, y
+   las que desmarcaste en Transferencias, que siguen desmarcadas aquí.
+
+El bloque 1 va primero, y una transferencia cuyo abono ya se explica allí no
+entra al 2. Lo que no cuadraba se queda en Conciliar para mirarlo a mano.
+
+### Transferencias en lote: la columna «En el extracto» (desde el 18 dic 2026)
+
+La tabla de Transferencias pone **lo que dijo el donante** («Según el
+donante») junto a **lo que dice el banco** («En el extracto»), con tres estados
+que calcula el servidor (`extractoParaReportadas`) con la misma regla que el
+cajón de una sola: abono sin conciliar, el mismo monto al peso, a ±7 días.
+
+| estado | qué quiere decir |
+|---|---|
+| **Cuadra** | Hay un solo abono por ese monto y ese abono no le sirve a nadie más: ni a otra reportada por el mismo monto, ni a una transferencia ya confirmada o a un pago sin guía sin enlazar, ni a lo que Conciliar sugiere para él (un lote de Wompi, PayPal…). Si el abono está a más de 3 días de lo que dijo el donante, la fila lo dice: en Conciliar no sale sugerida |
+| **Hay que mirarla** | Con el motivo: hay varios abonos por ese monto, el abono también cuadra con otra guía, o en Conciliar se explica con otra cosa. También cuando no hay abono por ese monto pero sí uno **parecido** sin conciliar esos días: hasta un 15 % de diferencia, o hasta un 60 % si el banco dice que viene del exterior (lo que se paga desde afuera llega por otro monto) |
+| **Aún no aparece** | Ningún abono por ese monto a ±7 días, o lo importado todavía no llega a esa fecha (lo dice). Sin ningún extracto importado también dice «Aún no aparece»: no hay con qué compararla. El cajón de **Descartar en lote** sí avisa que, sin extracto, el panel no puede comprobar que el dinero no llegó |
+
+Esa columna también es un filtro, junto a **«Pedido de regalos»**: «Con la
+reserva vencida» o «Todos los pedidos de regalos». Un pedido de regalos «al banco» entra como
+transferencia reportada aunque el donante todavía no haya transferido, y
+cuando vencen sus 72 horas se sueltan los regalos pero el aporte se queda
+«reportada» para siempre. **«Reserva vencida»** = pedido pendiente, que no es
+de la bolsa común, con más de 72 horas y sin ningún regalo todavía apartado a
+su nombre.
+
+**Confirmar en lote.** **Vienen elegidas solo las que cuadran y cuyo abono trae
+referencia.** Si el extracto no trae la referencia, la fila pide el «Número del
+comprobante» y se elige al escribirlo. La referencia del lote es la del
+extracto o la que se escribe ahí, **nunca la que dio el donante**: el
+certificado la cita bajo juramento. Lo preseleccionado se puede desmarcar y se
+queda desmarcado. **«Confirmar las N que cuadran…»** abre un cajón con cada
+fila: lo que reportó el donante, lo que dice el extracto, a qué correo sale el
+recibo y un recibo de muestra; **sin esa vista previa no se confirma**. El
+servidor vuelve a comprobar en cada una que siga esperando, que el abono siga
+sin conciliar y por el mismo monto, y que la referencia no esté repetida. Cada
+una queda confirmada **y conciliada** con su abono. Las que pidieron
+certificado quedan en «Certificados por emitir».
+
+**Descartar en lote** (botón rojo, «Descartar N…»). Nada viene elegido. **Se
+saltan solas** las que sí aparecen en el banco, por ese monto o por uno
+parecido: lo que llega del exterior por otro monto se mira antes en su cajón.
+Cada una queda rechazada: no habrá recibo ni certificado y, si era un pedido de
+regalos, sus regalos se sueltan. El motivo es uno para todas y queda en la
+auditoría de cada una. **Si todas son pedidos con la reserva vencida, el motivo
+viene escrito y se puede cambiar.** Solo habla del extracto si lo importado
+cubre a todas, y entonces dice exactamente lo que se miró. Sin ningún extracto
+importado, el cajón avisa que el panel no puede comprobar que el dinero no
+llegó.
 
 ### 4 · Lo que se ve en el Resumen y en «Hoy»
 
@@ -538,6 +840,28 @@ voluntariado** (`VC-` o su código). Y encuentra las **fundaciones de la red**
 por nombre aunque nunca hayan llenado una solicitud: salen de `partners.json`
 (lo que ve el público), no de D1.
 
+**Desde el 18 dic 2026** (#751):
+
+- **El nombre de una fundación + Enter abre el cajón de ESA fundación**, no la
+  lista entera ni su ficha de contacto. Si la fundación tiene una solicitud
+  vinculada, «Fundaciones de la red» sale antes que «Organizaciones» y esa
+  solicitud no se repite en «Inscripciones». Sin solicitud vinculada no hay
+  cajón que abrir y lleva a la lista, como antes. La ficha de contacto sigue
+  saliendo, debajo, para quien la busque.
+- **«Ir a…»**: desde tres letras, el comienzo del nombre de una entrada del
+  menú lleva a esa sección con Enter («conc» → Conciliar, «prov» → Proveedores,
+  «banco» → Banco). Primero lo que coincide con el nombre que se ve en el menú y
+  después lo que coincide con el título de la sección. Se resuelve en el
+  navegador, sin preguntarle nada al servidor.
+- **«Abiertos hace poco»**: con la casilla vacía, el buscador enseña lo último
+  que abriste (seis como mucho): aportes, fichas y fundaciones. Se guarda **solo
+  en ese navegador** y solo el tipo, la guía o la clave y la etiqueta que ya se
+  veía. **Nunca** guarda una ficha cuya clave sea un documento de identidad,
+  nada de Regalos, ni **la ficha de un menor de edad**: el servidor la marca (un
+  voluntario inscrito como menor, o marcado menor en alguna jornada) y, si ya
+  estaba en la lista, la saca en cuanto se abre. La lista que se guardó antes
+  de existir esa marca se borró al cargar el panel.
+
 ### Contactos y la ficha
 
 **No hay una tabla de personas.** La lista y la ficha se arman cada vez con lo
@@ -563,6 +887,9 @@ certificados, sus solicitudes en la red (con el estado del convenio de una
 fundación), las jornadas en que estuvo, los correos que le mandó el sistema y
 los movimientos del extracto conciliados con sus aportes. Lo que se abre desde
 la ficha (un aporte, un carnet, un correo) trae «Volver a la ficha».
+Al revés, desde el 18 dic 2026, los cajones del aporte, del certificado y de
+confirmar transferencia traen «Ver su ficha», y la ficha abierta así trae
+«Volver al aporte».
 
 **La lista** usa la tabla compartida: buscador, filtro por relación (donante,
 miembro, honor, fundación, empresa, voluntario, ingeniero, padrino, Social
@@ -732,7 +1059,7 @@ ve y lo que se descarga.
 - «Registrar una entrega» y «Nueva jornada» se abren en el cajón.
 - La lista de jornadas usa la tabla compartida (buscador, estado, puerta, fechas, totales). La de entregas **no**: es la única que se usa en terreno desde un teléfono y se apila (`eco-stack`); la tabla compartida no se apila.
 - **El CSV de egresos lleva todos los filtros de la tabla y el buscador.** Sin filtro de estado (el enlace del Resumen) sigue siendo el libro entero.
-- **Conciliar › «Aceptar todas las de confianza alta…»**: enseña la lista entera, acepta cada una por la misma ruta que su fila y un solo «Deshacer» las devuelve todas. Las transferencias reportadas no entran: confirmarlas le escribe al donante.
+- **Conciliar › «Aceptar todas las de confianza alta…»**: enseña la lista entera, acepta cada una por la misma ruta que su fila y un solo «Deshacer» las devuelve todas. Desde el 18 dic 2026 las transferencias reportadas sí entran, en un bloque aparte con su propia casilla, desmarcada por defecto: confirmarlas le escribe al donante (ver «Conciliar con el banco › 3»).
 
 ### La migración 0044
 
