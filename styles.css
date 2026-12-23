@@ -2503,7 +2503,6 @@ html[data-theme="dark"] body:has(#page-regalos.active) nav{background:var(--nav-
 .rg-leyenda li{display:flex;align-items:center;gap:8px}
 .rg-pasos{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:20px}
 .rg-pasos .step::before{background:var(--rojo);color:var(--on-dark)}
-.rg-cerrada{margin:0 0 14px}
 .rg-filtros{display:grid;gap:10px;margin:6px 0 18px}
 .rg-fgrupo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rg-fetq{min-width:118px;font-size:var(--fs-eyebrow);font-weight:800;letter-spacing:var(--tr-eyebrow);text-transform:uppercase;color:var(--mu)}
@@ -2632,6 +2631,7 @@ html[data-theme="dark"] body:has(#page-regalos.active) nav{background:var(--nav-
 .rg-barra[hidden]{display:none}
 #rg-barra-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rg-barra .btn{flex:0 0 auto;padding:9px 18px}
+#rg-seguimiento{scroll-margin-top:24px}
 .rg-seg-cab{max-width:560px}
 .rg-seg-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:18px}
 .rg-seg-item{background:var(--surface);border:1px solid var(--plata);border-top:3px solid var(--rojo);border-radius:var(--r);padding:16px}

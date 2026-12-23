@@ -12,8 +12,8 @@
         "en": "December gifts"
       },
       "resumen": {
-        "es": "Mil regalos de Navidad para niñas y niños de Uribia, Medellín y Leticia. Cada regalo lo pidió un niño real, y se sigue hasta que llega a sus manos, con acta de entrega.",
-        "en": "A thousand Christmas gifts for girls and boys in Uribia, Medellín and Leticia. Each gift was asked for by a real child, and it is tracked until it reaches their hands, with a signed delivery record."
+        "es": "Una campaña para reunir mil regalos de Navidad para niñas y niños de Leticia, Uribia y Medellín, y seguir cada uno hasta su entrega, con acta.",
+        "en": "A campaign to raise a thousand Christmas gifts for girls and boys in Leticia, Uribia and Medellín, and to follow each one until it is delivered, with a signed record."
       },
       "pagina": "/regalos",
       "avance": {
@@ -26,21 +26,14 @@
       "ayudar_href": "/regalos",
       "calculadora": {
         "texto": {
-          "es": "Cada regalo lo pidió un niño real. Escoge a quién regalar, o suma lo que puedas a la bolsa común: cuando alcanza un regalo, llega a un niño que sigue esperando.",
-          "en": "Each gift was asked for by a real child. Choose who to give to, or add what you can to the common pool: when it covers a gift, it goes to a child who is still waiting."
+          "es": "Leticia ya recibió sus regalos. Lo que aportes hasta el 24 de diciembre compra los regalos de niñas y niños wayuu de Uribia, en La Guajira.",
+          "en": "Leticia already has its gifts. What you give until 24 December buys gifts for Wayuu girls and boys in Uribia, La Guajira."
         },
         "botones": [
           {
             "texto": {
-              "es": "Escoger a un niño",
-              "en": "Choose a child"
-            },
-            "href": "/regalos"
-          },
-          {
-            "texto": {
-              "es": "Aportar a la bolsa común",
-              "en": "Give to the common pool"
+              "es": "Aportar para La Guajira",
+              "en": "Give for La Guajira"
             },
             "href": "/regalos",
             "monto_param": "bolsa"
@@ -67,14 +60,14 @@
         "en": "Sonrisas al Mar 2 (Smiles to the Sea)"
       },
       "resumen": {
-        "es": "El 14 de diciembre llevamos 80 niñas y niños al mar, muchos de ellos a conocerlo por primera vez. La hacemos junto a la Fundación Niños del Futuro y Positive Potential.",
-        "en": "On 14 December we are taking 80 girls and boys to the sea, many of them seeing it for the first time. We do it together with Fundación Niños del Futuro and Positive Potential."
+        "es": "El 14 de diciembre 80 niñas y niños fueron al mar, acompañados por mamás y voluntarios: 95 personas en total. Lo hicimos junto a la Fundación Niños del Futuro y Positive Potential.",
+        "en": "On 14 December, 80 girls and boys went to the sea with mothers and volunteers: 95 people in all. We did it together with Fundación Niños del Futuro and Positive Potential."
       },
       "meta": {
         "cifra": "80",
         "texto": {
-          "es": "niñas y niños: la meta del viaje del 14 de diciembre",
-          "en": "girls and boys: the goal for the 14 December trip"
+          "es": "niñas y niños viajaron al mar el 14 de diciembre",
+          "en": "girls and boys travelled to the sea on 14 December"
         }
       },
       "ayudar": {
