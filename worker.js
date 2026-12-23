@@ -8249,6 +8249,7 @@ async function adminSalud(env, opciones) {
        Sale a 30 días del plazo, y pasado el plazo es Urgente y va al correo.
      Se apagan solas: al cerrar la campaña la segunda, al borrar los datos la
      tercera. Sin la 0048 no hay tablas y no salen. */
+  const regalosDiario = {};
   await tolerante(async () => {
     await enCola("regalos_cartas_por_revisar",
       "SELECT COUNT(*) AS n, MIN(m.actualizado_en) AS masViejo FROM regalo_mensajes m " +
@@ -8271,6 +8272,25 @@ async function adminSalud(env, opciones) {
       "AND u.ultima IS NOT NULL AND date(" + REGALOS_BORRAR_ANTES_SQL + ", '-30 days') <= date('now', '-5 hours')",
       "Pantalla /admin/regalos › Campaña y valores · la Política promete borrar los datos de los niños seis meses después de la última entrega: baja el recorrido para el informe y elimínalos", 86,
       "/admin/regalos#ajustes", 30);
+    /* ¿«Regalos de diciembre» sigue en «Diario»? (22 dic 2026). Antes salía
+       de ahí a mano al cerrar la campaña; ahora el panel lo decide con estas
+       dos cuentas y las tres colas de arriba: se queda mientras la campaña no
+       esté cerrada o queden regalos financiados, comprados o despachados sin
+       entregar. «Sin cerrar» incluye 'borrador' A PROPÓSITO: es cuando se
+       cargan los niños, y ese trabajo también es diario. Los regalos sin
+       entregar dejan de contar cuando se borraron los datos: borrar «a
+       sabiendas» con regalos pendientes (uno perdido) los deja para siempre en
+       financiado, comprado o despachado —«retirar» no sale de ahí y
+       «entregado» pide acta—, y el enlace no volvería a ocultarse nunca. La
+       columna es de la 0062, que la cola de datos por eliminar ya exige. Dos
+       COUNT en UNA fila, nada más: ningún regalo ni nombre viaja al panel. Va
+       en el grupo de las colas, así que sin la 0048 se calla con ellas y el
+       enlace queda solo en «Otras pantallas». */
+    pedidas.push({ grupo, fila: regalosDiario, sql:
+      "SELECT (SELECT COUNT(*) FROM regalo_campanas WHERE id = '" + REGALOS_CAMPANA + "' AND estado <> 'cerrada') AS sin_cerrar, " +
+      "(SELECT COUNT(*) FROM regalos WHERE campana_id = '" + REGALOS_CAMPANA + "' " +
+      "AND estado IN ('financiado','comprado','despachado') " +
+      "AND EXISTS (SELECT 1 FROM regalo_campanas c WHERE c.id = '" + REGALOS_CAMPANA + "' AND c.datos_eliminados_en IS NULL)) AS por_entregar" });
   });
 
   /* Intenciones abandonadas: más de 48 h en `intencion` y sin transacción de
@@ -8375,6 +8395,9 @@ async function adminSalud(env, opciones) {
       nada_salio: (co.total || 0) > 0 && (co.enviados || 0) === 0
     },
     cola,
+    /* Solo para decidir si «Regalos de diciembre» se queda en «Diario»: un
+       booleano y un conteo (ver la consulta, junto a las colas de Regalos). */
+    regalos: { sin_cerrar: (regalosDiario.sin_cerrar || 0) > 0, por_entregar: regalosDiario.por_entregar || 0 },
     abandonadas: { n: ab.n || 0, centavos: ab.centavos || 0 },
     /* Latidos del cron, incidentes y configuracion (28 sep 2026). La misma
        lectura que decide la alerta diaria: panel y correo no pueden decir
@@ -38667,6 +38690,8 @@ textarea { font-size: 16px }
 .pn-it.on{border-left-color:var(--g);color:var(--g);font-weight:600;background:var(--bg)}
 .pn-it:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .pn-it.fuera{font-size:var(--fs-13);color:var(--mu)}
+/* .pn-it pone display:flex y eso le gana al [hidden] del navegador. */
+.pn-it[hidden]{display:none}
 /* El contador solo aparece cuando hay algo esperando: un cero dibujado es ruido. */
 .pn-n{font-size:var(--fs-11);font-weight:700;min-width:22px;text-align:center;padding:1px 7px;border-radius:999px;
   background:var(--gl);color:var(--gd);font-variant-numeric:tabular-nums;line-height:1.5}
@@ -39442,8 +39467,11 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
      Contactos y Fundaciones están aquí Y en su grupo de siempre (enlaces
      duplicados, misma dirección): quien los busca donde estaban los sigue
      encontrando. Los grupos de abajo se pliegan; ver «LOS GRUPOS PLEGABLES» en
-     el JS. Regalos de diciembre sale de aquí a mano cuando cierre la campaña
-     (sigue en «Otras pantallas»). -->
+     el JS. Regalos de diciembre sale y vuelve SOLO (22 dic 2026): se ve
+     mientras la campaña no esté cerrada o le quede trabajo (cartas, cierre,
+     borrado de datos, regalos sin entregar); si no, se oculta. Nace oculto y
+     lo muestra el JS; ver «REGALOS EN DIARIO». En «Otras pantallas» sigue
+     siempre. -->
 <div class="pn-grupo pn-diario">
   <p class="pn-gt">Diario</p>
   <a class="pn-it" href="#hoy" data-pn-ir="hoy">Hoy<span class="pn-n" data-pn-n="hoy"></span></a>
@@ -39453,7 +39481,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   <a class="pn-it" href="#finanzas/conciliar" data-pn-ir="finanzas/conciliar">Conciliar<span class="pn-n" data-pn-n="finanzas/conciliar"></span></a>
   <a class="pn-it" href="#personas/contactos" data-pn-ir="personas/contactos">Contactos<span class="pn-n" data-pn-n="personas/contactos"></span></a>
   <a class="pn-it" href="#alianzas/fundaciones" data-pn-ir="alianzas/fundaciones">Fundaciones</a>
-  <a class="pn-it fuera" href="/admin/regalos" title="Abre su propia pantalla, fuera de este panel">Regalos de diciembre<span class="pn-n" data-pn-n="regalos"></span></a>
+  <a class="pn-it fuera" href="/admin/regalos" id="pn-diario-regalos" hidden title="Abre su propia pantalla, fuera de este panel">Regalos de diciembre<span class="pn-n" data-pn-n="regalos"></span></a>
 </div>
 <!-- Atender: lo que llega de afuera y espera una respuesta a una persona. -->
 <div class="pn-grupo" data-pn-grupo="atender">
@@ -42195,7 +42223,10 @@ var COLA_MOD = {
   correos_fallidos: "sistema/correos",
   entregas_en_borrador: "entregas",
   /* Regalos vive fuera del panel (/admin/regalos): suma en la insignia de
-     «Hoy» y su carta lleva el enlace directo a la pestaña (su destino). */
+     «Hoy» y su carta lleva el enlace directo a la pestaña (su destino).
+     Además suma en la insignia de «Regalos de diciembre» en «Diario», por su
+     prefijo «regalos_» (ver pintarInsignias): aquí no, porque esta tabla
+     también da el «Ver todo», y /admin/regalos no es una sección del panel. */
   regalos_cartas_por_revisar: "hoy",
   regalos_campana_sin_cerrar: "hoy",
   regalos_datos_por_eliminar: "hoy",
@@ -42269,13 +42300,24 @@ function pintarInsignias(pend){
     var v = COLA_MOD[c.clave]; if (!v) return;
     por[v] = (por[v] || 0) + c.n; total += c.n;
     if (c.banda === "urgente"){ urge[v] = true; urgeTodo = true; }
+    if (c.clave.indexOf("regalos_") === 0){
+      por.regalos = (por.regalos || 0) + c.n;
+      if (c.banda === "urgente") urge.regalos = true;
+    }
   });
+  /* Con la campaña cerrada, los regalos sin entregar también suman aquí: son
+     lo único que deja el enlace en «Diario» cuando las colas están en cero, y
+     sin el número no se sabría por qué sigue ahí. No van a «Hoy»: allí no
+     hay carta que los explique. */
+  if (REGALOS_SIN_ENTREGAR) por.regalos = (por.regalos || 0) + REGALOS_SIN_ENTREGAR;
   por.hoy = total; urge.hoy = urgeTodo;
   document.querySelectorAll("[data-pn-n]").forEach(function(n){
     var v = n.getAttribute("data-pn-n");
     n.textContent = por[v] ? String(por[v]) : "";
     n.classList.toggle("urge", !!urge[v]);
     n.title = por[v] ? por[v] + (por[v] === 1 ? " pendiente" : " pendientes") + (urge[v] ? ", algo urgente" : "") : "";
+    if (v === "regalos" && REGALOS_SIN_ENTREGAR) n.title += " · " + REGALOS_SIN_ENTREGAR +
+      (REGALOS_SIN_ENTREGAR === 1 ? " regalo por entregar" : " regalos por entregar");
   });
   pintarGrupos();
 }
@@ -42487,9 +42529,39 @@ function cartaCola(c){
     (c.n > items.length && items.length ? '<p class="hoy-mas">y ' + (c.n - items.length) + " más</p>" : "") +
     '<div class="hoy-cpie"><small>' + esc(textoArreglo(c)) + "</small><span>" + enlaces + "</span></div></article>";
 }
+/* ==== REGALOS EN DIARIO (22 dic 2026) ====
+   «Regalos de diciembre» se queda en «Diario» mientras la campaña no esté
+   cerrada, le queden regalos financiados, comprados o despachados sin
+   entregar, o tenga algo en sus colas de «Hoy» (cartas por revisar, campaña
+   sin cerrar, datos por eliminar: esta última sale 30 días antes del plazo,
+   así que el enlace vuelve solo cuando toca borrar). Si no, se oculta; en
+   «Otras pantallas» está siempre. La señal es la misma respuesta de
+   /api/admin/salud que pinta «Hoy»: un booleano y conteos, ningún regalo.
+   NACE OCULTO y se recuerda la última respuesta en este navegador: oculto
+   es su estado de casi todo el año, es el último de «Diario» (al aparecer no
+   corre nada de lo que está encima) y un enlace que desaparece bajo el dedo
+   es peor que uno que llega. Con lo recordado, en temporada ya sale visible
+   desde que carga el JS, sin esperar la respuesta. */
+var REGALOS_DIARIO_CLAVE = "gg-panel-regalos-diario";
+/* Regalos sin entregar con la campaña ya cerrada: suman en su insignia. */
+var REGALOS_SIN_ENTREGAR = 0;
+function ponerRegalosDiario(ver){
+  var a = document.getElementById("pn-diario-regalos"); if (!a) return;
+  a.hidden = !ver;
+}
+function pintarRegalosDiario(d, pend){
+  var r = d.regalos || {};
+  var cola = pend.some(function(c){ return c.clave.indexOf("regalos_") === 0; });
+  var ver = !!(r.sin_cerrar || r.por_entregar > 0 || cola);
+  REGALOS_SIN_ENTREGAR = r.sin_cerrar ? 0 : (r.por_entregar || 0);
+  ponerRegalosDiario(ver);
+  try { localStorage.setItem(REGALOS_DIARIO_CLAVE, ver ? "1" : "0"); } catch (e) {}
+}
+try { ponerRegalosDiario(localStorage.getItem(REGALOS_DIARIO_CLAVE) === "1"); } catch (e) {}
 function pintarHoy(d){
   HOY = d;
   var pend = (d.cola || []).filter(function(c){ return c.n > 0; });
+  pintarRegalosDiario(d, pend);
   pintarInsignias(pend);
   pintarCabecera();
   var caja = document.getElementById("decisiones"); if (!caja) return;
