@@ -218,17 +218,30 @@ function rgPintaEntrega(){
   Array.prototype.forEach.call(sec.querySelectorAll("video"), function(v){ v.preload = "metadata"; io.observe(v); });
 }
 
+/* LA PORTADA, TAMBIÉN CERRADA (23 dic 2026). Desde el día siguiente al cierre
+   el servidor ya no ofrece nada que pagar, pero el título y el texto seguían
+   pidiendo «Aporta lo que puedas» sin un solo botón para hacerlo. Se cambia la
+   clave de i18n y no solo el texto: así el cambio de idioma pinta la que toca. */
+function rgPortada(cerrada){
+  [["rg-tit", "rg.h1", "rg.cerro.t"], ["rg-ent", "rg.lead", "rg.cerrada"]].forEach(function(x){
+    var el = rgEl(x[0]), k = cerrada ? x[2] : x[1];
+    if (!el || el.getAttribute("data-i18n") === k) return;
+    el.setAttribute("data-i18n", k);
+    el.textContent = t(k);
+  });
+}
+
 function rgPinta(){
   var d = RG.datos;
   if (!d) return;
   rgPintaZonas();
   var c = d.campana;
-  /* Solo abierta muestra el catálogo. Cerrada, quedan los árboles, el
-     seguimiento y la nota de cierre: las fichas de los niños salen de la
-     página, como promete la autorización del acudiente. */
-  var estado = c ? c.estado : "borrador", abierta = estado === "abierta";
+  /* Solo abierta muestra el catálogo. Cerrada, quedan la portada con la nota
+     de cierre, los árboles y el seguimiento: las fichas de los niños salen de
+     la página, como promete la autorización del acudiente. */
+  var estado = c ? c.estado : "borrador", abierta = estado === "abierta", cerrada = estado === "cerrada";
+  rgPortada(cerrada);
   rgEl("rg-pronto").hidden = estado !== "borrador";
-  rgEl("rg-terminada").hidden = estado !== "cerrada";
   rgEl("rg-catalogo").hidden = !abierta;
   var libres = rgHayLibres();
   rgEl("rg-rapido-cta").hidden = !(abierta && c.recibe && libres) || !!RG.rapido;
@@ -243,7 +256,7 @@ function rgPinta(){
   RG.vitrina = vitrina;
   ["rg-lista-h", "rg-filtros"].forEach(function(id){ var e = rgEl(id); if (e) e.hidden = vitrina; });
   ["rg-vitrina-h", "rg-vitrina-p"].forEach(function(id){ var e = rgEl(id); if (e) e.hidden = !vitrina; });
-  var como = rgEl("rg-como"); if (como) como.hidden = vitrina && !!rgFondo();
+  var como = rgEl("rg-como"); if (como) como.hidden = cerrada || (vitrina && !!rgFondo());
   if (vitrina && !(d.regalos || []).length) rgEl("rg-catalogo").hidden = true;
   if (!abierta) { rgEl("rg-pagar").hidden = true; rgEl("rg-barra").hidden = true; return; }
   /* En inglés (y en sueco), si hay aliada, el dólar va primero. */
@@ -863,6 +876,8 @@ function rgPintaUsd(d){
 }
 /* LA TRANSFERENCIA DIRECTA (0070): los datos de la cuenta aparecen solo aquí,
    con el número del pedido, que es lo que va en el concepto. */
+/* `usd` va vacío en un aporte al fondo en pesos: no tiene valor en dólares, y
+   la página decía «como referencia, el pedido vale US$0» (23 dic 2026). */
 function rgBancoHtml(b, ref, cop, usd){
   var fila = function(k, v, copiar){ return '<div class="rec-item"><dt>' + rgEsc(k) + '</dt><dd>' + rgEsc(v) +
     (copiar ? ' <button type="button" class="copy" data-act="rgCopiar(this)" data-v="' + rgEsc(v) + '">' + rgEsc(t("rg.banco.copiar")) + '</button>' : '') + '</dd></div>'; };
@@ -871,7 +886,7 @@ function rgBancoHtml(b, ref, cop, usd){
     fila(t("rg.banco.banco"), b.banco, false) + fila(t("rg.banco.cuenta"), b.numero, true) +
     fila(t("rg.banco.titular"), b.titular, false) + fila("NIT", b.nit, false) +
     fila("SWIFT", b.swift, true) + fila(t("rg.banco.dirb"), b.banco_dir, false) + fila(t("rg.banco.dirt"), b.titular_dir, false) +
-    '</dl><p class="rg-ayuda">' + rgEsc(t("rg.banco.ext").replace("{usd}", usd)) + '</p>';
+    '</dl><p class="rg-ayuda">' + rgEsc(t("rg.banco.ext") + (usd ? " " + t("rg.banco.ref").replace("{usd}", usd) : "")) + '</p>';
 }
 function rgCompHtml(url){
   return '<div class="field rg-comp"><label for="rg-comp-f">' + rgEsc(t("rg.banco.comp")) + '</label>' +
@@ -900,7 +915,7 @@ function rgPintaBanco(d){
     '<p class="rg-usd-t">' + rgEsc(t(d.bolsa ? (rgFondo() ? "rg.fondo.banco.t" : "rg.bolsa.banco.t") : "rg.banco.t")) + '</p>' +
     '<p>' + rgEsc(t(d.bolsa ? (rgFondo() ? "rg.fondo.banco.p" : "rg.bolsa.banco.p") : "rg.banco.p").replace("{cop}", rgCOP(d.total_cop)).replace("{ref}", d.ref)) + '</p>' +
     '<p class="rg-ref">' + rgEsc(d.ref) + '</p>' +
-    rgBancoHtml(d.banco, d.ref, rgCOP(d.total_cop), rgUSD(d.total_usd)) +
+    rgBancoHtml(d.banco, d.ref, rgCOP(d.total_cop), d.total_usd ? rgUSD(d.total_usd) : "") +
     rgCompHtml("/api/comprobante/" + encodeURIComponent(d.guia) + "?t=" + encodeURIComponent(d.aporte_token)) +
     '<p class="rg-usd-acc"><a class="btn btn-o" href="' + rgEsc(d.seguimiento) + '"' + (RG.incrustado ? ' target="_blank" rel="noopener"' : '') + '>' + rgEsc(t("rg.seg.ir")) + '</a></p>';
   s.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1023,7 +1038,7 @@ function rgPintaSeg(){
   var monS = d.moneda || (d.via === "usd" ? "USD" : "COP");
   var total = rgFmt(monS, monS === "EUR" ? d.total_eur : monS === "USD" ? d.total_usd : d.total_cop);
   /* Al volver de PayPal: un aporte a la bolsa no financia regalos propios. */
-  var aviso = RG.ppAviso ? '<p class="rg-usd-t">' + rgEsc(t(RG.ppAviso === "ok" && d.bolsa ? (rgFondo() ? "rg.fondo.pp.ok" : "rg.bolsa.pp.ok") : "rg.pp." + RG.ppAviso)) + '</p>' : '';
+  var aviso = RG.ppAviso ? '<p class="rg-usd-t">' + rgEsc(t(RG.ppAviso === "ok" && d.bolsa ? "rg.fondo.pp.ok" : "rg.pp." + RG.ppAviso)) + '</p>' : '';
   var cab = aviso + '<dl class="rec-list rg-seg-cab">' +
     '<div class="rec-item"><dt>' + rgEsc(t("rg.seg.pedido")) + '</dt><dd>' + rgEsc(d.ref) + '</dd></div>' +
     '<div class="rec-item"><dt>' + rgEsc(t("rg.seg.estado")) + '</dt><dd>' + rgEsc(t("rg.pe." + estado)) + '</dd></div>' +
@@ -1032,13 +1047,17 @@ function rgPintaSeg(){
     (d.aliada ? '<div class="rec-item"><dt>' + rgEsc(t("rg.seg.aliada")) + '</dt><dd>' + rgEsc(d.aliada) + '</dd></div>' : '') +
     (d.canal ? '<div class="rec-item"><dt>' + rgEsc(t("rg.seg.canal")) + '</dt><dd>' + rgEsc(t("rg.seg.c." + d.canal)) + '</dd></div>' : '') +
     '</dl>' +
-    (d.banco ? rgBancoHtml(d.banco, d.ref, rgCOP(d.total_cop), rgUSD(d.total_usd)) : '') +
+    (d.banco ? rgBancoHtml(d.banco, d.ref, rgCOP(d.total_cop), d.total_usd ? rgUSD(d.total_usd) : "") : '') +
     (d.comprobante && !d.comprobante.subido ? rgCompHtml(d.comprobante.url) : '') +
     (d.aliada_url ? '<p><a class="btn btn-g" href="' + rgEsc(d.aliada_url) + '" target="_blank" rel="noopener">' + rgEsc(t("rg.usd.ir").replace("{a}", d.aliada)) + '</a></p>' : '');
-  /* Un aporte a la bolsa: los niños a los que llegó su dinero, con su recorrido. */
+  /* Un aporte a la bolsa: los niños a los que llegó su dinero, con su recorrido.
+     Sin ninguno, es del fondo de La Guajira, que no se asigna a un niño con
+     nombre. Se dice siempre, no solo mientras rgFondo() exista (23 dic 2026):
+     al cerrar la campaña —y si este pedido llegaba antes que /api/regalos— la
+     página volvía a prometer «aquí verás a qué niño llegó». Y solo si ya pagó. */
   var lista = d.bolsa ? (d.bolsa.usos || []) : (d.items || []);
-  var bolsaCab = d.bolsa
-    ? '<p class="rg-seg-nota">' + rgEsc(t(lista.length ? "rg.bolsa.seg" : rgFondo() ? "rg.fondo.espera" : "rg.bolsa.espera")) + '</p>' : '';
+  var bolsaCab = d.bolsa && (lista.length || d.estado === "pagado")
+    ? '<p class="rg-seg-nota">' + rgEsc(t(lista.length ? "rg.bolsa.seg" : "rg.fondo.espera")) + '</p>' : '';
   var items = lista.map(function(it){
     var nota = d.bolsa ? '<p class="rg-seg-nota">' + rgEsc(t("rg.bolsa.uso").replace("{m}", rgFmt(monS, it.monto))) + '</p>' : "";
     if (it.resultado === "sustituido") nota = '<p class="rg-seg-nota">' + rgEsc(t("rg.seg.sust")) + '</p>';

@@ -54,7 +54,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "09e625ee";
+const STYLES_V = "70a19f8f";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -3919,17 +3919,21 @@ async function regalosBancoAporte(env, x) {
 
 async function correoRegalosPedidoBanco(env, x) {
   const en = x.idioma === "en", B = REGALOS_BANCO;
-  const titulo = (en ? "Your gift order " : "Tu pedido de regalos ") + x.ref;
+  /* Un aporte al fondo de La Guajira (REGALOS_FONDO) no se asigna a un niño con
+     nombre: este correo seguía prometiendo «te contamos a quién» (23 dic 2026).
+     Dice lo mismo que el del pago confirmado, correoRegalosBolsa. */
+  const titulo = x.bolsa ? (en ? "Your gift for La Guajira · " : "Tu aporte para La Guajira · ") + x.ref
+    : (en ? "Your gift order " : "Tu pedido de regalos ") + x.ref;
   const parrafos = en ? [
     "Hi " + x.nombre + ",",
-    x.bolsa ? "Thank you for your contribution to the common gift pool. When the pool reaches the value of a gift, the team assigns it to a child and we tell you who." : "We are holding your " + x.n + " gift(s) for " + REGALOS_RESERVA_USD_H + " hours while you make the bank transfer.",
+    x.bolsa ? "Thank you for your gift. With it we buy Christmas gifts for Wayuu girls and boys in Uribia, La Guajira, who still have none." : "We are holding your " + x.n + " gift(s) for " + REGALOS_RESERVA_USD_H + " hours while you make the bank transfer.",
     "Write " + x.ref + " in the transfer reference, so we can match it. From outside Colombia, use the SWIFT code: your bank converts the money to Colombian pesos and may charge its own fees.",
-    "We confirm every transfer against our bank statement. Then your gifts show as funded and your receipt (" + x.guia + ") reaches you."
+    "We confirm every transfer against our bank statement. Then " + (x.bolsa ? "we email you" : "your gifts show as funded") + " and your receipt (" + x.guia + ") reaches you."
   ] : [
     "Hola, " + x.nombre + ":",
-    x.bolsa ? "Gracias por tu aporte a la bolsa común de regalos. Cuando la bolsa alcanza el valor de un regalo, el equipo lo asigna a un niño y te contamos a quién." : "Apartamos tus " + x.n + " regalo(s) por " + REGALOS_RESERVA_USD_H + " horas mientras haces la transferencia.",
-    "Escribe " + x.ref + " en el concepto o la referencia de la transferencia: así la asociamos a tus regalos. Desde fuera de Colombia, usa el código SWIFT: tu banco convierte el dinero a pesos colombianos y puede cobrar sus propios costos.",
-    "Confirmamos cada transferencia contra el extracto del banco. Entonces tus regalos quedan financiados y te llega tu recibo (" + x.guia + ")."
+    x.bolsa ? "Gracias por tu aporte. Con él compramos los regalos de Navidad de niñas y niños wayuu de Uribia, La Guajira, que todavía no tienen." : "Apartamos tus " + x.n + " regalo(s) por " + REGALOS_RESERVA_USD_H + " horas mientras haces la transferencia.",
+    "Escribe " + x.ref + " en el concepto o la referencia de la transferencia: así la asociamos a tu " + (x.bolsa ? "aporte" : "pedido") + ". Desde fuera de Colombia, usa el código SWIFT: tu banco convierte el dinero a pesos colombianos y puede cobrar sus propios costos.",
+    "Confirmamos cada transferencia contra el extracto del banco. Entonces " + (x.bolsa ? "te escribimos" : "tus regalos quedan financiados") + " y te llega tu recibo (" + x.guia + ")."
   ];
   const filas = [
     [en ? "Order (reference)" : "Pedido (concepto)", x.ref],
@@ -3944,7 +3948,7 @@ async function correoRegalosPedidoBanco(env, x) {
     para: x.email, asunto: titulo,
     texto: [titulo, "", ...parrafos, "", ...filas.map(([k, v]) => k + ": " + v), "", (en ? "Follow: " : "Seguimiento: ") + enlace].join("\n"),
     html: plantillaCorreo({ titulo, parrafos, filas,
-      boton: { url: enlace, texto: en ? "Follow your gifts" : "Sigue tus regalos" },
+      boton: { url: enlace, texto: x.bolsa ? (en ? "Follow your gift" : "Sigue tu aporte") : en ? "Follow your gifts" : "Sigue tus regalos" },
       cierre: en ? "This is an automatic message from Fundación Give&Grow International." : "Este mensaje es automático." }),
     etiqueta: "regalos-pedido-banco", guia: x.ref
   });
@@ -53844,10 +53848,10 @@ const RUTAS_INDEXABLES = {
   },
   regalos: {
     t: "Regalos de diciembre · Give&Grow International",
-    d: "Mil regalos para niñas y niños de Uribia (La Guajira), Medellín (Antioquia) y Leticia (Amazonas). Escoge uno o varios, págalo en pesos o en dólares y sigue cada regalo hasta su entrega con acta.",
+    d: "Regalos de Navidad para niñas y niños de Leticia (Amazonas), Uribia (La Guajira) y Medellín (Antioquia). Mira cómo avanza cada zona y sigue cada regalo hasta su entrega con acta.",
     en: {
       t: "December Gifts · Give&Grow International",
-      d: "A thousand gifts for children in Uribia (La Guajira), Medellín (Antioquia) and Leticia (Amazonas). Choose one or several, pay in pesos or US dollars, and follow each gift until it is delivered and recorded."
+      d: "Christmas gifts for girls and boys in Leticia (Amazonas), Uribia (La Guajira) and Medellín (Antioquia). See how each area is doing and follow every gift until it is delivered and recorded."
     }
   },
   apadrinamiento: {

@@ -2669,7 +2669,7 @@ var I18N = {
     "rg.como.3.p":"Te escribimos cuando tu regalo queda financiado, cuando sale hacia su zona y cuando se entrega, con el número del acta.",
     "rg.lista.h":"Escoge a quién regalar",
     "rg.cerro.t":"La campaña terminó.",
-    "rg.cerrada":"Gracias a quienes regalaron. Las fichas y las fotos de los niños ya no se muestran, como lo prometimos a sus familias. Aquí ves cómo avanzaron los regalos; si regalaste, sigue el tuyo con el enlace de tu correo.",
+    "rg.cerrada":"Gracias a quienes regalaron. Lo que reunimos para La Guajira va a los regalos de las niñas y los niños wayuu de Uribia. Sigue tu regalo con el enlace que te llegó al correo. Las fichas de los niños, con su nombre y su foto, ya no están en esta página, como lo prometimos a sus familias.",
     "rg.luces.t":"Una luz por cada niño",
     "rg.luces.p":"Cada punto es una niña o un niño de la lista. Se enciende cuando su regalo queda financiado y brilla cuando se entrega.",
     "rg.luz.esp":"Esperando su regalo",
@@ -2742,8 +2742,6 @@ var I18N = {
     "rg.bolsa.banco.t":"Gracias por tu aporte a la bolsa común.",
     "rg.bolsa.banco.p":"Transfiere {cop} a esta cuenta y escribe {ref} en el concepto. Te enviamos estos mismos datos a tu correo. Tu aporte entra a la bolsa cuando confirmamos la transferencia contra el extracto del banco.",
     "rg.bolsa.seg":"Tu aporte a la bolsa común ya llegó a estos niños:",
-    "rg.bolsa.espera":"Tu aporte está en la bolsa común. Cuando complete un regalo, aquí verás a qué niño llegó y te escribiremos.",
-    "rg.bolsa.pp.ok":"PayPal confirmó tu pago. Tu aporte ya está en la bolsa común.",
     "rg.bolsa.uso":"{m} de tu aporte fueron para este regalo.",
     "rg.foco.entregado":"{n} ya recibió su regalo en Leticia. Ahora recogemos para La Guajira.",
     "rg.fondo.espera":"Tu aporte ya es parte de los regalos de Navidad de las niñas y los niños wayuu de Uribia.",
@@ -2785,7 +2783,8 @@ var I18N = {
     "rg.via.n.paypal":"Pagas en PayPal con tu cuenta o con tarjeta, en dólares: PayPal o tu banco convierten desde coronas, euros o la moneda que uses. El pago lleva tu número de pedido y se confirma solo.",
     "rg.banco.t":"Tus regalos quedaron apartados por 72 horas.",
     "rg.banco.p":"Transfiere {cop} a esta cuenta y escribe {ref} en el concepto. Te enviamos estos mismos datos a tu correo. Los regalos quedan financiados cuando confirmamos tu transferencia contra el extracto del banco.",
-    "rg.banco.ext":"Desde fuera de Colombia: usa el código SWIFT. Tu banco convierte el dinero a pesos y puede cobrar sus propios costos; como referencia, el pedido vale {usd}.",
+    "rg.banco.ext":"Desde fuera de Colombia: usa el código SWIFT. Tu banco convierte el dinero a pesos y puede cobrar sus propios costos.",
+    "rg.banco.ref":"Como referencia, el pedido vale {usd}.",
     "rg.banco.banco":"Banco",
     "rg.banco.cuenta":"Cuenta de ahorros",
     "rg.banco.titular":"Titular",
@@ -3053,7 +3052,7 @@ var ROUTE_META = {
   aliados:{t:{es:"Alía tu empresa · Give&Grow International",en:"Partner your company · Give&Grow International"},d:{es:"Formulario de alianza empresarial: elige tu modalidad de aporte y súmate al HUB SOCIAL. Sin costo y sin exclusividad.",en:"Corporate partnership form: choose how your company contributes and join the Social Hub. No cost, no exclusivity."}},
   apadrinamiento:{t:{es:"Apadrinamiento · Give&Grow International",en:"Sponsorship · Give&Grow International"},d:{es:"Apadrina cada mes una unidad de impacto verificable de una fundación del HUB: un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol.",en:"Sponsor, every month, a verifiable unit of impact from a Hub foundation: a child in a programme, a water filter for a family, a dance or football scholarship."}},
   proyectos:{t:{es:"Nuestros proyectos · Give&Grow International",en:"Our projects · Give&Grow International"},d:{es:"Los proyectos propios de Give&Grow: las campañas en curso, los programas permanentes y lo que ya cerramos, con su evidencia.",en:"Give&Grow's own projects: the campaigns under way, the ongoing programmes and what we have already closed, with its evidence."}},
-  regalos:{t:{es:"Regalos de diciembre · Give&Grow International",en:"December Gifts · Give&Grow International",sv:"Julklappar i december · Give&Grow International"},d:{es:"Mil regalos para niñas y niños de Uribia (La Guajira), Medellín (Antioquia) y Leticia (Amazonas). Escoge uno o varios, págalo en pesos o en dólares y sigue cada regalo hasta su entrega con acta.",en:"A thousand gifts for children in Uribia (La Guajira), Medellín (Antioquia) and Leticia (Amazonas). Choose one or several, pay in pesos or US dollars, and follow each gift until it is delivered and recorded.",sv:"Tusen julklappar till barn i Uribia (La Guajira), Medellín (Antioquia) och Leticia (Amazonas). Välj en eller flera, betala i pesos eller amerikanska dollar och följ varje julklapp tills den har lämnats över och protokollförts."}},
+  regalos:{t:{es:"Regalos de diciembre · Give&Grow International",en:"December Gifts · Give&Grow International",sv:"Julklappar i december · Give&Grow International"},d:{es:"Regalos de Navidad para niñas y niños de Leticia (Amazonas), Uribia (La Guajira) y Medellín (Antioquia). Mira cómo avanza cada zona y sigue cada regalo hasta su entrega con acta.",en:"Christmas gifts for girls and boys in Leticia (Amazonas), Uribia (La Guajira) and Medellín (Antioquia). See how each area is doing and follow every gift until it is delivered and recorded.",sv:"Julklappar till barn i Leticia (Amazonas), Uribia (La Guajira) och Medellín (Antioquia). Se hur det går för varje område och följ varje julklapp tills den har lämnats över och protokollförts."}},
   socialfest:{t:{es:"Social Fest 2026 · Give&Grow International",en:"Social Fest 2026 · Give&Grow International"},d:{es:"Impact Journey para empresas —voluntariado en doble vía, piloto sin cuota de participación— y el HUB SOCIAL para fundaciones y profesionales. Give&Grow en Social Fest 2026, Ruta N, Medellín.",en:"Impact Journey for companies —two-way volunteering, a pilot with no participation fee— and the HUB SOCIAL for foundations and professionals. Give&Grow at Social Fest 2026, Ruta N, Medellín."}},
   comercio:{t:{es:"Comercio aliado · Give&Grow International",en:"Partner business · Give&Grow International"},d:{es:"Comercios del Programa de Gratitud: qué beneficio ofrecen y a quiénes reconocen por hacer posible el impacto.",en:"Businesses in the Gratitude Program: the benefit they offer and who they recognise for making impact possible."}}
 };
@@ -4026,7 +4025,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "10f39299", impacto: "59c96b4d", regalos: "e2993794", apadrinamiento: "808641b5", proyectos: "350ce295" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "10f39299", impacto: "59c96b4d", regalos: "6d34f22d", apadrinamiento: "808641b5", proyectos: "350ce295" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",

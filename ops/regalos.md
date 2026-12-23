@@ -379,3 +379,10 @@ que no pasaron por la página). Desde ahí la página recoge solo para La Guajir
   metadatos ni GPS, recodificados con `ffmpeg -map_metadata -1`), registrados
   en `ops/consentimientos-medios.json`. Al terminar la campaña siguen siendo
   evidencia pública: no son fichas.
+- **Cuando la campaña cierra, la página cambia sola** (23 dic 2026): desde el
+  día siguiente al «Último día para donar» la portada dice «La campaña
+  terminó.» y agradece, en los cuatro idiomas (`rgPortada`, en js/regalos.js);
+  se van el fondo, el catálogo y «Cómo funciona», y quedan los árboles, la
+  galería y el seguimiento de cada donante. «Navidad» sale del menú y la
+  tarjeta pasa a «Lo que ya cerramos» en `/proyectos`; a la página se sigue
+  llegando desde el pie. No hay que editar nada ese día.
