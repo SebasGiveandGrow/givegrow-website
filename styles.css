@@ -2526,6 +2526,15 @@ html[data-theme="dark"] body:has(#page-regalos.active) nav{background:var(--nav-
     linear-gradient(0deg,transparent calc(50% - 2px),var(--rojo) calc(50% - 2px),var(--rojo) calc(50% + 2px),transparent calc(50% + 2px)),
     var(--plata-suave)}
 .rg-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* La foto abre en grande: toda ella es el botón, con una lupa que lo dice. */
+.rg-foto-abre{width:100%;padding:0;border:0;cursor:zoom-in;overflow:hidden}
+.rg-foto-abre:focus-visible{outline:3px solid var(--oro-brillo);outline-offset:-3px}
+.rg-lupa{position:absolute;right:10px;bottom:10px;z-index:1;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.rg-lupa .rg-ic{width:18px;height:18px}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .rg-foto-abre img{transition:transform .3s var(--ease)}
+  .rg-foto-abre:hover img{transform:scale(1.03)}
+}
 .rg-mono{position:absolute;left:50%;top:calc(50% - 62px);width:56px;transform:translateX(-50%);z-index:1}
 .rg-mono svg{display:block;width:100%;height:auto}
 .rg-mono .rg-lazo{fill:var(--rojo)}

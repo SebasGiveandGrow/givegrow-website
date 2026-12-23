@@ -2931,5 +2931,9 @@
   "rg.fondo.pp.ok": "PayPal confirmed your payment. Thank you: your gift is now part of the gifts for La Guajira.",
   "rg.fondo.espera": "Your gift is now part of the Christmas gifts for the Wayuu girls and boys of Uribia.",
   "rg.foco.entregado": "{n} already received their gift in Leticia. Now we are raising funds for La Guajira.",
-  "rg.zona.gracias": "Thank you to everyone who gave"
+  "rg.zona.gracias": "Thank you to everyone who gave",
+  "rg.foto.ver": "View {n}’s photo larger",
+  "rg.foto.cerrar": "Close",
+  "rg.foto.ant": "Previous photo",
+  "rg.foto.sig": "Next photo"
 }
