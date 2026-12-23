@@ -1,0 +1,535 @@
+#!/usr/bin/env python3
+"""Pruebas: marcar regalos como entregados con su acta, y escribirle a cada donante una sola vez (23 dic 2026).
+
+Uso:   node ops/probar-dinero.mjs regalos-entrega
+
+QUÉ VIGILA. Leticia se entregó el 8 dic y en el sistema sus regalos seguían en
+«financiado». Para ponerlo al día se crea el acta, se pasan a «Comprado» en
+lote y luego a «Entregado» con el acta, también en lote. Eso le escribe a cada
+donante y no se deshace. Dos revisiones de la víspera encontraron que:
+  1. El correo salía una vez por clic y decía «llegaron» de regalos sin entregar.
+  2. Dos llamadas a la vez (un segundo clic, otra pestaña) mandaban lo mismo dos veces.
+  3. Quien tenía varios pedidos recibía un correo por cada uno.
+  4. El acta valía hasta para lo que se pidió DESPUÉS de la entrega.
+  5. Se aceptaba un acta de la brigada o con fecha futura.
+  6. Un lote grande se quedaba sin subpeticiones a mitad de los correos. Ahora
+     el lote no manda ninguno: los manda POST /api/admin/regalos/correos.
+  7. Lo que fallaba no se podía reenviar, y quien aportó a la bolsa común no
+     recibía su aviso.
+  8. El correo no decía cuál acta, el seguimiento mostraba la fecha del clic, y
+     el formulario del acta no ofrecía un destino válido para Regalos.
+La segunda ronda añadió lo que se rompe cuando algo falla (secciones 13 a 18): un
+rechazo, el cupo del día, un registro que no se puede escribir, «resuelto a
+mano», anular el acta que respalda la entrega, y la pantalla mientras envía.
+
+El Worker tiene llave de correo y le habla a un Resend DE MENTIRA que atiende
+esta misma batería: `BUZON` es lo que de verdad salió, y se le puede decir a
+quién rechazar. Sin llave, lo mira regalos-borrado. Todo con datos ficticios.
+"""
+import http.server, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request
+
+BASE = os.environ.get("BASE", "http://localhost:8797")
+PERSIST = os.environ.get("PERSIST", "/tmp/gg-regalos-entrega")
+DB = os.environ.get("DB", "givegrow-privado")
+CWD = os.environ.get("CWD", os.getcwd())
+WRANGLER = os.environ.get("WRANGLER", "npx wrangler").split()
+if not os.environ.get("PUERTO_RESEND"):
+    sys.exit("Córrela con: node ops/probar-dinero.mjs regalos-entrega (él levanta el Worker apuntando al Resend de mentira)")
+okc = failc = 0
+BUZON, RECHAZA, CERROJO = [], set(), threading.Lock()     # RECHAZA: direcciones, o "*" para todas
+
+
+class Resend(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        b = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
+        para = (b.get("to") or [""])[0].lower()
+        ok = not ({"*", para} & RECHAZA)
+        time.sleep(0.03)                                  # lo que tarda la red: sin esto las carreras no se cruzan
+        with CERROJO:
+            BUZON.append({"para": para, "asunto": b.get("subject"), "texto": b.get("text"), "html": b.get("html"), "ok": ok})
+            r = json.dumps({"id": "prueba-%d" % len(BUZON)} if ok else {"message": "rechazado (prueba)"}).encode()
+        self.send_response(200 if ok else 422)
+        self.send_header("content-length", str(len(r)))
+        self.end_headers()
+        self.wfile.write(r)
+
+    def log_message(self, *a):
+        pass
+
+
+threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", int(os.environ["PUERTO_RESEND"])), Resend).serve_forever, daemon=True).start()
+
+
+def linea(ok, texto):
+    global okc, failc
+    if ok:
+        okc += 1; print("ok     " + texto)
+    else:
+        failc += 1; print("NO OK  " + texto)
+
+
+def sql(cmd):
+    r = subprocess.run(WRANGLER + ["d1", "execute", DB, "--local", "--persist-to", PERSIST, "--json", "--command", cmd],
+                       cwd=CWD, capture_output=True, text=True)
+    m = re.search(r"\[\s*\{.*", r.stdout, re.S)
+    if not m:
+        sys.exit("SQL falló: " + (r.stderr or r.stdout)[:500])
+    return json.loads(m.group(0))[-1]["results"]
+
+
+def pedir(ruta, cuerpo=None, foto=None):
+    cab = {"content-type": "image/jpeg" if foto else "application/json", "Origin": BASE}
+    datos = foto or (json.dumps(cuerpo).encode() if cuerpo is not None else None)
+    req = urllib.request.Request(BASE + ruta, data=datos, headers=cab)
+    try:
+        r = urllib.request.urlopen(req)
+        return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except Exception:
+            return e.code, {}
+
+
+def mover(paso, codigos, **extra):
+    return pedir("/api/admin/regalos/estado", dict(paso=paso, codigos=codigos, **extra))
+
+
+def tanda(paso="entregado", **extra):
+    return pedir("/api/admin/regalos/correos", dict(paso=paso, **extra))[1]
+
+
+def terminar(paso="entregado"):
+    """Lo que hace el panel: pedir tandas hasta que no quede ninguna. Devuelve
+    cuántos correos salieron, y falla si no son los que recibió Resend."""
+    antes, enviados, mal = len(BUZON), 0, []
+    for _ in range(12):
+        d = tanda(paso, saltar=mal)
+        enviados += d.get("correos") or 0
+        mal += (d.get("correos_fallidos") or []) + (d.get("correos_sin_cupo") or [])
+        if d.get("correos_sin_cupo") or not d.get("correos") or not d.get("correos_pendientes"):
+            break
+    salidos = len([m for m in BUZON[antes:] if m["ok"]])
+    if salidos != enviados:
+        linea(False, "el panel dice %d correos y Resend recibió %d" % (enviados, salidos))
+    return enviados
+
+
+HERMANO = "(en el mismo correo de "
+CODIGO = open("worker.js", encoding="utf-8").read()
+TOPE = int(re.search(r"const CORREO_TOPE_DIA = (\d+)", CODIGO).group(1))
+# La pantalla en Node: cualquier elemento acepta lo que sea, y las tandas
+# contestan lo que diga `guion`.
+PANEL = r"""
+const els = {}, v = { apagado: {} };
+const mudo = () => new Proxy(function () {}, { set: (t, k, x) => (t[k] = x, true), apply: () => mudo(),
+  get: (t, k) => k in t ? t[k] : k === Symbol.toPrimitive ? () => "" : mudo() });
+const el = (id) => els[id] || (els[id] = mudo());
+const document = mudo(); document.getElementById = el;
+let guion;
+const fetch = (url, o) => {
+  if (url !== "/api/admin/regalos/correos") return new Promise(() => {});
+  v.durante.push(el("b-paso").disabled); v.saltar.push(JSON.parse(o.body).saltar);
+  const d = JSON.stringify(guion.shift());
+  return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(d) });
+};
+const c = require("vm").createContext({ document, fetch, window: mudo(), history: mudo(), location: { hash: "" }, confirm: () => true });
+require("vm").runInContext(require("fs").readFileSync(0, "utf8"), c);
+c.D = { avisos: {} };
+const ronda = async (...tandas) => {
+  guion = tandas; v.durante = []; v.saltar = [];
+  c.enviarAvisos("entregado", 12);
+  while (c.ENVIANDO) await new Promise((s) => setTimeout(s, 5));
+  return el("m-envio").textContent;
+};
+(async () => {
+  for (const p of ["comprado", "despachado", "entregado"]) { el("l-paso").value = p; c.ponerEnviando(true); v.apagado[p] = el("b-paso").disabled; }
+  v.sin_llave = await ronda({ correos: 0, correos_simulados: 6, correos_pendientes: 5 });
+  v.texto = await ronda({ correos: 5, correos_fallidos: ["RG-2026-009799"], correos_pendientes: 6 }, { correos: 6, correos_pendientes: 1 }, { correos: 0, correos_pendientes: 1 });
+  v.despues = el("b-paso").disabled;
+  console.log(JSON.stringify(v));
+})();
+"""
+
+
+def bitacora(paso="entregado"):
+    return sql("SELECT id, guia, para, COALESCE(asunto, '') AS asunto, resultado FROM correos WHERE etiqueta = 'regalos-%s' ORDER BY id" % paso)
+
+
+def salieron(filas):
+    """Los correos de verdad: la fila de un hermano no es otro correo."""
+    return [f for f in filas if f["resultado"] == "enviado" and not f["asunto"].startswith(HERMANO)]
+
+
+def por_pedido(filas):
+    n = {}
+    for f in filas:
+        n[f["guia"]] = n.get(f["guia"], 0) + 1
+    return n
+
+
+def texto(filas, ref, paso="entregado"):
+    """El texto no se guarda (Ley 1581): abrir el correo en Sistema › Correos lo vuelve a armar."""
+    ids = [f["id"] for f in filas if f["guia"] == ref and f["resultado"] == "enviado"]
+    d = pedir("/api/admin/correo/%d" % ids[-1])[1] if ids else {}
+    m = (d.get("previa") or [{}])[0]
+    return m.get("asunto") or "", m.get("texto") or ""
+
+
+def avisos(paso="entregado"):
+    return (pedir("/api/admin/regalos")[1].get("avisos") or {}).get(paso) or {}
+
+
+def hoy(clave):
+    """Cuántos hay en esa cola de «Hoy» (None si no está)."""
+    return {x.get("clave"): x.get("n") for x in pedir("/api/admin/salud")[1].get("cola") or []}.get(clave)
+
+
+# --- siembra -----------------------------------------------------------------
+# Leticia, con dos comunidades y un acta del 8 dic. Los pedidos:
+#   01–03  UNA persona con tres pedidos (el correo escrito distinto), en español
+#   04     otra, en español; 05–06, la misma persona, en inglés
+#   07–12  seis personas con uno cada una
+#   13     un niño en Leticia y otro en Uribia, que se entrega después
+#   14     un aporte a la bolsa común que pagó un niño de Leticia
+#   15     pedido el 8 dic a las 11:30 p. m. de Colombia: es del día de la entrega
+#   16     pedido el 9 dic a las 12:30 a. m., de la persona de 01–03: es posterior
+# Más un niño que pagó una empresa y uno publicado que nadie escogió.
+R = ["RG-2026-0097%02d" % i for i in range(1, 17)]
+MIXTO, BOLSA, MISMO_DIA, POSTERIOR = R[12], R[13], R[14], R[15]
+TOK = {ref: "%032x" % (0xC0DE00 + i) for i, ref in enumerate(R)}
+ALFA, BETA = "Comunidad Alfa Ficticia", "Comunidad Beta Ficticia"
+quien = {R[0]: ("donante1@example.com", "es"), R[1]: ("Donante1@Example.com", "es"), R[2]: ("DONANTE1@example.com", "es"),
+         R[3]: ("donante4@example.com", "es"), R[4]: ("donante4@example.com", "en"), R[5]: ("donante4@example.com", "en"),
+         MIXTO: ("donante13@example.com", "es"), BOLSA: ("bolsa@example.com", "es"),
+         MISMO_DIA: ("donante15@example.com", "es"), POSTERIOR: ("donante1@example.com", "es")}
+for i in range(6, 12):
+    quien[R[i]] = ("donante%d@example.com" % (i + 1), "es")
+creado = {MISMO_DIA: "2026-12-09 04:30:00", POSTERIOR: "2026-12-09 05:30:00"}
+
+ninos, regalos, items, codigos = [], [], [], {}
+k = 9700
+
+
+def nino(zona, comunidad, ref=None, estado="financiado", via="cop"):
+    global k
+    k += 1
+    cod = ("LET" if zona == "leticia" else "URI") + "-%04d" % k
+    ninos.append("(%d, 'navidad-2026', '%s', '%s', 'Niño Ficticio %d', 'Pila%d', 8, 'nino', %s, 'Acudiente Ficticio', 1, 0)"
+                 % (k, zona, cod, k, k, "'%s'" % comunidad if comunidad else "NULL"))
+    regalos.append("(%d, %d, 'navidad-2026', '%s', '%s', 'juguete', 'Un balón ficticio %d', '%s', %s, %s, %s)"
+                   % (k, k, zona, cod, k, estado, "'%s'" % ref if ref else "NULL", "'%s'" % via if via else "NULL",
+                      "NULL" if estado == "publicado" else "'%s'" % creado.get(ref, "2026-11-20 15:00:00")))
+    if ref:
+        items.append("('%s', %d, 60000, 20, 'financiado')" % (ref, k))
+        codigos.setdefault(ref, []).append(cod)
+    return cod
+
+
+alfa, beta = [], []
+for ref in R[:12]:
+    alfa.append(nino("leticia", ALFA, ref))
+    beta.append(nino("leticia", BETA, ref))
+LET_MIX = nino("leticia", ALFA, MIXTO); alfa.append(LET_MIX)
+URI_MIX = nino("uribia", None, MIXTO)
+LET_DIA = nino("leticia", ALFA, MISMO_DIA); alfa.append(LET_DIA)
+LET_TARDE = nino("leticia", ALFA, POSTERIOR); alfa.append(LET_TARDE)
+LET_BOLSA = nino("leticia", BETA, None, via="fondo"); ID_BOLSA = k; beta.append(LET_BOLSA)   # el vínculo vive en regalo_bolsa_usos
+beta.append(nino("leticia", BETA, None, via="empresa"))                                      # sin pedido: no hay a quién escribirle
+LET_PUB = nino("leticia", ALFA, None, estado="publicado", via=None)
+LETICIA = alfa + beta
+
+peds = ["('%s', 'navidad-2026', '%s', 'cop', 'pagado', 120000, 'Donante Ficticio', '%s', '%s', '%s', '%s', %d)"
+        % (ref, TOK[ref], quien[ref][0], quien[ref][1], creado.get(ref, "2026-11-20 15:00:00"), creado.get(ref, "2026-11-20 15:00:00"), ref == BOLSA)
+        for ref in R]
+sql("UPDATE regalo_categorias SET valor_cop = 60000, valor_usd = 20 WHERE id = 'juguete'; "
+    "UPDATE regalo_zonas SET fecha_entrega = '2026-12-08' WHERE id = 'leticia'; "
+    "INSERT INTO regalo_ninos (id, campana_id, zona_id, codigo, nombre, nombre_publico, edad, genero, comunidad, acudiente_nombre, autoriza_datos, autoriza_foto) VALUES "
+    + ", ".join(ninos) + "; "
+    "INSERT INTO regalo_pedidos (ref, campana_id, token, via, estado, total_cop, nombre, email, idioma, creado_en, pagado_en, bolsa) VALUES " + ", ".join(peds) + "; "
+    "INSERT INTO regalos (id, nino_id, campana_id, zona_id, codigo, categoria_id, deseo_es, estado, pedido_ref, via, financiado_en) VALUES "
+    + ", ".join(regalos) + "; "
+    "INSERT INTO regalo_pedido_items (pedido_ref, regalo_id, valor_cop, valor_usd, resultado) VALUES " + ", ".join(items) + "; "
+    "UPDATE regalos SET financiado_por = 'bolsa' WHERE id = %d; "
+    "INSERT INTO regalo_bolsa_usos (regalo_id, pedido_ref, moneda, monto, creado_por) VALUES (%d, '%s', 'COP', 60000, 'prueba'); "
+    "UPDATE regalo_pedidos SET bolsa_usado = 60000 WHERE ref = '%s'; "
+    # Un acta de la brigada, otra de Regalos con fecha futura (escritas directo:
+    # el formulario ya no deja crear la futura) y las de dos entregas posteriores.
+    "INSERT INTO entregas (numero, destino_id, sector, fecha, resumen, creada_por) VALUES "
+    "('AE-2026-009790', 'brigada-emergencia-2026-08', 'Pereira', '2026-08-26', 'Kits ficticios', 'prueba'), "
+    "('AE-2026-009791', 'navidad-2026', 'Leticia', date('now', '+30 days'), 'Regalos ficticios', 'prueba'), "
+    "('AE-2026-009792', 'navidad-2026', 'Uribia', '2026-12-20', 'Regalos ficticios', 'prueba'), "
+    "('AE-2026-009793', 'navidad-2026', 'Leticia', '2026-12-20', 'Regalos ficticios, segunda ronda', 'prueba')"
+    % (ID_BOLSA, ID_BOLSA, BOLSA, BOLSA))
+linea(len(LETICIA) == 29, "sembrados 29 regalos financiados de Leticia en 16 pedidos (%d)" % len(LETICIA))
+
+print("\n== 1. el acta de Regalos tiene destino propio y no queda como «de nadie» ==")
+st, d = pedir("/api/admin/aportes?meta=1&por=1")
+ids = [x.get("id") for x in ((d.get("opciones") or {}).get("destinos_actas") or [])]
+linea("navidad-2026" in ids, "el formulario del acta ofrece «navidad-2026» como destino (%s)" % ids)
+st, d = pedir("/api/admin/entrega", {"destino_id": "navidad-2026", "sector": "Leticia", "lugar": "Amazonas",
+                                     "fecha": "2026-12-08", "resumen": "Regalos de Navidad, fichas ficticias",
+                                     "recibido_por": "Coordinación de la fundación aliada"})
+ACTA = d.get("numero")
+linea(st == 200 and ACTA and d.get("aviso") is None,
+      "registrar el acta con destino navidad-2026 no dice «no va a aparecerle a ningún donante» (%s %s)" % (ACTA, d.get("aviso")))
+# Un JPEG de un píxel: el servidor lo recorre para quitarle los metadatos.
+FOTO = bytes.fromhex("ffd8" + "ffdb004300" + "01" * 64 + "ffc0000b0800010001010111" + "00" + "ffc400140001" + "00" * 15 + "03"
+                     + "ffc400141001" + "00" * 16 + "ffda0008010100003f0037" + "ffd9")
+st, d = pedir("/api/admin/entrega/%s/foto?alt=Acta%%20ficticia" % ACTA, foto=FOTO)
+st2, d2 = pedir("/api/admin/entrega/%s/publicar" % ACTA, {"publicar": True})
+linea(st == 200 and st2 == 200 and d2.get("publicada") and d2.get("aviso") is None,
+      "con su foto se publica, y tampoco ahí dice que no le aparece a nadie (%s %s %s)" % (st, st2, d2.get("aviso") or d2.get("ayuda")))
+linea(hoy("actas_sin_donante") == 0, "publicada, no sale en «Actas que no le aparecen a nadie» (%s)" % hoy("actas_sin_donante"))
+st, d = pedir("/api/admin/entrega/%s/publicar" % ACTA, {"publicar": False})
+st, d = pedir("/api/admin/regalos")
+nums = [a["numero"] for a in d.get("actas", [])]
+linea(ACTA in nums and "AE-2026-009790" not in nums, "la lista de /admin/regalos trae el acta de Regalos y no la de la brigada (%s)" % nums)
+dias = {n["codigo"]: n.get("pedido_dia") for n in d.get("ninos", [])}
+linea(dias.get(LET_DIA) == "2026-12-08" and dias.get(LET_TARDE) == "2026-12-09",
+      "y el día colombiano de cada pedido, para apartar los posteriores (%s / %s)" % (dias.get(LET_DIA), dias.get(LET_TARDE)))
+
+print("\n== 2. «Comprado» en lote: no escribe a nadie, y acepta el posterior ==")
+st, d = mover("comprado", LETICIA)
+linea(st == 200 and d.get("movidos") == 29 and "correos_pendientes" not in d and not bitacora(),
+      "29 pasan a comprado, sin correos (%s %s)" % (st, d.get("movidos")))
+
+print("\n== 3. «Entregado» exige un acta de Regalos de una entrega que ya pasó ==")
+st, d = mover("entregado", LETICIA)
+linea(st == 400 and d.get("error") == "acta_requerida", "sin acta: 400 acta_requerida (%s %s)" % (st, d.get("error")))
+st, d = mover("entregado", LETICIA, entrega="AE-2026-009790")
+linea(st == 409 and d.get("error") == "acta_de_otro_destino", "con el acta de la brigada: 409 acta_de_otro_destino (%s %s)" % (st, d.get("error")))
+st, d = mover("entregado", LETICIA, entrega="AE-2026-009791")
+linea(st == 409 and d.get("error") == "acta_fecha_futura", "con un acta de fecha futura: 409 acta_fecha_futura (%s %s)" % (st, d.get("error")))
+st, d = mover("entregado", LETICIA, entrega="AE-2026-999999")
+linea(st == 404 and d.get("error") == "acta_no_encontrada", "con un acta que no existe: 404 (%s %s)" % (st, d.get("error")))
+n = sql("SELECT COUNT(*) AS n FROM regalos WHERE estado = 'entregado'")[0]["n"]
+linea(n == 0, "y ningún regalo se movió (%d)" % n)
+
+print("\n== 4. el lote mueve, dice cuántos donantes quedan por avisar y no manda nada ==")
+st, d = mover("entregado", alfa, entrega=ACTA)
+mal = d.get("rechazados") or {}
+linea(st == 200 and d.get("movidos") == 14 and list(mal) == [LET_TARDE],
+      "Alfa: 14 movidos y uno no, el del pedido posterior al acta (%s %s)" % (d.get("movidos"), list(mal)))
+linea(POSTERIOR in mal.get(LET_TARDE, "") and "9 de diciembre de 2026, posterior a la entrega del 8 de diciembre de 2026" in mal.get(LET_TARDE, "")
+      and "hablar con el donante" in mal.get(LET_TARDE, ""), "con su motivo (%s)" % mal.get(LET_TARDE))
+linea(d.get("correos_pendientes") == 1 and d.get("correos_esperan") == 13,
+      "Alfa: un donante por avisar, el del mismo 8 dic; 13 pedidos esperan su último regalo (%s / %s)" % (d.get("correos_pendientes"), d.get("correos_esperan")))
+linea(any("borrador" in a for a in (d.get("avisos") or [])), "avisa que el acta sigue en borrador (%s)" % d.get("avisos"))
+st, d = mover("entregado", beta, entrega=ACTA)
+linea(st == 200 and d.get("movidos") == 14, "Beta: 14 movidos (%s)" % d.get("movidos"))
+linea(d.get("correos_pendientes") == 11 and d.get("correos_esperan") == 1,
+      "Beta: 14 pedidos completos de 11 donantes (correo e idioma), y el mixto espera (%s / %s)" % (d.get("correos_pendientes"), d.get("correos_esperan")))
+linea(not bitacora(), "y ningún correo salió con el lote (%d)" % len(bitacora()))
+a = avisos()
+linea(a.get("listos") == 11 and len(a.get("pedidos") or []) == 14 and a.get("esperan") == 1 and a.get("en_curso") == 0,
+      "el panel los cuenta igual al recargar (%s)" % {x: a.get(x) for x in ("listos", "esperan", "en_curso")})
+linea(hoy("regalos_avisos_pendientes") == 11, "y «Hoy» también, por si se cierra la pestaña antes de enviarlos (%s)" % hoy("regalos_avisos_pendientes"))
+
+print("\n== 5. una reserva vieja no bloquea y una fresca sí ==")
+sql("INSERT INTO correos (etiqueta, para, guia, resultado, intento_en) VALUES "
+    "('regalos-entregado', 'donante7@example.com', '%s', 'reservado', datetime('now', '-31 minutes')), "
+    "('regalos-entregado', 'donante8@example.com', '%s', 'reservado', datetime('now', '-5 minutes'))" % (R[6], R[7]))
+a = avisos()
+linea(a.get("listos") == 10 and a.get("en_curso") == 1, "la fresca sale de la lista y se dice que está en curso; la vieja no (%s / %s)" % (a.get("listos"), a.get("en_curso")))
+n = terminar()
+f = bitacora()
+linea(n == 10 and len(salieron(f)) == 10, "salen 10 correos (%d, %d en la bitácora)" % (n, len(salieron(f))))
+linea([x["resultado"] for x in f if x["guia"] == R[6]] == ["enviado"], "el de la reserva vieja salió, y su reserva ya no está")
+linea([x["resultado"] for x in f if x["guia"] == R[7]] == ["reservado"], "el de la reserva fresca no salió")
+sql("UPDATE correos SET intento_en = datetime('now', '-31 minutes') WHERE resultado = 'reservado'")
+linea(terminar() == 1, "media hora después, sí")
+
+print("\n== 6. dos llamadas a la vez: un correo por donante y una fila por pedido ==")
+# Desde cero cada vez, y la última con seis llamadas: sin la reserva de
+# regalosAvisarGrupo, una vuelta de dos a veces pasa por suerte.
+for llamadas in (2, 2, 6):
+    # Una dirección que ya había fallado: al salir bien, deja de contar.
+    sql("DELETE FROM correos_resueltos; DELETE FROM correos; "
+        "INSERT INTO correos (etiqueta, para, asunto, guia, resultado, error) VALUES ('regalos-entregado', 'donante1@example.com', 'x', '%s', 'fallo', 'prueba')" % R[1])
+    juntos, res, marca = threading.Barrier(llamadas), [None] * llamadas, len(BUZON)
+
+    def pulsar(i):
+        juntos.wait()
+        res[i] = tanda()
+    hilos = [threading.Thread(target=pulsar, args=(i,)) for i in range(llamadas)]
+    for h in hilos: h.start()
+    for h in hilos: h.join()
+    n = sum((r or {}).get("correos") or 0 for r in res) + terminar()
+    f = [x for x in bitacora() if x["resultado"] != "fallo"]
+    s, p, m = salieron(f), por_pedido(f), BUZON[marca:]
+    linea(n == 11 and len(s) == 11 and len(m) == 11 and len({(x["para"], x["asunto"][:4]) for x in m}) == 11,
+          "%d a la vez: 11 correos, uno por donante e idioma (%d, %d en la bitácora, %d recibió Resend)" % (llamadas, n, len(s), len(m)))
+    linea(len(p) == 14 and set(p.values()) == {1} and all(x["resultado"] == "enviado" for x in f),
+          "%d a la vez: 14 pedidos con una fila cada uno, y ninguna reserva suelta (%d, máx %s)" % (llamadas, len(p), max(p.values() or [0])))
+linea(tanda().get("correos") == 0, "y otra llamada no manda nada")
+linea(hoy("correos_fallidos") == 0 and pedir("/api/admin/correos?estado=por_atender")[1].get("total") == 0,
+      "el fallo de antes ya no cuenta en «Hoy» ni en Sistema › Correos (%s)" % hoy("correos_fallidos"))
+f = bitacora()
+linea(MIXTO not in por_pedido(f) and POSTERIOR not in por_pedido(f), "ni el mixto ni el posterior recibieron «Tus regalos llegaron»")
+linea([x["para"] for x in f if x["guia"] == BOLSA] == ["bolsa@example.com"], "quien aportó a la bolsa común sí, en su correo")
+
+print("\n== 7. lo que dice el correo ==")
+asunto, t = texto(f, R[0])
+enlaces = [ref for ref in R if "rg=%s&rt=%s" % (ref, TOK[ref]) in t]
+linea(asunto == "Tus regalos llegaron · 3 pedidos" and enlaces == R[:3],
+      "tres pedidos de una persona: un correo, con el seguimiento de los tres (%s · %s)" % (asunto, enlaces))
+linea(all("(%s) · pedido %s" % (cod, ref) in t for ref in R[:3] for cod in codigos[ref]) and t.count(ACTA) == 1,
+      "cada regalo dice de qué pedido es, y el acta va una vez")
+linea(LET_TARDE not in t, "sin el regalo que pidió después de la entrega")
+linea(sorted(x["asunto"] for x in f if x["guia"] in R[1:3] and x["resultado"] == "enviado") == [HERMANO + R[0] + ")"] * 2,
+      "los otros dos pedidos quedan en la bitácora «en el mismo correo de %s»" % R[0])
+linea(texto(f, R[1]) == (asunto, t), "y al abrirlos se ve ese mismo correo")
+m = [x for x in BUZON[marca:] if x["para"] == "donante1@example.com"][0]
+linea(m["asunto"] == asunto and t.strip() in m["texto"] and all("rg=%s&amp;rt=%s" % (ref, TOK[ref]) in m["html"] for ref in R[:3]) and ACTA in m["html"],
+      "que es el que recibió Resend, y su versión con formato lleva lo mismo")
+asunto, t = texto(f, R[4])
+linea(asunto == "Your gifts were delivered · 2 orders" and "Follow each order:" in t and "order " + R[5] in t and "with delivery record " + ACTA in t and R[3] not in t,
+      "en inglés igual, sin mezclar el pedido en español de la misma persona (%s)" % asunto)
+linea(all("rg=%s&rt=%s&lang=en#regalos" % (ref, TOK[ref]) in t for ref in R[4:6]) and "&lang=" not in texto(f, R[3])[1],
+      "y su enlace abre el seguimiento en inglés; el del pedido en español, no")
+asunto, t = texto(f, R[6])
+linea(asunto == "Tus regalos llegaron · " + R[6] and "con el acta " + ACTA in t and all(c in t for c in codigos[R[6]]) and "· pedido" not in t,
+      "con un solo pedido, el correo de siempre, con el número del acta (%s)" % asunto)
+asunto, t = texto(f, BOLSA)
+linea("bolsa común" in t and LET_BOLSA in t, "el de la bolsa dice que su aporte ayudó a pagar a %s" % LET_BOLSA)
+
+print("\n== 8. lo que falló se reenvía desde Correos, una vez y con todos sus pedidos ==")
+sql("DELETE FROM correos WHERE etiqueta = 'regalos-entregado' AND guia IN ('%s', '%s') AND resultado = 'enviado'; "
+    "UPDATE correos SET resultado = 'fallo', error = 'prueba' WHERE etiqueta = 'regalos-entregado' AND guia = '%s'" % (R[1], R[2], R[0]))
+cid = [x["id"] for x in bitacora() if x["guia"] == R[0]][0]
+st, d = pedir("/api/admin/correo/%d/reenviar" % cid, {})
+f = [x for x in bitacora() if x["guia"] in R[:3] and x["resultado"] == "enviado"]
+linea(st == 200 and (d.get("nuevo") or {}).get("resultado") == "enviado" and len(salieron(f)) == 1 and por_pedido(f) == {ref: 1 for ref in R[:3]},
+      "sale un correo por los tres pedidos (%s %s, %d filas)" % (st, d.get("error"), len(f)))
+sql("INSERT INTO correos (etiqueta, para, asunto, guia, resultado, error) VALUES ('regalos-entregado', 'donante1@example.com', 'x', '%s', 'fallo', 'prueba')" % R[0])
+cid2 = sql("SELECT MAX(id) AS id FROM correos")[0]["id"]
+st, d = pedir("/api/admin/correo/%d/reenviar" % cid2, {})
+linea(st == 409 and "ya le llegó" in (d.get("ayuda") or ""), "si ya le llegó, no se repite (%s %s)" % (st, d.get("ayuda")))
+
+print("\n== 9. el seguimiento muestra la fecha del acta, no la del clic ==")
+st, d = pedir("/api/regalos/pedido/%s?t=%s" % (R[0], TOK[R[0]]))
+it = (d.get("items") or [{}])[0]
+linea(str(it.get("entregado_en", "")).startswith("2026-12-08") and it.get("acta") == ACTA,
+      "entregado el 8 dic, con el acta (%s %s)" % (it.get("entregado_en"), it.get("acta")))
+linea(str(it.get("comprado_en", "")).startswith("2026-12-08"), "y la compra no queda después de la entrega (%s)" % it.get("comprado_en"))
+
+print("\n== 10. re-marcar no repite nada ==")
+antes = len(bitacora())
+st, d = mover("entregado", LETICIA, entrega=ACTA)
+linea(st == 200 and d.get("movidos") == 0 and "correos_pendientes" not in d and terminar() == 0 and len(bitacora()) == antes,
+      "volver a marcar los 29: 0 movidos y ningún correo (%s)" % d.get("movidos"))
+linea(sql("SELECT estado FROM regalos WHERE codigo = '%s'" % LET_PUB)[0]["estado"] == "publicado", "el publicado que nadie escogió sigue igual")
+
+print("\n== 11. el pedido posterior pasa con el acta de una entrega posterior ==")
+st, d = mover("entregado", [LET_TARDE], entrega="AE-2026-009793")
+linea(st == 200 and d.get("movidos") == 1 and d.get("correos_pendientes") == 1, "con el acta del 20 dic sí se mueve (%s %s)" % (d.get("movidos"), d.get("rechazados")))
+linea(terminar() == 1, "y sale su correo")
+asunto, t = texto(bitacora(), POSTERIOR)
+linea(asunto == "Tus regalos llegaron · " + POSTERIOR and LET_TARDE in t and "AE-2026-009793" in t and R[0] not in t,
+      "solo con ese pedido: los otros tres ya se le habían dicho (%s)" % asunto)
+
+print("\n== 12. el mixto: primero «van en camino», y «llegaron» cuando llega el último ==")
+mover("comprado", [URI_MIX])
+st, d = mover("despachado", [URI_MIX], evidencia="Guía ficticia")
+linea(d.get("movidos") == 1 and d.get("correos_pendientes") == 1 and terminar("despachado") == 1, "despachado el de Uribia, un correo (%s)" % d.get("correos_pendientes"))
+asunto, t = texto(bitacora("despachado"), MIXTO, "despachado")
+linea(asunto.startswith("Tus regalos van en camino") and URI_MIX in t and LET_MIX not in t, "que no dice que va en camino el que ya llegó")
+st, d = mover("entregado", [URI_MIX], entrega="AE-2026-009792")
+linea(st == 200 and d.get("correos_pendientes") == 1 and d.get("correos_esperan") == 0 and terminar() == 1, "entregado el de Uribia, sale el suyo")
+asunto, t = texto(bitacora(), MIXTO)
+linea("(%s) · acta %s" % (LET_MIX, ACTA) in t and "(%s) · acta AE-2026-009792" % URI_MIX in t, "con dos actas, cada niño lleva la suya")
+sql("DELETE FROM correos WHERE etiqueta = 'regalos-despachado'; UPDATE regalos SET estado = 'despachado' WHERE codigo = '%s'" % URI_MIX)
+linea(terminar("despachado") == 0, "y después de «llegaron» ya no sale «van en camino»")
+
+
+def de_cero(mas=""):
+    """Como si no se le hubiera escrito a nadie. Devuelve por dónde va el buzón."""
+    RECHAZA.clear()
+    sql("DELETE FROM correos_resueltos; DELETE FROM correos" + ("; " + mas if mas else ""))
+    return len(BUZON)
+
+
+# Desde aquí hay 11 donantes listos: el primero lleva sus cuatro pedidos.
+PRIMERO, SUYOS = "donante1@example.com", R[:3] + [POSTERIOR]
+
+print("\n== 13. seis donantes por llamada, y lo que Resend rechaza sigue pendiente ==")
+marca = de_cero()
+RECHAZA.add(PRIMERO)
+d = tanda()
+linea(len(BUZON) - marca == 6 and d.get("correos") == 5 and d.get("correos_pendientes") == 5,
+      "la primera llamada le escribe a 6 de los 11, no a todos (%d: %s y %s por enviar)" % (len(BUZON) - marca, d.get("correos"), d.get("correos_pendientes")))
+a = avisos()
+linea(d.get("correos_fallidos") == [R[0]] and a.get("listos") == 6 and set(SUYOS) <= set(a.get("pedidos") or []) and a.get("en_curso") == 0,
+      "el rechazado sigue pendiente desde ya, con sus cuatro pedidos (%s, %s en curso)" % (a.get("listos"), a.get("en_curso")))
+RECHAZA.clear()
+for _ in range(3):
+    tanda(saltar=[R[0]])
+linea(len(BUZON) - marca == 11 and PRIMERO not in [m["para"] for m in BUZON[marca + 6:]],
+      "en la misma ronda no se le insiste (%d intentos)" % (len(BUZON) - marca))
+linea(hoy("correos_fallidos") == 1 and hoy("regalos_avisos_pendientes") == 1, "«Hoy» lo dice en sus dos colas")
+fallo = [x for x in bitacora() if x["resultado"] == "fallo"]
+linea(len(fallo) == 1 and fallo[0]["guia"] == R[0], "con una sola fila en la bitácora (%d)" % len(fallo))
+
+print("\n== 14. «resuelto a mano» detiene los reintentos, y «volver a la cola» los trae ==")
+CORREO = "/api/admin/correo/%d" % fallo[0]["id"]
+pedir(CORREO + "/resuelto", {"nota": "Se le escribió por otro medio (prueba)"})
+linea(avisos().get("listos") == 0 and terminar() == 0 and hoy("regalos_avisos_pendientes") == 0, "sus cuatro pedidos salen de la lista, no solo el que dice la fila")
+pedir(CORREO + "/resuelto", {"deshacer": True})
+linea(avisos().get("listos") == 1 and terminar() == 1 and [ref for ref in SUYOS if ref in BUZON[-1]["texto"]] == SUYOS, "de vuelta en la cola, sale: un correo con los cuatro")
+linea(hoy("correos_fallidos") == 0 and hoy("regalos_avisos_pendientes") == 0 and terminar() == 0, "«Hoy» queda en cero y no sale otro")
+
+print("\n== 15. sin cupo del día se corta en el primero, y nadie queda por avisado ==")
+marca = de_cero("WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < %d) "
+                "INSERT INTO correos (etiqueta, para, resultado) SELECT 'relleno', 'relleno@example.com', 'enviado' FROM s" % TOPE)
+d = tanda()
+linea(d.get("correos") == 0 and d.get("correos_sin_cupo") == [R[0]] and [x["resultado"] for x in bitacora()] == ["sin_cupo"] and len(BUZON) == marca,
+      "un intento anotado y ninguno a Resend (%s)" % d.get("correos_sin_cupo"))
+a = avisos()
+linea(a.get("listos") == 11 and len(a.get("pedidos") or []) == 15, "los 11 siguen pendientes, con sus 15 pedidos (%s, %d)" % (a.get("listos"), len(a.get("pedidos") or [])))
+sql("DELETE FROM correos WHERE etiqueta = 'relleno'")
+linea(terminar() == 11 and pedir("/api/admin/correos?estado=por_atender")[1].get("total") == 0, "al otro día salen los 11, y el intento queda atendido")
+
+print("\n== 16. el registro no se puede escribir: lo que salió no vuelve a salir ==")
+TRANCA = "CREATE TRIGGER prueba_%s BEFORE %s ON correos WHEN %s BEGIN SELECT RAISE(ABORT, 'prueba'); END"
+de_cero(TRANCA % ("anotar", "INSERT", "NEW.resultado IN ('enviado', 'fallo')"))
+n = terminar()
+p = por_pedido(bitacora())
+linea(n == 11 and len(p) == 15 and set(p.values()) == {1} and {x["resultado"] for x in bitacora()} == {"enviado"} and terminar() == 0,
+      "salió y su fila no: la reserva pasa a ser la fila, una por pedido (%d correos, %d pedidos)" % (n, len(p)))
+marca = de_cero()
+RECHAZA.add("*")
+d = tanda()
+linea(d.get("correos_sin_enviar") == [R[0]] and len(BUZON) - marca == 1 and avisos().get("listos") == 11,
+      "si ni el rechazo se puede anotar, se corta en el primero y siguen los 11 (%d intentos)" % (len(BUZON) - marca))
+de_cero("DROP TRIGGER prueba_anotar; " + TRANCA % ("cerrar", "DELETE", "OLD.resultado = 'reservado'"))
+n = terminar()
+sql("DROP TRIGGER prueba_cerrar; UPDATE correos SET intento_en = datetime(intento_en, '-31 minutes')")
+linea(n == 11 and avisos().get("listos") == 0 and terminar() == 0, "salió y el cierre no se pudo escribir: media hora después no vuelve (%d, %s listos)" % (n, avisos().get("listos")))
+
+print("\n== 17. el acta que respalda regalos entregados no se anula ==")
+st, d = pedir("/api/admin/entrega/%s/anular" % ACTA, {"motivo": "Prueba ficticia"})
+linea(st == 409 and d.get("error") == "acta_con_regalos" and d.get("regalos") == 28 and "28 regalo(s)" in (d.get("ayuda") or ""),
+      "409, y dice cuántos (%s %s)" % (st, d.get("regalos")))
+st, d = pedir("/api/admin/entrega/AE-2026-009791/anular", {"motivo": "Prueba ficticia"})
+linea(st == 200 and sql("SELECT COUNT(*) AS n FROM entregas WHERE anulada_en IS NOT NULL")[0]["n"] == 1, "la que no tiene regalos sí (%s)" % st)
+
+print("\n== 18. la pantalla: encadena las tandas, y «Aplicar» se apaga mientras tanto ==")
+# El script que sirve el Worker, en Node y con un DOM de mentira.
+r = subprocess.run(["node", "-e", PANEL], input=urllib.request.urlopen(BASE + "/admin/regalos.js").read(), capture_output=True)
+v = json.loads(r.stdout or b"{}")
+if not v:
+    print(r.stderr.decode()[:600])
+linea(v.get("apagado") == {"comprado": False, "despachado": True, "entregado": True} and v.get("durante") == [True, True, True] and v.get("despues") is False,
+      "«Aplicar» se apaga en Despachado y Entregado hasta que termina (%s, %s, %s)" % (v.get("apagado"), v.get("durante"), v.get("despues")))
+linea(v.get("saltar") == [[], ["RG-2026-009799"], ["RG-2026-009799"]], "cada tanda dice cuáles ya fallaron, y sin avance se detiene (%s)" % v.get("saltar"))
+linea("11 correos enviados" in v.get("texto", "") and "se detuvo" in v.get("texto", "") and "Falta 1 donante" in v.get("texto", ""), "y lo dice (%s)" % v.get("texto"))
+linea("No salió ninguno: falta la llave" in v.get("sin_llave", ""), "sin llave de correo no dice que salieron (%s)" % v.get("sin_llave"))
+# `wrangler dev` no corta una petición cuando el cliente se va (medido: con y sin
+# waitUntil da igual), y Cloudflare sí. Por eso esto se mira en el código.
+for f in ("adminRegalosCorreos", "adminReenviarCorreo"):
+    cuerpo = CODIGO.split("async function %s(" % f)[1].split("\n}\n")[0]
+    linea("ctx.waitUntil(trabajo" in cuerpo, "%s sigue aunque se cierre la pestaña (waitUntil)" % f)
+
+print("\n%d ok, %d fallas" % (okc, failc))
+sys.exit(1 if failc else 0)

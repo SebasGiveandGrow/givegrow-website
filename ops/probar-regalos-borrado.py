@@ -7,7 +7,9 @@ QUÉ VIGILA. Después del 24 dic la campaña se cierra a mano en /admin/regalos
 y un botón borra, sin vuelta atrás, los datos de los niños, las cartas y los
 videos. Una auditoría previa encontró cinco huecos, y esto los cierra:
   1. Con regalos financiados sin entregar, el botón frena y dice cuántos; se
-     puede seguir solo a sabiendas (`con_pendientes`).
+     puede seguir solo a sabiendas (`con_pendientes`). Desde el 23 dic 2026
+     también frena si a un donante le falta su correo de «llegaron», que lleva
+     el nombre de cada niño: después del borrado ya no se puede mandar.
   2. El plazo de la política (seis meses) se cuenta desde la fecha del ACTA,
      en meses de calendario, y no desde el clic en «Entregado».
   3. La bitácora no guarda el motivo con el que se revisa una carta, y el
@@ -105,9 +107,14 @@ ult = sql("SELECT detalle FROM consentimientos WHERE tipo = 'auditoria' AND deta
 linea(ult and ult[0]["detalle"] == "regalos · carta/video de %s → rechazado" % REF,
       "la bitácora nueva dice solo el estado (%s)" % (ult and ult[0]["detalle"]))
 
-# --- 4. borrar: ahora sí
+# --- 4. borrar: todavía no, falta escribirle al donante; después sí
 st, d = pedir("/api/admin/regalos/eliminar-datos", {"confirmacion": "ELIMINAR"})
-linea(st == 200 and d.get("ok"), "con todo entregado, el borrado corre (%s %s)" % (st, d))
+linea(st == 409 and d.get("error") == "entregas_pendientes" and d.get("regalos") == 0 and d.get("donantes") == 1
+      and "1 donante(s) sin su correo" in (d.get("ayuda") or ""), "entregado y sin avisarle al donante: 409, y lo dice (%s %s)" % (st, d.get("donantes")))
+st, d = pedir("/api/admin/regalos/correos", {"paso": "entregado"})
+linea(d.get("correos") == 0 and d.get("correos_simulados") == 1, "aquí no hay llave de correo: no dice que salió, lo cuenta aparte (%s)" % d)
+st, d = pedir("/api/admin/regalos/eliminar-datos", {"confirmacion": "ELIMINAR"})
+linea(st == 200 and d.get("ok"), "con todo entregado y avisado, el borrado corre (%s %s)" % (st, d))
 n = sql("SELECT nombre, acudiente_nombre FROM regalo_ninos WHERE id = 9811")[0]
 linea(n["nombre"] == "—" and n["acudiente_nombre"] == "—", "nombres borrados")
 m = sql("SELECT carta, firma, motivo FROM regalo_mensajes WHERE pedido_ref = '%s'" % REF)[0]
@@ -129,6 +136,12 @@ st, d = pedir("/api/admin/regalos/bolsa-asignar", {"codigo": "LET-9811", "moneda
 linea(st == 409 and d.get("error") == "datos_eliminados", "asignar la bolsa: 409 datos_eliminados (%s %s)" % (st, d.get("error")))
 st, d = pedir("/api/admin/regalos/eliminar-datos", {"confirmacion": "ELIMINAR"})
 linea(st == 409 and d.get("error") == "ya_eliminados", "no se corre dos veces (%s)" % d.get("error"))
+sql("DELETE FROM correos")
+st, d = pedir("/api/admin/regalos")
+a = (d.get("avisos") or {}).get("entregado") or {}
+st, d = pedir("/api/admin/regalos/correos", {"paso": "entregado"})
+linea(a.get("listos") == 0 and st == 200 and not d.get("correos") and not d.get("correos_simulados"),
+      "ni se ofrece ni sale un correo que diría «—» en vez del nombre (%s, %s)" % (a.get("listos"), d.get("correos_simulados")))
 
 # --- 6. un pago que llega a un pedido ANULADO deja un incidente
 sql("INSERT INTO regalo_pedidos (ref, campana_id, token, via, estado, total_usd, nombre, email) "

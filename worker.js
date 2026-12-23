@@ -3664,8 +3664,12 @@ function urlAliada(plantilla, ref, usd) {
     .split("{usd}").join(encodeURIComponent(String(usd)));
 }
 
-function enlaceSeguimientoRegalos(ref, token) {
-  return ORIGIN + "/?rg=" + encodeURIComponent(ref) + "&rt=" + encodeURIComponent(token) + "#regalos";
+/* `idioma`: el del pedido, o el de la página si se arma para volver a ella. Sin
+   él la página abre en español (app.js), y quien recibió el correo en inglés
+   caía en un seguimiento en español (23 dic 2026). */
+function enlaceSeguimientoRegalos(ref, token, idioma) {
+  return ORIGIN + "/?rg=" + encodeURIComponent(ref) + "&rt=" + encodeURIComponent(token) +
+    (["en", "sv", "fr"].includes(idioma) ? "&lang=" + idioma : "") + "#regalos";
 }
 
 /* POST /api/regalos/pedido — apartar los regalos escogidos e ir a pagar.
@@ -3828,7 +3832,7 @@ async function apiRegalosPedido(request, env, url) {
     if (noticias) await regalosGuardarNoticias(env, email, nombre, idioma, ref);
   } catch (e) { console.error("carta o noticias", ref, e && e.message); }
 
-  const seguimiento = enlaceSeguimientoRegalos(ref, token);
+  const seguimiento = enlaceSeguimientoRegalos(ref, token, c.pagina || idioma);
 
   if (canal === "paypal") {
     const r = await regalosPaypalCrear(env, url, ppCfg, { ref, token, idioma, moneda, total: moneda === "EUR" ? totalEur : totalUsd, n: codigos.length, bolsa, pagina: String(c.pagina || "") });
@@ -3943,7 +3947,7 @@ async function correoRegalosPedidoBanco(env, x) {
     [en ? "Bank address" : "Dirección del banco", B.banco_dir],
     [en ? "Holder address" : "Dirección del titular", B.titular_dir]
   ];
-  const enlace = enlaceSeguimientoRegalos(x.ref, (await env.DB.prepare("SELECT token FROM regalo_pedidos WHERE ref = ?").bind(x.ref).first()).token);
+  const enlace = enlaceSeguimientoRegalos(x.ref, (await env.DB.prepare("SELECT token FROM regalo_pedidos WHERE ref = ?").bind(x.ref).first()).token, x.idioma);
   await enviarCorreo(env, {
     para: x.email, asunto: titulo,
     texto: [titulo, "", ...parrafos, "", ...filas.map(([k, v]) => k + ": " + v), "", (en ? "Follow: " : "Seguimiento: ") + enlace].join("\n"),
@@ -4089,7 +4093,7 @@ async function correoRegalosBolsa(env, ref, uso) {
   ).bind(ref).first();
   if (!p || !p.email) return;
   const en = p.idioma === "en", mon = monedaPedido(p);
-  const enlace = enlaceSeguimientoRegalos(p.ref, p.token);
+  const enlace = enlaceSeguimientoRegalos(p.ref, p.token, p.idioma);
   let titulo, parrafos;
   if (!uso) {
     /* Con el fondo de La Guajira (REGALOS_FONDO), la bolsa ya no se asigna
@@ -4409,7 +4413,8 @@ async function apiRegalosSeguimiento(env, ref, token) {
   });
 }
 
-/* LOS CORREOS AL DONANTE. Uno por pedido y por paso, nunca uno por regalo: un
+/* LOS CORREOS AL DONANTE. «Financiado» sale con el pago, uno por pedido;
+   «despachado» y «entregado», uno por DONANTE (abajo). Nunca uno por regalo: un
    donante de diez regalos no recibe diez correos. «Comprado» no manda correo a
    propósito —se ve en el seguimiento—: con mil regalos, el cupo diario de
    correo (1600) se reserva para lo que el donante de verdad espera saber. */
@@ -4419,36 +4424,346 @@ const REGALOS_PASOS = {
     en: { t: "Your gifts are funded", p: "We received your payment. These are the gifts you funded:" }
   },
   despachado: {
-    es: { t: "Tus regalos van en camino", p: "Los regalos que financiaste salieron hacia su zona:" },
-    en: { t: "Your gifts are on their way", p: "The gifts you funded have been shipped to their area:" }
+    es: { t: "Tus regalos van en camino", p: "Los regalos que financiaste salieron hacia su zona:",
+          bolsa: "Tu aporte a la bolsa común ayudó a pagar estos regalos, que salieron hacia su zona:" },
+    en: { t: "Your gifts are on their way", p: "The gifts you funded have been shipped to their area:",
+          bolsa: "Your gift to the shared fund helped pay for these gifts, which have been shipped to their area:" }
   },
   entregado: {
-    es: { t: "Tus regalos llegaron", p: "Estos regalos ya se entregaron, con acta:" },
-    en: { t: "Your gifts were delivered", p: "These gifts have been delivered, with a delivery record:" }
+    /* El número del acta va en el correo (23 dic 2026): decía «con acta:» y no
+       decía cuál. Con una sola acta va en el párrafo; con varias, en cada línea. */
+    es: { t: "Tus regalos llegaron", p: "Estos regalos ya se entregaron, con el acta {a}:", varias: "Estos regalos ya se entregaron. Cada uno lleva el número del acta de entrega que lo respalda:",
+          bolsa: "Tu aporte a la bolsa común ayudó a pagar estos regalos, y ya se entregaron, con el acta {a}:",
+          bolsaVarias: "Tu aporte a la bolsa común ayudó a pagar estos regalos, y ya se entregaron. Cada uno lleva el número del acta de entrega que lo respalda:" },
+    en: { t: "Your gifts were delivered", p: "These gifts have been delivered, with delivery record {a}:", varias: "These gifts have been delivered. Each one shows the delivery record that backs it:",
+          bolsa: "Your gift to the shared fund helped pay for these gifts, and they have been delivered, with delivery record {a}:",
+          bolsaVarias: "Your gift to the shared fund helped pay for these gifts, and they have been delivered. Each one shows the delivery record that backs it:" }
   }
 };
 
-async function correoRegalosEstado(env, ref, paso) {
+/* «DESPACHADO» Y «ENTREGADO»: A QUIÉN, CUÁNDO Y UNA SOLA VEZ (23 dic 2026,
+   antes de la primera entrega que se registra en el sistema). El correo salía
+   una vez por cada clic en el panel y listaba TODOS los regalos del pedido: un
+   donante con niños en dos comunidades recibía dos «Tus regalos llegaron», y
+   uno con un niño sin entregar leía que ese niño ya tenía su regalo, con acta.
+   Ninguno de los dos se puede retirar. Ahora:
+     1. UN CORREO POR DONANTE, no por pedido. Los pedidos listos se juntan por
+        correo e idioma: va uno solo, con cada regalo junto a su pedido y el
+        seguimiento de cada pedido.
+     2. Un pedido está listo cuando su ÚLTIMO regalo llega al paso: así nunca
+        dice «llegaron» de uno que no ha llegado. El que todavía espera no
+        frena a los demás del mismo donante; su correo sale después.
+     3. Lista solo los regalos que están en ese paso, cada uno con su acta.
+     4. También le escribe a quien aportó a la bolsa común: sus regalos son los
+        de `regalo_bolsa_usos`, que es lo mismo que le muestra su seguimiento.
+     5. SE RESERVA ANTES DE ENVIAR (regalosAvisarGrupo). «¿Ya salió? → enviar»
+        dejaba pasar a dos llamadas a la vez —un segundo clic, otra pestaña—, y
+        en la prueba de la víspera salieron 42 correos para 25 pedidos.
+     6. UN SOLO CAMINO DE ENVÍO. El lote mueve y no manda nada; manda POST
+        /api/admin/regalos/correos, a REGALOS_DONANTES_POR_LLAMADA donantes por
+        vez, y el panel lo llama hasta terminar. Cada donante cuesta unas cinco
+        subpeticiones (reservar, cupo, Resend, anotar, cerrar) y en el plan
+        gratuito de Workers una invocación tiene 50.
+   Lo que falta se calcula del estado, sin tabla: si se cierra la pestaña a
+   medias, el panel lo ofrece al volver. */
+const REGALOS_DONANTES_POR_LLAMADA = 6;
+const REGALOS_ANTES_DE = { despachado: ["financiado", "comprado"], entregado: ["financiado", "comprado", "despachado"] };
+/* Qué avisos hacen sobrar al de cada paso: después de «llegaron» ya no se
+   manda «van en camino». */
+const REGALOS_AVISO_TAPA = {
+  despachado: ["regalos-despachado", "regalos-entregado"],
+  entregado: ["regalos-entregado"]
+};
+/* La fila de los demás pedidos que iban en un mismo correo lleva este asunto:
+   cada pedido queda con la suya y se ve en cuál correo salió. Lo lleva desde la
+   reserva, por si el cierre no se puede escribir (ver regalosAvisoYa). */
+const regalosAsuntoHermano = (ref) => "(en el mismo correo de " + ref + ")";
+
+/* Prueba primero con la bolsa común (0072) y, si la tabla no existe, sin ella. */
+async function regalosConBolsa(fn) {
+  try { return await fn(true); }
+  catch (e) {
+    if (!/regalo_bolsa_usos/.test(String(e && e.message))) throw e;
+    return await fn(false);
+  }
+}
+
+/* ¿ESE AVISO YA ESTÁ? Una sola expresión para listar, reservar y reenviar: si
+   divergieran, una ofrecería lo que la otra no manda. Da NULL si falta y, si no,
+   por qué ya está:
+     salio      salió, o se simuló y sigue sin haber llave de correo (con llave,
+                un simulado es un correo que nunca salió). También la reserva
+                vieja de un pedido cuyo correo —el que dice su asunto— salió en
+                esa misma llamada: es un cierre que no se pudo escribir, y sin
+                esto volvía a la lista a los 30 minutos.
+     a_mano     no salió y alguien lo marcó «resuelto a mano» en Sistema ›
+                Correos: ya le escribió. «Volver a la cola» lo trae de nuevo.
+     reservado  otra llamada lo tiene hace menos de 30 minutos.
+   Un `fallo` o un `sin_cupo` sin atender NO cuenta: al donante no le llegó nada
+   y se vuelve a intentar. `ref` es SQL de esta casa: una columna o «?1». */
+const regalosAvisoYa = (env, paso, ref) => {
+  const etiquetas = "('" + REGALOS_AVISO_TAPA[paso].join("', '") + "')";
+  const salio = env.RESEND_API_KEY ? "('enviado')" : "('enviado', 'simulado')";
+  const suya = "SELECT 1 FROM correos c WHERE c.guia = " + ref + " AND c.etiqueta IN " + etiquetas + " AND ";
+  return "CASE WHEN EXISTS (" + suya + "(c.resultado IN " + salio + " OR (c.resultado = 'reservado' AND EXISTS (" +
+    "SELECT 1 FROM correos h WHERE h.etiqueta = c.etiqueta AND h.resultado IN " + salio +
+    " AND c.asunto = '" + regalosAsuntoHermano("' || h.guia || '") + "'" +
+    " AND h.intento_en >= c.intento_en AND h.intento_en < datetime(c.intento_en, '+30 minutes'))))) THEN 'salio' " +
+    "WHEN EXISTS (SELECT 1 FROM correos_resueltos z JOIN correos f ON f.id = z.correo_id WHERE z.como = 'a_mano' " +
+    "AND f.etiqueta IN " + etiquetas + " AND (f.guia = " + ref + " OR instr(COALESCE(f.error, ''), " + ref + ") > 0)) THEN 'a_mano' " +
+    "WHEN EXISTS (" + suya + "c.resultado = 'reservado' AND c.intento_en > datetime('now', '-30 minutes')) THEN 'reservado' END";
+};
+
+/* Los pedidos pagados con algún regalo en `paso` cuyo aviso todavía no está.
+   `antes` = cuántos de sus regalos siguen sin llegar a ese paso: esos esperan.
+   `desde` = cuándo llegó el primero. `fallos` = cuántas veces se intentó y no
+   salió. Una consulta, sin importar cuántos regalos se movieron (no se pasan
+   los códigos: D1 acepta 100), y sin valores sueltos, para que la cola de «Hoy»
+   cuente con esta misma. Con los datos ya borrados no sale ninguno: el correo
+   diría «—» en vez del nombre de cada niño. */
+const regalosPorAvisarSQL = (env, paso, conBolsa) =>
+  "SELECT p.ref, lower(trim(p.email)) || '|' || p.idioma AS donante, " +
+  "SUM(CASE WHEN g.estado IN ('" + REGALOS_ANTES_DE[paso].join("', '") + "') THEN 1 ELSE 0 END) AS antes, " +
+  "MIN(CASE WHEN g.estado = '" + paso + "' THEN g.en END) AS desde, " +
+  "(SELECT COUNT(*) FROM correos f WHERE f.guia = p.ref AND f.etiqueta = 'regalos-" + paso + "' AND f.resultado IN ('fallo', 'sin_cupo')) AS fallos " +
+  "FROM regalo_pedidos p JOIN (" +
+  "SELECT pedido_ref AS ref, estado, " + paso + "_en AS en FROM regalos WHERE pedido_ref IS NOT NULL AND campana_id = '" + REGALOS_CAMPANA + "'" +
+  (conBolsa ? " UNION ALL SELECT u.pedido_ref, r.estado, r." + paso + "_en FROM regalo_bolsa_usos u JOIN regalos r ON r.id = u.regalo_id WHERE r.campana_id = '" + REGALOS_CAMPANA + "'" : "") +
+  ") g ON g.ref = p.ref " +
+  "WHERE p.campana_id = '" + REGALOS_CAMPANA + "' AND p.estado = 'pagado' AND length(COALESCE(p.email, '')) > 3 " +
+  "AND NOT EXISTS (SELECT 1 FROM regalo_campanas k WHERE k.id = p.campana_id AND k.datos_eliminados_en IS NOT NULL) " +
+  "AND (" + regalosAvisoYa(env, paso, "p.ref") + ") IS NULL " +
+  "GROUP BY p.ref HAVING SUM(CASE WHEN g.estado = '" + paso + "' THEN 1 ELSE 0 END) > 0 ORDER BY MIN(p.pagado_en), p.ref";
+async function regalosPorAvisar(env, paso) {
+  return regalosConBolsa(async (conBolsa) => {
+    const { results } = await env.DB.prepare(regalosPorAvisarSQL(env, paso, conBolsa)).all();
+    return (results || []).map((r) => ({ ref: r.ref, donante: r.donante, antes: Number(r.antes) || 0, fallos: Number(r.fallos) || 0 }));
+  });
+}
+
+/* Los pedidos listos, juntos por donante, y cuántos pedidos esperan. Primero
+   van los que nunca se han intentado: una dirección que Resend rechaza no
+   puede quitarles el turno a las demás en cada llamada. */
+function regalosGrupos(lista) {
+  const por = new Map();
+  let esperan = 0;
+  for (const x of lista) {
+    if (x.antes) { esperan++; continue; }
+    const g = por.get(x.donante) || { refs: [], fallos: 0 };
+    g.refs.push(x.ref); g.fallos += x.fallos;
+    por.set(x.donante, g);
+  }
+  return { grupos: [...por.values()].sort((a, b) => (a.fallos ? 1 : 0) - (b.fallos ? 1 : 0)), esperan };
+}
+
+/* Lo que lleva el correo de varios pedidos, en dos consultas por cada 40 (D1
+   acepta 100 valores y cada pedido va dos veces). Solo los regalos que están
+   EN `paso`, propios o de la bolsa, con su acta. */
+async function regalosDatosCorreo(env, refs, paso) {
+  const out = new Map();
+  for (let i = 0; i < refs.length; i += 40) {
+    const trozo = refs.slice(i, i + 40), m = trozo.map(() => "?").join(",");
+    const ps = (await env.DB.prepare(
+      "SELECT ref, token, email, nombre, idioma, via, guia, bolsa FROM regalo_pedidos WHERE ref IN (" + m + ")"
+    ).bind(...trozo).all()).results || [];
+    for (const p of ps) out.set(p.ref, { p, filas: [] });
+    const filas = await regalosConBolsa(async (conBolsa) => (await env.DB.prepare(
+      "SELECT g.ref, r.codigo, r.deseo_es, r.deseo_en, r.entrega, n.nombre_publico, n.edad, z.nombre_es, z.nombre_en " +
+      "FROM (SELECT id, pedido_ref AS ref FROM regalos WHERE pedido_ref IN (" + m + ")" +
+      (conBolsa ? " UNION SELECT regalo_id, pedido_ref FROM regalo_bolsa_usos WHERE pedido_ref IN (" + m + ")" : "") + ") g " +
+      "JOIN regalos r ON r.id = g.id JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_zonas z ON z.id = r.zona_id " +
+      "WHERE r.estado = ? ORDER BY g.ref, r.codigo"
+    ).bind(...trozo, ...(conBolsa ? trozo : []), paso).all()).results || []);
+    for (const f of filas) if (out.has(f.ref)) out.get(f.ref).filas.push(f);
+  }
+  return out;
+}
+
+/* UN DONANTE: reservar, enviar y cerrar. La pregunta y la reserva son el mismo
+   INSERT … WHERE NOT EXISTS, como en el aviso del séptimo día: de dos llamadas
+   a la vez, solo una cambia la fila de cada pedido y solo esa lo incluye.
+   Devuelve qué pasó:
+     enviado     salió
+     simulado    no hay llave de correo: no salió nada
+     fallido     Resend no lo aceptó y quedó la fila `fallo`
+     sin_cupo    no quedaba cupo del día y quedó la fila `sin_cupo`
+     sin_enviar  no salió y no quedó ni la fila: se acabaron las subpeticiones
+     en_curso    otra llamada lo tiene reservado
+     nada        ya no hay nada que decirle
+     previa      solo se armó (vista previa del panel) */
+async function regalosAvisarGrupo(env, paso, grupo, datos, quien) {
+  const etiqueta = "regalos-" + paso;
+  const refs = grupo.refs.filter((ref) => { const d = datos.get(ref); return d && d.p.email && d.filas.length; });
+  if (!refs.length) return "nada";
+  if (Array.isArray(env.__previa)) {
+    await correoRegalosEstado(env, refs[0], paso, refs.map((ref) => datos.get(ref)));
+    return "previa";
+  }
+  const reservas = await env.DB.batch(refs.map((ref, i) => env.DB.prepare(
+    "INSERT INTO correos (etiqueta, para, guia, asunto, resultado) SELECT ?2, ?3, ?1, ?4, 'reservado' " +
+    "WHERE (" + regalosAvisoYa(env, paso, "?1") + ") IS NULL RETURNING id"
+  ).bind(ref, etiqueta, datos.get(ref).p.email, i ? regalosAsuntoHermano(refs[0]) : null)));
+  const mios = refs.map((ref, i) => ({ ref, id: ((reservas[i].results || [])[0] || {}).id })).filter((x) => x.id);
+  if (!mios.length) return "en_curso";
+
+  /* Por aquí dice `anotarCorreo` qué fila escribió, si alcanzó a escribirla. */
+  const envL = Object.create(env);
+  envL.__reenvio = { ids: [] };
+  let r = null;
+  try {
+    r = await correoRegalosEstado(envL, mios[0].ref, paso, mios.map((x) => datos.get(x.ref)));
+  } catch (e) {
+    console.error("correo regalos", paso, mios[0].ref, e && e.message);
+  } finally {
+    await regalosCerrarReservas(env, etiqueta, mios, r, envL.__reenvio.ids[0]);
+  }
+  const salio = !!(r && r.ok), fila = envL.__reenvio.ids[0] || (salio ? mios[0].id : null);
+  if (env.__reenvio && fila) env.__reenvio.ids.push(fila);
+  /* Lo que había fallado antes queda enlazado a este intento, salga como
+     salga, igual que al reenviar desde Sistema › Correos: si salió, deja de
+     contar ahí y en «Hoy»; si volvió a fallar, cuenta uno solo, el nuevo. */
+  if (fila && grupo.fallos) {
+    const con = mios.slice(0, 90).map((x) => x.ref);
+    try {
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO correos_resueltos (correo_id, como, reenvio_id, por) SELECT id, 'reenviado', ?, ? FROM correos " +
+        "WHERE etiqueta = ? AND id <> ? AND resultado IN ('fallo', 'sin_cupo') AND guia IN (" + con.map(() => "?").join(",") + ")"
+      ).bind(fila, quien || null, etiqueta, fila, ...con).run();
+    } catch (e) { console.error("resolver fallos regalos", paso, mios[0].ref, e && e.message); }
+  }
+  if (salio) return r.simulado ? "simulado" : "enviado";
+  return r && r.sinCupo ? "sin_cupo" : fila ? "fallido" : "sin_enviar";
+}
+
+/* EL CIERRE, pase lo que pase con el envío.
+     · Salió: queda UNA fila por pedido. La del primero es la que escribió
+       `anotarCorreo`; la reserva de cada uno de los demás pasa a ser la suya.
+       Si `anotarCorreo` no alcanzó a escribir, también la del primero: un
+       correo que salió no puede volver a salir.
+     · No salió: se sueltan, y el donante sigue pendiente. Si iban varios
+       pedidos, la fila del intento dice cuáles: quien lo marque «resuelto a
+       mano» los resuelve todos, no solo el primero.
+   Se intenta dos veces, porque sin este cierre los pedidos volverían a la
+   lista cuando la reserva caduque. El DELETE se lleva de paso la reserva vieja
+   de una llamada que murió a medias. */
+async function regalosCerrarReservas(env, etiqueta, mios, r, idAnotado) {
+  const sql = () => (r && r.ok ? mios : []).slice(idAnotado ? 1 : 0).map((x) => env.DB.prepare(
+    "UPDATE correos SET resultado = ?, proveedor_id = ?, asunto = ? WHERE id = ?"
+  ).bind(r.simulado ? "simulado" : "enviado", r.id || null, x === mios[0] ? r.asunto : regalosAsuntoHermano(mios[0].ref), x.id)
+  ).concat(mios.map((x) => env.DB.prepare(
+    "DELETE FROM correos WHERE guia = ? AND etiqueta = ? AND resultado = 'reservado'"
+  ).bind(x.ref, etiqueta))).concat((r && r.ok) || !idAnotado || mios.length < 2 ? [] : [env.DB.prepare(
+    "UPDATE correos SET error = COALESCE(error || ' · ', '') || ? WHERE id = ?"
+  ).bind("iba con " + mios.slice(1).map((x) => x.ref).join(", "), idAnotado)]);
+  for (let intento = 1; intento <= 2; intento++) {
+    try { await env.DB.batch(sql()); return; }
+    catch (e) { console.error("cerrar aviso regalos", etiqueta, mios[0].ref, "intento " + intento, r && r.ok ? "SALIO" : "no salio", e && e.message); }
+  }
+}
+
+/* UNA TANDA de avisos de `paso`. Cuenta DONANTES y lo que de verdad salió: lo
+   simulado va aparte, porque a nadie le llegó.
+   `saltar` trae los pedidos que ya fallaron en esta misma ronda del panel: se
+   reintentan con el botón, no en bucle —cada vuelta dejaría otra fila de fallo
+   en «Hoy»—. Al primero sin cupo o sin subpeticiones se corta: a los demás les
+   pasaría lo mismo, y siguen pendientes. */
+async function regalosEnviarAvisos(env, paso, saltar, quien) {
+  const { grupos, esperan } = regalosGrupos(await regalosPorAvisar(env, paso));
+  const listos = grupos.filter((g) => !g.refs.some((ref) => saltar.includes(ref)));
+  const res = { enviados: 0, simulados: 0, fallidos: [], sin_cupo: [], sin_enviar: [], pendientes: listos.length, esperan };
+  const tanda = listos.slice(0, REGALOS_DONANTES_POR_LLAMADA);
+  const datos = await regalosDatosCorreo(env, tanda.flatMap((g) => g.refs), paso);
+  for (const g of tanda) {
+    let estado = "sin_enviar";
+    try { estado = await regalosAvisarGrupo(env, paso, g, datos, quien); }
+    catch (e) { console.error("aviso regalos", paso, g.refs[0], e && e.message); }
+    if (estado === "sin_enviar") { res.sin_enviar.push(g.refs[0]); break; }
+    res.pendientes--;
+    if (estado === "enviado") res.enviados++;
+    if (estado === "simulado") res.simulados++;
+    if (estado === "fallido") res.fallidos.push(g.refs[0]);
+    if (estado === "sin_cupo") { res.sin_cupo.push(g.refs[0]); break; }
+  }
+  return res;
+}
+
+/* Sistema › Correos. REENVIAR uno que no salió pasa por el mismo camino de
+   arriba, para todos los pedidos listos de ese donante. ABRIR uno que ya salió
+   lo vuelve a armar con los pedidos que iban en él, para ver qué recibió. */
+async function reenviarAvisoRegalos(env, fila, paso) {
+  const ref = String(fila.guia || ""), sinNada = "El pedido " + ref + " ya no tiene nada que avisar de ese paso.";
+  if (Array.isArray(env.__previa) && ["enviado", "simulado"].includes(fila.resultado)) {
+    const primero = (/^\(en el mismo correo de (RG-\d{4}-\d{6})\)$/.exec(String(fila.asunto || "")) || [])[1] || ref;
+    const con = (await env.DB.prepare("SELECT guia FROM correos WHERE etiqueta = ? AND asunto = ? ORDER BY id")
+      .bind("regalos-" + paso, regalosAsuntoHermano(primero)).all()).results || [];
+    const refs = [primero, ...con.map((x) => x.guia)];
+    const datos = await regalosDatosCorreo(env, refs, paso);
+    return (await correoRegalosEstado(env, primero, paso, refs.map((x) => datos.get(x)))) ? null : sinNada;
+  }
+  const lista = await regalosPorAvisar(env, paso);
+  const g = regalosGrupos(lista).grupos.find((x) => x.refs.includes(ref));
+  const enCurso = "Ese correo se está enviando ahora mismo. Espera un momento y recarga.";
+  if (!g) {
+    if (lista.some((x) => x.ref === ref)) return "El pedido " + ref + " espera a que llegue el último de sus regalos: su correo sale entonces.";
+    const ya = await env.DB.prepare("SELECT " + regalosAvisoYa(env, paso, "?1") + " AS que").bind(ref).first();
+    return { salio: "A ese donante ya le llegó este aviso o uno posterior: no se repite.", reservado: enCurso,
+      a_mano: "Ese aviso está marcado «resuelto a mano»: no se manda. Si hace falta mandarlo, primero «Volver a la cola»."
+    }[ya && ya.que] || sinNada;
+  }
+  const estado = await regalosAvisarGrupo(env, paso, g, await regalosDatosCorreo(env, g.refs, paso), env.__reenvio && env.__reenvio.por);
+  if (estado === "nada") return sinNada;
+  if (estado === "en_curso") return enCurso;
+  if (estado === "sin_enviar") return "El correo no salió y no quedó ni el registro del intento. Espera un momento y vuelve a intentarlo.";
+  return null;
+}
+
+/* `pre` = los pedidos de un mismo donante, [{ p, filas }] (regalosDatosCorreo).
+   Con uno, el correo de siempre; con varios, uno solo que dice de qué pedido es
+   cada regalo y lleva el seguimiento de cada uno (cada pedido tiene su token).
+   Sin `pre`, «financiado» lee lo que pagó ese pedido. Devuelve lo que devuelve
+   enviarCorreo más el asunto, o null si no había nada que mandar. */
+async function correoRegalosEstado(env, ref, paso, pre) {
   const textos = REGALOS_PASOS[paso];
-  if (!textos) return;
-  const p = await env.DB.prepare(
-    "SELECT ref, token, email, nombre, idioma, via, guia FROM regalo_pedidos WHERE ref = ?"
-  ).bind(ref).first();
-  if (!p || !p.email) return;
+  if (!textos) return null;
+  let grupo = pre || [];
+  if (paso === "financiado") {
+    const p1 = await env.DB.prepare(
+      "SELECT ref, token, email, nombre, idioma, via, guia FROM regalo_pedidos WHERE ref = ?"
+    ).bind(ref).first();
+    if (!p1 || !p1.email) return null;
+    grupo = [{ p: p1, filas: (await env.DB.prepare(
+      "SELECT r.codigo, r.deseo_es, r.deseo_en, n.nombre_publico, n.edad, z.nombre_es, z.nombre_en, i.resultado " +
+      "FROM regalo_pedido_items i JOIN regalos r ON r.id = COALESCE(i.sustituto_id, i.regalo_id) " +
+      "JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_zonas z ON z.id = r.zona_id " +
+      "WHERE i.pedido_ref = ? AND r.pedido_ref = ? ORDER BY i.id"
+    ).bind(ref, ref).all()).results || [] }];
+  } else if (!pre) grupo = [...(await regalosDatosCorreo(env, [ref], paso)).values()];
+  grupo = grupo.filter((d) => d && d.p.email && d.filas.length);
+  if (!grupo.length) return null;
+  const p = grupo[0].p, varios = grupo.length > 1;
   const en = p.idioma === "en";
-  const { results } = await env.DB.prepare(
-    "SELECT r.codigo, r.deseo_es, r.deseo_en, n.nombre_publico, n.edad, z.nombre_es, z.nombre_en, i.resultado " +
-    "FROM regalo_pedido_items i JOIN regalos r ON r.id = COALESCE(i.sustituto_id, i.regalo_id) " +
-    "JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_zonas z ON z.id = r.zona_id " +
-    "WHERE i.pedido_ref = ? AND r.pedido_ref = ? ORDER BY i.id"
-  ).bind(ref, ref).all();
-  const filas = results || [];
-  if (!filas.length) return;
   const T = en ? textos.en : textos.es;
+  /* Un regalo de la bolsa que pagaron dos aportes del mismo donante va UNA vez,
+     con los dos pedidos: dos renglones parecerían dos regalos. */
+  const filas = [];
+  for (const d of grupo) for (const r of d.filas) {
+    const ya = varios && filas.find((x) => x.codigo === r.codigo);
+    if (ya) ya.refs.push(d.p.ref); else filas.push({ ...r, refs: [d.p.ref], bolsa: d.p.bolsa });
+  }
+  const todoBolsa = grupo.every((d) => d.p.bolsa), algoBolsa = !todoBolsa && grupo.some((d) => d.p.bolsa);
+  const actas = paso === "entregado" ? [...new Set(filas.map((r) => r.entrega).filter(Boolean))] : [];
+  const unaActa = actas.length === 1 ? actas[0] : null;
+  const dePedido = (r) => " · " + (r.refs.length > 1 ? (en ? "orders " : "pedidos ") : (en ? "order " : "pedido ")) +
+    r.refs.join(en ? " and " : " y ") + (algoBolsa && r.bolsa ? (en ? " (shared fund)" : " (bolsa común)") : "");
   const items = filas.map((r) =>
     r.nombre_publico + ", " + r.edad + (en ? " · " : " años · ") + (en ? (r.deseo_en || r.deseo_es) : r.deseo_es) +
-    " · " + (en ? r.nombre_en : r.nombre_es) + " (" + r.codigo + ")");
-  const parrafos = [en ? "Hi " + p.nombre + "," : "Hola, " + p.nombre + ":", T.p];
+    " · " + (en ? r.nombre_en : r.nombre_es) + " (" + r.codigo + ")" + (varios ? dePedido(r) : "") +
+    (paso === "entregado" && !unaActa && r.entrega ? (en ? " · record " : " · acta ") + r.entrega : ""));
+  let intro = T.p;
+  if (paso !== "financiado" && todoBolsa) intro = paso === "entregado" && !unaActa ? T.bolsaVarias : T.bolsa;
+  else if (paso === "entregado" && !unaActa) intro = T.varias;
+  if (unaActa) intro = intro.replace("{a}", unaActa);
+  const parrafos = [en ? "Hi " + p.nombre + "," : "Hola, " + p.nombre + ":", intro];
   if (paso === "financiado" && filas.some((r) => r.resultado === "sustituido")) {
     parrafos.push(en
       ? "One or more of the children you picked had already been chosen by another donor when your payment arrived. Your gift went to another child in the same area, as listed above."
@@ -4458,8 +4773,12 @@ async function correoRegalosEstado(env, ref, paso) {
     parrafos.push(en ? "Your receipt and donation number (" + p.guia + ") arrive in a separate email."
                      : "Tu recibo y tu número de guía (" + p.guia + ") llegan en un correo aparte.");
   }
-  const enlace = enlaceSeguimientoRegalos(p.ref, p.token);
-  const titulo = T.t + " · " + p.ref;
+  const nota = !algoBolsa ? "" : en
+    ? "The ones marked “shared fund” were paid for by several people, and your gift was one of them."
+    : "Los que dicen «bolsa común» se pagaron entre varias personas, y tu aporte fue uno de ellos.";
+  const enlaces = grupo.map((d) => ({ ref: d.p.ref, url: enlaceSeguimientoRegalos(d.p.ref, d.p.token, d.p.idioma) }));
+  const seguir = en ? "Follow each order:" : "Sigue cada pedido:";
+  const titulo = T.t + " · " + (varios ? grupo.length + (en ? " orders" : " pedidos") : p.ref);
   /* LA MEMBRESÍA SE PIDE AQUÍ Y NO AL PAGAR (investigación de mejoras, 24 oct
      2026): este correo llega con la prueba en la mano, el acta, y es el
      momento en que un donante de una vez decide si vuelve. Una invitación,
@@ -4471,33 +4790,40 @@ async function correoRegalosEstado(env, ref, paso) {
       : "Lo que hiciste en diciembre, la fundación lo hace todo el año con sus fundaciones aliadas. Si quieres seguir, la membresía mensual es la forma de acompañarlo:",
     boton: en ? "See memberships" : "Conocer las membresías"
   } : null;
-  await enviarCorreo(env, {
+  /* El seguimiento va antes que la invitación: la prueba primero. Con un pedido
+     es el botón; con varios, la lista de enlaces, uno por pedido. */
+  const boton = { url: enlaces[0].url, texto: en ? "Follow my gifts" : "Seguir mis regalos" };
+  const htmlSeguir = varios
+    ? `<p style="margin:20px 0 8px;font-size:15px;line-height:1.6;color:#1A1D21;font-weight:700">${esc(seguir)}</p><ul style="margin:0;padding-left:20px">` +
+      enlaces.map((x) => `<li style="margin:0 0 10px;font-size:14px;line-height:1.55;color:#3A3F45"><a href="${esc(x.url)}" style="font-weight:700;color:#1F5C38">${esc(x.ref)}</a></li>`).join("") + `</ul>`
+    : `<p style="margin:20px 0 0"><a href="${esc(boton.url)}" style="display:inline-block;background:#1F5C38;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;padding:12px 22px;border-radius:999px">${esc(boton.texto)}</a></p>`;
+  const htmlMembresia = membresia
+    ? `<div style="margin:22px 0 0;padding:16px 18px;border:1px solid #DAD3C3;border-radius:12px;background:#F3EFE6">` +
+      `<p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#3A3F45">${esc(membresia.texto)}</p>` +
+      `<a href="${esc(membresia.url)}" style="font-size:14px;font-weight:700;color:#1F5C38">${esc(membresia.boton)} →</a></div>`
+    : "";
+  const r = await enviarCorreo(env, {
     para: p.email,
     asunto: titulo,
-    texto: [titulo, "", ...parrafos, "", ...items.map((x) => "· " + x), "", (en ? "Follow them: " : "Síguelos: ") + enlace,
+    texto: [titulo, "", ...parrafos, "", ...items.map((x) => "· " + x), ...(nota ? ["", nota] : []), "",
+      ...(varios ? [seguir, ...enlaces.map((x) => "· " + x.ref + ": " + x.url)] : [(en ? "Follow them: " : "Síguelos: ") + boton.url]),
       ...(membresia ? ["", membresia.texto + " " + membresia.url] : [])].join("\n"),
     html: plantillaCorreo({
-      titulo, parrafos, lista: { titulo: en ? "Gifts" : "Regalos", items },
-      /* Con la invitación, el botón del seguimiento va dentro del bloque: la
-         plantilla pinta el bloque antes del botón, y la prueba va primero. */
-      boton: membresia ? null : { url: enlace, texto: en ? "Follow my gifts" : "Seguir mis regalos" },
-      bloque: membresia
-        ? `<p style="margin:20px 0 0"><a href="${esc(enlace)}" style="display:inline-block;background:#1F5C38;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;padding:12px 22px;border-radius:999px">${esc(en ? "Follow my gifts" : "Seguir mis regalos")}</a></p>` +
-          `<div style="margin:22px 0 0;padding:16px 18px;border:1px solid #DAD3C3;border-radius:12px;background:#F3EFE6">` +
-          `<p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#3A3F45">${esc(membresia.texto)}</p>` +
-          `<a href="${esc(membresia.url)}" style="font-size:14px;font-weight:700;color:#1F5C38">${esc(membresia.boton)} →</a></div>`
-        : "",
+      titulo, parrafos, lista: { titulo: en ? "Gifts" : "Regalos", items, nota },
+      boton: varios || membresia ? null : boton,
+      bloque: varios || membresia ? htmlSeguir + htmlMembresia : "",
       cierre: en ? "This is an automatic message from Fundación Give&Grow International."
                  : "Este mensaje es automático."
     }),
     etiqueta: "regalos-" + paso, guia: p.ref
   });
+  return r && { ...r, asunto: titulo };
 }
 
 async function correoRegalosPedidoUSD(env, x) {
   const en = x.idioma === "en";
   const titulo = (en ? "Your gift order " : "Tu pedido de regalos ") + x.ref;
-  const enlace = enlaceSeguimientoRegalos(x.ref, x.token);
+  const enlace = enlaceSeguimientoRegalos(x.ref, x.token, x.idioma);
   const parrafos = en ? [
     "Hi " + x.nombre + ",",
     "We are holding your " + x.codigos.length + " gift(s) for " + REGALOS_RESERVA_USD_H + " hours while you complete your US$" + x.totalUsd + " donation through " + x.aliada + ", our partner foundation in the United States. They receive the dollars and issue your tax receipt.",
@@ -4675,7 +5001,7 @@ async function correoRegalosMensajeRechazado(env, ref, motivo) {
   const p = await env.DB.prepare("SELECT ref, token, email, nombre, idioma FROM regalo_pedidos WHERE ref = ?").bind(ref).first();
   if (!p || !p.email) return;
   const en = p.idioma === "en";
-  const enlace = enlaceSeguimientoRegalos(p.ref, p.token);
+  const enlace = enlaceSeguimientoRegalos(p.ref, p.token, p.idioma);
   const titulo = (en ? "About your letter or video · " : "Sobre tu carta o tu video · ") + p.ref;
   const parrafos = en ? [
     "Hi " + p.nombre + ",",
@@ -4834,6 +5160,8 @@ async function adminRegalos(env) {
     "CASE WHEN n.autorizacion_key IS NULL THEN 0 ELSE 1 END AS autorizacion, n.notas, " +
     "r.categoria_id, r.deseo_es, r.deseo_en, r.talla, r.estado, r.pedido_ref, r.via, r.financiado_por, " +
     "r.egreso, r.entrega, r.evidencia, dp.nombre AS donante_nombre, dp.email AS donante_email, " +
+    /* El día en que se hizo el pedido, para apartar los posteriores a la entrega. */
+    "date(dp.creado_en, '-5 hours') AS pedido_dia, " +
     "CASE WHEN r.estado = 'publicado' AND r.reservado_hasta >= datetime('now') THEN r.reserva_ref ELSE NULL END AS reserva " +
     "FROM regalo_ninos n LEFT JOIN regalos r ON r.nino_id = n.id " +
     "LEFT JOIN regalo_pedidos dp ON dp.ref = r.pedido_ref " +
@@ -4851,7 +5179,7 @@ async function adminRegalos(env) {
     for (const x of bu) (bolsaDe[x.codigo] = bolsaDe[x.codigo] || []).push({ ref: x.ref, nombre: x.nombre, email: x.email });
   } catch { /* sin la tabla de la bolsa */ }
   const pedidos = await env.DB.prepare(
-    "SELECT p.ref, p.via, p.canal, p.moneda, p.bolsa, p.bolsa_usado, p.estado, p.total_cop, p.total_usd, p.total_eur, p.nombre, p.email, p.guia, p.creado_en, p.pagado_en, " +
+    "SELECT p.ref, p.via, p.canal, p.moneda, p.bolsa, p.bolsa_usado, p.estado, p.total_cop, p.total_usd, p.total_eur, p.nombre, p.email, p.idioma, p.guia, p.creado_en, p.pagado_en, " +
     "p.confirmado_por, COUNT(i.id) AS items, SUM(CASE WHEN i.resultado = 'sin_cupo' THEN 1 ELSE 0 END) AS sin_cupo, " +
     "SUM(CASE WHEN i.resultado = 'sustituido' THEN 1 ELSE 0 END) AS sustituidos " +
     "FROM regalo_pedidos p LEFT JOIN regalo_pedido_items i ON i.pedido_ref = p.ref " +
@@ -4872,20 +5200,35 @@ async function adminRegalos(env) {
   /* LAS ACTAS Y LOS EGRESOS RECIENTES, para escogerlos de una lista (18 dic
      2026). Marcar «entregado» pedía abrir /admin › Entregas en otra pestaña,
      copiar el AE- y pegarlo; «comprado», lo mismo con el EG- de Egresos. Solo
-     lectura. Van TODAS las actas no anuladas, también las de la brigada:
-     `destino_id` es texto libre y no hay forma segura de quedarse solo con
-     las de regalos. Por eso cada una lleva fecha, sector y cuántos regalos ya
-     la usan: se ve si se está reutilizando un acta o si es nueva. `sector` y
+     lectura. Desde el 23 dic 2026 van SOLO las actas de esta campaña (destino
+     REGALOS_CAMPANA): el servidor ya no acepta otras para «entregado», y la
+     lista traía las de la brigada, que es justo la que no hay que escoger.
+     Cada una lleva fecha, sector, si está publicada y cuántos regalos ya la
+     usan: se ve si se está reutilizando un acta o si es nueva. `sector` y
      `lugar` nunca son datos de una familia (0005 lo prohíbe). El servidor
      sigue validando el número al aplicar, igual que cuando se escribe. */
   let actas = [], egresos = [];
   try {
     actas = (await env.DB.prepare(
-      "SELECT e.numero, e.fecha, e.sector, e.lugar, " +
+      "SELECT e.numero, e.fecha, e.sector, e.lugar, CASE WHEN e.publicada_en IS NULL THEN 0 ELSE 1 END AS publicada, " +
       "(SELECT COUNT(*) FROM regalos r WHERE r.entrega = e.numero) AS regalos " +
-      "FROM entregas e WHERE e.anulada_en IS NULL ORDER BY e.fecha DESC, e.numero DESC LIMIT 30"
-    ).all()).results || [];
+      "FROM entregas e WHERE e.anulada_en IS NULL AND lower(trim(e.destino_id)) = ? ORDER BY e.fecha DESC, e.numero DESC LIMIT 30"
+    ).bind(REGALOS_CAMPANA).all()).results || [];
   } catch { actas = []; }
+  /* Los avisos de «despachado» y «entregado» que no han salido: `listos` son
+     DONANTES (un correo cada uno) y `pedidos`, los suyos; `esperan` son pedidos
+     a los que les falta su último regalo; `en_curso`, los reservados por otra
+     llamada —otra pestaña, o una que se cortó y caduca a los 30 minutos—. */
+  const avisos = {};
+  for (const paso of ["despachado", "entregado"]) {
+    try {
+      const { grupos, esperan } = regalosGrupos(await regalosPorAvisar(env, paso));
+      const r = await env.DB.prepare(
+        "SELECT COUNT(DISTINCT lower(trim(para))) AS n FROM correos WHERE resultado = 'reservado' AND etiqueta = ? AND intento_en > datetime('now', '-30 minutes')"
+      ).bind("regalos-" + paso).first();
+      avisos[paso] = { listos: grupos.length, pedidos: grupos.flatMap((g) => g.refs), esperan, en_curso: (r && r.n) || 0 };
+    } catch (e) { avisos[paso] = null; }
+  }
   try {
     egresos = (await env.DB.prepare(
       "SELECT g.numero, g.fecha, g.concepto, g.total_centavos, " +
@@ -4932,7 +5275,7 @@ async function adminRegalos(env) {
     bolsa = { monedas: acc, regalos: regalos.n, aportes };
   } catch { bolsa = null; }
   return json({
-    embajadores, bolsa, origen: ORIGIN, actas, egresos,
+    embajadores, bolsa, origen: ORIGIN, actas, egresos, avisos,
     mensajes: (mens.results || []).map((m) => Object.assign({}, m, {
       video: !!m.video, actualizado_en: m.actualizado_en ? selloCO(m.actualizado_en).slice(0, 16) : null,
       regalos: String(m.regalos || "").split(";").filter(Boolean).map((x) => {
@@ -5259,6 +5602,7 @@ async function adminRegalosAccion(request, env, accion, quien) {
   }
 
   if (accion === "estado") return adminRegalosMover(env, c, quien);
+  if (accion === "correos") return adminRegalosCorreos(env, c, quien, CTX_PETICION.get(request));
   if (accion === "bolsa-asignar") return adminRegalosBolsaAsignar(env, c, quien);
   if (accion === "eliminar-datos") return adminRegalosEliminarDatos(env, c, quien);
   if (accion === "mensaje") return adminRegalosMensaje(env, c, quien);
@@ -5290,10 +5634,17 @@ async function adminRegalosEliminarDatos(env, c, quien) {
     "SELECT (SELECT COUNT(*) FROM regalos WHERE campana_id = ? AND estado IN ('financiado', 'comprado', 'despachado')) AS regalos, " +
     "(SELECT COUNT(*) FROM regalo_pedidos WHERE campana_id = ? AND estado = 'pendiente') AS pedidos"
   ).bind(REGALOS_CAMPANA, REGALOS_CAMPANA).first();
-  if (pend && (pend.regalos || pend.pedidos) && c.con_pendientes !== true) {
-    return json({ error: "entregas_pendientes", regalos: pend.regalos, pedidos: pend.pedidos,
-      ayuda: "Faltan " + pend.regalos + " regalo(s) financiados por entregar y " + pend.pedidos + " pedido(s) por confirmar o anular. " +
-        "Borra después de la última entrega: la lista de compras y la planilla de entrega necesitan los nombres." }, 409);
+  /* Y los donantes a los que les falta el correo de «llegaron» (23 dic 2026):
+     lleva el nombre y el deseo de cada niño, y después del borrado no sale. */
+  const donantes = regalosGrupos(await regalosPorAvisar(env, "entregado")).grupos.length;
+  const faltan = [
+    pend && pend.regalos ? pend.regalos + " regalo(s) financiados por entregar" : "",
+    pend && pend.pedidos ? pend.pedidos + " pedido(s) por confirmar o anular" : "",
+    donantes ? donantes + " donante(s) sin su correo de «Tus regalos llegaron»" : ""
+  ].filter(Boolean);
+  if (faltan.length && c.con_pendientes !== true) {
+    return json({ error: "entregas_pendientes", regalos: pend ? pend.regalos : 0, pedidos: pend ? pend.pedidos : 0, donantes,
+      ayuda: "Falta: " + faltan.join("; ") + ". Borra después de resolverlo: la lista de compras, la planilla de entrega y ese correo necesitan los nombres." }, 409);
   }
   const claves = [];
   let huerfanos = 0;
@@ -5354,7 +5705,7 @@ async function adminRegalosEliminarDatos(env, c, quien) {
   ]);
   await adminRegalosAuditar(env, quien, "eliminó los datos personales de la campaña: " + (n.results || []).length +
     " niño(s), " + claves.length + " archivo(s) en R2 y " + huerfanos + " archivo(s) sin fila" +
-    (pend && (pend.regalos || pend.pedidos) ? " · a sabiendas, con " + pend.regalos + " regalo(s) sin entregar y " + pend.pedidos + " pedido(s) pendientes" : ""));
+    (faltan.length ? " · a sabiendas, con " + faltan.join("; ") : ""));
   return json({ ok: true, ninos: (n.results || []).length, archivos: claves.length, huerfanos });
 }
 
@@ -5399,13 +5750,48 @@ async function adminRegalosMover(env, c, quien) {
     extra = ", egreso = COALESCE(?, egreso)"; extraVals = [egreso];
   }
   if (paso === "despachado") { extra = ", evidencia = COALESCE(?, evidencia)"; extraVals = [evidencia]; }
+  /* La fecha de cada paso es la del clic, salvo «entregado» (abajo). */
+  let fechaSet = def.fecha ? ", " + def.fecha + " = datetime('now')" : "", fechaVals = [];
+  let condPedido = "", pedidoVals = [];
+  const avisos = [];
   if (paso === "entregado") {
     /* «Entregado» sin acta es una promesa. El acta AE- es la evidencia. */
     if (!entrega || !/^AE-\d{4}-\d{6}$/.test(entrega)) return json({ error: "acta_requerida",
       ayuda: "Para marcar entregado hace falta el número del acta de entrega (AE-…), creada en Entregas." }, 400);
-    const a = await env.DB.prepare("SELECT numero FROM entregas WHERE numero = ? AND anulada_en IS NULL").bind(entrega).first();
+    const a = await env.DB.prepare(
+      "SELECT numero, destino_id, fecha, publicada_en FROM entregas WHERE numero = ? AND anulada_en IS NULL"
+    ).bind(entrega).first();
     if (!a) return json({ error: "acta_no_encontrada", ayuda: "Esa acta no existe o está anulada." }, 404);
+    /* EL ACTA TIENE QUE SER DE ESTA CAMPAÑA Y DE UNA ENTREGA QUE YA PASÓ (23
+       dic 2026). Antes bastaba con que existiera: un acta de la brigada, o
+       una con fecha futura, marcaba regalos como entregados y el número le
+       llegaba al donante. No se deshace, así que se frena aquí. */
+    if (String(a.destino_id || "").trim().toLowerCase() !== REGALOS_CAMPANA) return json({ error: "acta_de_otro_destino",
+      ayuda: "El acta " + entrega + " es del destino «" + a.destino_id + "», no de Regalos. Las actas de Regalos se registran en Entregas con el destino «" +
+        REGALOS_CAMPANA + "»." }, 409);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.fecha || "")) || a.fecha > fechaCO(new Date().toISOString())) return json({ error: "acta_fecha_futura",
+      ayuda: "El acta " + entrega + " tiene fecha " + a.fecha + ", que todavía no llega: un regalo se marca entregado con el acta de una entrega que ya ocurrió." }, 409);
+    if (!a.publicada_en) avisos.push("El acta " + entrega + " sigue en borrador: súbele la foto del acta firmada y publícala en Entregas.");
     extra = ", entrega = ?"; extraVals = [entrega];
+    /* LA FECHA ES LA DEL ACTA, NO LA DEL CLIC (23 dic 2026). La primera entrega
+       se registró dos semanas después de ocurrir, y el seguimiento le decía al
+       donante «Entregado 22 dic» junto a un acta del 8. Mediodía en Colombia
+       (17:00 UTC), para que el día no cambie al pasarlo a hora local. Si la
+       compra o el despacho quedaron registrados DESPUÉS de esa fecha (el clic
+       de hoy), se corren a la misma fecha: no se compra después de entregar. */
+    const sello = a.fecha + " 17:00:00";
+    fechaSet = ", entregado_en = ?, comprado_en = CASE WHEN comprado_en IS NULL OR comprado_en > ? THEN ? ELSE comprado_en END, " +
+      "despachado_en = CASE WHEN despachado_en > ? THEN ? ELSE despachado_en END";
+    fechaVals = [sello, sello, sello, sello, sello];
+    /* UN ACTA NO PRUEBA LA ENTREGA DE ALGO QUE SE PIDIÓ DESPUÉS (23 dic 2026).
+       La página siguió ofreciendo a los niños de Leticia diez días después de
+       su entrega, y hubo pedidos de esos días. Con el acta del 8 no pasan —el
+       donante leería «entregado» de un regalo que pagó después—; con el acta de
+       una segunda entrega, sí. Se compara el día colombiano del pedido, y no
+       hay forma de saltárselo: qué se hace con cada uno lo decide el equipo
+       con el donante. */
+    condPedido = " AND NOT EXISTS (SELECT 1 FROM regalo_pedidos dp WHERE dp.ref = r.pedido_ref AND date(dp.creado_en, '-5 hours') > ?)";
+    pedidoVals = [a.fecha];
   }
 
   /* Publicar exige lo que la página va a mostrar: autorización, valor y deseo. */
@@ -5418,13 +5804,13 @@ async function adminRegalosMover(env, c, quien) {
   const condLibre = ["despublicar", "retirar", "financiar"].includes(paso)
     ? " AND (r.reservado_hasta IS NULL OR r.reservado_hasta < datetime('now'))" : "";
   const marcas = def.desde.map(() => "?").join(",");
-  const sql = "UPDATE regalos AS r SET estado = ?" + (def.fecha ? ", " + def.fecha + " = datetime('now')" : "") + extra +
-    ", actualizado_en = datetime('now') WHERE r.codigo = ? AND r.estado IN (" + marcas + ")" + condPublicar + condLibre;
+  const sql = "UPDATE regalos AS r SET estado = ?" + fechaSet + extra +
+    ", actualizado_en = datetime('now') WHERE r.codigo = ? AND r.estado IN (" + marcas + ")" + condPublicar + condLibre + condPedido;
 
   const movidos = [], rechazados = [];
   for (let i = 0; i < codigos.length; i += 50) {
     const trozo = codigos.slice(i, i + 50);
-    const res = await env.DB.batch(trozo.map((k) => env.DB.prepare(sql).bind(def.hacia, ...extraVals, k, ...def.desde)));
+    const res = await env.DB.batch(trozo.map((k) => env.DB.prepare(sql).bind(def.hacia, ...fechaVals, ...extraVals, k, ...def.desde, ...pedidoVals)));
     res.forEach((r, j) => (r.meta && r.meta.changes ? movidos : rechazados).push(trozo[j]));
   }
   if (movidos.length) {
@@ -5439,35 +5825,44 @@ async function adminRegalosMover(env, c, quien) {
       (movidos.length > 40 ? "…" : ""));
   }
 
-  /* Un correo por pedido, no por regalo. */
-  let correos = 0;
+  /* EL LOTE NO MANDA CORREOS: dice a cuántos donantes les falta el suyo y
+     cuántos pedidos esperan, y el panel los pide en POST …/correos. Así lo que
+     cuesta mover no se suma a lo que cuesta escribir. Si la cuenta falla, los
+     regalos ya se movieron: se dice y no tumba la respuesta. */
+  let correos = {};
   if (["despachado", "entregado"].includes(paso) && movidos.length) {
-    const marcasM = movidos.map(() => "?").join(",");
-    const { results } = await env.DB.prepare(
-      "SELECT DISTINCT pedido_ref FROM regalos WHERE pedido_ref IS NOT NULL AND codigo IN (" + marcasM + ")"
-    ).bind(...movidos).all();
-    for (const p of results || []) {
-      try { await correoRegalosEstado(env, p.pedido_ref, paso); correos++; }
-      catch (e) { console.error("correo regalos", paso, p.pedido_ref, e && e.message); }
-    }
+    try {
+      const { grupos, esperan } = regalosGrupos(await regalosPorAvisar(env, paso));
+      correos = { correos_pendientes: grupos.length, correos_esperan: esperan };
+    } catch (e) { console.error("avisos regalos", paso, e && e.message); correos = { correos_error: true }; }
   }
 
-  /* El motivo de cada rechazo, dicho en palabras. */
+  /* El motivo de cada rechazo, dicho en palabras. En trozos de 90 (D1 acepta
+     100 valores por consulta), y sin tumbar la respuesta: los movidos ya
+     quedaron movidos. */
   let motivos = {};
   if (rechazados.length) {
-    const marcasR = rechazados.map(() => "?").join(",");
-    const { results } = await env.DB.prepare(
-      "SELECT r.codigo, r.estado, n.autoriza_datos, n.asentimiento, k.valor_cop, k.valor_usd, k.con_talla, r.talla, " +
-      "CASE WHEN r.reservado_hasta >= datetime('now') THEN 1 ELSE 0 END AS apartado " +
-      "FROM regalos r JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_categorias k ON k.id = r.categoria_id " +
-      "WHERE r.codigo IN (" + marcasR + ")"
-    ).bind(...rechazados).all();
+    let results = [];
+    try {
+      for (let i = 0; i < rechazados.length; i += 90) {
+        const trozo = rechazados.slice(i, i + 90);
+        results = results.concat((await env.DB.prepare(
+          "SELECT r.codigo, r.estado, n.autoriza_datos, n.asentimiento, k.valor_cop, k.valor_usd, k.con_talla, r.talla, r.pedido_ref, " +
+          "date(dp.creado_en, '-5 hours') AS pedido_dia, CASE WHEN r.reservado_hasta >= datetime('now') THEN 1 ELSE 0 END AS apartado " +
+          "FROM regalos r JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_categorias k ON k.id = r.categoria_id " +
+          "LEFT JOIN regalo_pedidos dp ON dp.ref = r.pedido_ref " +
+          "WHERE r.codigo IN (" + trozo.map(() => "?").join(",") + ")"
+        ).bind(...trozo).all()).results || []);
+      }
+    } catch (e) { console.error("motivos regalos", e && e.message); }
     for (const k of rechazados) {
-      const r = (results || []).find((x) => x.codigo === k);
+      const r = results.find((x) => x.codigo === k);
       let m = "no existe";
       if (r) {
         if (!def.desde.includes(r.estado)) m = "está en «" + r.estado + "»; este paso sale de «" + def.desde.join("» o «") + "»";
         else if (r.apartado && condLibre) m = "un donante lo tiene apartado mientras paga";
+        else if (condPedido && r.pedido_dia > pedidoVals[0]) m = "su pedido " + r.pedido_ref + " es del " + fechaLargaISO(r.pedido_dia) +
+          ", posterior a la entrega del " + fechaLargaISO(pedidoVals[0]) + ": antes hay que hablar con el donante";
         else if (paso === "publicar" && !r.autoriza_datos) m = "falta la autorización de datos del acudiente";
         else if (paso === "publicar" && r.asentimiento === 0) m = "el niño no dio su asentimiento";
         else if (paso === "publicar" && (r.valor_cop == null || r.valor_usd == null)) m = "su tipo de regalo no tiene valor en pesos y en dólares";
@@ -5477,7 +5872,28 @@ async function adminRegalosMover(env, c, quien) {
       motivos[k] = m;
     }
   }
-  return json({ ok: true, movidos: movidos.length, rechazados: motivos, correos });
+  return json({ ok: true, movidos: movidos.length, rechazados: motivos, avisos, ...correos });
+}
+
+/* POST /api/admin/regalos/correos { paso, saltar } — UNA tanda de avisos de
+   «despachado» o «entregado». Es el único camino por el que salen, y el panel
+   lo llama hasta que `correos_pendientes` llega a cero. Todo cuenta DONANTES,
+   menos `correos_esperan`, que son pedidos. En `correos_fallidos` y
+   `correos_sin_cupo` va el pedido cuya fila quedó en Sistema › Correos. */
+async function adminRegalosCorreos(env, c, quien, ctx) {
+  const paso = ["despachado", "entregado"].includes(c.paso) ? c.paso : null;
+  if (!paso) return json({ error: "paso_invalido" }, 400);
+  const saltar = (Array.isArray(c.saltar) ? c.saltar : []).map((x) => String(x || "")).filter((x) => /^RG-\d{4}-\d{6}$/.test(x)).slice(0, 500);
+  const trabajo = regalosEnviarAvisos(env, paso, saltar, quien)
+    .catch((e) => { console.error("avisos regalos", paso, e && e.message); return null; });
+  /* Si se cierra la pestaña a mitad de la tanda, el Worker la termina igual:
+     cortado entre Resend y el cierre, ese correo podría volver a salir cuando
+     caduque la reserva. */
+  if (ctx) ctx.waitUntil(trabajo);
+  const r = await trabajo;
+  if (!r) return json({ ok: true, correos: 0, correos_error: true });
+  return json({ ok: true, correos: r.enviados, correos_simulados: r.simulados, correos_fallidos: r.fallidos, correos_sin_cupo: r.sin_cupo, correos_sin_enviar: r.sin_enviar,
+                correos_pendientes: r.pendientes, correos_esperan: r.esperan });
 }
 
 /* GET /api/admin/regalos/compras.csv — la lista de compras: lo financiado que
@@ -5723,6 +6139,7 @@ function paginaRegalosAdmin() {
      cursor:pointer;text-decoration:none;white-space:nowrap}
   .b.full{background:var(--g);color:var(--blanco)}
   .b.chico{min-height:32px;padding:0 10px;font-size:.8rem}
+  .b:disabled{opacity:.5;cursor:not-allowed}
   .acc{display:flex;gap:6px;flex-wrap:wrap}
   .pill{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 8px;border-radius:999px;border:1px solid currentColor;display:inline-block}
   .p-borrador,.p-retirado,.p-anulado,.p-vencido{color:var(--mu)}
@@ -5755,7 +6172,8 @@ function paginaRegalosAdmin() {
   .res-lote{margin-top:8px;font-size:.86rem}
   .res-lote ul{margin:4px 0 0 18px;color:var(--err)}
   .res-lote:empty{display:none}
-  .lote .res-lote{flex-basis:100%}
+  .lote-msg{flex-basis:100%}
+  .lote-msg .msg{margin-top:0}
   .solo-imprimir{display:none}
   @media print{
     body{background:var(--blanco)}
@@ -5813,8 +6231,11 @@ function paginaRegalosAdmin() {
     <div class="caja">
       <h2>Lo que sigue</h2>
       <p class="mu">Un clic deja la lista en esos niños, los selecciona y pone el paso abajo: solo falta revisar y Aplicar.
-      Para entregar se escoge además la comunidad, porque un acta va por comunidad y «entregado» no se deshace.</p>
+      Para entregar se escoge el acta de esa entrega: si la zona tiene una sola acta, va toda la zona de una vez; si cada
+      comunidad tiene la suya, se filtra por Comunidad. Cada donante recibe un solo correo con todos sus pedidos completos;
+      un pedido al que le falte un regalo por entregar espera.</p>
       <div class="sigue" id="sigue"><p class="mu">Cargando…</p></div>
+      <div id="avisos-pend" role="status" hidden></div>
     </div>
     <div class="soltar" id="soltar">
       <p>Suelta aquí las fotos y las autorizaciones, como las manda la fundación (uribia-12.jpg, uribia-12-autorizacion.pdf o
@@ -5827,7 +6248,7 @@ function paginaRegalosAdmin() {
     <div class="filtros">
       <label>Zona<select id="f-zona"><option value="">Todas</option><option value="uribia">Uribia</option><option value="medellin">Medellín</option><option value="leticia">Leticia</option></select></label>
       <label>Comunidad<select id="f-comunidad"><option value="">Todas</option></select></label>
-      <label>Estado<select id="f-estado"><option value="">Todos</option><option value="listo">Listos para publicar</option><option value="borrador">Borrador</option><option value="publicado">Publicado</option><option value="apartado">Apartado ahora</option><option value="financiado">Financiado</option><option value="comprado">Comprado</option><option value="despachado">Despachado</option><option value="por_entregar">Por entregar (comprado o despachado)</option><option value="entregado">Entregado</option><option value="retirado">Retirado</option></select></label>
+      <label>Estado<select id="f-estado"><option value="">Todos</option><option value="listo">Listos para publicar</option><option value="borrador">Borrador</option><option value="publicado">Publicado</option><option value="apartado">Apartado ahora</option><option value="financiado">Financiado</option><option value="comprado">Comprado</option><option value="despachado">Despachado</option><option value="por_entregar">Por entregar (comprado o despachado)</option><option value="entregado">Entregado</option><option value="posterior">Pedido posterior a la entrega</option><option value="retirado">Retirado</option></select></label>
       <label>Donante<select id="f-donante"><option value="">Todos</option></select></label>
       <label>Buscar<input id="f-q" type="search" placeholder="código, nombre, regalo, pedido o donante"></label>
       <button class="b chico" id="b-todos">Seleccionar los filtrados</button>
@@ -5856,10 +6277,11 @@ function paginaRegalosAdmin() {
       <label id="x-evid" hidden>Remisión o guía del envío (opcional)<input id="l-evid"></label>
       <span id="x-acta" hidden><label>Acta de entrega<select id="l-acta-sel"></select></label>
         <label id="x-acta-otro" hidden>Número del acta<input id="l-acta" placeholder="AE-2026-000000"></label>
-        <a class="b chico" href="/admin#entregas" target="_blank" rel="noopener">Crear el acta en Entregas</a></span>
+        <a class="b chico" id="a-crear-acta" href="/admin#entregas" target="_blank" rel="noopener">Crear el acta en Entregas</a></span>
       <button class="b full" id="b-paso">Aplicar</button>
-      <span class="msg" id="m-lote" role="status"></span>
-      <div class="res-lote" id="r-lote"></div>
+      <div class="lote-msg"><span class="msg" id="m-lote" role="status"></span>
+        <div class="res-lote" id="r-lote"></div>
+        <span class="msg" id="m-envio" role="status"></span></div>
     </div>
   </section>
 
@@ -6032,6 +6454,10 @@ var ESTADOS = { borrador: "Borrador", publicado: "Publicado", financiado: "Finan
 var PASOS = { publicar: "Publicar", despublicar: "Volver a borrador", retirar: "Retirar", financiar: "Financiar con fondo o empresa",
   comprado: "Marcar comprado", despachado: "Marcar despachado", entregado: "Marcar entregado (con acta)" };
 var GENERO = { nina: "Niña", nino: "Niño", otro: "Otro" };
+/* Los pasos que le escriben al donante, y si en esta pestaña hay un envío en
+   curso: ver enviarAvisos. */
+var CON_CORREO = ["despachado", "entregado"];
+var ENVIANDO = false;
 
 function $(id){ return document.getElementById(id); }
 function esc(s){
@@ -6075,7 +6501,7 @@ function cargar(){
 
 function pintar(){
   pintarCampana(); pintarZonas(); pintarCategorias(); pintarDonantes(); pintarComunidades(); pintarSigue(); pintarNinos();
-  pintarPedidos(); pintarCartas(); pintarEmbajadores(); pintarBolsa(); pintarActasEgresos(); pintarListos();
+  pintarPedidos(); pintarCartas(); pintarEmbajadores(); pintarBolsa(); pintarActasEgresos(); pintarListos(); pintarAvisosPend();
 }
 
 /* ---- MENOS CLICS (18 dic 2026) ----
@@ -6107,15 +6533,50 @@ function publicable(n){
 }
 /* Los estados que filtra cada botón y el paso que deja puesto. «Por entregar»
    junta comprados y despachados: «entregado» sale de los dos, y partirlo en
-   dos rondas era olvidar la mitad. */
+   dos rondas era olvidar la mitad.
+   23 dic 2026: «Por entregar» ya no obliga a escoger comunidad. La primera
+   entrega real (Leticia) tiene UNA acta para toda la zona, y la ronda por
+   comunidad le mandaba un correo por ronda al mismo donante. Ahora selecciona
+   toda la zona; si cada comunidad tiene su acta, se filtra por Comunidad. Y
+   «Por despachar» no sale en una zona que ya pasó su fecha de entrega: lo
+   comprado de ahí se entrega, no se despacha. */
 var SIGUE = [
   { id: "listo", txt: "Listos para publicar", paso: "publicar" },
   { id: "financiado", txt: "Por comprar", paso: "comprado", campo: "l-egreso-sel" },
-  { id: "comprado", txt: "Por despachar", paso: "despachado", campo: "l-evid" },
-  { id: "por_entregar", txt: "Por entregar", paso: "entregado", campo: "l-acta-sel", comunidad: true }
+  { id: "comprado", txt: "Por despachar", paso: "despachado", campo: "l-evid", noEntregada: true },
+  { id: "por_entregar", txt: "Por entregar", paso: "entregado", campo: "l-acta-sel", acta: true }
 ];
+function hoyCO(){ return new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10); }
+/* La fecha de entrega de la zona (la de «Campaña y valores») si ya pasó; si no, "". */
+function entregaPasada(id){
+  var z = (D.zonas || []).filter(function(x){ return x.id === id; })[0];
+  return z && z.fecha_entrega && z.fecha_entrega <= hoyCO() ? z.fecha_entrega : "";
+}
+function zonaEntregada(id){ return !!entregaPasada(id); }
+/* EL PEDIDO SE HIZO DESPUÉS DE LA ENTREGA DE SU ZONA (23 dic 2026). La página
+   siguió ofreciendo a los niños de Leticia después del 8, y el acta de ese día
+   no prueba nada de lo que se pidió después: el servidor no lo deja marcar
+   entregado con ella. Aquí esos regalos quedan aparte de «Lo que sigue» y de
+   «Seleccionar los filtrados», y se dice cuántos son; a mano sí se pueden
+   marcar. Qué se hace con cada uno se decide con el donante. */
+function posterior(n){
+  var f = entregaPasada(n.zona_id);
+  return !!(f && n.pedido_ref && n.pedido_dia > f) && ["financiado", "comprado", "despachado"].indexOf(n.estado) >= 0;
+}
+function textoAparte(L){
+  var fechas = nombresDe(L, function(n){ return entregaPasada(n.zona_id); });
+  return (L.length === 1 ? "1 queda aparte" : L.length + " quedan aparte") + ": su pedido es posterior a la entrega " +
+    (fechas.length === 1 ? "del " + diaMes(fechas[0]) : "de su zona") + ".";
+}
+/* Marca lo que muestra la lista menos esos, y devuelve lo que hay que decir. */
+function marcarFiltrados(){
+  var L = filtrados(), fuera = L.filter(posterior);
+  L.forEach(function(n){ if (fuera.indexOf(n) < 0) SEL[n.codigo] = true; });
+  return fuera.length ? " " + textoAparte(fuera) : "";
+}
 function cumple(n, estado){
   if (estado === "listo") return publicable(n);
+  if (estado === "posterior") return posterior(n);
   if (estado === "por_entregar") return n.estado === "comprado" || n.estado === "despachado";
   if (estado === "apartado") return !!n.reserva;
   return n.estado === estado;
@@ -6123,11 +6584,16 @@ function cumple(n, estado){
 function pintarSigue(){
   var zonas = D.zonas || [];
   $("sigue").innerHTML = SIGUE.map(function(x){
+    var aparte = [];
     var botones = zonas.map(function(z){
-      var n = D.ninos.filter(function(c){ return c.zona_id === z.id && cumple(c, x.id); }).length;
+      if (x.noEntregada && zonaEntregada(z.id)) return "";
+      var L = D.ninos.filter(function(c){ return c.zona_id === z.id && cumple(c, x.id); });
+      var fuera = L.filter(posterior), n = L.length - fuera.length;
+      aparte = aparte.concat(fuera);
       return n ? "<button class='b chico' data-sigue='" + esc(x.id) + "' data-z='" + esc(z.id) + "'>" + esc(z.nombre_es) + " · " + n + "</button>" : "";
     }).join("");
-    return "<div class='sigue-fila'><strong>" + esc(x.txt) + "</strong>" + (botones || "<span class='mu'>ninguno</span>") + "</div>";
+    return "<div class='sigue-fila'><strong>" + esc(x.txt) + "</strong>" + (botones || "<span class='mu'>ninguno</span>") +
+      (aparte.length ? "<span class='avisos'>" + esc(textoAparte(aparte)) + "</span><button class='b chico' data-aparte='1'>Verlos</button>" : "") + "</div>";
   }).join("");
 }
 function ponerFiltros(){
@@ -6142,15 +6608,16 @@ function irASigue(id, zona){
   limpiarDocumentos();
   $("l-paso").value = x.paso; pintarExtrasPaso();
   $("r-lote").innerHTML = "";
-  if (x.comunidad) {
-    pintarNinos();
-    aviso("m-lote", "Escoge la comunidad de esta entrega: un acta va por comunidad, y «entregado» no se deshace y le escribe a cada donante.");
-    $("f-comunidad").focus();
+  var aparte = marcarFiltrados();
+  pintarNinos();
+  if (x.acta) {
+    sugerirActa(zona);
+    aviso("m-lote", Object.keys(SEL).length + " seleccionado(s) de " + nombreZona(zona) + " para «" + PASOS[x.paso] + "». Escoge el acta de esta entrega " +
+      "(si cada comunidad tiene la suya, filtra por Comunidad) y pulsa Aplicar. «Entregado» no se deshace." + aparte);
+    $("l-acta-sel").focus();
     return;
   }
-  filtrados().forEach(function(n){ SEL[n.codigo] = true; });
-  pintarNinos();
-  aviso("m-lote", Object.keys(SEL).length + " seleccionado(s) de " + nombreZona(zona) + " para «" + PASOS[x.paso] + "». Revisa la lista y pulsa Aplicar.");
+  aviso("m-lote", Object.keys(SEL).length + " seleccionado(s) de " + nombreZona(zona) + " para «" + PASOS[x.paso] + "». Revisa la lista y pulsa Aplicar." + aparte);
   ($(x.campo || "b-paso") || $("b-paso")).focus();
 }
 /* Las comunidades de la zona elegida, para la entrega y la planilla. La
@@ -6162,13 +6629,17 @@ function pintarComunidades(){
     if (F.zona && n.zona_id !== F.zona) return;
     var c = n.comunidad ? String(n.comunidad).trim() : "";
     var k = c || SIN_COMUNIDAD;
-    if (!vistas[k]) { vistas[k] = { k: k, nombre: c || "Sin comunidad registrada", n: 0 }; lista.push(vistas[k]); }
+    if (!vistas[k]) { vistas[k] = { k: k, nombre: c || "Sin comunidad registrada", n: 0, m: 0 }; lista.push(vistas[k]); }
     vistas[k].n++;
+    /* Con un estado puesto («Por entregar»), cuántos de ese estado: el total de
+       la comunidad sumaba los publicados que nunca se van a entregar. */
+    if (F.estado && cumple(n, F.estado)) vistas[k].m++;
   });
   lista.sort(function(a, b){ return a.nombre.localeCompare(b.nombre, "es"); });
   if (F.comunidad && !vistas[F.comunidad]) F.comunidad = "";
   $("f-comunidad").innerHTML = "<option value=''>Todas</option>" + lista.map(function(c){
-    return "<option value='" + esc(c.k) + "'" + (c.k === F.comunidad ? " selected" : "") + ">" + esc(c.nombre) + " (" + c.n + ")</option>";
+    return "<option value='" + esc(c.k) + "'" + (c.k === F.comunidad ? " selected" : "") + ">" + esc(c.nombre) +
+      " (" + (F.estado ? c.m + " de " + c.n : c.n) + ")</option>";
   }).join("");
 }
 function comunidadDe(n){ return n.comunidad ? String(n.comunidad).trim() : ""; }
@@ -6181,8 +6652,9 @@ function diaCorto(f){
   var p = String(f || "").split("-");
   return p.length === 3 ? Number(p[2]) + " " + MESES[Number(p[1]) - 1] + " " + p[0] : String(f || "");
 }
+function diaMes(f){ return diaCorto(f).split(" ").slice(0, 2).join(" "); }
 function textoActa(a){
-  return a.numero + " · " + diaCorto(a.fecha) + " · " + a.sector + (a.lugar ? " · " + a.lugar : "") +
+  return a.numero + " · " + diaCorto(a.fecha) + " · " + a.sector + (a.lugar ? " · " + a.lugar : "") + (a.publicada === 0 ? " · en borrador" : "") +
     (a.regalos ? " · ya tiene " + a.regalos + (a.regalos === 1 ? " regalo" : " regalos") : " · sin regalos todavía");
 }
 function textoEgreso(g){
@@ -6191,6 +6663,10 @@ function textoEgreso(g){
 }
 function pintarActasEgresos(){
   var va = $("l-acta-sel").value, ve = $("l-egreso-sel").value;
+  /* El enlace abre el formulario del acta con el destino de esta campaña: es
+     el único que el servidor acepta para «entregado». */
+  var ca = $("a-crear-acta");
+  if (ca && D.campana && D.campana.id) ca.href = "/admin?acta=" + encodeURIComponent(D.campana.id) + "#entregas";
   $("l-acta-sel").innerHTML = "<option value=''>Escoge el acta…</option>" + (D.actas || []).map(function(a){
     return "<option value='" + esc(a.numero) + "'>" + esc(textoActa(a)) + "</option>";
   }).join("") + "<option value='otro'>Otra: escribir el número</option>";
@@ -6233,17 +6709,19 @@ function comunidadComun(){
   return l.length === 1 ? l[0] : l.length ? null : "";
 }
 /* Sugiere, sin aplicarla, el acta más reciente que nombra el LUGAR de la
-   entrega: la comunidad de los seleccionados, o la zona si no tienen
-   comunidad registrada. Si son de varias comunidades, o ninguna acta nombra
-   la suya, no sugiere nada: un acta va por comunidad y adivinarla es poner
-   la de otro sitio. Solo si todavía no se escogió ninguna. */
+   entrega: primero la comunidad de los seleccionados, si todos comparten
+   una; si no, la zona (23 dic 2026: Leticia tiene un acta para toda la zona,
+   con sector «Leticia», y no salía sugerida en ninguna comunidad). Si ninguna
+   acta nombra ese lugar, no sugiere nada. Solo si todavía no se escogió. */
 function sugerirActa(zona){
   if (!zona || $("l-acta-sel").value) return;
-  var com = comunidadComun();
-  if (com === null) return;
-  var sitio = com || nombreZona(zona);
-  var a = (D.actas || []).filter(function(x){ return actaNombra(x, sitio); })[0];
-  if (a) { $("l-acta-sel").value = a.numero; pintarExtrasPaso(); }
+  var com = comunidadComun(), sitios = [];
+  if (com) sitios.push(com);
+  sitios.push(nombreZona(zona));
+  for (var i = 0; i < sitios.length; i++) {
+    var a = (D.actas || []).filter(function(x){ return actaNombra(x, sitios[i]); })[0];
+    if (a) { $("l-acta-sel").value = a.numero; pintarExtrasPaso(); return; }
+  }
 }
 
 /* Cuando se marcan casillas a mano, el paso también se escoge solo: el
@@ -6258,16 +6736,28 @@ var DESDE = { publicar: ["borrador"], despublicar: ["publicado"], retirar: ["bor
    propósito, nunca porque se marcó una casilla. */
 var ADELANTE = ["publicar", "comprado", "despachado", "entregado"];
 function pasoComun(){
-  var cods = Object.keys(SEL); if (!cods.length) return;
+  var cods = Object.keys(SEL), dicho = ""; if (!cods.length) return dicho;
   var est = {};
   D.ninos.forEach(function(n){ if (SEL[n.codigo]) est[n.estado] = true; });
   var sirve = function(p){ return Object.keys(est).every(function(e){ return DESDE[p].indexOf(e) >= 0; }); };
   var actual = $("l-paso").value;
   if (!sirve(actual)) {
-    var comun = ADELANTE.filter(sirve)[0];
-    if (comun) { $("l-paso").value = comun; pintarExtrasPaso(); actual = comun; }
+    var cand = ADELANTE.filter(sirve);
+    /* De una zona que ya pasó su fecha de entrega, lo comprado se entrega: no
+       se despacha (23 dic 2026: «Tus regalos van en camino» por regalos
+       entregados dos semanas antes). */
+    var yaEntregadas = D.ninos.every(function(n){ return !SEL[n.codigo] || zonaEntregada(n.zona_id); });
+    if (cand[0] === "despachado" && cand.indexOf("entregado") >= 0 && yaEntregadas) cand = ["entregado"];
+    var comun = cand[0];
+    if (comun) {
+      $("l-paso").value = comun; pintarExtrasPaso(); actual = comun;
+      /* Dicho en voz alta: un cambio de paso por debajo no se nota. */
+      dicho = "El paso cambió solo a «" + PASOS[comun] + "», el siguiente de los seleccionados. Revísalo antes de Aplicar.";
+      aviso("m-lote", dicho);
+    }
   }
   if (actual === "entregado") sugerirActa(zonaComun());
+  return dicho;
 }
 function zonaComun(){
   var z = {};
@@ -6646,6 +7136,7 @@ function pintarNinos(){
       "<td><span class='pill p-" + esc(n.estado) + "'>" + esc(ESTADOS[n.estado] || n.estado || "—") + "</span>" +
         (n.reserva ? "<br><span class='mu'>apartado por " + esc(n.reserva) + "</span>" : "") +
         (n.pedido_ref ? "<br><span class='mu'>" + esc(n.pedido_ref) + "</span>" : "") +
+        (posterior(n) ? "<br><span class='avisos'>pedido del " + esc(diaMes(n.pedido_dia)) + ", posterior a la entrega</span>" : "") +
         (n.financiado_por ? "<br><span class='mu'>" + esc(n.via) + ": " + esc(n.financiado_por) + "</span>" : "") +
         (n.pedido_ref || (n.bolsa_donantes && n.bolsa_donantes.length) ? "<br><span class='mu'>donó " +
           esc(donantesDe(n).map(function(d){ return d.nombre + (d.bolsa ? " (bolsa)" : ""); }).join(", ")) + "</span>" : "") +
@@ -6856,6 +7347,7 @@ function pintarExtrasPaso(){
   $("x-evid").hidden = p !== "despachado";
   $("x-acta").hidden = p !== "entregado";
   $("x-acta-otro").hidden = p !== "entregado" || $("l-acta-sel").value !== "otro";
+  $("b-paso").disabled = ENVIANDO && CON_CORREO.indexOf(p) >= 0;
 }
 function nombresDe(L, f){
   var v = {}, out = [];
@@ -6864,10 +7356,11 @@ function nombresDe(L, f){
 }
 /* EL CONFIRM DICE EXACTAMENTE QUÉ ENTRA (18 dic 2026): el paso, cuántos, de
    qué zona (y comunidad, si es una entrega), el acta o el egreso con su fecha
-   y su sector, y los códigos. «Entregado» no se deshace y manda un correo por
-   pedido: por eso el acta va con todo lo que la identifica. */
+   y su sector, y los códigos. «Entregado» no se deshace y le escribe a cada
+   donante: por eso el acta va con todo lo que la identifica. */
 function aplicarPaso(){
-  var cods = Object.keys(SEL), p = $("l-paso").value;
+  var cods = Object.keys(SEL), p = $("l-paso").value, conCorreo = CON_CORREO.indexOf(p) >= 0;
+  if (conCorreo && ENVIANDO) return;
   if (!cods.length) { aviso("m-lote", "Selecciona al menos un niño.", true); return; }
   var L = D.ninos.filter(function(n){ return SEL[n.codigo]; });
   var acta = actaElegida(), egreso = egresoElegido();
@@ -6881,13 +7374,22 @@ function aplicarPaso(){
     var a = (D.actas || []).filter(function(x){ return x.numero === acta; })[0];
     lineas.push("Acta: " + (a ? textoActa(a) : acta + " (escrita a mano)"));
     if (a) {
-      var fuera = nombresDe(L, function(n){ return comunidadDe(n) || nombreZona(n.zona_id); })
-        .filter(function(x){ return !actaNombra(a, x); });
+      /* Un acta que nombra la comunidad o la ZONA sirve (23 dic 2026: un acta
+         de toda la zona disparaba el «OJO» en cada comunidad). */
+      var fuera = nombresDe(L.filter(function(n){ return !actaNombra(a, comunidadDe(n)) && !actaNombra(a, nombreZona(n.zona_id)); }),
+        function(n){ return comunidadDe(n) || nombreZona(n.zona_id); });
       /* Arriba de todo, para que no se pase por alto. */
       if (fuera.length) lineas.unshift("OJO: el acta es de otro lugar (" + [a.sector, a.lugar].filter(Boolean).join(" · ") +
         "), y estos regalos son de " + fuera.join(", ") + "." + NL);
     }
-    lineas.push("No se puede deshacer y se le escribe a cada donante.");
+    if (a) lineas.push("Fecha de entrega que verá el donante: la del acta, " + diaCorto(a.fecha) + ".");
+    /* Los marcados a mano cuyo pedido es posterior al acta: el servidor los
+       rechaza, y sus donantes no cuentan en el correo. */
+    var tarde = a ? L.filter(function(n){ return n.pedido_ref && n.pedido_dia > a.fecha; }) : [];
+    if (tarde.length) lineas.unshift("OJO: no van a pasar " + tarde.map(function(n){ return n.codigo; }).sort().join(", ") +
+      ", porque su pedido es posterior a esta acta. Antes hay que hablar con el donante." + NL);
+    lineas.push(avisoDonantes(L.filter(function(n){ return tarde.indexOf(n) < 0; }), "entregado"));
+    lineas.push("No se puede deshacer.");
   }
   if (p === "financiar") {
     var sel = $("l-via");
@@ -6904,11 +7406,15 @@ function aplicarPaso(){
     var g = (D.egresos || []).filter(function(x){ return x.numero === egreso; })[0];
     lineas.push("Egreso: " + (g ? textoEgreso(g) : egreso + " (escrito a mano)"));
   }
-  if (p === "despachado") lineas.push("Se le escribe a cada donante.");
+  if (p === "despachado") lineas.push(avisoDonantes(L, "despachado"));
   var muestra = cods.slice().sort();
   lineas.push("Regalos: " + muestra.slice(0, 40).join(", ") + (muestra.length > 40 ? " y " + (muestra.length - 40) + " más" : ""));
   if (!confirm(lineas.join(NL) + NL + NL + "¿Seguir?")) return;
   aviso("m-lote", "Aplicando…"); $("r-lote").innerHTML = "";
+  if (!ENVIANDO) aviso("m-envio", "");
+  /* Desde ya, y no al empezar los correos: entre lo uno y lo otro se vuelve a
+     leer todo, y el botón de pendientes quedaba a la vista varios segundos. */
+  if (conCorreo) ponerEnviando(true);
   /* Solo va el dato del paso: el servidor guarda en la bitácora el primero
      que llegue, y un egreso de la tanda anterior quedaba como detalle de una
      entrega. */
@@ -6921,16 +7427,125 @@ function aplicarPaso(){
     resultadoLote(cods, d, "m-lote", "r-lote");
     SEL = {};
     limpiarDocumentos();
+    return cargar().then(function(){
+      if (!conCorreo) return;
+      if (d.correos_pendientes || d.correos_error) return enviarAvisos(p, d.correos_pendientes || 0);
+      ponerEnviando(false);
+      if (d.correos_esperan) aviso("m-envio", textoCorreos({ enviados: 0, mal: [], faltan: 0, esperan: d.correos_esperan }));
+    });
+  }).catch(function(e){ if (conCorreo) ponerEnviando(false); aviso("m-lote", motivo(e), true); });
+}
+/* A QUIÉN LE LLEGA CORREO (23 dic 2026). El servidor le escribe una vez a cada
+   donante —mismo correo, mismo idioma— con todos sus pedidos completos; un
+   pedido está completo cuando su ÚLTIMO regalo llega al paso. Aquí se cuenta
+   igual, con lo que trae D: los regalos de cada pedido, propios y de la bolsa
+   común, y los que ya estaban completos y sin su correo, que salen en la misma
+   ronda. Es lo que dice el confirm, antes de que salga nada. */
+var ANTES = { despachado: ["financiado", "comprado"], entregado: ["financiado", "comprado", "despachado"] };
+function refsDe(n){
+  var r = [];
+  if (n.pedido_ref) r.push(n.pedido_ref);
+  (n.bolsa_donantes || []).forEach(function(b){ if (b.ref && r.indexOf(b.ref) < 0) r.push(b.ref); });
+  return r;
+}
+function avisoDonantes(L, paso){
+  var van = {}, refs = {}, quien = {}, donantes = {}, esperan = 0;
+  L.forEach(function(n){ van[n.codigo] = true; refsDe(n).forEach(function(r){ refs[r] = true; }); });
+  (D.pedidos || []).forEach(function(p){ quien[p.ref] = String(p.email || "").trim().toLowerCase() + "|" + p.idioma; });
+  Object.keys(refs).forEach(function(ref){
+    var falta = D.ninos.some(function(n){
+      return !van[n.codigo] && ANTES[paso].indexOf(n.estado) >= 0 && refsDe(n).indexOf(ref) >= 0;
+    });
+    if (falta) esperan++; else donantes[quien[ref] || ref] = true;
+  });
+  (((D.avisos || {})[paso] || {}).pedidos || []).forEach(function(ref){ donantes[quien[ref] || ref] = true; });
+  var n = Object.keys(donantes).length;
+  return (n ? "Correo: a " + cuantos(n, "donante", "donantes") + ", uno por persona y una sola vez." : "Correo: todavía no sale ninguno.") +
+    (esperan ? " " + cuantos(esperan, "pedido espera", "pedidos esperan") + ": les faltan regalos por " +
+      (paso === "entregado" ? "entregar" : "despachar") + ", y su correo sale cuando llegue el último." : "");
+}
+function cuantos(n, uno, varios){ return n + " " + (n === 1 ? uno : varios); }
+
+/* LOS CORREOS SALEN DESPUÉS DEL LOTE, DE A TANDAS (23 dic 2026). El lote solo
+   mueve. El servidor le escribe a pocos donantes por llamada, y aquí se le pide
+   la siguiente hasta terminar. Mientras tanto ENVIANDO apaga «Aplicar» para
+   Despachado y Entregado, esconde el botón de pendientes y hace que el
+   navegador pregunte antes de cerrar la pestaña. El servidor reserva cada
+   correo antes de mandarlo, así que otra pestaña no lo repite; esto es para
+   que nadie tenga que pensarlo. El avance va en su propio renglón (m-envio): el
+   resultado del lote —lo que no pasó, el acta en borrador— sigue a la vista.
+   Cuenta DONANTES, un correo cada uno. */
+function ponerEnviando(si){ ENVIANDO = si; pintarExtrasPaso(); pintarAvisosPend(); }
+window.addEventListener("beforeunload", function(ev){
+  if (!ENVIANDO) return;
+  ev.preventDefault(); ev.returnValue = "Todavía se están enviando los correos.";
+});
+var BOTON_AVISOS = "«Enviar los avisos pendientes»";
+/* Lo que falló dejó su fila en Sistema › Correos y sigue pendiente; lo que no
+   se alcanzó a intentar también, pero sin fila: no se manda a buscarlo allá. */
+function textoCorreos(T, porque){
+  var t = [];
+  if (porque) t.push(porque);
+  if (T.enviados) t.push(cuantos(T.enviados, "correo enviado", "correos enviados") + ", uno por donante.");
+  if (T.mal.length) t.push("No le salió a " + cuantos(T.mal.length, "donante", "donantes") + " (" + T.mal.join(", ") +
+    "). El motivo está en Sistema › Correos, y se reintenta arriba con " + BOTON_AVISOS + ".");
+  if (T.faltan) t.push((T.faltan === 1 ? "Falta 1 donante" : "Faltan " + T.faltan + " donantes") + ": sigue arriba con " + BOTON_AVISOS + ".");
+  if (T.esperan) t.push(cuantos(T.esperan, "pedido espera", "pedidos esperan") + " a que llegue el último de sus regalos.");
+  return t.join(" ");
+}
+function enviarAvisos(paso, faltan){
+  var T = { enviados: 0, mal: [], faltan: faltan, esperan: 0 };
+  ponerEnviando(true);
+  function fin(porque){
+    /* Los pendientes que se conocían ya son viejos: el botón no vuelve hasta
+       que se lean de nuevo (salía un instante, ofreciendo lo recién enviado). */
+    D.avisos = null;
+    ponerEnviando(false);
+    aviso("m-envio", textoCorreos(T, porque), !!porque || T.mal.length > 0);
     return cargar();
-  }).catch(function(e){ aviso("m-lote", motivo(e), true); });
+  }
+  function otra(){
+    aviso("m-envio", "Enviando los correos… " + (T.enviados ? cuantos(T.enviados, "enviado", "enviados") + ". " : "") +
+      (T.faltan ? (T.faltan === 1 ? "Falta 1 donante" : "Faltan " + T.faltan + " donantes") + ". " : "") + "No cierres esta pestaña.");
+    return enviar("/api/admin/regalos/correos", { paso: paso, saltar: T.mal }).then(function(x){
+      var sinCupo = x.correos_sin_cupo || [];
+      T.enviados += x.correos || 0; T.mal = T.mal.concat(x.correos_fallidos || [], sinCupo);
+      T.faltan = x.correos_pendientes || 0; T.esperan = x.correos_esperan || 0;
+      if (x.correos_error) { T.faltan = 0; return fin("El envío se cortó. Recarga la página: arriba dice a cuántos donantes les falta."); }
+      if (x.correos_simulados) return fin("No salió ninguno: falta la llave del servicio de correo.");
+      if (sinCupo.length) return fin("Se acabó el cupo de correos de hoy: sigue mañana.");
+      if (!T.faltan) return fin("");
+      if (!x.correos) return fin("La última tanda no envió ninguno, así que el envío se detuvo.");
+      return otra();
+    });
+  }
+  return otra().catch(function(e){ T.faltan = 0; return fin("El envío se cortó. " + motivo(e) + " Al recargar, arriba dice a cuántos donantes les falta."); });
+}
+/* Los donantes con todo listo y sin su correo (la pestaña se cerró a medias,
+   uno falló), y los que otra pestaña tiene reservados. Durante un envío no se
+   muestra: ofrecía mandar lo mismo que ya iba saliendo. */
+function pintarAvisosPend(){
+  var e = $("avisos-pend"), a = (D && D.avisos) || {}, partes = [], botones = "";
+  if (!ENVIANDO) CON_CORREO.forEach(function(p){
+    var x = a[p]; if (!x) return;
+    if (x.listos) {
+      partes.push(cuantos(x.listos, "donante tiene", "donantes tienen") + " todos sus regalos en «" + ESTADOS[p] + "» y todavía no su correo.");
+      botones += "<button class='b chico' data-avisos='" + esc(p) + "'>Enviar los avisos pendientes de «" + esc(ESTADOS[p]) + "»</button>";
+    }
+    if (x.en_curso) partes.push(cuantos(x.en_curso, "correo de «" + ESTADOS[p] + "» está reservado", "correos de «" + ESTADOS[p] + "» están reservados") +
+      " por otra pestaña o por un envío que se cortó: si no " + (x.en_curso === 1 ? "sale, vuelve" : "salen, vuelven") + " aquí en 30 minutos.");
+  });
+  e.hidden = !partes.length;
+  e.innerHTML = partes.length ? "<p class='mu'>" + esc(partes.join(" ")) + "</p>" + botones : "";
 }
 /* El resultado dice cuáles pasaron y cuáles no, y por qué (el motivo lo da
    el servidor, fila por fila). */
 function resultadoLote(cods, d, idMsg, idRes){
   var mal = d.rechazados || {}, r = Object.keys(mal);
   var bien = cods.filter(function(k){ return !mal[k]; }).sort();
-  aviso(idMsg, d.movidos + " movido(s)." + (d.correos ? " " + d.correos + " correo(s) a donantes." : "") +
-    (r.length ? " No se movieron " + r.length + "." : ""), r.length > 0);
+  aviso(idMsg, d.movidos + " movido(s)." +
+    (r.length ? " No se movieron " + r.length + "." : "") + (d.avisos && d.avisos.length ? " " + d.avisos.join(" ") : ""),
+    r.length > 0);
   $(idRes).innerHTML = (bien.length && bien.length === d.movidos ? "<p>Pasaron: " + esc(bien.join(", ")) + "</p>" : "") +
     (r.length ? "<p>No pasaron:</p><ul>" + r.sort().map(function(k){ return "<li>" + esc(k) + ": " + esc(mal[k]) + "</li>"; }).join("") + "</ul>" : "");
 }
@@ -7011,6 +7626,21 @@ document.addEventListener("click", function(ev){
     return;
   }
   if ((b = t.closest("[data-sigue]"))) { irASigue(b.getAttribute("data-sigue"), b.getAttribute("data-z")); return; }
+  if ((b = t.closest("[data-avisos]"))) {
+    var pa = b.getAttribute("data-avisos"), xa = (D.avisos || {})[pa] || {};
+    if (ENVIANDO || !confirm("Enviar el correo de «" + ESTADOS[pa] + "» a " + cuantos(xa.listos || 0, "donante que todavía no lo tiene", "donantes que todavía no lo tienen") +
+      ". Uno por persona, con todos sus pedidos completos." + NL + NL + "¿Seguir?")) return;
+    enviarAvisos(pa, xa.listos || 0);
+    return;
+  }
+  if (t.closest("[data-aparte]")) {
+    SEL = {};
+    F.zona = ""; F.estado = "posterior"; F.q = ""; F.donante = ""; F.comunidad = "";
+    ponerFiltros(); pintarNinos();
+    $("r-lote").innerHTML = "";
+    aviso("m-lote", "La lista muestra los regalos cuyo pedido es posterior a la entrega de su zona. Antes de moverlos, habla con cada donante.");
+    return;
+  }
   if ((b = t.closest("[data-publicar-listos]"))) {
     var enCargar = !!b.closest("#p-cargar");
     publicarListos(enCargar ? "m-fotos" : "m-soltar", enCargar ? "r-fotos" : "r-soltar");
@@ -7111,7 +7741,7 @@ document.addEventListener("click", function(ev){
     borrar(false).catch(function(e){
       var d = e && e.datos;
       if (d && d.error === "entregas_pendientes" &&
-          confirm(d.ayuda + " ¿Borrar de todos modos? Solo si esos regalos ya no se van a entregar.")) return borrar(true);
+          confirm(d.ayuda + " ¿Borrar de todos modos? Lo que falte ya no se va a poder hacer.")) return borrar(true);
       throw e;
     }).then(function(d){
       if (!d) return;
@@ -7125,10 +7755,10 @@ document.addEventListener("click", function(ev){
   if (t.id === "b-ambas") { imprimirTodo(); return; }
   if (t.id === "b-paso") { aplicarPaso(); return; }
   if (t.id === "b-todos") {
-    if (F.estado === "por_entregar" && !F.comunidad) {
-      aviso("m-lote", "Escoge primero la comunidad: un acta va por comunidad.", true); $("f-comunidad").focus(); return;
-    }
-    filtrados().forEach(function(n){ SEL[n.codigo] = true; }); pasoComun(); pintarNinos(); return;
+    var fuera = marcarFiltrados(), dicho = pasoComun();
+    pintarNinos();
+    if (fuera) aviso("m-lote", (dicho + fuera).trim());
+    return;
   }
   if (t.id === "b-ninguno") { SEL = {}; pintarNinos(); return; }
 });
@@ -7169,19 +7799,18 @@ document.addEventListener("change", function(ev){
     if (F.estado === "por_entregar") {
       SEL = {};
       limpiarDocumentos();
-      if (F.comunidad) {
-        filtrados().forEach(function(n){ SEL[n.codigo] = true; });
-        $("l-paso").value = "entregado"; pintarExtrasPaso(); sugerirActa(F.zona);
-        aviso("m-lote", Object.keys(SEL).length + " seleccionado(s) para «" + PASOS.entregado + "». Escoge el acta y pulsa Aplicar.");
-        pintarNinos(); $("l-acta-sel").focus(); return;
-      }
+      var aparte = marcarFiltrados();
+      $("l-paso").value = "entregado"; pintarExtrasPaso(); sugerirActa(F.zona);
+      aviso("m-lote", Object.keys(SEL).length + " seleccionado(s) " + (F.comunidad ? "de esa comunidad" : "de toda la zona") +
+        " para «" + PASOS.entregado + "». Escoge el acta y pulsa Aplicar." + aparte);
+      pintarNinos(); $("l-acta-sel").focus(); return;
     }
     pintarNinos(); return;
   }
   if (t.id === "f-mest") { FM = t.value; pintarCartas(); return; }
   if (t.id === "f-zona" || t.id === "f-estado" || t.id === "f-donante") {
     F.zona = $("f-zona").value; F.estado = $("f-estado").value; F.donante = $("f-donante").value;
-    if (t.id === "f-zona") pintarComunidades();
+    if (t.id === "f-zona" || t.id === "f-estado") pintarComunidades();
     pintarNinos();
   }
 });
@@ -7207,6 +7836,19 @@ document.addEventListener("drop", function(ev){
   if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) prepararLote(ev.dataTransfer.files, "m-soltar");
 });
 window.addEventListener("hashchange", function(){ abrirTab(location.hash.slice(1)); });
+/* El acta que se acaba de crear en la otra pestaña (23 dic 2026): al volver
+   aquí se traen otra vez las actas, los egresos y los avisos, sin repintar la
+   lista ni perder la selección ni el paso. Si en el medio se leyó todo de nuevo
+   o hay un envío en curso, esta respuesta ya está vieja y no se usa. */
+document.addEventListener("visibilitychange", function(){
+  if (document.visibilityState !== "visible" || !D || ENVIANDO) return;
+  var antes = D;
+  pedir("/api/admin/regalos").then(function(d){
+    if (D !== antes || ENVIANDO) return;
+    D.actas = d.actas; D.egresos = d.egresos; D.avisos = d.avisos;
+    pintarActasEgresos(); pintarAvisosPend();
+  }).catch(function(){});
+});
 abrirTab(location.hash.slice(1));
 pintarExtrasPaso();
 cargar();
@@ -8003,8 +8645,7 @@ async function adminSalud(env, opciones) {
      alguien la vería. */
   await enCola("actas_sin_donante",
     "SELECT COUNT(*) AS n, MIN(g.publicada_en) AS masViejo FROM entregas g " +
-    "WHERE g.publicada_en IS NOT NULL AND g.anulada_en IS NULL AND NOT EXISTS (" +
-    "SELECT 1 FROM aportes a WHERE a.destino_id = g.destino_id COLLATE NOCASE)",
+    "WHERE g.publicada_en IS NOT NULL AND g.anulada_en IS NULL AND " + actaSinDonanteSQL("g.destino_id"),
     "Acta publicada con un destino que ningún aporte tiene · no le aparece a nadie, comprueba cómo está escrito",
     55, "#sec-entregas");
 
@@ -8278,7 +8919,7 @@ async function adminSalud(env, opciones) {
       "/admin/regalos#ajustes", 30);
     /* ¿«Regalos de diciembre» sigue en «Diario»? (22 dic 2026). Antes salía
        de ahí a mano al cerrar la campaña; ahora el panel lo decide con estas
-       dos cuentas y las tres colas de arriba: se queda mientras la campaña no
+       dos cuentas y las colas de Regalos: se queda mientras la campaña no
        esté cerrada o queden regalos financiados, comprados o despachados sin
        entregar. «Sin cerrar» incluye 'borrador' A PROPÓSITO: es cuando se
        cargan los niños, y ese trabajo también es diario. Los regalos sin
@@ -8295,6 +8936,19 @@ async function adminSalud(env, opciones) {
       "(SELECT COUNT(*) FROM regalos WHERE campana_id = '" + REGALOS_CAMPANA + "' " +
       "AND estado IN ('financiado','comprado','despachado') " +
       "AND EXISTS (SELECT 1 FROM regalo_campanas c WHERE c.id = '" + REGALOS_CAMPANA + "' AND c.datos_eliminados_en IS NULL)) AS por_entregar" });
+  });
+  /* LA CUARTA: DONANTES SIN SU CORREO DE «TUS REGALOS LLEGARON» (23 dic 2026).
+     Los correos salen después de marcar «entregado», desde la pestaña que los
+     va pidiendo. Si se cierra a medias, solo lo decía /admin/regalos, y a esa
+     pantalla nadie vuelve cuando ya entregó. Cuenta con la misma lista de esa
+     pantalla (donantes, no pedidos) y desde la fecha de la entrega. En su
+     propio grupo: sin la 0072 no hay bolsa común, y las otras tres siguen. */
+  await tolerante(async () => {
+    await enCola("regalos_avisos_pendientes",
+      "SELECT COUNT(*) AS n, MIN(d.desde) AS masViejo FROM (SELECT l.donante, MIN(l.desde) AS desde FROM (" +
+      regalosPorAvisarSQL(env, "entregado", true) + ") l WHERE l.antes = 0 GROUP BY l.donante) d",
+      "Pantalla /admin/regalos › Niños y regalos · sus regalos ya se entregaron y no les ha salido el correo que se lo dice: sale con «Enviar los avisos pendientes»", 57,
+      "/admin/regalos");
   });
 
   /* Intenciones abandonadas: más de 48 h en `intencion` y sin transacción de
@@ -8636,7 +9290,15 @@ async function adminAportes(env, url, quien) {
       "GROUP BY COALESCE(destino_id, '') ORDER BY n DESC LIMIT 60"
     ).all();
     const ms = await env.DB.prepare("SELECT DISTINCT moneda FROM aportes ORDER BY moneda").all();
-    opciones = { destinos: ds.results || [], monedas: (ms.results || []).map((x) => x.moneda) };
+    /* Para el formulario del acta (23 dic 2026): las campañas de Regalos son
+       destino de actas aunque ningún aporte las tenga. Aparte de `destinos`,
+       que es el filtro de aportes y no debe ofrecer lo que no filtra nada. */
+    let deActas = [];
+    try {
+      deActas = ((await env.DB.prepare("SELECT id, nombre_es AS nombre FROM regalo_campanas ORDER BY id DESC").all()).results || [])
+        .map((x) => ({ id: x.id, nombre: "Regalos · " + (x.nombre_es || x.nombre || x.id) }));
+    } catch (e) { deActas = []; }
+    opciones = { destinos: ds.results || [], destinos_actas: deActas, monedas: (ms.results || []).map((x) => x.moneda) };
   }
   return json({ aportes: r.results || [], firma_activa: firmaConfigurada(env),
                 /* Que casilla puede firmar quien mira el panel: «rl», «rf» o null.
@@ -32527,6 +33189,10 @@ const acuseDeInscripcion = (tipos, fn) => async (env, fila) => {
   return null;
 };
 const REENVIOS = {
+  /* Los avisos de Regalos (23 dic 2026): por el mismo camino que el envío, con
+     su reserva y para todos los pedidos listos de ese donante. */
+  "regalos-entregado": (env, fila) => reenviarAvisoRegalos(env, fila, "entregado"),
+  "regalos-despachado": (env, fila) => reenviarAvisoRegalos(env, fila, "despachado"),
   "aporte-aprobado": async (env, fila) => {
     const a = await aporteParaCorreo(env, fila.guia);
     if (!a) return "El aporte " + (fila.guia || "") + " ya no existe.";
@@ -32653,13 +33319,14 @@ async function regenerarCorreo(env, envDestino, fila) {
     return { no: "Hoy ese correo iría a " + (salen[0].para || "nadie") + " y no a " + fila.para + " (el dato cambió). No se reenvía desde aquí: revisa la ficha y escríbele a mano." };
   }
   if (!envDestino) return { correos: envP.__previa };
-  await fn(envDestino, fila);
-  return { correos: envP.__previa };
+  /* Entre armarlo y mandarlo pudo salir por otro lado: el motivo también vale aquí. */
+  const no = await fn(envDestino, fila);
+  return no ? { no } : { correos: envP.__previa };
 }
 
 const RESULTADOS_CORREO = ["enviado", "fallo", "simulado", "sin_cupo", "sin_destino"];
 const CORREO_RESULTADO_ES = { enviado: "Enviado", fallo: "Falló", simulado: "Simulado (no salió)", sin_cupo: "Sin cupo del día",
-  sin_destino: "Sin buzón configurado" };
+  sin_destino: "Sin buzón configurado", reservado: "Enviándose" };
 const CORREO_ORDEN = { fecha: "c.intento_en", para: "LOWER(c.para)", etiqueta: "c.etiqueta", resultado: "c.resultado" };
 
 /* GET /api/admin/correos — la tabla, filtrada y paginada EN EL SERVIDOR: es la
@@ -32762,6 +33429,14 @@ async function adminReenviarCorreo(request, env, id, quien) {
   if (!f) return json({ error: "no_encontrado" }, 404);
   if (!["fallo", "sin_cupo"].includes(f.resultado)) return json({ error: "no_fallo", ayuda: "Solo se reenvía un correo que no salió." }, 409);
   if (f.resuelto) return json({ error: "ya_resuelto", ayuda: "Este correo ya se atendió." }, 409);
+  /* Desde aquí va entero aunque se cierre la pestaña (23 dic 2026): cortado
+     entre Resend y su registro, el correo salió y quedaba para volver a salir. */
+  const trabajo = reenviarYEnlazar(env, f, quien), ctx = CTX_PETICION.get(request);
+  if (ctx) ctx.waitUntil(trabajo.catch(() => {}));
+  return await trabajo;
+}
+async function reenviarYEnlazar(env, f, quien) {
+  const id = f.id;
   /* Se reserva ANTES de enviar: dos clics seguidos no mandan dos correos. */
   try {
     await env.DB.prepare("INSERT INTO correos_resueltos (correo_id, como, por) VALUES (?, 'reenviado', ?)").bind(id, quien || null).run();
@@ -32769,7 +33444,7 @@ async function adminReenviarCorreo(request, env, id, quien) {
     return json({ error: "ya_resuelto", ayuda: "Este correo ya se está reenviando." }, 409);
   }
   const envR = Object.create(env);
-  envR.__reenvio = { ids: [] };
+  envR.__reenvio = { ids: [], por: quien || null };
   let r;
   try {
     r = await regenerarCorreo(env, envR, f);
@@ -38091,10 +38766,19 @@ async function adminAnularEntrega(request, env, numero, quien) {
   }
 
   const e = await env.DB.prepare(
-    "SELECT numero, anulada_en FROM entregas WHERE numero = ?"
+    "SELECT numero, anulada_en, (SELECT COUNT(*) FROM regalos r WHERE r.entrega = entregas.numero) AS regalos FROM entregas WHERE numero = ?"
   ).bind(numero).first();
   if (!e) return json({ error: "no_encontrada" }, 404);
   if (e.anulada_en) return json({ error: "ya_anulada", anulada_en: e.anulada_en }, 409);
+  /* UN ACTA QUE RESPALDA REGALOS ENTREGADOS NO SE ANULA (23 dic 2026). Su número
+     es el que los donantes leen en su correo y en su seguimiento, y un regalo
+     entregado no pasa a otra acta: quedarían citando una anulada, sin arreglo. */
+  if (e.regalos) {
+    return json({ error: "acta_con_regalos", regalos: e.regalos,
+      ayuda: "No se puede anular: " + e.regalos + " regalo(s) de la campaña de diciembre quedaron entregados con el acta " + numero +
+        ", y ese número es el que sus donantes ven en el correo y en el seguimiento. Un regalo entregado no cambia de acta. " +
+        "Si lo que hay que quitar es la foto, «Despublicar» la saca del sitio y se puede volver a publicar." }, 409);
+  }
 
   /* Se despublica en el mismo movimiento. Dejarla anulada Y publicada sería un
      estado que ninguna consulta pública contempla, y bastaría con que alguien
@@ -38107,11 +38791,11 @@ async function adminAnularEntrega(request, env, numero, quien) {
   const anul = await env.DB.prepare(
     "UPDATE entregas SET anulada_en = datetime('now'), anulada_motivo = ?, anulada_por = ?, " +
     "publicada_en = NULL, actualizada_en = datetime('now') " +
-    "WHERE numero = ? AND anulada_en IS NULL"
+    "WHERE numero = ? AND anulada_en IS NULL AND NOT EXISTS (SELECT 1 FROM regalos r WHERE r.entrega = entregas.numero)"
   ).bind(motivo, quien || "?", numero).run();
   if (!anul.meta || !anul.meta.changes) {
     return json({ error: "ya_anulada",
-                  ayuda: "Alguien la anuló mientras mirabas. Recarga la bandeja." }, 409);
+                  ayuda: "Alguien la anuló, o marcó regalos como entregados con ella, mientras mirabas. Recarga la bandeja." }, 409);
   }
 
   await env.DB.prepare(
@@ -38119,6 +38803,25 @@ async function adminAnularEntrega(request, env, numero, quien) {
   ).bind(quien || "?", "acta " + numero + " anulada: " + motivo).run();
 
   return json({ ok: true, numero, anulada: true });
+}
+
+/* ¿EL ACTA NO LE APARECE A NADIE? Le aparece a quien tiene un aporte con ese
+   destino (ignorando la caja, como `apiEntregas`) y a los donantes de una
+   campaña de Regalos, que no llevan destino en aportes y la ven en el
+   seguimiento de su pedido (23 dic 2026). UNA condición para los tres sitios que
+   preguntan: al registrar, al publicar y la cola «actas_sin_donante» de «Hoy».
+   Cada uno tenía la suya, publicar no sabía de Regalos y decía «comprueba cómo
+   está escrito» de un acta buena: quien le hace caso, la anula. `destino` es SQL
+   de esta casa (una columna o «?1»), nunca un dato. */
+const actaSinDonanteSQL = (destino) =>
+  "(NOT EXISTS (SELECT 1 FROM aportes a WHERE a.destino_id = " + destino + " COLLATE NOCASE) " +
+  "AND NOT EXISTS (SELECT 1 FROM regalo_pedidos q WHERE q.campana_id = lower(trim(" + destino + ")) AND q.estado = 'pagado'))";
+/* Se pregunta después de guardar: si falla, no se avisa y el acta queda. */
+async function actaSinDonante(env, destino) {
+  try {
+    const r = await env.DB.prepare("SELECT " + actaSinDonanteSQL("?1") + " AS si").bind(destino).first();
+    return !!(r && r.si);
+  } catch (e) { console.error("destino del acta", e && e.message); return false; }
 }
 
 async function adminCrearEntrega(request, env, quien) {
@@ -38166,13 +38869,9 @@ async function adminCrearEntrega(request, env, quien) {
      entregas. Se avisa y se deja seguir —una entrega en especie puede preceder a
      cualquier aporte dirigido—, pero se dice en el momento de crearla, que es
      cuando la persona tiene el dato delante y puede corregirlo. */
-  const conAporte = await env.DB.prepare(
-    "SELECT COUNT(*) AS n FROM aportes WHERE destino_id = ? COLLATE NOCASE"
-  ).bind(destino).first();
-
   return json({
     ok: true, numero,
-    aviso: (conAporte && conAporte.n) ? null
+    aviso: !(await actaSinDonante(env, destino)) ? null
       : "Ningun aporte tiene el destino «" + destino + "». El acta queda registrada, "
         + "pero no va a aparecerle a ningun donante. Comprueba como esta escrito."
   });
@@ -38299,10 +38998,7 @@ async function adminPublicarEntrega(request, env, numero, quien) {
       "SELECT destino_id FROM entregas WHERE numero = ?"
     ).bind(numero).first();
     const dest = (d && d.destino_id) || "";
-    const conAporte = dest ? await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM aportes WHERE destino_id = ? COLLATE NOCASE"
-    ).bind(dest).first() : null;
-    if (dest && (!conAporte || !conAporte.n)) {
+    if (dest && await actaSinDonante(env, dest)) {
       return json({ ok: true, numero, publicada: true,
         aviso: "Publicada, pero ningún aporte tiene el destino «" + dest + "», así que el acta no va " +
                "a aparecerle a ningún donante en su rastreo. Comprueba cómo está escrito." });
@@ -41757,6 +42453,7 @@ var COLA_ES = {
   certificados_sin_firmar: "Certificados esperando firma",
   correos_fallidos: "Correos que no salieron",
   entregas_en_borrador: "Entregas en borrador",
+  regalos_avisos_pendientes: "Regalos: donantes sin su correo de entrega",
   regalos_cartas_por_revisar: "Regalos: cartas y videos por revisar",
   regalos_campana_sin_cerrar: "Regalos: la campaña sigue abierta después de su cierre",
   regalos_datos_por_eliminar: "Regalos: eliminar los datos de los niños",
@@ -42002,7 +42699,19 @@ function mostrar(ruta){
   if (cambio){ var t = document.getElementById("pn-cab-t"); if (t && t.focus) t.focus({ preventScroll: true }); }
 }
 window.addEventListener("hashchange", function(){ if (CAJON.abierto) cajonCerrar(); mostrar(rutaDeHash(location.hash)); });
-function abrirDesdeURL(){ mostrar(rutaDeHash(location.hash)); }
+function abrirDesdeURL(){
+  mostrar(rutaDeHash(location.hash));
+  /* /admin?acta=<destino>#entregas (23 dic 2026): el enlace «Crear el acta en
+     Entregas» de /admin/regalos abre el formulario con el destino puesto. El
+     parámetro se quita de la dirección para que recargar no lo vuelva a abrir. */
+  var destActa = new URLSearchParams(location.search).get("acta");
+  if (destActa && /^[a-z0-9-]{2,60}$/.test(destActa)){
+    history.replaceState(null, "", location.pathname + location.hash);
+    abrirForma("e-nueva");
+    var de = document.getElementById("e-destino"), se = document.getElementById("e-sector");
+    if (de){ de.value = destActa; if (se) se.focus(); }
+  }
+}
 
 /* El filtro de la bandeja compartida. Solo se vuelve a pedir si cambió y la
    tabla ya se había pedido; si no, la pide «mostrar» con el filtro nuevo. */
@@ -42231,6 +42940,7 @@ var COLA_MOD = {
      Además suma en la insignia de «Regalos de diciembre» en «Diario», por su
      prefijo «regalos_» (ver pintarInsignias): aquí no, porque esta tabla
      también da el «Ver todo», y /admin/regalos no es una sección del panel. */
+  regalos_avisos_pendientes: "hoy",
   regalos_cartas_por_revisar: "hoy",
   regalos_campana_sin_cerrar: "hoy",
   regalos_datos_por_eliminar: "hoy",
@@ -42292,6 +43002,7 @@ var COLA_FILTRO = { fundaciones_sin_respuesta: "respuesta", empresas_sin_respues
   /* 18 dic 2026: llega con el filtro de certificado puesto, no a la lista entera. */
   certificados_por_emitir: "cert_por_emitir" };
 var DESTINO_ES = { "/triaje": "Abrir el triaje", "/admin/ruta": "Abrir la ruta de visitas", "/firma": "Abrir la firma" };
+DESTINO_ES["/admin/regalos"] = "Abrir Regalos de diciembre";
 DESTINO_ES["/admin/regalos#cartas"] = "Abrir las cartas";
 DESTINO_ES["/admin/regalos#ajustes"] = "Abrir Campaña y valores";
 
@@ -42536,9 +43247,9 @@ function cartaCola(c){
 /* ==== REGALOS EN DIARIO (22 dic 2026) ====
    «Regalos de diciembre» se queda en «Diario» mientras la campaña no esté
    cerrada, le queden regalos financiados, comprados o despachados sin
-   entregar, o tenga algo en sus colas de «Hoy» (cartas por revisar, campaña
-   sin cerrar, datos por eliminar: esta última sale 30 días antes del plazo,
-   así que el enlace vuelve solo cuando toca borrar). Si no, se oculta; en
+   entregar, o tenga algo en sus colas de «Hoy» (donantes sin su correo, cartas
+   por revisar, campaña sin cerrar, datos por eliminar: esta última sale 30 días
+   antes del plazo, así que el enlace vuelve solo cuando toca borrar). Si no, se oculta; en
    «Otras pantallas» está siempre. La señal es la misma respuesta de
    /api/admin/salud que pinta «Hoy»: un booleano y conteos, ningún regalo.
    NACE OCULTO y se recuerda la última respuesta en este navegador: oculto
@@ -44640,7 +45351,10 @@ function llenarDestinosActa(){
   if (E_DESTINOS){ pintarDestinosActa(); return; }
   fetch("/api/admin/aportes?meta=1&por=1").then(conEstado).then(function(r){
     if (r.http !== 200 || !r.d || !r.d.opciones) return;
-    E_DESTINOS = r.d.opciones.destinos || []; pintarDestinosActa();
+    /* Las campañas de Regalos primero (23 dic 2026): sin aportes con ese
+       destino, la lista solo sugería la brigada, y un acta de Leticia quedaba
+       de la brigada. */
+    E_DESTINOS = (r.d.opciones.destinos_actas || []).concat(r.d.opciones.destinos || []); pintarDestinosActa();
   }).catch(function(){});
 }
 /* Los nombres de las columnas, dichos como los dice el formulario. */
@@ -44770,6 +45484,9 @@ function abrirFotoActa(numero, f){
   cajonAbrir({ ey: "Acta " + numero, titulo: "Subir una foto",
     cuerpo: '<p><img src="' + FOTO_URL + '" alt="" style="max-width:100%;max-height:300px;border-radius:8px;border:1px solid var(--bd)"></p>' +
       pnCampo("fa-alt", "Describe la foto en una frase corta", "", { ayuda: "Sale como texto alternativo en la página pública de evidencia: sin nombres de personas ni direcciones. Puede quedar vacío." }) +
+      /* 23 dic 2026, antes de la primera acta de Regalos: la foto de un acta
+         publicada se sirve en público, sin mirar autorizaciones de nadie. */
+      '<p class="mu" style="font-size:var(--fs-13)"><strong>Esta foto se publica.</strong> Sin rostros reconocibles de niños, niñas o adolescentes, y nunca la planilla de firmas de los acudientes: esa se guarda en papel y no se fotografía para publicar.</p>' +
       '<p class="mu" style="font-size:var(--fs-13)">Antes de salir del navegador se le quitan los metadatos (la ubicación del teléfono incluida).</p>' +
       '<p class="pn-error" id="pn-err"></p>',
     pie: '<button type="button" class="pn-b1" id="fa-ok">Subir la foto</button><button type="button" class="pn-b2" data-pn-cerrar="1">Cancelar</button>',
@@ -49011,7 +49728,7 @@ function abrirCarnetPorCodigo(codigo){
 }
 
 /* ---- SISTEMA › CORREOS ---- */
-var CORREO_RES_ES = { enviado: "Enviado", fallo: "Falló", simulado: "Simulado (no salió)", sin_cupo: "Sin cupo del día", sin_destino: "Sin buzón configurado" };
+var CORREO_RES_ES = { enviado: "Enviado", fallo: "Falló", simulado: "Simulado (no salió)", sin_cupo: "Sin cupo del día", sin_destino: "Sin buzón configurado", reservado: "Enviándose" };
 function estadoCorreoHTML(c){
   var t = esc(CORREO_RES_ES[c.resultado] || c.resultado);
   if (c.resuelto) return '<span class="mu">' + t + "</span><small>" + (c.resuelto === "reenviado" ? "reenviado" : "resuelto a mano") + "</small>";
@@ -55990,7 +56707,7 @@ export default {
         }
         const rga = ruta.match(/^\/api\/admin\/regalos\/(foto|autorizacion)\/([A-Za-z]{3}-\d{4})$/);
         if (rga) return await adminRegaloArchivo(request, env, rga[2].toUpperCase(), rga[1], sesion.email);
-        const rgx = ruta.match(/^\/api\/admin\/regalos\/(campana|zona|categoria|nino|estado|mensaje|eliminar-datos|pedido-confirmar|pedido-anular|bolsa-asignar)$/);
+        const rgx = ruta.match(/^\/api\/admin\/regalos\/(campana|zona|categoria|nino|estado|mensaje|eliminar-datos|pedido-confirmar|pedido-anular|bolsa-asignar|correos)$/);
         if (rgx) return await adminRegalosAccion(request, env, rgx[1], sesion.email);
         /* El número va en la ruta con su forma exacta, igual que el aporte:
            cualquier otra cosa ni siquiera entra a la función. */
