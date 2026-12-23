@@ -5696,6 +5696,22 @@ function paginaRegalosAdmin() {
   tr.sel td{background:var(--sel)}
   .num{font-family:ui-monospace,Menlo,monospace;font-size:.82rem}
   .mini{width:44px;height:44px;object-fit:cover;border-radius:8px;display:block}
+  /* La foto en grande con los datos al lado, para verificar (22 dic 2026). */
+  .ver-foto{border:0;padding:0;background:none;cursor:zoom-in;border-radius:8px;display:block}
+  .ver-foto:hover .mini{outline:2px solid var(--g);outline-offset:1px}
+  .visor{margin:auto;border:0;border-radius:14px;padding:0;width:min(1180px,96vw);max-height:94vh;background:var(--surface);color:var(--ink);overflow:auto}
+  .visor::backdrop{background:var(--ink);opacity:.82}
+  .visor-c{display:grid;grid-template-columns:minmax(0,1fr) 330px}
+  .visor-img{display:grid;place-items:center;background:var(--bg);height:min(82vh,860px)}
+  .visor-img img{width:100%;height:100%;object-fit:contain;display:block;min-height:0}
+  .visor-d{padding:18px;font-size:.9rem;overflow-wrap:anywhere}
+  .visor-d h2{margin:0 0 2px;font-size:1.15rem}
+  .visor-d dl{margin:12px 0}
+  .visor-d dt{color:var(--mu);font-size:.74rem;margin-top:8px}
+  .visor-d dd{margin:0}
+  .visor-b{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--surface)}
+  .visor-b .mu{flex:1}
+  @media (max-width:820px){.visor-c{grid-template-columns:1fr}.visor-img{height:56vh}}
   /* .b pone display:inline-flex y le ganaba al atributo hidden. */
   [hidden]{display:none!important}
   .b{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 14px;border-radius:9px;
@@ -5984,6 +6000,15 @@ function paginaRegalosAdmin() {
   </section>
 </div>
 <div id="imprimir" class="solo-imprimir"></div>
+<dialog id="visor" class="visor" aria-labelledby="v-nombre">
+  <div class="visor-b">
+    <button type="button" class="b chico" data-visor="-1">Anterior</button>
+    <button type="button" class="b chico" data-visor="1">Siguiente</button>
+    <span class="mu" id="v-cuenta" role="status"></span>
+    <button type="button" class="b chico" data-visor="0">Cerrar</button>
+  </div>
+  <div class="visor-c"><div class="visor-img"><img id="v-img" alt=""></div><div class="visor-d" id="v-datos"></div></div>
+</dialog>
 <script src="/admin/regalos.js"></script>
 </body>
 </html>`;
@@ -6535,6 +6560,65 @@ function filtrados(){
   });
 }
 
+function loQueFalta(n){
+  var faltan = [];
+  if (!n.autoriza_datos) faltan.push("sin autorización de datos");
+  if (n.asentimiento === 0) faltan.push("el niño no dio su asentimiento");
+  if (!n.autorizacion) faltan.push("sin autorización firmada");
+  if (n.autoriza_foto && !n.foto) faltan.push("autoriza foto, falta subirla");
+  return faltan;
+}
+
+/* EL VISOR (22 dic 2026, pedido de Sebas): la foto en grande con todos los
+   datos de la ficha al lado, para verificar uno por uno. Recorre los niños del
+   filtro que tienen foto. Todo sale de D y de la misma ruta privada de la foto. */
+var V = { lista: [], ix: 0 };
+function verFoto(cod){
+  V.lista = filtrados().filter(function(n){ return n.foto; });
+  V.ix = 0;
+  V.lista.forEach(function(n, i){ if (n.codigo === cod) V.ix = i; });
+  if (!V.lista.length) return;
+  pintarVisor();
+  if (!$("visor").open) $("visor").showModal();
+}
+function pasarVisor(d){
+  if (!V.lista.length) return;
+  V.ix = (V.ix + d + V.lista.length) % V.lista.length;
+  pintarVisor();
+}
+function pintarVisor(){
+  var n = V.lista[V.ix], cat = D.categorias.filter(function(k){ return k.id === n.categoria_id; })[0];
+  var dato = function(etq, v){ return v == null || v === "" ? "" : "<dt>" + esc(etq) + "</dt><dd>" + esc(v) + "</dd>"; };
+  var faltan = loQueFalta(n);
+  $("v-img").src = "/api/admin/regalos/foto/" + encodeURIComponent(n.codigo);
+  $("v-img").alt = "Foto de " + n.nombre_publico;
+  $("v-cuenta").textContent = (V.ix + 1) + " de " + V.lista.length + " con foto";
+  $("v-datos").innerHTML = "<h2 id='v-nombre'>" + esc(n.nombre_publico) + ", " + esc(n.edad) + "</h2>" +
+    "<p class='num'>" + esc(n.codigo) + (n.numero_local != null ? " · N.º " + esc(n.numero_local) : "") + "</p>" +
+    "<span class='pill p-" + esc(n.estado) + "'>" + esc(ESTADOS[n.estado] || n.estado || "—") + "</span>" +
+    "<dl>" +
+      dato("Nombre completo", n.nombre) +
+      dato("Género", GENERO[n.genero] || n.genero) +
+      dato("Zona", nombreZona(n.zona_id)) +
+      dato("Comunidad", n.comunidad) +
+      dato("Regalo", (cat ? cat.nombre_es : n.categoria_id || "") + (n.deseo_es ? ": " + n.deseo_es : "")) +
+      dato("Talla", n.talla) +
+      dato("Acudiente", n.acudiente_nombre + (n.acudiente_parentesco ? " (" + n.acudiente_parentesco + ")" : "")) +
+      dato("Teléfono", n.acudiente_telefono) +
+      dato("Donó", donantesDe(n).map(function(d){ return d.nombre + (d.bolsa ? " (bolsa)" : ""); }).join(", ")) +
+      dato("Notas", n.notas) +
+      dato("Publicar la foto", n.autoriza_foto ? "Autorizada" : "No autorizada") +
+    "</dl>" +
+    (faltan.length ? "<p class='avisos'>" + esc(faltan.join(" · ")) + "</p>" : "") +
+    "<p class='acc'><button type='button' class='b chico' data-visor-editar='" + esc(n.codigo) + "'>Editar</button>" +
+    (n.autorizacion ? "<a class='b chico' target='_blank' rel='noopener' href='/api/admin/regalos/autorizacion/" + esc(n.codigo) + "'>Ver firma</a>" : "") + "</p>";
+}
+$("visor").addEventListener("keydown", function(ev){
+  if (ev.key === "ArrowLeft") { ev.preventDefault(); pasarVisor(-1); }
+  if (ev.key === "ArrowRight") { ev.preventDefault(); pasarVisor(1); }
+});
+$("visor").addEventListener("click", function(ev){ if (ev.target === $("visor")) $("visor").close(); });
+
 function pintarNinos(){
   var lista = filtrados();
   /* La lista de compras baja solo la zona del filtro cuando hay una. */
@@ -6546,15 +6630,12 @@ function pintarNinos(){
     (opD ? " · donante: " + opD.textContent.split(" — ")[0] : "");
   if (!D.ninos.length) { $("tb-ninos").innerHTML = "<tr><td colspan='8' class='vacio'>Todavía no hay niños cargados. Empieza por «Cargar la hoja».</td></tr>"; return; }
   $("tb-ninos").innerHTML = lista.slice(0, 400).map(function(n){
-    var faltan = [];
-    if (!n.autoriza_datos) faltan.push("sin autorización de datos");
-    if (n.asentimiento === 0) faltan.push("el niño no dio su asentimiento");
-    if (!n.autorizacion) faltan.push("sin autorización firmada");
-    if (n.autoriza_foto && !n.foto) faltan.push("autoriza foto, falta subirla");
+    var faltan = loQueFalta(n);
     return "<tr" + (SEL[n.codigo] ? " class='sel'" : "") + ">" +
       "<td><input type='checkbox' data-sel='" + esc(n.codigo) + "'" + (SEL[n.codigo] ? " checked" : "") + " aria-label='Seleccionar " + esc(n.codigo) + "'></td>" +
       "<td class='num'>" + esc(n.codigo) + (n.numero_local != null ? "<br><span class='mu'>N.º " + esc(n.numero_local) + "</span>" : "") + "</td>" +
-      "<td>" + (n.foto ? "<img class='mini' src='/api/admin/regalos/foto/" + esc(n.codigo) + "' alt=''>" : "") + "</td>" +
+      "<td>" + (n.foto ? "<button type='button' class='ver-foto' data-ver='" + esc(n.codigo) + "' title='Ver en grande' aria-label='Ver en grande la foto de " + esc(n.codigo) +
+        "'><img class='mini' src='/api/admin/regalos/foto/" + esc(n.codigo) + "' alt=''></button>" : "") + "</td>" +
       "<td><strong>" + esc(n.nombre_publico) + "</strong>, " + esc(n.edad) + " · " + esc(GENERO[n.genero] || n.genero) +
         "<br><span class='mu'>" + esc(n.nombre) + " · acudiente: " + esc(n.acudiente_nombre) + (n.acudiente_telefono ? " · " + esc(n.acudiente_telefono) : "") + "</span></td>" +
       "<td>" + esc(cat[n.categoria_id] || n.categoria_id || "") + "<br><span class='mu'>" + esc(n.deseo_es || "") + (n.talla ? " · talla " + esc(n.talla) : "") + "</span></td>" +
@@ -6953,6 +7034,20 @@ document.addEventListener("click", function(ev){
       aviso("m-bolsa", d.codigo + " financiado desde la bolsa (" + d.usos.length + " aporte(s)).");
       $("bolsa-codigo").value = ""; return cargar();
     }).catch(function(e){ aviso("m-bolsa", motivo(e), true); });
+    return;
+  }
+  if ((b = t.closest("[data-ver]"))) { verFoto(b.getAttribute("data-ver")); return; }
+  if ((b = t.closest("[data-visor]"))) {
+    var paso = Number(b.getAttribute("data-visor"));
+    if (paso) pasarVisor(paso); else $("visor").close();
+    return;
+  }
+  if ((b = t.closest("[data-visor-editar]"))) {
+    var cv = b.getAttribute("data-visor-editar"), fv = $("ed-" + cv);
+    $("visor").close();
+    if (!fv) { aviso("m-general", "Busca " + cv + " para editarlo: la tabla muestra solo los primeros 400.", true); return; }
+    if (fv.hidden) formEditar(cv);
+    fv.scrollIntoView({ block: "center" });
     return;
   }
   if ((b = t.closest("[data-editar]"))) { formEditar(b.getAttribute("data-editar")); return; }
