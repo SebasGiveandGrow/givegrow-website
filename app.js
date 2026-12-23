@@ -2877,6 +2877,10 @@ var I18N = {
     "rg.cargando":"Cargando…",
     "rg.ninguno":"Ningún niño coincide con esos filtros.",
     "rg.foto.alt":"Foto de {n}",
+    "rg.foto.ver":"Ver en grande la foto de {n}",
+    "rg.foto.cerrar":"Cerrar",
+    "rg.foto.ant":"Foto anterior",
+    "rg.foto.sig":"Foto siguiente",
     "rg.btn.add":"Regalar",
     "rg.btn.en":"En tu lista",
     "rg.btn.quitar":"Quitar",
@@ -4022,7 +4026,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "10f39299", impacto: "59c96b4d", regalos: "f11a0c49", apadrinamiento: "808641b5", proyectos: "350ce295" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "10f39299", impacto: "59c96b4d", regalos: "e2993794", apadrinamiento: "808641b5", proyectos: "350ce295" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
@@ -4168,7 +4172,7 @@ var ACT_DIFERIDAS = {
   closeLightbox:"impacto", lbStep:"impacto",
   rgFiltro:"regalos", rgToggle:"regalos", rgQuitar:"regalos", rgMas:"regalos", rgVia:"regalos", rgCert:"regalos",
   rgPagar:"regalos", rgIrAPagar:"regalos", rgCartaCuenta:"regalos", rgVideo:"regalos", rgVideoQuitar:"regalos",
-  rgSegGuardar:"regalos", rgCompartir:"regalos", rgEspera:"regalos", rgRapido:"regalos", rgRapidoN:"regalos", rgRapidoPagar:"regalos", rgRapidoOtras:"regalos", rgBolsa:"regalos", rgGuajira:"regalos", rgCopiar:"regalos", rgComprobante:"regalos",
+  rgSegGuardar:"regalos", rgCompartir:"regalos", rgEspera:"regalos", rgRapido:"regalos", rgRapidoN:"regalos", rgRapidoPagar:"regalos", rgRapidoOtras:"regalos", rgBolsa:"regalos", rgGuajira:"regalos", rgFoto:"regalos", rgCopiar:"regalos", rgComprobante:"regalos",
   apuCalcula:"apadrinamiento", apuInteres:"apadrinamiento"
 };
 function runAct(spec, el, ev){
@@ -6006,6 +6010,10 @@ function ensureLightbox(){
     + '<button type="button" class="gal-lb-btn gal-lb-next" aria-label="'+t("ficha.gal.next")+'" data-act="stepLightbox(1)">'
     + '<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="10 6 16 12 10 18"/></svg></button>';
   d.addEventListener("click", function(e){ if (e.target === d) closeGalLb(); });
+  d.addEventListener("keydown", function(e){
+    if (e.key === "ArrowLeft") stepLightbox(-1);
+    else if (e.key === "ArrowRight") stepLightbox(1);
+  });
   document.body.appendChild(d);
   return d;
 }

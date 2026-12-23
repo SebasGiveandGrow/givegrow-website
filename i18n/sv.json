@@ -272,5 +272,9 @@
   "rg.fondo.pp.ok": "PayPal har bekräftat din betalning. Tack: ditt bidrag är nu en del av julklapparna till La Guajira.",
   "rg.fondo.espera": "Ditt bidrag är nu en del av julklapparna till wayuu-flickorna och pojkarna i Uribia.",
   "rg.foco.entregado": "{n} har redan fått sin julklapp i Leticia. Nu samlar vi in till La Guajira.",
-  "rg.zona.gracias": "Tack till alla som gav"
+  "rg.zona.gracias": "Tack till alla som gav",
+  "rg.foto.ver": "Visa bilden på {n} större",
+  "rg.foto.cerrar": "Stäng",
+  "rg.foto.ant": "Föregående bild",
+  "rg.foto.sig": "Nästa bild"
 }

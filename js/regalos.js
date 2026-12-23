@@ -496,6 +496,33 @@ function rgPintaGrid(){
   }
 }
 
+/* LA FOTO EN GRANDE (22 dic 2026, pedido de Sebas). La tarjeta recorta la foto
+   a 4:3; el clic la abre completa en el mismo visor de las galerías de las
+   fundaciones (app.js, <dialog>: Esc, flechas y clic afuera). Se recorren los
+   niños que están a la vista, en el orden de la página. */
+function rgFoto(codigo){
+  var porCodigo = {};
+  (RG.datos && RG.datos.regalos || []).forEach(function(r){ porCodigo[r.codigo] = r; });
+  var lista = [], ix = 0;
+  Array.prototype.forEach.call(document.querySelectorAll("#rg-grid [data-foto]"), function(b){
+    var r = porCodigo[b.getAttribute("data-foto")];
+    if (!r || !r.foto) return;
+    if (r.codigo === codigo) ix = lista.length;
+    var pie = r.nombre + ", " + rgEdad(r.edad) + " · " + rgZona(r.zona) + " · " + t("rg.deseo").replace("{d}", rgDeseo(r)) +
+      (r.estado === "entregado" ? " · " + t("rg.est.entregado") : "");
+    lista.push({ src: "/api/regalos/foto/" + encodeURIComponent(r.codigo), alt: { es: pie, en: pie } });
+  });
+  if (!lista.length) return;
+  LB.list = lista; LB.ix = ix;
+  var d = ensureLightbox();
+  /* El visor nace con los textos del idioma en que se abrió por primera vez. */
+  [[".gal-lb-x", "rg.foto.cerrar"], [".gal-lb-prev", "rg.foto.ant"], [".gal-lb-next", "rg.foto.sig"]].forEach(function(p){
+    d.querySelector(p[0]).setAttribute("aria-label", t(p[1]));
+  });
+  paintLightbox();
+  if (!d.open) d.showModal();
+}
+var RG_LUPA = '<span class="rg-lupa" aria-hidden="true"><svg class="rg-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5"/></svg></span>';
 function rgTarjeta(r, recibe){
   var enLista = RG.lista.indexOf(r.codigo) >= 0;
   var libre = r.estado === "disponible";
@@ -513,7 +540,10 @@ function rgTarjeta(r, recibe){
     rgEsc(t("rg.comp.aria").replace("{n}", r.nombre)) + '">' + RG_COMPARTIR + rgEsc(t("rg.comp.btn")) + '</button>' : '';
   return '<article class="rg-card' + (libre ? '' : r.estado === "entregado" ? ' is-entregado' : ' is-tomado') + (enLista ? ' is-en' : '') + (RG.foco === r.codigo ? ' is-foco' : '') +
     '" id="rg-' + rgEsc(r.codigo) + '">' +
-    '<div class="rg-foto">' + foto + '</div>' +
+    (r.foto
+      ? '<button type="button" class="rg-foto rg-foto-abre" data-foto="' + rgEsc(r.codigo) + '" data-act="rgFoto(\'' + rgEsc(r.codigo) + '\')" aria-label="' +
+        rgEsc(t("rg.foto.ver").replace("{n}", r.nombre)) + '">' + foto + RG_LUPA + '</button>'
+      : '<div class="rg-foto">' + foto + '</div>') +
     '<div class="rg-cuerpo">' +
       '<p class="rg-para">' + rgEsc(t("rg.para")) + '</p>' +
       '<p class="rg-quien"><strong>' + rgEsc(r.nombre) + '</strong>, ' + rgEsc(rgEdad(r.edad)) + '</p>' +
