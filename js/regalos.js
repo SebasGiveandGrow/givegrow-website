@@ -136,11 +136,12 @@ function rgEntrar(){
   if (RG.datos) { rgPinta(); rgAbreBolsaIr(); }
   if (RG.pidiendo) return;
   RG.pidiendo = fetch("/api/regalos").then(function(r){ if (!r.ok) throw 0; return r.json(); })
-    .then(function(d){ RG.datos = d; RG.pidiendo = null; rgLimpiaLista(); rgPreparaFoco(); rgPinta(); rgMuestraFoco(); rgAbreBolsaIr(); })
+    .then(function(d){ RG.datos = d; RG.pidiendo = null; rgLimpiaLista(); rgPreparaFoco(); rgPinta(); rgMuestraFoco(); rgAbreBolsaIr(); rgIrASeg(); })
     .catch(function(){
       RG.pidiendo = null;
       var c = rgEl("rg-cuenta");
       if (c) c.textContent = t("rg.e.red");
+      rgIrASeg();
     });
 }
 
@@ -1020,9 +1021,7 @@ function rgSeguimiento(ref, tk){
       if (!d) { cuerpo.textContent = t("rg.seg.no"); return; }
       RG.seg = { ref: ref, tk: tk, d: d };
       rgPintaSeg();
-      /* Quien llega desde el correo viene a esto, no al catálogo: se le lleva
-         ahí una sola vez, no en cada consulta de las que siguen. */
-      if (!RG.segVisto) { RG.segVisto = true; sec.scrollIntoView({ block: "start" }); }
+      rgIrASeg();
       /* Recién vuelto de pagar, el webhook puede tardar unos segundos. */
       if (d.estado === "pendiente" && d.via === "cop" && !d.canal && (RG.segIntentos || 0) < 8) {
         RG.segIntentos = (RG.segIntentos || 0) + 1;
@@ -1030,6 +1029,16 @@ function rgSeguimiento(ref, tk){
       }
     })
     .catch(function(){ cuerpo.textContent = t("rg.e.red"); });
+}
+/* Quien llega desde el correo viene a su seguimiento, no a la campaña: se le
+   lleva ahí una sola vez, no en cada consulta de las que siguen. Y CON TODO
+   PINTADO (23 dic 2026): con la campaña abierta, sus bloques van ENCIMA de este
+   y al llegar lo empujaban más de dos mil píxeles abajo. Se espera a las dos
+   respuestas y al idioma, que también cambia el alto de lo de arriba. */
+function rgIrASeg(){
+  if (RG.segVisto || !RG.seg || RG.pidiendo) return;
+  RG.segVisto = true;
+  ensureLang(LANG_PEDIDO).then(function(){ rgEl("rg-seguimiento").scrollIntoView({ block: "start" }); });
 }
 function rgPintaSeg(){
   if (!RG.seg) return;
