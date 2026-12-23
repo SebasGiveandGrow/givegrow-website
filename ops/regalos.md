@@ -311,6 +311,12 @@ donantes, solo los de los pedidos que pasan por ella. Qué inscripción es la
 aliada lo dice `regalo_campanas.aliada_inscripcion`, que se pone con un
 `UPDATE` en la consola de D1 (el id no va en el repo).
 
+Desde el 22 dic 2026 la tabla trae también la foto de cada niño que la tiene
+autorizada, y un clic la abre en grande con sus datos públicos. Sale de
+`/api/portal/regalos/foto/<codigo>` (solo la aliada, `no-store`), que sirve
+también las de una zona ya entregada; la ruta pública solo sirve las de la
+vitrina. Pasado el cierre de la campaña no sirve ninguna.
+
 Además muestra la campaña completa en su sitio: `/regalos?incrustado=1` dentro
 de un marco (bloque listo para pegar en `ops/regalos-incrustar.html`). Ahí la
 página va sin menú, pie ni botones flotantes, le avisa su altura al sitio y el
