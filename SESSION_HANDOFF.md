@@ -1,6 +1,6 @@
 # SESSION HANDOFF — estado vigente
 
-> Actualizado: 3 dic 2026. **Este archivo se mantiene corto (menos de 8 KB).**
+> Actualizado: 22 dic 2026. **Este archivo se mantiene corto (menos de 8 KB).**
 > Lo que vino antes —jul a sep 2026, 225 KB, unos 60 000 tokens— está en
 > `ops/historial/session-handoff-hasta-sep-2026.md`. Se consulta por sección
 > (`grep -n "^## " …` y leer solo la que sirve), **nunca entero**: leerlo completo
@@ -27,21 +27,28 @@
 | Regalos de diciembre | `ops/regalos.md`, pantalla `/admin/regalos` |
 | Banco de pruebas de pagos | `node ops/probar-dinero.mjs <batería>`; en CI es el job `dinero`, requisito del automerge |
 
-## Estado al 13 dic 2026
+## Estado al 22 dic 2026
 
-- **Producción al día con `main`** (último deploy con código: #738, 6 dic; comprobado con `ops/en-produccion.mjs` el 13 dic). Único PR abierto: #530 (términos de donación, espera revisión legal).
-- **Revisión adversarial del 3 dic** sobre #724–#733: 16 errores confirmados, arreglados en #734 (servidor: una campaña cerrada o la Brigada no se cobran, 422 `campana_cerrada`; a una campaña solo aporte único, 422 `campana_unico`; portal de la aliada tras el cierre; latidos), #735 (sitio: «undefined» en la calculadora, idioma, aviso de PayPal sin destino y 6 más) y #736 (privacidad v1.4: lo que ve Positive Potential). #737 añadió el filtro por donante en `/admin/regalos`.
-- **Respaldo:** el latido semanal y la alerta están en producción (#728), pero la Mac **todavía no respalda**: faltan la llave y el token R2 de solo lectura (Sebas, sin USB por ahora). La alerta solo suena si el respaldo se instaló alguna vez.
-- **Migraciones aplicadas hasta la 0072.** El deploy no sale si falta una.
-- **Nuestros proyectos `/proyectos`** (#725–#727): página nueva con fuente única `data/proyectos.json` (campañas y programas propios; los de las aliadas siguen en `partners.json`). Una campaña activa sale sola como bloque en el grupo «Proyectos de Give&Grow» de la calculadora y se pinta cerrada cuando pasa su fecha `hasta`.
-  - **Sonrisas al Mar 2** (#727): 80 niñas y niños al mar el 14 dic, con la Fundación Niños del Futuro y Positive Potential. Destino de pago en `/donar` hasta el 18 dic; reel y Vaki con «clic para cargar».
-  - **La Brigada del sismo ya no recibe aportes** (#727): figura como cerrada; lo recibido se sigue entregando y reportando con actas.
-- **Regalos de diciembre** (activa hasta el 24 dic según `data/proyectos.json` y el cierre en D1; se extendió el 6 dic por regalos imprevistos de La Guajira): hoja de terreno y borrado de datos (0062), especie por zona (0064), portal de la aliada de EE. UU. que confirma los dólares (0067), banco y PayPal (0070), bolsa común y euros (0072), páginas en sueco y francés, regalo rápido (#722). Guía: `ops/regalos.md`.
-  - **Leticia entregada (8 dic, 513 regalos en el Amazonas); desde el 18 dic la página recoge solo para La Guajira** (PR de `claude/regalos-guajira`): fondo general de Uribia con montos (1, 2, 5 regalos u otro), galería con fotos y videos de la entrega, y una vitrina de 12 niños de Leticia «Entregado» sin poder escogerlos. Lo que se compre con el fondo **no** va a «En especie» (contaría doble). Detalle en `ops/regalos.md`.
-- **Portal de fundaciones:** tema por fundación (0063), necesidades visibles entre fundaciones (0065) y aportes entre ellas (0066), «Tu tarjeta» del HUB (0069). Las **unidades verificadas** (0068) y las **tarjetas aprobadas** (0069) se publican solas: el Worker mezcla D1 sobre `partners.json`. Portal de empresa (#689) y convenio en línea para empresas (#677).
-- **Sitio:** cada dirección sirve solo su página y los enlaces son `/ruta` (#665, #678); calculadora como informe, agrupada por fundación (#709–#712); Transparencia y Membresías como informe (#693, #694); Entropika en la red (#697, #698); Donar pide el correo antes de Wompi (#710, #713); boletín a donantes (0061).
-- **Fechas que vienen:** 18 dic, Sonrisas al Mar 2 deja de recibir en `/donar` (sola, por su `hasta`); 24 dic, Regalos cierra y el menú de Navidad sale solo; **después del 24, cerrar la campaña a mano en `/admin/regalos`**: sin ese cierre no se habilita el borrado de datos de donantes y niños. 31 dic: ICA 2025.
-- **Pendiente de Sebas** (actualizado el 13 dic; los del 30 oct no se volvieron a comprobar): llave y token R2 del respaldo; desactivar el enlace viejo de Wompi de la Brigada; `FIRMA_RF_EMAIL`; autorizar el borrado del Worker `givegrow-alma` y su llave; qué hacer con el saldo que sobre de la bolsa común; contador (sin contador desde el 30 nov: la firma de certificados sigue necesitándolo a él o a la RF); «niño identificado»; documento del voluntario; PayPal (textos e IPN); convenios de Conciencia y Ancla; borrar la fundación de PRUEBA (inscripción 14); sueco y alemán, con revisor nativo.
+- **Producción al día con `main`** (comprobado el 22 dic con `ops/en-produccion.mjs`: solo le falta inventario; último código, #752 del 20 dic). PR abiertos: #530 (términos de donación, espera revisión legal), #754 (Regalos: foto grande de cada niño, de otra sesión) y #755 («Regalos de diciembre» sale sola de «Diario» al terminar la campaña; lo fusiona Sebas). **Migraciones aplicadas hasta la 0073**; el deploy no sale si falta una.
+- **Desde el 13 dic** (detalle en cada PR):
+  - #740: el borrado de Regalos, auditado antes de usarlo (frena con `409 entregas_pendientes`, plazo desde la fecha del acta, nada entra después del borrado).
+  - #741 (0073): certificados con un solo consecutivo con Drive, `CD-2026-NNN`, y reserva del número antes de hacerlo a mano.
+  - #742–#746: «Hoy» con su botón, panel en el celular, `/api/admin/salud` en una tanda, errores que dicen la verdad, buscador con EG-/AE-/VC-. **Por comprobar:** que el 304 de `/admin/app.js` pase por Access y el tiempo real de `/api/admin/salud` en Workers Observability; zoom y VoiceOver en un iPhone real.
+- **Antes del 13 dic, en breve:** `/proyectos` sale de `data/proyectos.json` (#725–#727; Sonrisas al Mar 2 cerró el 18 dic y la Brigada ya no recibe aportes); portal de fundaciones con tema, necesidades, aportes entre ellas y «Tu tarjeta» (0063–0069), y las unidades verificadas y tarjetas aprobadas se publican solas (D1 sobre `partners.json`); Regalos con banco, PayPal, bolsa común y euros (0070, 0072).
+- **Panel con menos clics** (#749–#753; guía en `ops/panel-admin.md`):
+  - #749: transferencias y aportes en lote, con la columna «En el extracto», y descarte en lote de pedidos de regalos con la reserva vencida.
+  - #750: certificados de seguido («Emitir y enviar (2 de 7)», «Saltar este», «Reenviar…») y filtro «Certificado» en Aportes.
+  - #751: menú con bloque «Diario» y grupos plegables, «Ver su ficha» y buscador que abre el cajón con Enter.
+  - #752: Regalos con menos clics (`ops/regalos.md`).
+  - **Fuera a propósito:** crear un aporte desde un abono (falta decidir cómo queda registrada la autorización del donante); certificados en lote, no: se emiten uno por uno. Ojo: Enter sobre el botón «Emitir» enfocado **sí** emite.
+- **Regalos:** Leticia entregada (8 dic, 513 regalos en el Amazonas). Desde el 18 dic (#747, #748) la página recoge solo para el fondo de La Guajira (Uribia): galería de la entrega y vitrina de Leticia «Entregado». Lo que se compre con el fondo **no** va a «En especie». Detalle en `ops/regalos.md`.
+- **Respaldo:** el latido y la alerta están en producción (#728), pero la Mac **todavía no respalda** (faltan la llave y el token R2 de solo lectura).
+- **Fechas que vienen:**
+  - **24 dic:** último día para donar en Regalos; el público la ve cerrada solo y el menú de Navidad sale solo (`data-evento-hasta`).
+  - **Después:** cerrarla a mano en `/admin/regalos#ajustes` (Estado «Cerrada» › «Guardar la campaña»). Desde el 25 «Hoy» lo recuerda.
+  - **Borrado, cuando no queden entregas:** marcar cada entrega con su acta → resolver los pedidos pendientes → «Bajar el recorrido para el informe (CSV)» → «Eliminar los datos personales de la campaña» (escribir `ELIMINAR`) → el mismo día, las copias fuera del sistema. Plazo: seis meses desde la fecha de la última acta; «Hoy» avisa 30 días antes.
+  - **31 dic:** ICA 2025 (de Sebas).
+- **Pendiente de Sebas** (los del 13 dic siguen sin comprobar de nuevo): **la sesión de wrangler en esta Mac venció el 22 dic** (`npx wrangler login`, la corre él); llave y token R2 del respaldo; desactivar el enlace viejo de Wompi de la Brigada; `FIRMA_RF_EMAIL`; autorizar el borrado del Worker `givegrow-alma` y su llave; qué hacer con el saldo que sobre de la bolsa común; contador (sin él desde el 30 nov, la firma de certificados lo necesita a él o a la RF); «niño identificado»; documento del voluntario; PayPal (textos e IPN); convenios de Conciencia y Ancla; borrar la fundación de PRUEBA (inscripción 14); sueco y alemán con revisor nativo.
 - **La lista numerada (1–49)** vive en la memoria de Claude (`givegrow-lista-28oct`).
 - **SEO:** una ruta nueva va en `RUTAS_INDEXABLES` (worker.js), `RUTAS_PATH` (app.js), `run_worker_first` y el sitemap; el check #28 del gate lo exige.
 
