@@ -43,7 +43,8 @@ ningún niño hasta que alguien la abra desde `/admin/regalos › Campaña y val
   regalo y su valor.
 - La foto se publica **solo** con `autoriza_foto` marcado (lo que firmó el
   acudiente). Se guarda sin metadatos.
-- «Entregado» exige el número del acta (`AE-…`), creada en `/admin › Entregas`.
+- «Entregado» exige el número del acta (`AE-…`), creada en `/admin › Entregas`
+  (desde el #752 se escoge de una lista; ver «Menos clics»).
 - Un pedido en pesos lo confirma Wompi; uno en dólares lo confirma una persona
   en `Pedidos` cuando la aliada reporta la donación con el número `RG-…`.
 - Si un regalo ya lo había pagado otro cuando llegó un pago, la plata va a otro
@@ -54,7 +55,7 @@ ningún niño hasta que alguien la abra desde `/admin/regalos › Campaña y val
   promete la autorización del acudiente): solo los árboles y el seguimiento de
   cada donante.
 
-## Al terminar: borrar los datos personales (0062)
+## Al terminar: cerrar la campaña y borrar los datos personales (0062, #740)
 
 La Política de Privacidad (v1.3) promete eliminar los datos de los niños y sus
 acudientes, las cartas y los videos **a más tardar seis meses después de la
@@ -63,40 +64,64 @@ acudientes, las cartas y los videos **a más tardar seis meses después de la
 `Campaña y valores › Datos personales al terminar` muestra la fecha límite:
 seis meses de calendario desde la última entrega, contada con la **fecha del
 acta** (si un regalo se marcó «Entregado» sin acta, cuenta el día del clic).
-Por eso conviene marcar las entregas con su acta: marcarlas semanas después no
-corre el plazo. Con la campaña cerrada y sin entregas marcadas, el panel lo
-dice en vez de inventar una fecha.
+Si el día no existe en ese mes, toma el último del mes (31 de mayo → 30 de
+noviembre). Por eso conviene marcar las entregas con su acta: marcarlas
+semanas después no corre el plazo. Con la campaña cerrada y sin entregas
+marcadas, el panel lo dice en vez de inventar una fecha.
 
-El botón aparece solo con la campaña cerrada y pide escribir `ELIMINAR`: borra
-de R2 las fotos, las autorizaciones y los videos; borra cartas, firmas y el
-motivo con que se revisaron; borra nombres, acudientes, comunidad, el **deseo
-escrito y la talla**. De cada niño deja solo el código, la edad, el género, la
-zona, el **tipo** de regalo (juguete, ropa…) y su recorrido (lo que sostienen
-las actas y el informe). Queda en la bitácora. No se deshace, no se puede
-correr dos veces y una campaña borrada ya no se puede volver a abrir.
+**El orden, tal como lo exige el código** (todo en `/admin/regalos#ajustes`,
+pestaña «Campaña y valores», salvo donde se dice otra cosa):
 
-**Antes de pulsarlo (13 dic 2026):**
+1. **Cerrar la campaña.** En la caja «Campaña»: Estado «Cerrada (solo
+   seguimiento)» y «Guardar la campaña». Pasado el «Último día para donar», el
+   público ya la ve cerrada (`regalosRecibe`), pero en la base sigue
+   «abierta» hasta este paso. Desde el día siguiente al cierre, «Hoy» lo
+   recuerda en «Esta semana» («Regalos: la campaña sigue abierta después de su
+   cierre»). Mientras no esté cerrada, el botón «Eliminar los datos
+   personales de la campaña» no se ve, y el servidor responde
+   `409 campana_no_cerrada`.
+2. **Que no quede nada por entregar.** Cada regalo financiado se marca primero
+   «Comprado» (y, si aplica, «Despachado»); los comprados y despachados se
+   marcan «Entregado» con su acta, y cada pedido «pendiente» se
+   confirma o se anula (pestaña «Pedidos», o `/admin › Transferencias` si fue
+   al banco). Si queda alguno, el botón frena con `409 entregas_pendientes`:
+   «Faltan N regalo(s) financiados por entregar y M pedido(s) por confirmar o
+   anular». La lista de compras y la planilla de entrega necesitan los
+   nombres. Solo si esos regalos ya no se van a entregar (uno perdido) se
+   acepta «¿Borrar de todos modos?», y la bitácora lo anota («a sabiendas,
+   con N regalo(s) sin entregar…»).
+3. **Bajar lo que necesite el informe.** «Bajar el recorrido para el informe
+   (CSV)», en la caja «Datos personales al terminar» (ver «Menos clics»). Y lo
+   que el informe de cierre o la conciliación con la aliada necesiten del
+   deseo (por ejemplo, «12 bicicletas en Uribia»): después solo queda el tipo
+   de regalo.
+4. **Borrar.** «Eliminar los datos personales de la campaña» pide escribir
+   `ELIMINAR`. Borra de R2 las fotos, las autorizaciones y los videos; borra
+   cartas, firmas y el motivo con que se revisaron; borra nombres,
+   acudientes, comunidad, el **deseo escrito y la talla**. De cada niño deja
+   solo el código, la edad, el género, la zona, el **tipo** de regalo
+   (juguete, ropa…) y su recorrido (lo que sostienen las actas y el
+   informe). Queda en la bitácora. No se deshace, no se puede correr dos veces
+   (`409 ya_eliminados`) y una campaña borrada ya no se puede volver a abrir
+   (`409 datos_eliminados`).
+5. **El mismo día, a mano, lo que vive fuera del sistema** (el botón no lo
+   ve, y con la zona y el número local una ficha «anónima» se puede volver a
+   identificar contra estas copias):
+   - La hoja «Formato para fundaciones» en Google Sheets y sus copias;
+     pedirle a cada fundación que borre la suya.
+   - Los CSV descargados de «Niños», la «Lista de compras (CSV)» y los
+     correos de noticias.
+   - Las carpetas de fotos originales y recortadas (`~/Descargas/fotos-zona`,
+     `/tmp/fotos-listas`) y la hoja de contactos.
+   - Las etiquetas sobrantes y las cartas impresas que no se entregaron.
 
-- Que todo esté entregado. Si quedan regalos financiados sin entregar o
-  pedidos pendientes, el botón frena y dice cuántos: la lista de compras y la
-  planilla de entrega necesitan los nombres. Solo si esos regalos ya no se van
-  a entregar (uno perdido), se confirma «Borrar de todos modos», y la bitácora
-  lo anota.
-- Bajar lo que necesite el informe de cierre o la conciliación con la aliada
-  que dependa del deseo (por ejemplo, «12 bicicletas en Uribia»): después solo
-  queda el tipo de regalo.
+El recorrido (`regalos-recorrido.csv`) no hay que borrarlo: no lleva datos de
+niños.
 
-**El mismo día, a mano, lo que vive fuera del sistema** (el botón no lo ve, y
-con la zona y el número local una ficha «anónima» se puede volver a
-identificar contra estas copias):
-
-- La hoja «Formato para fundaciones» en Google Sheets y sus copias; pedirle a
-  cada fundación que borre la suya.
-- Los CSV descargados de «Niños», la «Lista de compras (CSV)» y los correos de
-  noticias.
-- Las carpetas de fotos originales y recortadas (`~/Descargas/fotos-zona`,
-  `/tmp/fotos-listas`) y la hoja de contactos.
-- Las etiquetas sobrantes y las cartas impresas que no se entregaron.
+**El plazo en «Hoy».** Con la campaña cerrada y los datos sin borrar, «Hoy»
+saca «Regalos: eliminar los datos de los niños» desde 30 días antes del plazo
+(en «Esta semana», con la fecha exacta). Pasado el plazo sale «vencida», en
+Urgente, y va al correo diario. Se apaga sola al borrar.
 
 **Después del borrado no entra nada nuevo.** El enlace de seguimiento sigue en
 los correos de los donantes, pero ya no deja escribir carta ni subir video; y
@@ -133,7 +158,70 @@ los filtrados» ayudan):
 - Lo que no tiene un regalo financiado sin entregar se queda fuera, y la pantalla
   dice cuántos.
 - Después de la entrega: crear el acta en `/admin › Entregas` y marcar
-  «Entregado» por lote con su número.
+  «Entregado» por lote, escogiendo el acta de la lista (ver «Menos clics»).
+- «Etiquetas y planilla» imprime las dos juntas. Con el filtro «Comunidad»,
+  las dos salen de un solo lugar.
+
+## Menos clics (18–20 dic 2026, #752)
+
+Todo en la pestaña «Niños y regalos», salvo donde se dice otra cosa. Ningún
+dato de un niño va en la dirección ni en `localStorage`.
+
+- **«Lo que sigue»** (arriba de la lista): una fila por paso —«Listos para
+  publicar», «Por comprar», «Por despachar», «Por entregar»— con un botón por
+  zona y su conteo («Medellín · 12»). Un clic filtra la lista, selecciona a
+  esos niños y deja puesto el paso abajo: solo falta revisar y «Aplicar».
+  «Por entregar» junta comprados y despachados y **no selecciona solo**: pide
+  escoger antes la comunidad, porque un acta va por comunidad y «entregado» no
+  se deshace y le escribe a cada donante.
+- **Comprar una zona:** con la zona filtrada, el botón dice «Lista de compras
+  (CSV) · Medellín» y baja solo esa zona (`compras.csv?zona=`). Una zona que
+  no existe es un 400 (`zona_desconocida`), nunca la lista entera.
+- **El acta (AE-) y el egreso (EG-) se escogen de una lista**, con las 30
+  más recientes no anuladas. Cada opción dice número, fecha, sector y lugar
+  (el acta) o concepto y total (el egreso), y cuántos regalos ya la usan
+  («ya tiene 3 regalos»; un acta nueva dice «sin regalos todavía»). Siguen
+  «Otra: escribir el número» y «Crear el acta en Entregas».
+  El acta sugerida es la más reciente que nombra la comunidad de los
+  seleccionados (o la zona si no tienen comunidad); si son de varias
+  comunidades no sugiere nada. Si se escoge un acta de otro lugar, el confirm
+  empieza por «OJO: el acta es de otro lugar». El acta, el egreso, la guía y
+  el «quién» se limpian al cambiar de tanda, al aplicar y al cambiar de
+  comunidad con el filtro en «Por entregar» (con otro estado se quedan). El
+  servidor sigue validando cada código y devuelve los que no pasaron con su
+  motivo.
+- **Marcar casillas a mano** escoge el siguiente paso común, pero **nunca
+  «Financiar con fondo o empresa»**: decidir de quién es el dinero es a
+  propósito.
+- **Filtro «Comunidad»** (con cuántos niños tiene cada una). La comunidad es
+  un dato privado: vive en esta pantalla y en el papel.
+- **Soltar fotos y autorizaciones:** en la caja «Suelta aquí…» (o «Escoger
+  archivos») cada archivo va al niño que dice su nombre, con la misma regla
+  de `Cargar la hoja › 3` (`uribia-12.jpg`, `uribia-12-autorizacion.pdf`,
+  `URI-0012.jpg`). Nunca se sueltan sobre una fila: caer en la vecina subiría
+  la foto a la ficha de otro. Antes de subir, un confirm dice qué va a quién y
+  qué no se sube. Al terminar aparece «Publicar los N que quedaron listos»,
+  solo con los niños cuyo lote subió sin error y que cumplen lo que el
+  servidor exige para publicar.
+- **Pestañas con dirección:** `#ninos`, `#cargar`, `#pedidos`, `#cartas`,
+  `#embajadores`, `#ajustes`. Recargar no devuelve a «Niños y regalos», y
+  «Hoy» lleva directo a la pestaña. «Pedidos · N por confirmar» y «Cartas y
+  videos · N por revisar» avisan en la pestaña misma. Arriba, «Volver al
+  panel».
+- **Tres colas de Regalos en `/admin › Hoy`**, ninguna con datos de un niño
+  (solo el pedido RG y su donante, o la campaña):
+  - «Regalos: cartas y videos por revisar», solo de pedidos vivos (pendiente
+    o pagado), en «Hoy», con «Revisar» → `#cartas`.
+  - «Regalos: la campaña sigue abierta después de su cierre», en «Esta
+    semana», con «Abrir» → `#ajustes`.
+  - «Regalos: eliminar los datos de los niños», desde 30 días antes del plazo,
+    con «Abrir» → `#ajustes` (ver «Al terminar»).
+- **«Bajar el recorrido para el informe (CSV)»** (`regalos-recorrido.csv`, en
+  `#ajustes`): cada regalo con código, zona, tipo, estado, pedido, vía,
+  quién lo financió si no fue un pedido (fondo o empresa), las fechas de cada
+  paso, egreso, guía o remisión, acta y fecha del acta. **No lleva** nombres,
+  fotos, deseos, acudientes ni comunidad: es lo mismo que el borrado
+  conserva, para tenerlo antes de borrar.
 
 ## Cartas, videos y noticias (0049)
 
