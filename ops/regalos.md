@@ -44,7 +44,14 @@ ningún niño hasta que alguien la abra desde `/admin/regalos › Campaña y val
 - La foto se publica **solo** con `autoriza_foto` marcado (lo que firmó el
   acudiente). Se guarda sin metadatos.
 - «Entregado» exige el número del acta (`AE-…`), creada en `/admin › Entregas`
-  (desde el #752 se escoge de una lista; ver «Menos clics»).
+  (desde el #752 se escoge de una lista; ver «Menos clics»). Desde el 23 dic
+  2026 el acta tiene que ser **de esta campaña** (destino `navidad-2026`) y de
+  una fecha que ya pasó: un acta de la brigada o con fecha futura se rechaza.
+- **El acta de Regalos se publica sin fotos de niños.** Sus fotos salen en
+  `/evidencia` sin pasar por ninguna autorización: nada de rostros reconocibles
+  de niños, niñas o adolescentes, y nunca la planilla de firmas de los
+  acudientes. La foto que se sube es la del acta firmada (o de los regalos
+  empacados), no la de la entrega.
 - Un pedido en pesos lo confirma Wompi; uno en dólares lo confirma una persona
   en `Pedidos` cuando la aliada reporta la donación con el número `RG-…`.
 - Si un regalo ya lo había pagado otro cuando llegó un pago, la plata va a otro
@@ -80,16 +87,19 @@ pestaña «Campaña y valores», salvo donde se dice otra cosa):
    cierre»). Mientras no esté cerrada, el botón «Eliminar los datos
    personales de la campaña» no se ve, y el servidor responde
    `409 campana_no_cerrada`.
-2. **Que no quede nada por entregar.** Cada regalo financiado se marca primero
-   «Comprado» (y, si aplica, «Despachado»); los comprados y despachados se
-   marcan «Entregado» con su acta, y cada pedido «pendiente» se
-   confirma o se anula (pestaña «Pedidos», o `/admin › Transferencias` si fue
-   al banco). Si queda alguno, el botón frena con `409 entregas_pendientes`:
-   «Faltan N regalo(s) financiados por entregar y M pedido(s) por confirmar o
-   anular». La lista de compras y la planilla de entrega necesitan los
-   nombres. Solo si esos regalos ya no se van a entregar (uno perdido) se
-   acepta «¿Borrar de todos modos?», y la bitácora lo anota («a sabiendas,
-   con N regalo(s) sin entregar…»).
+2. **Que no quede nada por entregar ni por avisar.** Cada regalo financiado se
+   marca primero «Comprado» (y, si aplica, «Despachado»); los comprados y
+   despachados se marcan «Entregado» con su acta, y salen los correos a sus
+   donantes; cada pedido «pendiente» se confirma o se anula (pestaña «Pedidos»,
+   o `/admin › Transferencias` si fue al banco). Si queda algo, el botón frena
+   con `409 entregas_pendientes` y dice qué: «Falta: N regalo(s) financiados por
+   entregar; M pedido(s) por confirmar o anular; D donante(s) sin su correo de
+   «Tus regalos llegaron»». Ahí cuentan los pedidos posteriores a la entrega (ver
+   su sección). La lista de compras, la planilla de entrega y ese correo
+   necesitan los nombres: después del borrado, el correo ya no se ofrece ni
+   sale. Solo si lo que falta ya no se va a hacer (un regalo perdido) se acepta
+   «¿Borrar de todos modos?», y la bitácora lo anota («a sabiendas, con N
+   regalo(s)…»).
 3. **Bajar lo que necesite el informe.** «Bajar el recorrido para el informe
    (CSV)», en la caja «Datos personales al terminar» (ver «Menos clics»). Y lo
    que el informe de cierre o la conciliación con la aliada necesiten del
@@ -137,10 +147,58 @@ a la bolsa va, y avisarle al donante.
 
 `publicado → financiado → comprado → despachado → entregado`. La lista de compras
 (`Lista de compras (CSV)`) trae lo financiado que falta comprar, por zona, tipo
-y talla. Los correos al donante salen al financiarse, al despacharse y al
-entregarse: uno por pedido, nunca uno por regalo. «Comprado» no manda correo:
-con mil regalos el cupo diario de correo (1600) se guarda para lo que el
-donante espera saber.
+y talla. Los correos al donante salen al financiarse (uno por pedido) y al
+despacharse y al entregarse (uno por donante); nunca uno por regalo. «Comprado»
+no manda correo: con mil regalos el cupo diario de correo (1600) se guarda para
+lo que el donante espera saber.
+
+**«Despachado» y «entregado»: un correo por donante, una sola vez** (23 dic
+2026, `regalosEnviarAvisos` y `regalosAvisarGrupo` en worker.js):
+
+- **A quién.** Los pedidos del mismo correo y el mismo idioma van juntos. Con un
+  pedido es el correo de siempre; con varios es uno solo, con todos los
+  regalos, cada uno con su pedido `RG-` y su acta, y el enlace de seguimiento
+  de cada pedido. Quien tiene pedidos en español y en inglés recibe uno en
+  cada idioma. También le llega a quien aportó a la bolsa común, con los niños
+  que pagó su aporte.
+- **Cuándo.** Un pedido entra cuando su ÚLTIMO regalo llega a ese paso. Uno con
+  un niño en Leticia y otro en La Guajira espera al de La Guajira, y entonces
+  el correo trae los dos; mientras tanto su seguimiento ya muestra el de
+  Leticia entregado. Los demás pedidos del mismo donante no lo esperan.
+- **Cómo salen.** El lote mueve los regalos y no manda nada. Enseguida la
+  pantalla manda los correos, de a 6 donantes por llamada (cada uno cuesta unas
+  cinco subpeticiones y el plan gratuito de Workers da 50), y va diciendo cuántos
+  faltan: «Enviando los correos… 6 enviados. Faltan N donantes. No cierres esta
+  pestaña.».
+- **Mientras diga «Enviando…», no se cierra la pestaña ni se aplica otro lote.**
+  «Aplicar» queda apagado para Despachado y Entregado, y el navegador pregunta
+  antes de cerrar. Si de todos modos se cierra, no se pierde ni se repite nada:
+  «Hoy» lo recuerda («Regalos: donantes sin su correo de entrega») y, al volver,
+  «Lo que sigue» dice a cuántos donantes les falta su correo y trae
+  el botón «Enviar los avisos pendientes de «Entregado»». Uno que estaba
+  saliendo justo en ese momento puede tardar 30 minutos en volver a la lista.
+- **Por qué no se repite.** Antes de cada correo se reservan sus pedidos en la
+  tabla `correos`: dos pestañas, o dos clics, no mandan dos. Queda una fila por
+  pedido; la de los demás pedidos que iban en el mismo correo dice «(en el
+  mismo correo de RG-…)».
+- **Lo que no salió** queda con su motivo en `/admin › Sistema › Correos`, y ese
+  donante sigue pendiente: se reintenta con el mismo botón, o allá con
+  «Reenviar…», que manda el correo completo de ese donante. Al salir, el fallo
+  viejo deja de contar en «Hoy». Si se le escribió por otro medio, «Marcar
+  resuelto a mano…» lo saca de pendientes con todos los pedidos que iban en ese
+  correo: no se vuelve a intentar. «Volver a la cola» lo trae de nuevo.
+
+**La fecha que ve el donante es la del acta**, no la del clic: «Entregado»
+guarda `entregado_en` = fecha del acta a mediodía de Colombia, y si la compra o
+el despacho quedaron registrados después de esa fecha, los corre a la misma.
+
+**Un acta no prueba la entrega de algo que se pidió después.** Si el pedido se
+hizo después de la fecha del acta (día colombiano), «Entregado» lo rechaza y
+dice por qué, y el resto del lote sigue. Ver «Pedidos posteriores a la entrega».
+
+**Un acta con regalos entregados ya no se anula** (`409 acta_con_regalos`, y dice
+cuántos): los donantes tienen ese número y un regalo entregado no cambia de acta.
+Si lo que sobra es la foto, «Despublicar» la saca del sitio.
 
 ## La última milla: empacar y entregar (30 oct 2026)
 
@@ -171,29 +229,41 @@ dato de un niño va en la dirección ni en `localStorage`.
   publicar», «Por comprar», «Por despachar», «Por entregar»— con un botón por
   zona y su conteo («Medellín · 12»). Un clic filtra la lista, selecciona a
   esos niños y deja puesto el paso abajo: solo falta revisar y «Aplicar».
-  «Por entregar» junta comprados y despachados y **no selecciona solo**: pide
-  escoger antes la comunidad, porque un acta va por comunidad y «entregado» no
-  se deshace y le escribe a cada donante.
+  «Por entregar» junta comprados y despachados y selecciona **toda la zona**
+  (23 dic 2026; antes obligaba a ir comunidad por comunidad, y eso mandaba un
+  correo por ronda al mismo donante). Si cada comunidad tiene su propia acta,
+  se filtra por «Comunidad»; ahí, quien tenga un pedido en una comunidad y otro
+  en la siguiente recibe un correo en cada ronda, nunca dos por el mismo pedido.
+  «Por despachar» no aparece en una zona que ya pasó su fecha de entrega. Los
+  regalos cuyo pedido es posterior a esa fecha quedan aparte, y la fila dice
+  cuántos son (ver «Pedidos posteriores a la entrega»).
 - **Comprar una zona:** con la zona filtrada, el botón dice «Lista de compras
   (CSV) · Medellín» y baja solo esa zona (`compras.csv?zona=`). Una zona que
   no existe es un 400 (`zona_desconocida`), nunca la lista entera.
 - **El acta (AE-) y el egreso (EG-) se escogen de una lista**, con las 30
-  más recientes no anuladas. Cada opción dice número, fecha, sector y lugar
+  más recientes no anuladas (las actas, solo las de destino `navidad-2026`;
+  una en borrador lo dice). «Crear el acta en Entregas» abre el formulario con
+  ese destino ya puesto, y al volver a la pestaña de Regalos la lista se
+  actualiza sola. Cada opción dice número, fecha, sector y lugar
   (el acta) o concepto y total (el egreso), y cuántos regalos ya la usan
   («ya tiene 3 regalos»; un acta nueva dice «sin regalos todavía»). Siguen
   «Otra: escribir el número» y «Crear el acta en Entregas».
   El acta sugerida es la más reciente que nombra la comunidad de los
-  seleccionados (o la zona si no tienen comunidad); si son de varias
-  comunidades no sugiere nada. Si se escoge un acta de otro lugar, el confirm
-  empieza por «OJO: el acta es de otro lugar». El acta, el egreso, la guía y
+  seleccionados, o si no, la zona. Si el acta no nombra ni la comunidad ni la
+  zona, el confirm empieza por «OJO: el acta es de otro lugar». El confirm de
+  «Entregado» dice la fecha que verá el donante y a cuántos donantes se les
+  escribe («Correo: a N donantes, uno por persona y una sola vez.», y cuántos
+  pedidos esperan a su último regalo). El acta, el egreso, la guía y
   el «quién» se limpian al cambiar de tanda, al aplicar y al cambiar de
   comunidad con el filtro en «Por entregar» (con otro estado se quedan). El
   servidor sigue validando cada código y devuelve los que no pasaron con su
   motivo.
 - **Marcar casillas a mano** escoge el siguiente paso común, pero **nunca
   «Financiar con fondo o empresa»**: decidir de quién es el dinero es a
-  propósito.
-- **Filtro «Comunidad»** (con cuántos niños tiene cada una). La comunidad es
+  propósito. Si el paso cambia solo, la pantalla lo dice. De comprados de una
+  zona ya entregada, el paso es «Marcar entregado (con acta)», no «despachado».
+- **Filtro «Comunidad»** (con cuántos niños tiene cada una; con un estado
+  puesto, «28 de 72» = 28 en ese estado de 72 niños). La comunidad es
   un dato privado: vive en esta pantalla y en el papel.
 - **Soltar fotos y autorizaciones:** en la caja «Suelta aquí…» (o «Escoger
   archivos») cada archivo va al niño que dice su nombre, con la misma regla
@@ -208,8 +278,11 @@ dato de un niño va en la dirección ni en `localStorage`.
   «Hoy» lleva directo a la pestaña. «Pedidos · N por confirmar» y «Cartas y
   videos · N por revisar» avisan en la pestaña misma. Arriba, «Volver al
   panel».
-- **Tres colas de Regalos en `/admin › Hoy`**, ninguna con datos de un niño
-  (solo el pedido RG y su donante, o la campaña):
+- **Cuatro colas de Regalos en `/admin › Hoy`**, ninguna con datos de un niño
+  (solo el pedido RG y su donante, la campaña o un conteo):
+  - «Regalos: donantes sin su correo de entrega» (23 dic 2026): sus regalos ya
+    están en «Entregado» y el correo no ha salido. Cuenta donantes, igual que el
+    botón «Enviar los avisos pendientes», y lleva a `/admin/regalos`.
   - «Regalos: cartas y videos por revisar», solo de pedidos vivos (pendiente
     o pagado), en «Hoy», con «Revisar» → `#cartas`.
   - «Regalos: la campaña sigue abierta después de su cierre», en «Esta
@@ -379,3 +452,144 @@ que no pasaron por la página). Desde ahí la página recoge solo para La Guajir
   metadatos ni GPS, recodificados con `ffmpeg -map_metadata -1`), registrados
   en `ops/consentimientos-medios.json`. Al terminar la campaña siguen siendo
   evidencia pública: no son fichas.
+
+## Pedidos posteriores a la entrega (23 dic 2026)
+
+La página siguió ofreciendo fichas de Leticia unos días después de su entrega
+del 8 de diciembre (se corrigió el 18, #747). Los pedidos hechos en esos días
+están pagados y sus regalos siguen en «Financiado», pero el acta del 8 no prueba
+que esos llegaron: con ella, el donante leería «entregado» de algo que pidió
+después.
+
+- **Cómo se ven.** Quedan aparte. En «Lo que sigue», el botón de la zona no los
+  cuenta y al lado dice «N quedan aparte: su pedido es posterior a la entrega
+  del 8 dic.», con el botón «Verlos» (es el filtro de «Estado» «Pedido posterior
+  a la entrega»). En la lista, su fila lleva «pedido del <día>, posterior a la
+  entrega». «Seleccionar los filtrados» tampoco los marca, y lo dice.
+- **Qué deja hacer el sistema.** Marcados a mano, «Comprado» y «Despachado» los
+  aceptan («Despachado» le escribe al donante). «Entregado» no los acepta con
+  un acta anterior al pedido: los rechaza uno por uno, el resto del lote sigue,
+  y el motivo dice el pedido, su fecha y la del acta. Con el acta de una
+  entrega posterior al pedido sí pasan. Se compara el día en que se hizo el
+  pedido, no el del pago, y no hay forma de saltárselo. Un pedido ya pagado
+  tampoco se puede anular desde el panel.
+- **Qué se hace con cada uno lo decide Sebas, hablando con cada donante.** Hasta
+  entonces se dejan en «Financiado». Si ese donante tiene otros pedidos que sí
+  se entregaron, su correo sale con esos y no menciona el que falta.
+- **Frenan el borrado de los datos.** Mientras sigan sin resolverse, «Eliminar
+  los datos personales de la campaña» responde «Falta: N regalo(s) financiados
+  por entregar…» (`409 entregas_pendientes`). Conviene resolverlos antes del
+  plazo de la Política, no el último día.
+
+## Registrar la entrega de Leticia (8 dic) en el sistema — paso a paso (23 dic 2026)
+
+Es la primera vez que se marca «Entregado» de verdad, y es retroactivo: Leticia
+se entregó el 8 de diciembre y sus regalos siguen en «Financiado». **El paso 3
+le escribe a cada donante y no se deshace.** `ops/probar-regalos-entrega.py`
+prueba el servidor con datos ficticios y un Resend de mentira: el lote, a quién
+se le escribe, que no se repita aunque se pida dos veces a la vez, los pedidos
+posteriores, y qué pasa si un correo se rechaza, se acaba el cupo o el registro
+no se puede escribir. De la pantalla solo prueba el envío por tandas, no los
+clics ni cómo se ve.
+
+**0. Antes de empezar.**
+- Que esta versión esté en producción (`node ops/en-produccion.mjs`).
+- Tener a mano el acta en papel del 8 dic, ya firmada, escaneada o fotografiada
+  (solo el acta: nada de fotos de niños ni de la planilla de acudientes).
+- Unos minutos seguidos: el paso 3 no se deja a medias.
+
+**1. Crear el acta.** En `/admin/regalos`, pestaña «Niños y regalos», el
+enlace «Crear el acta en Entregas» (aparece al escoger «Marcar entregado (con
+acta)») abre `/admin` con el formulario «Registrar una entrega» y el destino
+ya puesto. O directamente en `/admin › Actas de entrega › Registrar una
+entrega`:
+- **Destino**: `navidad-2026` (la lista lo ofrece como «Regalos · …»). Con
+  cualquier otro, el paso 3 se rechaza.
+- **Sector (ciudad)**: `Leticia` (así el acta se sugiere sola en el paso 3).
+- **Fecha del acta (AAAA-MM-DD)**: `2026-12-08`.
+- **Lugar (albergue o punto)**: el punto de entrega, sin direcciones de familias.
+- **Fundación aliada del territorio**, **Familias que recibieron**: como diga el acta.
+- **Recibido por (ROL y entidad, no una persona atendida)**: el rol, nunca el nombre de un acudiente.
+- **Qué se entregó, por categorías**: «513 regalos de Navidad (juguetes, ropa…)».
+- **Registrar**. Dice «Acta AE-… registrada como borrador…». Si además dice
+  «Ningun aporte tiene el destino «…»…» (así, sin tildes), leer el destino que
+  cita. Si no es `navidad-2026`, quedó mal escrito: se anula esa acta y se
+  registra otra. **Si es `navidad-2026`, no se anula nada:** el acta sirve.
+- En la fila del acta: **+ foto** (la del acta firmada; el cajón recuerda que
+  esa foto se publica) y **Publicar**. Aquí vale lo mismo: si avisa que ningún
+  aporte tiene ese destino y el destino es `navidad-2026`, no se anula.
+- Se puede marcar entregado con el acta en borrador: el panel lo recuerda y se
+  publica después. El donante ve el número en su correo y en su seguimiento,
+  publicada o no; el sitio no tiene una página para buscar un acta por número.
+- **Revisar la fecha y el sector antes del paso 3**: con regalos entregados, el
+  acta ya no se anula.
+
+**2. «Comprado» en lote.** Volver a `/admin/regalos` (la lista de actas se
+actualiza sola al volver a la pestaña). En «Lo que sigue», fila «Por comprar»,
+botón **«Leticia · N»**. Si al lado dice que unos quedan aparte, son los pedidos
+posteriores a la entrega: se dejan así. Abajo queda «Marcar comprado» con los de
+Leticia seleccionados; el egreso es opcional («Sin egreso por ahora»).
+**Aplicar** pregunta, una línea por dato:
+
+```
+Marcar comprado: N regalos
+Zona: Leticia
+Regalos: LET-…
+
+¿Seguir?
+```
+
+Aceptar. Queda «N movido(s).» y no sale ningún correo.
+
+**3. «Entregado» en lote, con el acta.** En «Lo que sigue», fila «Por entregar»,
+botón **«Leticia · N»** (ya no sale «Por despachar» para Leticia). Quedan
+seleccionados los del paso 2, el paso **«Marcar entregado (con acta)»** y el
+acta sugerida (la de sector «Leticia»). Si no se sugiere, escogerla en «Acta de
+entrega». **Aplicar** y leer la pregunta entera:
+
+```
+Marcar entregado (con acta): N regalos
+Zona: Leticia
+Comunidad: …
+Acta: AE-2026-… · 8 dic 2026 · Leticia · … · sin regalos todavía
+Fecha de entrega que verá el donante: la del acta, 8 dic 2026.
+Correo: a N donantes, uno por persona y una sola vez.
+No se puede deshacer.
+Regalos: LET-…
+
+¿Seguir?
+```
+
+- El acta y su fecha tienen que ser las del paso 1.
+- **Si empieza por «OJO», Cancelar.** «OJO: el acta es de otro lugar…» es que se
+  escogió la que no era. «OJO: no van a pasar LET-…, porque su pedido es
+  posterior a esta acta…» es que se marcó a mano alguno de los que quedan aparte.
+- Después de «una sola vez.» puede decir «N pedidos esperan: les faltan regalos
+  por entregar, y su correo sale cuando llegue el último.»: son de quienes
+  también tienen un regalo en otra zona. Es lo correcto.
+
+Aceptar. Primero sale el resultado del lote («N movido(s).», cuáles pasaron, y
+si el acta sigue en borrador). Debajo empieza «Enviando los correos…»: **no
+cerrar la pestaña ni aplicar otro lote hasta que diga «N correos enviados, uno
+por donante.»**.
+
+Si se detiene, lo dice en ese mismo renglón, y siempre se sigue igual: con el
+botón «Enviar los avisos pendientes de «Entregado»», que queda en «Lo que
+sigue». A quien ya le llegó no se le repite.
+- «No le salió a N donantes (RG-…).»: el motivo está en `/admin › Sistema ›
+  Correos`. Si la dirección está mal escrita, reintentar no lo arregla: se le
+  escribe por otro medio y ahí mismo «Marcar resuelto a mano…», que lo saca de
+  pendientes.
+- «Se acabó el cupo de correos de hoy: sigue mañana.»: el botón, al día
+  siguiente.
+- «La última tanda no envió ninguno, así que el envío se detuvo.» o «El envío
+  se cortó…»: recargar la página y usar el botón.
+- «No salió ninguno: falta la llave del servicio de correo.»: falta
+  `RESEND_API_KEY` en Cloudflare. Con la llave puesta, el botón vuelve con todos.
+
+**4. Comprobar.** En `/admin › Sistema › Correos`, abrir uno de los que acaban
+de salir: el panel lo vuelve a armar igual, con el enlace de seguimiento del
+donante. En ese seguimiento debe decir «Comprado» 8 de diciembre, «En camino»
+sin fecha (no se marcó «Despachado») y «Entregado» 8 de diciembre, con el acta
+AE-2026-…. En `/admin/regalos` no debe quedar el botón «Enviar los avisos
+pendientes de «Entregado»», y en «Por comprar» solo los que quedan aparte.
