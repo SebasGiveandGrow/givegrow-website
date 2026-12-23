@@ -80,7 +80,7 @@ sql("INSERT INTO regalos (id, nino_id, campana_id, zona_id, codigo, categoria_id
     "(9801, 9801, 'navidad-2026', 'leticia', 'LET-9801', 'juguete', 'Deseo secreto', 'comprado', datetime('now','-3 days'), datetime('now','-2 days')), "
     "(9802, 9802, 'navidad-2026', 'medellin', 'MED-9802', 'ropa', 'Otro deseo', 'financiado', datetime('now','-3 days'), NULL)")
 sql("INSERT INTO entregas (numero, destino_id, sector, lugar, fecha, resumen, creada_por) VALUES "
-    "('AE-2026-009801', 'regalos-2026', 'Leticia', 'Puerto de prueba', '2026-12-08', 'Regalos de prueba', 'prueba@local.test')")
+    "('AE-2026-009801', 'navidad-2026', 'Leticia', 'Puerto de prueba', '2026-12-08', 'Regalos de prueba', 'prueba@local.test')")
 sql("INSERT INTO egresos (numero, fecha, concepto, total_centavos, neto_centavos) VALUES "
     "('EG-2026-009801', '2026-12-03', 'Compra de prueba', 50000000, 50000000)")
 sql("INSERT INTO regalo_pedidos (ref, campana_id, token, via, estado, total_cop, nombre, email) VALUES "

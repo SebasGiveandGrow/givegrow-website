@@ -92,6 +92,11 @@ const BATERIAS = [
   { nombre: "bolsa-lista", peso: 10, archivo: "ops/probar-bolsa-lista.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "respaldo-latido", peso: 8, archivo: "ops/probar-respaldo-latido.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "certificados-drive", peso: 22, archivo: "ops/probar-certificados-drive.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
+  /* `resend: true` = el Worker tiene llave de correo y le habla a un Resend de
+     mentira que atiende la propia batería (en PUERTO + 1). Sin llave, todo
+     correo «sale»: no se ve qué pasa cuando lo rechazan, cuando se acaba el
+     cupo o cuando el registro no se puede escribir (23 dic 2026). */
+  { nombre: "regalos-entrega", peso: 75, archivo: "ops/probar-regalos-entrega.py", banco: true, resend: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
 ];
 
 const AYUDA = [
@@ -283,6 +288,7 @@ console.log("listo (" + segMig + " s)");
 
 /* EL BANCO: una copia del Worker a la que se le abre Access SOLO si llega la
    variable PRUEBA_ACCESS=si, que no existe en producción ni en wrangler.toml.
+   Igual con el correo: sale hacia PRUEBA_RESEND solo si esa variable llega.
    El parche vive aquí y se aplica a una copia temporal: `worker.js` del repo
    no lleva ninguna puerta trasera, ni apagada.
 
@@ -305,13 +311,17 @@ function armarBanco() {
   const sitio = join(banco, "sitio");
   mkdirSync(sitio, { recursive: true });
   const firma = "async function verificarAccess(request, env, audsValidos) {";
+  const correo = 'fetch("https://api.resend.com/emails", {';
   const w = readFileSync(join(RAIZ, "worker.js"), "utf8");
-  if (w.split(firma).length !== 2) {
-    console.error("✘ no encontré la firma de verificarAccess en worker.js: el banco no se puede armar");
-    salir(1);
+  for (const [que, texto] of [["la firma de verificarAccess", firma], ["la llamada a Resend", correo]]) {
+    if (w.split(texto).length !== 2) {
+      console.error("✘ no encontré " + que + " en worker.js (o está más de una vez): el banco no se puede armar");
+      salir(1);
+    }
   }
   writeFileSync(join(banco, "worker.js"), w.replace(firma, firma +
-    '\n  if (env.PRUEBA_ACCESS === "si") return { ok: true, email: request.headers.get("x-prueba-email") || "prueba@local", equipo: true };'));
+    '\n  if (env.PRUEBA_ACCESS === "si") return { ok: true, email: request.headers.get("x-prueba-email") || "prueba@local", equipo: true };')
+    .replace(correo, 'fetch(env.PRUEBA_RESEND || "https://api.resend.com/emails", {'));
   for (const f of ["qr.js", "documentos.js", "package.json"]) cpSync(join(RAIZ, f), join(banco, f));
   cpSync(join(RAIZ, "data"), join(banco, "data"), { recursive: true });
   symlinkSync(join(RAIZ, "node_modules"), join(banco, "node_modules"));
@@ -368,7 +378,11 @@ for (const b of elegidas) {
   const dir = join(trabajo, b.nombre);
   cpSync(persist, dir, { recursive: true });
   const cwd = b.banco ? armarBanco() : RAIZ;
-  arrancar(dir, b.flags || [], cwd);
+  // El que sigue a PUERTO, y no uno al azar: wrangler toma puertos al azar
+  // para lo suyo y podría quedarse con el que se acaba de soltar.
+  const resend = b.resend ? Number(PUERTO) + 1 : "";
+  arrancar(dir, [...(b.flags || []), ...(resend ? ["--var", "RESEND_API_KEY:re_llave_de_prueba",
+    "--var", "PRUEBA_RESEND:http://127.0.0.1:" + resend + "/emails"] : [])], cwd);
   if (!(await responde(true))) {
     console.error("✘ el Worker no respondió en 2 minutos\n" + registro.slice(-3000));
     salir(1);
@@ -376,7 +390,7 @@ for (const b of elegidas) {
   const r = spawnSync("python3", [b.archivo], {
     cwd: RAIZ, stdio: "inherit",
     // DB y CWD los lee la batería de entregas para sus consultas a D1.
-    env: { ...process.env, BASE, PERSIST: dir, DB, CWD: cwd },
+    env: { ...process.env, BASE, PERSIST: dir, DB, CWD: cwd, PUERTO_RESEND: String(resend) },
   });
   if (r.status !== 0) { fallos++; console.log("✘ " + b.nombre + " salió con " + r.status); }
   apagar();
