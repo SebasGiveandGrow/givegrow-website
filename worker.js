@@ -23592,6 +23592,32 @@ async function portalEsAliadaRegalos(env, s) {
   }
 }
 
+/* GET /api/portal/regalos/foto/<codigo> — la foto autorizada, solo para la
+   aliada (22 dic 2026, decisión de Sebas: «solo lo público»). Existe aparte de
+   /api/regalos/foto porque esa, cuando una zona ya se entregó, solo sirve las
+   de la vitrina, y la aliada necesita verificar a todos los de la campaña. Las
+   demás condiciones son las mismas de la lista: campaña abierta y sin pasar el
+   cierre, ficha publicable y foto autorizada por el acudiente. */
+async function apiPortalRegaloFoto(request, env, codigo) {
+  if (request.method !== "GET") return json({ error: "metodo_no_permitido" }, 405);
+  const s = await portalSesion(env, request);
+  if (!s) return portalSinSesion();
+  if (!(await portalEsAliadaRegalos(env, s))) return json({ error: "sin_acceso" }, 403);
+  const no = () => json({ error: "no_encontrada" }, 404);
+  if (!env.MEDIA || !regalosRecibe(await regalosCampana(env))) return no();
+  const f = await env.DB.prepare(
+    "SELECT n.foto_key FROM regalos r JOIN regalo_ninos n ON n.id = r.nino_id " +
+    "WHERE r.campana_id = ? AND r.codigo = ? AND r.estado NOT IN ('borrador','retirado') AND " + NINO_PUBLICABLE +
+    " AND n.autoriza_foto = 1 AND n.foto_key IS NOT NULL"
+  ).bind(REGALOS_CAMPANA, codigo).first();
+  const obj = f ? await env.MEDIA.get(f.foto_key) : null;
+  if (!obj) return no();
+  return new Response(obj.body, { headers: {
+    "content-type": (obj.httpMetadata && obj.httpMetadata.contentType) || "image/jpeg",
+    "cache-control": "private, no-store", "x-robots-tag": "noindex, noimageindex"
+  } });
+}
+
 async function apiPortalRegalos(request, env) {
   const s = await portalSesion(env, request);
   if (!s) return portalSinSesion();
@@ -23667,7 +23693,7 @@ async function apiPortalRegalos(request, env) {
   return json({
     ok: true,
     zonas: zonas.results || [],
-    regalos: (regalos.results || []).map((r) => Object.assign(r, { reservado: !!r.reservado, foto: enVivo && r.foto ? "/api/regalos/foto/" + r.codigo : null })),
+    regalos: (regalos.results || []).map((r) => Object.assign(r, { reservado: !!r.reservado, foto: enVivo && r.foto ? "/api/portal/regalos/foto/" + r.codigo : null })),
     pedidos: (pedidos.results || []).map((p) => {
       let items = [];
       try { items = JSON.parse(p.items || "[]"); } catch (e) { items = []; }
@@ -26204,6 +26230,16 @@ function paginaPortal(nonce) {
   .rg-filtros{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .rg-filtros select{width:auto;min-width:160px}
   .rg-acc{display:flex;gap:8px;flex-wrap:wrap}
+  .rg-ver{border:0;padding:0;background:none;cursor:zoom-in;border-radius:8px;display:block}
+  .rg-ver img{width:52px;height:52px;object-fit:cover;border-radius:8px;display:block;background:var(--bds)}
+  .rg-ver:hover img,.rg-ver:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .rg-visor{margin:auto;border:0;border-radius:14px;padding:0;width:min(960px,94vw);max-height:94vh;overflow:auto;background:var(--surface);color:var(--ink)}
+  .rg-visor::backdrop{background:#0F1613;opacity:.82}
+  .rg-visor-b{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--surface)}
+  .rg-visor-b .sub{flex:1;margin:0}
+  .rg-visor-i{height:min(66vh,680px);background:var(--bg)}
+  .rg-visor-i img{width:100%;height:100%;object-fit:contain;display:block}
+  .rg-visor-d{padding:14px 18px 18px;overflow-wrap:anywhere}
 
   /* EL PORTAL DE EMPRESA: la misma franja, sin pestañas ni recorrido. La
      cifra de horas va en un bloque verde, que es lo que una empresa lleva a su
@@ -26553,6 +26589,17 @@ function paginaPortal(nonce) {
   </section>
 </main>
 
+<dialog id="rg-visor" class="rg-visor" aria-labelledby="rgv-nombre">
+  <div class="rg-visor-b">
+    <button type="button" class="btn sec mini" data-rgv="-1">Anterior</button>
+    <button type="button" class="btn sec mini" data-rgv="1">Siguiente</button>
+    <span class="sub" id="rgv-cuenta" role="status"></span>
+    <button type="button" class="btn sec mini" data-rgv="0">Cerrar</button>
+  </div>
+  <div class="rg-visor-i"><img id="rgv-img" alt=""></div>
+  <div class="rg-visor-d"><h2 id="rgv-nombre"></h2><p class="sub" id="rgv-datos"></p></div>
+</dialog>
+
 <div class="guardar oculto" id="barra-guardar">
   <div class="in">
     <span class="pf-estado" id="pf-estado" role="status" aria-live="polite"></span>
@@ -26700,6 +26747,34 @@ function cargarRegalos(){
   }).catch(function(){ $("s-regalos").innerHTML = '<p class="sub">No pudimos cargar los regalos. Intenten de nuevo.</p>'; });
 }
 function usd(n){ return "US$" + (Number(n) || 0).toLocaleString("es-CO"); }
+function regalosFiltrados(){
+  return RG.regalos.filter(function(r){ return (!RG_ZONA || r.zona === RG_ZONA) && (!RG_ESTADO || r.estado === RG_ESTADO); });
+}
+/* La foto en grande con los datos públicos (22 dic 2026). Recorre los niños
+   con foto del filtro. */
+var RGV = { lista: [], ix: 0 };
+function verRegalo(cod){
+  RGV.lista = regalosFiltrados().filter(function(r){ return r.foto; });
+  RGV.ix = 0;
+  RGV.lista.forEach(function(r, i){ if (r.codigo === cod) RGV.ix = i; });
+  if (!RGV.lista.length) return;
+  pintarVisorRg();
+  if (!$("rg-visor").open) $("rg-visor").showModal();
+}
+function pasarRegalo(d){
+  if (!RGV.lista.length) return;
+  RGV.ix = (RGV.ix + d + RGV.lista.length) % RGV.lista.length;
+  pintarVisorRg();
+}
+function pintarVisorRg(){
+  var r = RGV.lista[RGV.ix], z = RG.zonas.filter(function(x){ return x.id === r.zona; })[0];
+  $("rgv-img").src = r.foto;
+  $("rgv-img").alt = "Foto de " + r.nombre;
+  $("rgv-cuenta").textContent = (RGV.ix + 1) + " de " + RGV.lista.length + " con foto";
+  $("rgv-nombre").textContent = r.nombre + ", " + r.edad + (r.edad === 1 ? " año" : " años");
+  $("rgv-datos").textContent = [r.codigo, z ? z.nombre : "", r.deseo, r.talla ? "talla " + r.talla : "", r.categoria, usd(r.valor_usd)]
+    .filter(function(x){ return x; }).join(" · ");
+}
 function pintarRegalos(){
   var pend = RG.pedidos.filter(function(p){ return p.estado === "pendiente" || p.estado === "vencido" || p.estado === "fallido"; });
   var pag = RG.pedidos.filter(function(p){ return p.estado === "pagado"; });
@@ -26727,12 +26802,16 @@ function pintarRegalos(){
     }).join("") + "</ul></div>";
   var zonasOp = '<option value="">Todas las zonas</option>' + RG.zonas.map(function(z){ return '<option value="' + esc(z.id) + '"' + (RG_ZONA === z.id ? " selected" : "") + ">" + esc(z.nombre) + "</option>"; }).join("");
   var estOp = '<option value="">Todos los estados</option>' + Object.keys(RG_EST).map(function(k){ return '<option value="' + k + '"' + (RG_ESTADO === k ? " selected" : "") + ">" + RG_EST[k] + "</option>"; }).join("");
-  var L = RG.regalos.filter(function(r){ return (!RG_ZONA || r.zona === RG_ZONA) && (!RG_ESTADO || r.estado === RG_ESTADO); });
+  var L = regalosFiltrados();
   h += '<div class="tarjeta mt"><h2>Niños y regalos</h2><div class="rg-filtros"><label class="oculto" for="rg-zona">Zona</label><select id="rg-zona">' + zonasOp + '</select><label class="oculto" for="rg-estado">Estado</label><select id="rg-estado">' + estOp + "</select></div>" +
-    '<p class="sub mt">' + L.length + (L.length === 1 ? " regalo" : " regalos") + '.</p><div class="tabla-emp-caja"><table class="tabla-emp"><thead><tr><th scope="col">Código</th><th scope="col">Niño o niña</th><th scope="col">Regalo</th><th scope="col">Valor</th><th scope="col">Estado</th></tr></thead><tbody>' +
+    '<p class="sub mt">' + L.length + (L.length === 1 ? " regalo" : " regalos") + "." +
+    (L.some(function(r){ return r.foto; }) ? " Un clic en la foto la abre en grande. Son fotos de menores de edad: úsenlas solo para verificar, sin descargarlas ni compartirlas." : "") +
+    '</p><div class="tabla-emp-caja"><table class="tabla-emp"><thead><tr><th scope="col">Foto</th><th scope="col">Código</th><th scope="col">Niño o niña</th><th scope="col">Regalo</th><th scope="col">Valor</th><th scope="col">Estado</th></tr></thead><tbody>' +
     L.map(function(r){
       var est = r.estado === "publicado" ? (r.reservado ? "Reservado" : "Disponible") : (RG_EST[r.estado] || r.estado);
-      return "<tr><td><strong>" + esc(r.codigo) + "</strong></td><td>" + esc(r.nombre) + ", " + r.edad + (r.edad === 1 ? " año" : " años") + "</td>" +
+      return "<tr><td>" + (r.foto ? '<button type="button" class="rg-ver" data-rg-ver="' + esc(r.codigo) + '" aria-label="Ver en grande la foto de ' + esc(r.nombre) + ", " + esc(r.codigo) +
+        '"><img src="' + esc(r.foto) + '" alt="" loading="lazy" width="52" height="52"></button>' : '<small class="sub">Sin foto</small>') + "</td>" +
+        "<td><strong>" + esc(r.codigo) + "</strong></td><td>" + esc(r.nombre) + ", " + r.edad + (r.edad === 1 ? " año" : " años") + "</td>" +
         "<td>" + esc(r.deseo) + (r.talla ? " · talla " + esc(r.talla) : "") + '<br><small class="sub">' + esc(r.categoria) + "</small></td>" +
         '<td class="cifra-t">' + usd(r.valor_usd) + "</td>" +
         '<td><span class="pill' + (r.estado !== "publicado" ? " ok" : r.reservado ? " ambar" : "") + '">' + esc(est) + "</span>" +
@@ -27495,6 +27574,16 @@ $("p-paso").addEventListener("click", function(){ RECORRIDO = $("p-recorrido").c
 TABS.forEach(function(t){ $("t-" + t).addEventListener("click", function(){ irA(t); }); });
 $("f-tarjeta").addEventListener("submit", tjEnviar);
 $("tj-mas").addEventListener("click", function(){ tjAgregar(null); });
+$("rg-visor").addEventListener("keydown", function(ev){
+  if (ev.key === "ArrowLeft") { ev.preventDefault(); pasarRegalo(-1); }
+  if (ev.key === "ArrowRight") { ev.preventDefault(); pasarRegalo(1); }
+});
+$("rg-visor").addEventListener("click", function(ev){
+  if (ev.target === $("rg-visor")) { $("rg-visor").close(); return; }
+  var v = ev.target.closest("[data-rgv]"); if (!v) return;
+  var paso = Number(v.getAttribute("data-rgv"));
+  if (paso) pasarRegalo(paso); else $("rg-visor").close();
+});
 document.addEventListener("click", function(ev){
   var b = ev.target.closest && ev.target.closest("[data-ir]");
   if (b) { irA(b.getAttribute("data-ir")); window.scrollTo(0, 0); }
@@ -27503,6 +27592,8 @@ document.addEventListener("click", function(ev){
   var o = ev.target.closest && ev.target.closest("[data-red-ofrecer]");
   if (o && !o.disabled) ofrecerRed(o.getAttribute("data-red-ofrecer"));
   if (ev.target && ev.target.name === "dr-tipo") verCasillaRed();
+  var rv = ev.target.closest && ev.target.closest("[data-rg-ver]");
+  if (rv) verRegalo(rv.getAttribute("data-rg-ver"));
   var rc = ev.target.closest && ev.target.closest("[data-rg-confirmar],[data-rg-rechazar]");
   if (rc && !rc.disabled) accionRegalo(rc.hasAttribute("data-rg-confirmar") ? "confirmar" : "rechazar", rc.getAttribute("data-rg-confirmar") || rc.getAttribute("data-rg-rechazar"), rc);
   if (ev.target.id === "b-apf-abrir") { APF_FORM = true; pintarAportes(); }
@@ -56144,6 +56235,8 @@ export default {
         if (ruta === "/api/portal/aportes") return await apiPortalAportes(request, env);
         if (ruta === "/api/portal/empresa") return await apiPortalEmpresa(request, env);
         if (ruta === "/api/portal/regalos") return await apiPortalRegalos(request, env);
+        const prf = ruta.match(/^\/api\/portal\/regalos\/foto\/([A-Za-z]{3}-\d{4})$/);
+        if (prf) return await apiPortalRegaloFoto(request, env, prf[1].toUpperCase());
         if (ruta === "/api/portal/documento") return await apiPortalDocumento(request, env, url);
         if (ruta === "/api/portal/unidades") return await apiPortalUnidades(request, env);
         if (ruta === "/api/portal/reportes") return await apiPortalReportes(request, env);

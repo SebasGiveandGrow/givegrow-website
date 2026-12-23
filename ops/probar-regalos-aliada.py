@@ -50,6 +50,15 @@ def pedir(ruta, cuerpo=None, cookie=None):
             return e.code, {}, None
 
 
+def foto(codigo, cookie=None):
+    req = urllib.request.Request(BASE + "/api/portal/regalos/foto/" + codigo, headers={"Cookie": cookie} if cookie else {})
+    try:
+        r = urllib.request.urlopen(req)
+        return r.status, r.headers.get("content-type"), r.headers.get("cache-control"), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, None, None, b""
+
+
 def entrar(inscripcion, token):
     sql("INSERT INTO portal_enlaces (hash, inscripcion, expira, email) VALUES ('%s', %d, datetime('now','+1 day'), 'r%d@example.com')"
         % (hashlib.sha256(token.encode()).hexdigest(), inscripcion, inscripcion))
@@ -104,6 +113,33 @@ linea(refs == ["RG-2026-000101", "RG-2026-000102"], "solo los pedidos en dólare
 linea("cop@example.com" not in crudo and "Donante Pesos" not in crudo, "ningún donante de pesos")
 linea(any(p["email"] == "usd@example.com" for p in d["pedidos"]), "de los de dólares, nombre y correo")
 
+print("\n== 2b. las fotos: solo la aliada, solo las autorizadas (22 dic 2026) ==")
+import tempfile
+JPG = bytes.fromhex("ffd8ffe000104a46494600010100000100010000ffd9")
+with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as fh:
+    fh.write(JPG)
+subprocess.run(WRANGLER + ["r2", "object", "put", "givegrow-media/regalos/fotos/prueba.jpg", "--local", "--persist-to", PERSIST,
+                           "--file", fh.name, "--content-type", "image/jpeg"], cwd=CWD, capture_output=True, text=True, check=True)
+os.unlink(fh.name)
+# 1: autorizada · 2: con foto SIN autorización de foto · 3: autoriza la foto pero no los datos.
+# Y Leticia ya entregada: la ruta pública no la sirve (LET-0001 no está en la vitrina); la de la aliada sí.
+sql("UPDATE regalo_ninos SET foto_key = 'regalos/fotos/prueba.jpg'; UPDATE regalo_ninos SET autoriza_foto = 1 WHERE id IN (1, 3); "
+    "UPDATE regalo_ninos SET autoriza_datos = 0 WHERE id = 3; UPDATE regalo_zonas SET fecha_entrega = date('now','-5 days') WHERE id = 'leticia'")
+st, tipo, cache, cuerpo = foto("LET-0001", aliada)
+linea(st == 200 and tipo == "image/jpeg" and cuerpo == JPG, "la aliada ve la autorizada, aun con la zona entregada (http %s)" % st)
+linea("no-store" in (cache or "") and "private" in (cache or ""), "y no queda en ninguna caché (%s)" % cache)
+linea(foto("LET-0001", otra)[0] == 403, "otra fundación: 403")
+linea(foto("LET-0001")[0] == 401, "sin sesión: 401")
+linea(foto("LET-0002", aliada)[0] == 404, "sin autorización de foto: 404")
+linea(foto("LET-0003", aliada)[0] == 404, "sin autorización de datos: 404")
+st, d, _ = pedir("/api/portal/regalos", None, aliada)
+con = {r["codigo"]: r["foto"] for r in d["regalos"]}
+linea(con == {"LET-0001": "/api/portal/regalos/foto/LET-0001", "LET-0002": None}, "la lista solo enlaza la autorizada (%s)" % con)
+sql("UPDATE regalos SET estado = 'retirado' WHERE id = 1")
+linea(foto("LET-0001", aliada)[0] == 404, "un regalo retirado: 404")
+sql("UPDATE regalos SET estado = 'publicado' WHERE id = 1; UPDATE regalo_ninos SET autoriza_datos = 1 WHERE id = 3; "
+    "UPDATE regalo_zonas SET fecha_entrega = NULL WHERE id = 'leticia'")
+
 print("\n== 3. confirmar y rechazar ==")
 st, d, _ = pedir("/api/portal/regalos", {"accion": "confirmar", "ref": "RG-2026-000103"}, aliada)
 linea(st == 404, "un pedido en pesos no lo confirma la aliada (http %s)" % st)
@@ -133,6 +169,7 @@ st, d, _ = pedir("/api/portal/regalos", None, aliada)
 cods = sorted(r["codigo"] for r in d.get("regalos", []))
 linea(st == 200 and cods == ["LET-0001"], "con el cierre vencido ve solo el niño de su pedido en dólares confirmado (%s)" % cods)
 linea(all(r.get("foto") is None for r in d.get("regalos", [])), "y sin enlace a fotos")
+linea(foto("LET-0001", aliada)[0] == 404, "ni sirve la foto aunque se pida por su dirección")
 linea(sorted(p["ref"] for p in d.get("pedidos", [])) == ["RG-2026-000101"] or len(d.get("pedidos", [])) >= 1,
       "sus pedidos en dólares siguen ahí para conciliar")
 
