@@ -57371,6 +57371,15 @@ export default {
       return env.ASSETS.fetch(new Request(new URL("/", url).toString(), request));
     }
 
+    /* Las que solo existen con almohadilla, escritas a mano: /rastrea daba 404
+       a quien ya donó (24 dic 2026). Un salto y no una página: siguen fuera de
+       RUTAS_INDEXABLES y del sitemap. En Mira Mi Casa no existen. */
+    const rAlm = ruta.match(/^\/(rastrea|mi-aporte|aliados|reportar)\/?$/);
+    if (rAlm && !HOST_MMC.test(url.hostname)) {
+      const q = url.searchParams.get("lang") === "en" ? "?lang=en" : "";
+      return Response.redirect(url.origin + "/" + q + "#" + rAlm[1], 302);
+    }
+
     return env.ASSETS.fetch(request);
   }
 };
