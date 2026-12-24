@@ -12762,16 +12762,20 @@ async function familiasQueEsperan(env, dias) {
                     fecha objetivo nuestra) y `limite` (la fecha a partir de la
                     cual sale más caro).
 
+   CAMBIAR UNA FECHA SUELTA LO QUE YA ESTABA ATADO A LA VIEJA. La fecha es
+   parte de la llave en `obligaciones_cumplidas`, `documentos` y `tareas`:
+   antes de cambiar una, se consultan las tres (ver ops/obligaciones.md).
+
    UVT 2026 = $52.374 (Res. DIAN 238 de 2025). NIT 901.948.930-2: último
    dígito 0, dos últimos 30 — de ahí salen las fechas de la DIAN. */
 const OBLIGACIONES = [
   { clave: "ica-2025", corto: "ICA 2025 (extemporánea)", entidad: "Alcaldía de Medellín",
     titulo: "Declaración de Industria y Comercio del año gravable 2025, extemporánea",
-    condicion: "Aplica. Venció el 17 abr 2026 y no se presentó (oficio de Hacienda del 22 sep 2026). Sanción mínima 10 UVT (art. 346 Acuerdo 93 de 2023) = $523.740 con la UVT 2026: presentarla antes del 31 dic 2026, porque en 2027 se liquida con la UVT nueva.",
+    condicion: "Ya se declaró y se pagó, el 18 dic 2026, con la sanción mínima de 10 UVT (art. 346 Acuerdo 93 de 2023). Había vencido el 17 abr 2026 y Hacienda lo notificó el 22 sep 2026.",
     fuente: "https://www.medellin.gov.co/es/wp-content/uploads/2024/01/ACUERDO-093-2023-GACETA.pdf",
     porConfirmar: false,
     vencimientos: [
-      { fecha: "2026-10-09", periodo: "año gravable 2025", vencidaDesde: "2026-04-17", limite: "2026-12-31" }
+      { fecha: "2026-10-09", periodo: "año gravable 2025", vencidaDesde: "2026-04-17" }
     ] },
   { clave: "retencion-350", corto: "Retención en la fuente (350)", entidad: "DIAN",
     titulo: "Declaración mensual de retención en la fuente, formulario 350",
@@ -12788,7 +12792,7 @@ const OBLIGACIONES = [
       { fecha: "2027-04-22", periodo: "marzo 2027" },
       { fecha: "2027-05-25", periodo: "abril 2027" },
       { fecha: "2027-06-23", periodo: "mayo 2027" },
-      { fecha: "2027-07-26", periodo: "junio 2027" },
+      { fecha: "2027-07-27", periodo: "junio 2027" },
       { fecha: "2027-08-24", periodo: "julio 2027" },
       { fecha: "2027-09-22", periodo: "agosto 2027" },
       { fecha: "2027-10-25", periodo: "septiembre 2027" },
@@ -12834,10 +12838,10 @@ const OBLIGACIONES = [
     vencimientos: [{ fecha: "2027-03-31", periodo: "retenciones de 2026" }] },
   { clave: "ica-anual", corto: "ICA 2026", entidad: "Alcaldía de Medellín",
     titulo: "Declaración anual de Industria y Comercio",
-    condicion: "Aplica: se declara, y la actividad de beneficencia va como no sujeta (art. 51 num. 7 Acuerdo 93 de 2023). Fecha tomada del calendario 2026 (17 abr): confirmar con la resolución de Medellín para 2027.",
-    fuente: "https://www.medellin.gov.co/es/wp-content/uploads/2025/12/RESOLUCION-202550100057-DE-2025-CALENDARIO-TRIBUTARIO-2026.pdf",
-    porConfirmar: true,
-    vencimientos: [{ fecha: "2027-04-16", periodo: "año gravable 2026" }] },
+    condicion: "Aplica: se declara, y la actividad de beneficencia va como no sujeta (art. 51 num. 7 Acuerdo 93 de 2023). Fecha de la Resolución MED_2026_50_009035 del 14 dic 2026 para los NIT terminados en 0, sin contar el dígito de verificación.",
+    fuente: "https://www.medellin.gov.co/es/wp-content/uploads/2026/12/RESOLUCION-No-MED_2026_50_009035.pdf",
+    porConfirmar: false,
+    vencimientos: [{ fecha: "2027-04-15", periodo: "año gravable 2026" }] },
   { clave: "gobernacion", corto: "Reporte anual a la Gobernación", entidad: "Gobernación de Antioquia",
     titulo: "Reporte anual de documentación a la entidad de inspección y vigilancia (Circular K)",
     condicion: "Aplica. La circular de 2025 decía «antes del 30 de abril»: confirmar con la de 2027.",
@@ -12867,7 +12871,7 @@ const OBLIGACIONES = [
     condicion: "Solo si la declaración de renta deja impuesto a cargo.",
     fuente: "https://normograma.dian.gov.co/dian/compilacion/docs/decreto_2229_2023.htm",
     porConfirmar: false,
-    vencimientos: [{ fecha: "2027-07-26", periodo: "año gravable 2026" }] },
+    vencimientos: [{ fecha: "2027-07-27", periodo: "año gravable 2026" }] },
   /* LA QUE MANTIENE VIVAS A LAS DEMÁS. Si en diciembre nadie escribe las fechas
      del año siguiente, la lista se queda vacía en silencio a partir de enero —
      que es exactamente cómo se perdió el ICA—. Por eso la revisión es una fila
@@ -12886,8 +12890,11 @@ const OBLIGACIONES = [
 /* HASTA DÓNDE ESTÁ PUBLICADO EL CALENDARIO DE LA DIAN. Toda fecha de la DIAN
    posterior a esta se CALCULÓ con la regla del Decreto 2229 de 2023 («a partir
    de 2024 y siguientes») y no se ha cotejado contra un calendario publicado:
-   sale con la marca «por confirmar». Se sube en la revisión de diciembre. */
-const DIAN_PUBLICADO_HASTA = "2026-12-31";
+   sale con la marca «por confirmar». Se sube en la revisión de diciembre.
+   Va en el 26 de enero y no en el 31 de diciembre porque la retención de
+   diciembre de 2026 se paga en enero y sí está en el calendario de 2026. El de
+   2027 no había salido el 24 dic 2026. */
+const DIAN_PUBLICADO_HASTA = "2027-01-26";
 /* Cuánto antes entra un vencimiento a «Hoy», y cuándo pasa además al correo.
    Catorce días en el panel dan tiempo de pedirle al contador lo que haga falta;
    tres en el correo es la última llamada. Un correo que llega cada día con
@@ -13085,7 +13092,7 @@ async function resumenObligaciones(env) {
       : n + " vencimientos tributarios o legales están encima o ya pasaron",
     parrafos: [
       "Cada fila es una obligación de la Fundación con su fecha. Las que dicen «solo si…» no siempre aplican: si este periodo no aplicó —un mes sin retenciones, un trimestre sin cambios—, márcalo así en el panel y deja de salir aquí.",
-      "Marcar no presenta nada: solo deja constancia de que alguien se ocupó. El ICA 2025 se perdió porque no estaba en ninguna lista; esta es la lista."
+      "Marcar no presenta nada: solo deja constancia de que alguien se ocupó. El ICA 2025 se presentó tarde porque no estaba en ninguna lista; esta es la lista."
     ],
     boton: { url: "https://thegiveandgrowproject.org/admin#conta/sec-vencimientos", texto: "Abrir los vencimientos" }
   });
@@ -29769,7 +29776,9 @@ async function adminEgresoCrear(request, env, quien) {
 
   const concepto = limpiar(c.concepto, 300);
   if (!concepto) return json({ error: "concepto_requerido", ayuda: "Escribe qué se compró o qué se pagó." }, 400);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(c.fecha || ""))) return json({ error: "fecha_invalida", ayuda: "Pon la fecha del pago." }, 400);
+  /* Desde 2025, que es cuando nació la Fundación: de aquí sale el número, y un
+     «0026» o un «2016» mal tecleados abrirían una serie que no existe. */
+  if (!fechaISOValida(c.fecha) || c.fecha < "2025") return json({ error: "fecha_invalida", ayuda: "Pon la fecha del pago, de 2025 en adelante." }, 400);
   if (fechaEnFuturo(c.fecha)) return json({ error: "fecha_futura",
     ayuda: "Un egreso es un pago que ya ocurrió: la fecha no puede ser posterior a hoy." }, 422);
 
@@ -29811,7 +29820,9 @@ async function adminEgresoCrear(request, env, quien) {
       ayuda: "No hay ningún acta con el número " + entrega + ". Revísalo (se escribe como AE-2026-000001) o deja el campo vacío." }, 404);
   }
 
-  const numero = await siguienteEgreso(env, anioCO());
+  /* El año del PAGO, no el de hoy: uno del 20 de diciembre anotado en enero es
+     de la serie de diciembre. Igual que las actas. */
+  const numero = await siguienteEgreso(env, Number(c.fecha.slice(0, 4)));
   await env.DB.prepare(
     "INSERT INTO egresos (numero, proveedor_id, fecha, concepto, base_centavos, iva_centavos, " +
     "total_centavos, retefuente_centavos, reteica_centavos, neto_centavos, concepto_ret, " +
