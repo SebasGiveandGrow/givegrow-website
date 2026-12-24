@@ -104,5 +104,5 @@
       "motivo": "Sebas confirmó que es de otra jornada, sin fecha ni lugar registrados: el pie «Entrega documentada con acta» no se podía sostener. Sale de la galería y de la portada de Empresas, y el archivo se elimina del repositorio."
     }
   ],
-  "regla": "Ningún medio con rostros identificables se publica sin entrada en este registro. Al retirar un consentimiento, el medio se elimina del sitio y del repositorio en el siguiente deploy."
+  "regla": "Ningún medio con rostros identificables se publica sin entrada en este registro. Al retirar un consentimiento, el medio se elimina del sitio y del repositorio en el siguiente deploy, y su entrada pasa a `retirados`. Eso lo saca del sitio, pero NO del historial del repositorio, que es público y conserva las versiones anteriores: quitarlo de ahí es un paso aparte."
 }

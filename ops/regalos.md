@@ -51,7 +51,30 @@ ningún niño hasta que alguien la abra desde `/admin/regalos › Campaña y val
   enviados no se pueden retirar, y el regalo se compra y se entrega igual: la
   lista de compras y la planilla conservan los datos. Una consulta nueva hacia
   un donante o un tercero toma los datos del niño de `NINO_HACIA_AFUERA`
-  (`worker.js`), nunca de la columna.
+  (`worker.js`), nunca de la columna. Desde el 24 dic 2026:
+  - La bitácora dice qué autorización cambió y si el regalo volvió a borrador,
+    con el código y sin el nombre.
+  - Si un donante lo tiene apartado, el panel también pregunta. Si su pago
+    llega, va a otro niño de la zona; si no queda ninguno, el aviso de «sin
+    cupo» trae el código y el estado del regalo.
+  - La casilla de la foto se desmarca sola: volver a autorizar los datos no la
+    vuelve a publicar. El archivo sigue guardado hasta que se borra con «Quitar
+    la foto», en la misma ficha. La autorización firmada no se toca: es la
+    prueba de lo que se autorizó.
+  - El nombre en la página no puede quedar vacío: se cambia por el de pila o por
+    uno ficticio.
+  - Un pedido sin pagar deja de mostrar los datos cuando ya no lo tiene apartado
+    y la ficha salió de la página (campaña cerrada, zona entregada o regalo
+    retirado). Quien sí pagó los sigue viendo.
+  - **Revisa si el niño sale en la galería de la entrega** (`/regalos`). Sus
+    fotos y videos no están ligados a ninguna ficha: desmarcar no los quita, y
+    siguen a la vista con la campaña cerrada. Quitar uno son cuatro cosas en el
+    mismo PR: el archivo de `img/regalos/`; su versión de celular en
+    `img/regalos/m/` (en un video, su póster `.webp`); su línea en `index.html`
+    (sección `rg-entrega`); y pasarlo a `retirados` en
+    `ops/consentimientos-medios.json` (el check #25 falla si una entrada nombra
+    un archivo que no existe). Eso lo quita del sitio, no del historial del
+    repositorio, que es público.
 - «Entregado» exige el número del acta (`AE-…`), creada en `/admin › Entregas`
   (desde el #752 se escoge de una lista; ver «Menos clics»). Desde el 23 dic
   2026 el acta tiene que ser **de esta campaña** (destino `navidad-2026`) y de
@@ -444,7 +467,11 @@ Leticia se entregó el 8 de diciembre (513 regalos en el Amazonas, contando los
 que no pasaron por la página). Desde ahí la página recoge solo para La Guajira.
 
 - **Zona entregada = `regalo_zonas.fecha_entrega` ya pasó** (día colombiano).
-  No hay otro interruptor. Pasada esa fecha, `REGALO_LIBRE` deja a sus fichas
+  No hay otro interruptor, y no mira si hay acta: una fecha futura sirve para
+  anunciar la entrega, pero ese día la página dice «Entregado» aunque el viaje
+  se haya corrido. El panel lo pregunta al guardarla. Si el viaje cambia, cambia
+  la fecha; si no es segura, escríbela después de entregar.
+  Pasada esa fecha, `REGALO_LIBRE` deja a sus fichas
   fuera de TODO camino que toma un regalo (pedido, regalo rápido, bolsa y
   reemplazo), la página la pinta con todas sus luces brillando y «Gracias a
   quienes regalaron», y de sus fichas solo se ven las 24 de `REGALOS_VITRINA`
