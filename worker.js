@@ -54,7 +54,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "a6bbc362";
+const STYLES_V = "fec4c48c";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -4347,6 +4347,25 @@ async function regalosPedidoPagado(env, ref, autor) {
   return resumen;
 }
 
+/* LA ENTREGA DEL FONDO DE LA GUAJIRA (24 dic 2026). Un aporte al fondo no tiene
+   niño ni fecha de entrega propios, así que su seguimiento nunca decía que los
+   regalos ya habían llegado. Se le muestran las actas PUBLICADAS de la campaña
+   en esa zona, de un día posterior al de su pago. Es contribución, no «tu plata
+   compró esto» (ver la 0005): el texto de la página dice justo eso. El sector lo
+   escribe una persona, por eso se busca «Uribia» o «Guajira» en el sector y en
+   el lugar. Solo sale lo que ya es público en /api/entregas. */
+async function regalosActasFondo(env, pagado) {
+  try {
+    const { results } = await env.DB.prepare(
+      "SELECT numero, sector, lugar, fecha, aliada, familias, resumen, recibido_por, fotos FROM entregas " +
+      "WHERE lower(trim(destino_id)) = ? AND publicada_en IS NOT NULL AND anulada_en IS NULL AND fecha > ? " +
+      "AND (lower(sector || ' ' || COALESCE(lugar, '')) LIKE '%uribia%' OR lower(sector || ' ' || COALESCE(lugar, '')) LIKE '%guajira%') " +
+      "ORDER BY fecha DESC, numero DESC LIMIT 10"
+    ).bind(REGALOS_CAMPANA, fechaCO(pagado)).all();
+    return (results || []).map(entregaPublica);
+  } catch (e) { console.error("actas del fondo", e && e.message); return []; }
+}
+
 /* GET /api/regalos/pedido/<RG>?t=<token> — el seguimiento del donante.
    Sin el token correcto responde lo mismo exista o no el pedido. */
 async function apiRegalosSeguimiento(env, ref, token) {
@@ -4415,7 +4434,8 @@ async function apiRegalosSeguimiento(env, ref, token) {
         financiado_en: f(u.financiado_en), comprado_en: f(u.comprado_en), despachado_en: f(u.despachado_en), entregado_en: f(u.entregado_en), acta: u.entrega || null
       }));
     } catch (e) { console.error("usos bolsa", ref, e && e.message); }
-    bolsa = { usado: p.bolsa_usado || 0, usos };
+    bolsa = { usado: p.bolsa_usado || 0, usos,
+      actas: usos.length || p.estado !== "pagado" ? [] : await regalosActasFondo(env, p.pagado_en || p.creado_en) };
   }
   return json({
     ref: p.ref, via: p.via, canal: p.canal || null, moneda: monedaPedido(p), bolsa, estado: p.estado, pago, guia: p.guia, mensaje, mensaje_editable: editable,
@@ -19327,7 +19347,7 @@ ESTAS TRES REGLAS VALEN IGUAL EN CUALQUIER IDIOMA. Al responder en inglés es f�
 · EL RECIBO NO LLEGA AL REPORTAR. El orden es guía → verificación → recibo. In English: "When you report your transfer you get your tracking number instantly. Then a person checks it against the bank statement. Only after that is your receipt sent." Never say the receipt arrives "automatically", "instantly" or "right away" when a transfer is reported.
 · EL 25% ES DEL VALOR DONADO, NUNCA DEL IMPUESTO. In English: "a tax credit of up to 25% of the amount donated". It comes off the tax owed, not off taxable income: donating 4,000,000 COP can mean up to 1,000,000 COP less tax. Never "25% off your income tax", "25% discount on your income tax", "25% of your tax" or "reduce your taxable income".
 
-PARA LLEVAR A ALGUIEN A UNA PÁGINA DEL SITIO, escribe su dirección con almohadilla, sola y separada por espacios: #donar, #membresias, #rastrea, #reportar, #empresas, #fundaciones, #hub, #voluntariado, #gratitud, #transparencia, #medicion, #estandares, #socialfest, #brigada, #origen, #contacto, #faq. El chat la convierte en un botón que lleva ahí. Usa solo direcciones de esta lista; para Mira Mi Casa da miramicasa.org. Una o dos por respuesta, donde de verdad ayuden.
+PARA LLEVAR A ALGUIEN A UNA PÁGINA DEL SITIO, escribe su dirección con almohadilla, sola y separada por espacios: #donar, #membresias, #rastrea, #reportar, #empresas, #fundaciones, #hub, #voluntariado, #gratitud, #transparencia, #medicion, #estandares, #proyectos, #regalos, #brigada, #origen, #contacto, #faq. El chat la convierte en un botón que lleva ahí. Usa solo direcciones de esta lista; para Mira Mi Casa da miramicasa.org. Una o dos por respuesta, donde de verdad ayuden.
 
 GIVE&GROW: Fundación colombiana ESAL (NIT 901.948.930-2, RTE Código 04 DIAN). Constituida por documento privado el 11 de abril de 2025 y registrada en la Cámara de Comercio de Medellín el 19 de mayo de 2025; la calificación en el Régimen Tributario Especial la da la DIAN. 2025 fue el año de constitución, sin operación: la Fundación empezó a operar en 2026. Fundador: Juan Sebastián Navarro Osorio, con casi 4 años de trabajo de campo en La Guajira, la Sierra Nevada y las comunas de Medellín ANTES de constituir la Fundación; ese trabajo es suyo, no de la Fundación, y así hay que decirlo. GOBIERNO: el máximo órgano de dirección es el que definen los estatutos, hoy el fundador; hay Representante Legal y Revisora Fiscal, y NO hay junta directiva. ESTADOS FINANCIEROS 2025: publicados en #transparencia, firmados por el Representante Legal y la Revisora Fiscal (un año de constitución, sin operación). Tagline: "Dar para crecer, crecer para dar más". Web: www.thegiveandgrowproject.org. Contacto: contacto@thegiveandgrowproject.org / +57 315 330 5028.
 
@@ -19501,6 +19521,38 @@ SOCIAL FEST 2026: Give&Grow participa en el Social Fest 2026, en Ruta N, Medell�
 - Las tres hojas del taller se descargan en #socialfest, en la sección para fundaciones y profesionales.
 - Jueves 15: Give&Grow está en la rueda de inversión y en la rueda de voluntariado. Son sesiones con cita que organiza el evento: no las ofrezcas como abiertas al público.
 - Para dejar sus datos a Give&Grow desde el evento, #socialfest tiene tres entradas: empresas (piloto de Impact Journey), fundaciones y profesionales, y financiadores.`;
+}
+
+/* LA CAMPAÑA DE REGALOS (24 dic 2026). A un donante que preguntara «¿ya
+   entregaron mi regalo?» ALMA no podía decirle ni que la campaña cerró ni dónde
+   seguirlo. El estado y las entregas los decide el CÓDIGO con lo que hay en la
+   base, igual que en almaContextoEvento: el día del cierre y el de cada entrega
+   cambia solo. Una fecha de entrega futura no se le pasa, para que no la prometa. */
+async function almaContextoRegalos(env) {
+  try {
+    const c = await regalosCampana(env);
+    if (!c || c.estado === "borrador") return "";
+    const { results } = await env.DB.prepare(
+      "SELECT nombre_es, departamento, fecha_entrega FROM regalo_zonas WHERE campana_id = ? ORDER BY orden"
+    ).bind(REGALOS_CAMPANA).all();
+    const hoy = fechaCO(new Date().toISOString());
+    const estado = regalosRecibe(c)
+      ? "ESTÁ ABIERTA" + (c.cierre ? " hasta el " + fechaDicha(c.cierre) + " inclusive" : "") + ". Se aporta en #regalos."
+      : "YA TERMINÓ" + (c.cierre && c.cierre < hoy ? ": el último día para aportar fue el " + fechaDicha(c.cierre) : "") +
+        ". Ya no recibe aportes: no invites a aportar a ella. Quien quiera ayudar hoy puede hacerlo en #donar.";
+    return ["", "", "=== REGALOS DE DICIEMBRE (campaña de regalos de Navidad, datos en vivo) ===",
+      "ESTADO AHORA MISMO: " + estado,
+      "ENTREGAS POR ZONA:",
+      ...(results || []).map((z) => "- " + z.nombre_es + " (" + z.departamento + "): " + (z.fecha_entrega && z.fecha_entrega <= hoy
+        ? "los regalos se entregaron el " + fechaDicha(z.fecha_entrega) + "."
+        : "todavía no hay una entrega registrada.")),
+      "CÓMO SIGUE CADA QUIEN SU REGALO O SU APORTE: con el enlace de seguimiento que le llegó en el correo de su pedido (número RG-). Si no lo encuentra, que escriba a contacto@thegiveandgrowproject.org. Quien tiene número de guía (GG-) también puede mirar en #rastrea; quien aportó por la fundación aliada de Estados Unidos no tiene guía: lo suyo está en ese enlace.",
+      "Reglas:",
+      "- No des ni insinúes una fecha de entrega que no esté arriba. Si una zona no tiene entrega registrada, dilo así.",
+      "- No puedes ver los pedidos: no afirmes que el regalo de quien pregunta ya se entregó. Mándalo a su enlace.",
+      "- No des nombres, fotos ni datos de ningún niño.",
+      "=== FIN DE REGALOS ==="].join("\n");
+  } catch (e) { console.error("ALMA regalos", e && e.message); return ""; }
 }
 
 /* LO QUE GIVE&GROW HA MEDIDO, con las cifras de la base (17 oct 2026). Antes
@@ -19730,6 +19782,7 @@ async function apiAlma(request, env, url) {
   const system = ALMA_SYS + (await almaContextoRed(env, url.origin))
                               + (await almaContextoGratitud(env, url.origin))
                               + almaContextoEvento()
+                              + (await almaContextoRegalos(env))
                               + (await almaContextoIndicadores(env));
 
   /* EL WORKSPACE, y por qué es condicional.
@@ -54626,10 +54679,10 @@ const RUTAS_INDEXABLES = {
   },
   regalos: {
     t: "Regalos de diciembre · Give&Grow International",
-    d: "Regalos de Navidad para niñas y niños de Leticia (Amazonas), Uribia (La Guajira) y Medellín (Antioquia). Mira cómo avanza cada zona y sigue cada regalo hasta su entrega con acta.",
+    d: "La campaña de Navidad 2026 terminó. Mira cuántos regalos se financiaron para niñas y niños de Leticia, Uribia y Medellín, y sigue el tuyo con el enlace que te llegó al correo.",
     en: {
       t: "December Gifts · Give&Grow International",
-      d: "Christmas gifts for girls and boys in Leticia (Amazonas), Uribia (La Guajira) and Medellín (Antioquia). See how each area is doing and follow every gift until it is delivered and recorded."
+      d: "The Christmas 2026 campaign has ended. See how many gifts were funded for girls and boys in Leticia, Uribia and Medellín, and follow yours with the link we emailed you."
     }
   },
   apadrinamiento: {

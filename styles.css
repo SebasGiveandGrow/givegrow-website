@@ -195,25 +195,6 @@ nav.sol{background:var(--nav-bg);-webkit-backdrop-filter:blur(12px);backdrop-fil
 nav .nlogo{display:inline-flex;align-items:center;min-height:44px;flex-shrink:0;white-space:nowrap}
 .nlogo em{font-style:normal;color:var(--gm)}
 .nlinks{display:flex;align-items:center;gap:6px}
-/* NAVIDAD EN LA BARRA (12 nov 2026). Tercera versión. La primera (estrella y
-   tira de luces) se veía sucia; la segunda (botón rojo con estrella dorada) se
-   leía como una bandera. Ahora es un regalo: ícono de línea fina —el mismo de
-   las tarjetas de /regalos—, texto y filo en rojo sobre el papel de la barra, y
-   el moño que se mueve un poco cada pocos segundos. De noche, dorado: el rojo
-   no se lee sobre oscuro. Quieto para quien pide reducir el movimiento. */
-.nn-regalo{width:18px;height:18px;flex:0 0 auto}
-.nlink.nlink-navidad{display:inline-flex;align-items:center;gap:7px;color:var(--rojo);
-  padding:6px 14px 6px 11px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--rojo)}
-.nlink.nlink-navidad:hover{color:var(--rojo);background:color-mix(in srgb,var(--rojo) 8%,transparent)}
-html[data-theme="dark"] .nlink.nlink-navidad{color:var(--oro-brillo);box-shadow:inset 0 0 0 1.5px var(--oro-brillo)}
-html[data-theme="dark"] .nlink.nlink-navidad:hover{color:var(--oro-brillo);background:color-mix(in srgb,var(--oro-brillo) 12%,transparent)}
-.mnav-navidad{display:flex!important;align-items:center;gap:9px;font-weight:700;color:var(--rojo)!important}
-html[data-theme="dark"] .mnav-navidad{color:var(--oro-brillo)!important}
-.nn-mono{transform-box:fill-box;transform-origin:50% 100%}
-@media (prefers-reduced-motion:no-preference){
-  .nn-mono{animation:nn-mono 4s ease-in-out infinite}
-}
-@keyframes nn-mono{0%,70%,100%{transform:rotate(0) scale(1)}76%{transform:rotate(-12deg) scale(1.12)}82%{transform:rotate(10deg) scale(1.12)}88%{transform:rotate(-5deg) scale(1.05)}94%{transform:rotate(0) scale(1)}}
 .nlink{position:relative;padding:8px 11px;border-radius:8px;font-size:var(--fs-14);font-weight:600;color:var(--ink);white-space:nowrap;transition:background .15s,color .15s}
 .nlink:hover{background:var(--gl);color:var(--acc)}
 .ndrop-t{background:none;border:0;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:5px}
@@ -2299,6 +2280,7 @@ html[data-theme="dark"] .map-fchip.on{background:var(--gm);border-color:var(--gm
 .ev-foto:hover img{transform:scale(1.03)}
 .ev-vacio{font-size:var(--fs-15);line-height:1.6;color:var(--ink-soft);max-width:60ch;margin-top:22px;
   padding-left:14px;border-left:3px solid var(--bd)}
+.ev-vacio a{color:var(--acc);font-weight:600;text-decoration:underline}
 
 /* Formulario de ofrecimiento en especie: vive dentro del bloque de acopios, así
    que se separa con una regla en vez de con una tarjeta. */
@@ -3500,12 +3482,6 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 .sf-puerta:hover .sf-puerta-f{transform:translateY(2px)}
 @media (prefers-reduced-motion:reduce){.sf-puerta-f{transition:none}.sf-puerta:hover .sf-puerta-f{transform:none}}
 
-/* Píldora del evento sobre la foto del inicio: vidrio sobre foto, como .hero-impact. */
-.evento-pill{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:44px;margin:0 0 18px;padding:8px 16px;border-radius:999px;background:var(--on-dark-fill);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid var(--on-dark-line);color:var(--on-dark-2);font-size:var(--fs-14);text-decoration:none}
-.evento-pill-k{font-weight:700;color:var(--brote)}
-.evento-pill:hover,.evento-pill:focus-visible{border-color:var(--brote)}
-@media(max-width:600px){.evento-pill{font-size:var(--fs-13,13px);gap:6px;padding:8px 14px}}
-
 /* ===== APADRINAMIENTO POR UNIDAD DE IMPACTO (#apadrinamiento, 0054) =====
    Solo tokens existentes: funciona de día y de noche sin reglas propias.
    La cifra del costo va en Unbounded porque es el dato que decide. */
@@ -3541,11 +3517,11 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
    solo): «En curso» con el acento, «Permanente» en filete, «Cerrado» callado.
    Solo tokens existentes; --acc y no --g para el texto, porque --acc es el
    que se aclara de noche. */
-/* El enlace de la barra: corto mientras está el botón de Navidad (no cabe el
-   nombre entero), completo cuando Navidad sale. */
+/* El enlace de la barra: corto mientras haya en ella un botón de campaña, que
+   lleva `data-evento-hasta` (no cabe el nombre entero); completo cuando sale. */
 .np-corto{display:none}
-.nlinks:has(.nlink-navidad) .np-largo{display:none}
-.nlinks:has(.nlink-navidad) .np-corto{display:inline}
+.nlinks:has(>[data-evento-hasta]) .np-largo{display:none}
+.nlinks:has(>[data-evento-hasta]) .np-corto{display:inline}
 .pry-lista{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:18px}
 .pry-p{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--bd);border-radius:12px;padding:22px}
 .pry-cab{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 10px}
