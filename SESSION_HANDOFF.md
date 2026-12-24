@@ -1,6 +1,6 @@
 # SESSION HANDOFF — estado vigente
 
-> Actualizado: 22 dic 2026. **Este archivo se mantiene corto (menos de 8 KB).**
+> Actualizado: 24 dic 2026. **Este archivo se mantiene corto (menos de 8 KB).**
 > Lo que vino antes —jul a sep 2026, 225 KB, unos 60 000 tokens— está en
 > `ops/historial/session-handoff-hasta-sep-2026.md`. Se consulta por sección
 > (`grep -n "^## " …` y leer solo la que sirve), **nunca entero**: leerlo completo
@@ -27,9 +27,18 @@
 | Regalos de diciembre | `ops/regalos.md`, pantalla `/admin/regalos` |
 | Banco de pruebas de pagos | `node ops/probar-dinero.mjs <batería>`; en CI es el job `dinero`, requisito del automerge |
 
-## Estado al 22 dic 2026
+## Estado al 24 dic 2026
 
-- **Producción al día con `main`** (comprobado el 22 dic con `ops/en-produccion.mjs`: solo le falta inventario; último código, #752 del 20 dic). PR abiertos: #530 (términos de donación, espera revisión legal), #754 (Regalos: foto grande de cada niño, de otra sesión) y #755 («Regalos de diciembre» sale sola de «Diario» al terminar la campaña; lo fusiona Sebas). **Migraciones aplicadas hasta la 0073**; el deploy no sale si falta una.
+- **En producción:** todo el código hasta #763 (comprobado el 24 dic con `ops/en-produccion.mjs`). **Migraciones aplicadas hasta la 0073**; el deploy no sale si falta una.
+- **PR abiertos, los fusiona Sebas** (probados juntos, sin conflicto en ningún orden):
+  - #764: el lote de entrega avisa si quedan regalos aparte. **Va antes de marcar «Entregado».**
+  - #765: ICA 2026 el 15 abr 2027, julio corre al 27, y el egreso se numera con el año del pago.
+  - #766: certificado, recibo y reportes de Regalos con su destino. Fusionarlo aprueba la frase del numeral 6. **Hasta entonces no se emiten certificados de Regalos.**
+  - #767: el retiro de una autorización deja constancia; una ficha ya no guarda datos de otra.
+  - #768: Regalos después del cierre. **Desde el 25 dic.**
+  - #769: aviso cuando Wompi devuelve un pago aprobado.
+  - #530: términos de donación, espera revisión legal.
+- **Entre el 22 y el 24 dic** (#754–#763): fotos grandes de Regalos, página cerrada desde el 25 dic, entrega segura con una sola ronda de correos, autorización retirada, y las migraciones de las pruebas en segundos.
 - **Desde el 13 dic** (detalle en cada PR):
   - #740: el borrado de Regalos, auditado antes de usarlo (frena con `409 entregas_pendientes`, plazo desde la fecha del acta, nada entra después del borrado).
   - #741 (0073): certificados con un solo consecutivo con Drive, `CD-2026-NNN`, y reserva del número antes de hacerlo a mano.
@@ -45,10 +54,12 @@
 - **Respaldo:** el latido y la alerta están en producción (#728), pero la Mac **todavía no respalda** (faltan la llave y el token R2 de solo lectura).
 - **Fechas que vienen:**
   - **24 dic:** último día para donar en Regalos; el público la ve cerrada solo y el menú de Navidad sale solo (`data-evento-hasta`).
+  - **Entrega de Leticia:** 50 regalos por marcar «Entregado», 47 con el acta del 8 dic y 3 de pedidos del 14 al 16 dic. Falta que Sebas diga qué día se entregaron esos 3: si fue el 8, el sistema los rechaza y **no se hace un acta con otra fecha**. Paso a paso en `ops/regalos.md`.
   - **Después:** cerrarla a mano en `/admin/regalos#ajustes` (Estado «Cerrada» › «Guardar la campaña»). Desde el 25 «Hoy» lo recuerda.
   - **Borrado, cuando no queden entregas:** marcar cada entrega con su acta → resolver los pedidos pendientes → «Bajar el recorrido para el informe (CSV)» → «Eliminar los datos personales de la campaña» (escribir `ELIMINAR`) → el mismo día, las copias fuera del sistema. Plazo: seis meses desde la fecha de la última acta; «Hoy» avisa 30 días antes.
-  - **31 dic:** ICA 2025 (de Sebas).
-- **Pendiente de Sebas** (los del 13 dic siguen sin comprobar de nuevo): **la sesión de wrangler en esta Mac venció el 22 dic** (`npx wrangler login`, la corre él); llave y token R2 del respaldo; desactivar el enlace viejo de Wompi de la Brigada; `FIRMA_RF_EMAIL`; autorizar el borrado del Worker `givegrow-alma` y su llave; qué hacer con el saldo que sobre de la bolsa común; contador (sin él desde el 30 nov, la firma de certificados lo necesita a él o a la RF); «niño identificado»; documento del voluntario; PayPal (textos e IPN); convenios de Conciencia y Ancla; borrar la fundación de PRUEBA (inscripción 14); sueco y alemán con revisor nativo.
+  - **31 dic:** posible plazo del programa de transparencia (PTEE) de la Gobernación; sin confirmar, hay que preguntar (`ops/obligaciones.md`, en #765). El ICA 2025 ya se presentó (18 dic).
+  - **29 ene:** certificados de donación de 2026.
+- **Pendiente de Sebas** (los del 13 dic siguen sin comprobar de nuevo): llave y token R2 del respaldo; desactivar el enlace viejo de Wompi de la Brigada; `FIRMA_RF_EMAIL`; autorizar el borrado del Worker `givegrow-alma` y su llave; qué hacer con el saldo que sobre de la bolsa común; contador (sin él desde el 30 nov, la firma de certificados lo necesita a él o a la RF); «niño identificado»; documento del voluntario; PayPal (textos, IPN y activar los eventos de devolución); convenios de Conciencia y Ancla; borrar la fundación de PRUEBA (inscripción 14); sueco y alemán con revisor nativo.
 - **La lista numerada (1–49)** vive en la memoria de Claude (`givegrow-lista-28oct`).
 - **SEO:** una ruta nueva va en `RUTAS_INDEXABLES` (worker.js), `RUTAS_PATH` (app.js), `run_worker_first` y el sitemap; el check #28 del gate lo exige.
 
