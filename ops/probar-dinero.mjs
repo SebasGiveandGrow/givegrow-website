@@ -272,16 +272,28 @@ if (!existsSync(devVars)) {
   devVarsMio = true;
 }
 
-// 2. Migraciones, una por una y en orden.
+// 2. Migraciones, en orden y en UNA sola llamada (24 dic 2026): cada `wrangler
+//    d1 execute` tarda ~4 s en arrancar y eran 72, cinco minutos antes de la
+//    primera prueba. Si algo falla se repiten una por una, sobre otra base
+//    vacía, para decir cuál es.
 const migraciones = readdirSync(join(RAIZ, "migrations")).filter((f) => f.endsWith(".sql")).sort();
 const tMig = Date.now();
 process.stdout.write("· " + migraciones.length + " migraciones en una base local vacía… ");
-for (const m of migraciones) {
-  const r = wrangler(["d1", "execute", DB, "--local", "--persist-to", persist, "--file", join("migrations", m)]);
-  if (r.status !== 0) {
-    console.error("\n✘ falló " + m + "\n" + (r.stdout || "") + (r.stderr || ""));
-    salir(1);
+const aplicar = (donde, archivo) => wrangler(["d1", "execute", DB, "--local", "--persist-to", donde, "--file", archivo]);
+const juntas = join(trabajo, "migraciones.sql");
+writeFileSync(juntas, migraciones.map((m) => "-- " + m + "\n" + readFileSync(join(RAIZ, "migrations", m), "utf8")).join("\n"));
+const todas = aplicar(persist, juntas);
+if (todas.status !== 0) {
+  console.error("\n✘ fallaron juntas; se repiten una por una para ver cuál");
+  for (const m of migraciones) {
+    const r = aplicar(join(trabajo, "una-por-una"), join("migrations", m));
+    if (r.status !== 0) {
+      console.error("✘ falló " + m + "\n" + (r.stdout || "") + (r.stderr || ""));
+      salir(1);
+    }
   }
+  console.error("✘ una por una pasan todas: el problema es unirlas\n" + (todas.stdout || "") + (todas.stderr || ""));
+  salir(1);
 }
 const segMig = Math.round((Date.now() - tMig) / 1000);
 console.log("listo (" + segMig + " s)");
