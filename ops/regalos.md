@@ -43,6 +43,15 @@ ningún niño hasta que alguien la abra desde `/admin/regalos › Campaña y val
   regalo y su valor.
 - La foto se publica **solo** con `autoriza_foto` marcado (lo que firmó el
   acudiente). Se guarda sin metadatos.
+- **Si la familia retira la autorización** (o el niño, su asentimiento) con el
+  regalo ya financiado, se desmarca en su ficha y el panel dice qué cambia antes
+  de guardar. Desde ahí el donante lee «Ya no mostramos sus datos» en lugar del
+  nombre, la edad y el deseo, en el seguimiento y en los correos que falten;
+  sigue viendo el código, la zona, el recorrido y el acta. Los correos ya
+  enviados no se pueden retirar, y el regalo se compra y se entrega igual: la
+  lista de compras y la planilla conservan los datos. Una consulta nueva hacia
+  un donante o un tercero toma los datos del niño de `NINO_HACIA_AFUERA`
+  (`worker.js`), nunca de la columna.
 - «Entregado» exige el número del acta (`AE-…`), creada en `/admin › Entregas`
   (desde el #752 se escoge de una lista; ver «Menos clics»). Desde el 23 dic
   2026 el acta tiene que ser **de esta campaña** (destino `navidad-2026`) y de

@@ -155,6 +155,7 @@
   "rg.seg.acta": "protokoll {a}",
   "rg.seg.sust": "När din betalning kom in hade barnet du valde redan fått en present. Din gick till det här barnet i samma område.",
   "rg.seg.sincupo": "När din betalning kom in hade en annan givare redan tagit den här presenten, och det fanns inget annat barn kvar i området. Vi skriver till dig för att komma överens om vart den ska gå.",
+  "rg.seg.sindatos": "Vi visar inte längre barnets uppgifter",
   "rg.pe.pendiente": "Väntar på betalning",
   "rg.pe.pagado": "Betald",
   "rg.pe.fallido": "Betalningen gick inte igenom",

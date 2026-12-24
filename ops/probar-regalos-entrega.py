@@ -21,6 +21,9 @@ donante y no se deshace. Dos revisiones de la víspera encontraron que:
 La segunda ronda añadió lo que se rompe cuando algo falla (secciones 13 a 18): un
 rechazo, el cupo del día, un registro que no se puede escribir, «resuelto a
 mano», anular el acta que respalda la entrega, y la pantalla mientras envía.
+Las secciones 19 a 21 miran que, si la familia retira la autorización con el
+regalo ya pagado, el donante deje de ver los datos del niño y siga viendo su
+regalo: en el seguimiento, en cada correo y en la bolsa común.
 
 El Worker tiene llave de correo y le habla a un Resend DE MENTIRA que atiende
 esta misma batería: `BUZON` es lo que de verdad salió, y se le puede decir a
@@ -530,6 +533,134 @@ linea("No salió ninguno: falta la llave" in v.get("sin_llave", ""), "sin llave 
 for f in ("adminRegalosCorreos", "adminReenviarCorreo"):
     cuerpo = CODIGO.split("async function %s(" % f)[1].split("\n}\n")[0]
     linea("ctx.waitUntil(trabajo" in cuerpo, "%s sigue aunque se cierre la pestaña (waitUntil)" % f)
+
+print("\n== 19. la familia retira la autorización con el regalo ya financiado ==")
+SIN, SIN_EN = "Ya no mostramos sus datos", "We no longer show their details"
+CAMPOS = ("nombre", "edad", "deseo_es", "deseo_en", "talla")
+
+
+def ficha(cod, datos=True, asentimiento=None):
+    """Guardar la ficha como lo hace el panel."""
+    n = int(cod[-4:])
+    return pedir("/api/admin/regalos/nino", {"codigo": cod, "nombre_publico": "Pila%d" % n, "edad": 8, "genero": "nino", "categoria": "juguete",
+                                             "deseo_es": "Un balón ficticio %d" % n, "autoriza_datos": datos, "asentimiento": asentimiento})[0]
+
+
+def seguir(ref, cod):
+    """El renglón de ese regalo en el seguimiento, y la respuesta cruda."""
+    d = pedir("/api/regalos/pedido/%s?t=%s" % (ref, TOK[ref]))[1]
+    return ([x for x in (d.get("items") or []) + ((d.get("bolsa") or {}).get("usos") or []) if x["codigo"] == cod] or [{}])[0], json.dumps(d, ensure_ascii=False)
+
+
+def oculto(ref, cod):
+    it, crudo = seguir(ref, cod)
+    return it.get("sin_datos") is True and all(it.get(x) is None for x in CAMPOS) and "Pila" + cod[-4:] not in crudo and "ficticio " + cod[-4:] not in crudo
+
+
+def visible(ref, cod):
+    it, _ = seguir(ref, cod)
+    return not it.get("sin_datos") and (it.get("nombre"), it.get("edad"), it.get("deseo_es")) == ("Pila" + cod[-4:], 8, "Un balón ficticio " + cod[-4:])
+
+
+def recibido(para, desde, asunto=""):
+    """Lo que de verdad recibió esa persona: texto y HTML juntos."""
+    m = [x for x in BUZON[desde:] if x["para"] == para and x["asunto"].startswith(asunto)]
+    return (m[-1]["texto"] or "") + (m[-1]["html"] or "") if m else ""
+
+
+UNO, OTRO = codigos[R[6]]
+EN_UNO = codigos[R[4]][0]
+marca = de_cero("UPDATE regalos SET estado = 'financiado', entrega = NULL, comprado_en = NULL, despachado_en = NULL, entregado_en = NULL WHERE pedido_ref = '%s'" % R[6])
+linea(visible(R[6], UNO) and visible(R[6], OTRO), "antes, el seguimiento trae los datos de los dos")
+linea(ficha(UNO, datos=False) == 200 and oculto(R[6], UNO), "sin autorización, la respuesta del seguimiento ya no los lleva")
+it, _ = seguir(R[6], UNO)
+linea(it.get("estado") == "financiado" and it.get("zona_es") == "Leticia" and bool(it.get("financiado_en")), "y sí el código, la zona, el estado y la fecha")
+linea(visible(R[6], OTRO), "el otro niño del mismo pedido sigue igual")
+linea(ficha(UNO) == 200 and visible(R[6], UNO), "si la familia vuelve a autorizar, regresan")
+linea(ficha(UNO, asentimiento=0) == 200 and oculto(R[6], UNO), "si es el niño quien dice que no, lo mismo")
+ficha(UNO, datos=False)
+mover("comprado", [UNO, OTRO])
+st, d = mover("entregado", [UNO, OTRO], entrega=ACTA)
+linea(d.get("movidos") == 2, "su regalo sigue el recorrido hasta la entrega (%s)" % d.get("movidos"))
+it, _ = seguir(R[6], UNO)
+linea(oculto(R[6], UNO) and it.get("estado") == "entregado" and it.get("acta") == ACTA, "entregado: con su acta y sin sus datos")
+linea(ficha(LET_BOLSA, datos=False) == 200 and oculto(BOLSA, LET_BOLSA) and seguir(BOLSA, LET_BOLSA)[0].get("monto") == 60000,
+      "en la bolsa común, lo mismo: queda lo que puso su aporte")
+ficha(EN_UNO, datos=False)
+
+print("\n== 20. los correos, igual ==")
+linea(terminar() == 11, "salen los 11: retirar la autorización no le quita el aviso a nadie")
+t = recibido("donante7@example.com", marca)
+linea("· Un regalo · Leticia (%s) · %s\n" % (UNO, SIN) in t and ACTA in t and "Pila" + UNO[-4:] not in t and "ficticio " + UNO[-4:] not in t,
+      "«llegaron»: código y acta, sin nombre, edad ni deseo, en texto y en HTML")
+linea("Pila%s, 8 años · Un balón ficticio %s · Leticia (%s)" % (OTRO[-4:], OTRO[-4:], OTRO) in t, "con los del otro niño")
+t = recibido("bolsa@example.com", marca)
+linea("Un regalo · Leticia (%s) · %s" % (LET_BOLSA, SIN) in t and "Pila" + LET_BOLSA[-4:] not in t, "el de la bolsa común, igual")
+t = recibido("donante4@example.com", marca, "Your")
+linea("A gift · Leticia (%s) · %s · order %s" % (EN_UNO, SIN_EN, R[4]) in t and "Pila" + EN_UNO[-4:] not in t, "en inglés, igual")
+linea("Un regalo · Leticia (%s) · %s" % (UNO, SIN) in texto(bitacora(), R[6])[1], "al abrirlo en Sistema › Correos, tampoco")
+ficha(UNO)
+linea("Pila" + UNO[-4:] in texto(bitacora(), R[6])[1], "y si la vuelven a dar, se arma otra vez con sus datos")
+# Los dos que salen con el pago. El panel devuelve a borrador un publicado sin
+# autorización, así que aquí se escribe directo en la base.
+NUEVO, TOK_N = "RG-2026-009799", "%032x" % 0xC0DEFF
+PUB = int(LET_PUB[-4:])
+sql("UPDATE regalo_zonas SET fecha_entrega = NULL WHERE id = 'leticia'; "
+    "INSERT INTO regalo_ninos (id, campana_id, zona_id, codigo, nombre, nombre_publico, edad, genero, acudiente_nombre, autoriza_datos) VALUES "
+    "(9799, 'navidad-2026', 'leticia', 'LET-9799', 'Niña Ficticia', 'Pila9799', 8, 'nina', 'Acudiente Ficticio', 0); "
+    "INSERT INTO regalos (id, nino_id, campana_id, zona_id, codigo, categoria_id, deseo_es, estado) VALUES "
+    "(9799, 9799, 'navidad-2026', 'leticia', 'LET-9799', 'juguete', 'Un balón ficticio 9799', 'publicado'); "
+    "INSERT INTO regalo_pedidos (ref, campana_id, token, via, estado, total_usd, nombre, email) VALUES "
+    "('%s', 'navidad-2026', '%s', 'usd', 'pendiente', 20, 'Donante Ficticio', 'nuevo@example.com'); "
+    "INSERT INTO regalo_pedido_items (pedido_ref, regalo_id, valor_cop, valor_usd) VALUES ('%s', 9799, 60000, 20); "
+    "UPDATE regalo_ninos SET autoriza_datos = 0 WHERE id = %d" % (NUEVO, TOK_N, NUEVO, PUB))
+marca = len(BUZON)
+st, d = pedir("/api/admin/regalos/pedido-confirmar", {"ref": NUEVO})
+t = recibido("nuevo@example.com", marca)
+linea("Un regalo · Leticia (LET-9799) · " + SIN in t and "9799, 8" not in t and "ficticio 9799" not in t, "«financiado», igual (%s)" % st)
+st, d = pedir("/api/admin/regalos/bolsa-asignar", {"codigo": LET_PUB, "moneda": "COP"})
+t = recibido("bolsa@example.com", marca)
+linea("fueron para un regalo de Leticia (%s). %s." % (LET_PUB, SIN) in t and "Pila%d" % PUB not in t and "ficticio %d" % PUB not in t,
+      "«tu aporte completó un regalo», igual (%s)" % st)
+# Lo que deja el borrado de datos: nadie retiró nada, pero ya no hay nombre.
+sql("UPDATE regalo_ninos SET nombre_publico = '—' WHERE codigo = '%s'; UPDATE regalos SET deseo_es = '—' WHERE codigo = '%s'" % (OTRO, OTRO))
+linea(oculto(R[6], OTRO) and "—, 8" not in texto(bitacora(), R[6])[1] and "(%s) · %s" % (OTRO, SIN) in texto(bitacora(), R[6])[1],
+      "con los datos ya borrados no sale «—, 8 años», sino lo mismo")
+
+print("\n== 21. el panel pregunta antes de guardar, y no bloquea ==")
+RETIRO = r"""
+const els = {}, el = (id) => els[id] || (els[id] = mudo());
+const mudo = () => new Proxy(function () {}, { set: (t, k, x) => (t[k] = x, true), apply: () => mudo(),
+  get: (t, k) => k in t ? t[k] : k === Symbol.toPrimitive ? () => "" : mudo() });
+const document = mudo(); document.getElementById = el;
+let dice, pregunta, guardo;
+const fetch = (url) => { if (url === "/api/admin/regalos/nino") guardo = true; return new Promise(() => {}); };
+const confirm = (t) => { pregunta = t; return dice; };
+const c = require("vm").createContext({ document, fetch, window: mudo(), history: mudo(), location: { hash: "" }, confirm });
+require("vm").runInContext(require("fs").readFileSync(0, "utf8"), c);
+const caso = (estado, antes, ad, asen, si) => {
+  c.D = { ninos: [Object.assign({ codigo: "LET-0001", estado }, antes)] };
+  el("e-ad").checked = ad; el("e-asen").value = asen; dice = si; pregunta = ""; guardo = false;
+  c.guardarNino("LET-0001");
+  return [pregunta, guardo];
+};
+const con = { autoriza_datos: 1, asentimiento: 1 };
+console.log(JSON.stringify({
+  pasos: ["financiado", "comprado", "despachado", "entregado"].map((e) => caso(e, con, false, "1", true)),
+  asen: caso("financiado", con, true, "0", true), cancela: caso("financiado", con, false, "1", false),
+  igual: caso("financiado", con, true, "", true), publicado: caso("publicado", con, false, "1", true),
+  ya: caso("financiado", { autoriza_datos: 0, asentimiento: null }, false, "", true)
+}));
+"""
+r = subprocess.run(["node", "-e", RETIRO], input=urllib.request.urlopen(BASE + "/admin/regalos.js").read(), capture_output=True)
+v = json.loads(r.stdout or b"{}")
+if not v:
+    print(r.stderr.decode()[:600])
+linea(len(v.get("pasos", [])) == 4 and all("deja de ver" in p and "no se pueden retirar" in p and "sigue su curso" in p and g for p, g in v["pasos"]),
+      "financiado, comprado, despachado o entregado: pregunta, y con «Aceptar» guarda")
+linea(bool(v.get("asen", [""])[0]) and v.get("asen", [0, 0])[1], "también si se quita el asentimiento")
+linea(bool(v.get("cancela", [""])[0]) and v["cancela"][1] is False, "con «Cancelar» no guarda")
+linea([v.get(x) for x in ("igual", "publicado", "ya")] == [["", True]] * 3, "sin cambios, publicado o ya sin autorización: guarda sin preguntar")
 
 print("\n%d ok, %d fallas" % (okc, failc))
 sys.exit(1 if failc else 0)
