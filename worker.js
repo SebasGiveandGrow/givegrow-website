@@ -54599,10 +54599,10 @@ const RUTAS_INDEXABLES = {
   },
   donar: {
     t: "Donar · Give&Grow International",
-    d: "Haz tu donación a Give&Grow con trazabilidad completa y beneficio tributario. Cada aporte transforma una vida.",
+    d: "Elige el destino, calcula tu beneficio tributario y sigue tu aporte con su número de guía.",
     en: {
       t: "Donate · Give&Grow International",
-      d: "Donate to Give&Grow with full traceability and a tax benefit. Every gift transforms a life."
+      d: "Choose the destination, estimate your tax benefit and follow your gift with its tracking number."
     }
   },
   membresias: {
@@ -54615,10 +54615,10 @@ const RUTAS_INDEXABLES = {
   },
   voluntariado: {
     t: "Voluntariado e Impact Journey · Give&Grow International",
-    d: "Tres maneras de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",
+    d: "Cinco formas de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",
     en: {
       t: "Volunteering & Impact Journey · Give&Grow International",
-      d: "Three ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."
+      d: "Five ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."
     }
   },
   fundaciones: {
