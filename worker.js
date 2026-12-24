@@ -54822,15 +54822,15 @@ function regalosIncrustable(r) {
 
    Ahora cada una sale con su <main> y sin los de las demás. Se quedan en todas
    los que no tienen dirección propia y se abren desde cualquier parte: la ficha
-   de una fundación, de un comercio o de una empresa, el rastreo, «mi aporte»,
-   reportar, la vuelta del pago, privacidad y el 404. El resto (aliados,
-   apadrinar y las de Mira Mi Casa) se pide con `/?todo=1`, que sirve el archivo
-   entero, como antes, y no se indexa.
+   de una fundación, de un comercio o de una empresa, el formulario de aliados,
+   el rastreo, «mi aporte», reportar, la vuelta del pago, privacidad y el 404.
+   El resto (apadrinar y las de Mira Mi Casa) se pide con `/?todo=1`, que sirve
+   el archivo entero, como antes, y no se indexa.
 
    app.js lo sabe: si la página que se pide no está en el documento, navega a
    su dirección en vez de mostrarla (`paginaEnOtraCarga`). `/gracias`, `/caso/…`
    y el dominio de Mira Mi Casa siguen recibiendo el archivo entero. */
-const PAGINAS_QUE_QUEDAN = new Set(["ficha", "comercio", "empresa", "gracias", "reportar", "rastrea", "mi-aporte", "privacidad", "e404"]);
+const PAGINAS_QUE_QUEDAN = new Set(["ficha", "comercio", "empresa", "gracias", "aliados", "reportar", "rastrea", "mi-aporte", "privacidad", "e404"]);
 function soloEstaPagina(r, id) {
   return r.on("main.page", { element(el) {
     const p = String(el.getAttribute("id") || "").replace(/^page-/, "");
