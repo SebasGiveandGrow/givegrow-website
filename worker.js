@@ -3461,6 +3461,19 @@ const NINO_PUBLICABLE = "n.autoriza_datos = 1 AND COALESCE(n.asentimiento, 1) = 
 const REGALO_LIBRE = "r.estado = 'publicado' AND (r.reservado_hasta IS NULL OR r.reservado_hasta < datetime('now')) " +
   "AND NOT EXISTS (SELECT 1 FROM regalo_zonas zl WHERE zl.id = r.zona_id AND zl.fecha_entrega IS NOT NULL " +
   "AND zl.fecha_entrega <= date('now', '-5 hours'))";
+/* LO QUE UN DONANTE (O LA ALIADA) VE DE UN NIÑO (23 dic 2026). La familia puede
+   retirar la autorización con el regalo ya pagado, y el seguimiento y los
+   correos seguían dando nombre, edad y deseo. Estas son las ÚNICAS columnas del
+   niño que lee una consulta hacia afuera (alias `n` y `r`): si ya no es
+   publicable, o sus datos ya se borraron ('—'), salen en NULL desde la base y
+   `con_datos` en 0. El código, la zona, el estado, las fechas y el acta se
+   quedan. Lo interno del equipo no pasa por aquí: hace falta para entregar. */
+const NINO_CON_DATOS = NINO_PUBLICABLE + " AND n.nombre_publico <> '—'";
+const NINO_HACIA_AFUERA = "CASE WHEN " + NINO_CON_DATOS + " THEN 1 ELSE 0 END AS con_datos, " +
+  ["n.nombre_publico", "n.edad", "r.deseo_es", "r.deseo_en", "r.talla"]
+    .map((x) => "CASE WHEN " + NINO_CON_DATOS + " THEN " + x + " END AS " + x.slice(2)).join(", ");
+/* No dice quién la retiró ni por qué. En la página es «rg.seg.sindatos». */
+const regalosSinDatos = (en) => (en ? "We no longer show their details" : "Ya no mostramos sus datos");
 
 /* Consecutivo de pedidos: RG-AAAA-NNNNNN. Misma mecánica atómica que la guía, en
    serie aparte: un pedido en dólares no es un aporte de la fundación y no puede
@@ -4119,11 +4132,15 @@ async function correoRegalosBolsa(env, ref, uso) {
     titulo = (en ? "Your contribution completed a gift · " : "Tu aporte completó un regalo · ") + p.ref;
     parrafos = en ? [
       "Hi " + p.nombre + ",",
-      fmtMonedaBolsa(mon, uso.monto) + " of your contribution went to " + uso.nombre + ", " + uso.edad + ", in " + uso.zona_en + ": " + (uso.deseo_en || uso.deseo_es) + ".",
+      fmtMonedaBolsa(mon, uso.monto) + " of your contribution went to " + (uso.con_datos
+        ? uso.nombre_publico + ", " + uso.edad + ", in " + uso.zona_en + ": " + (uso.deseo_en || uso.deseo_es)
+        : "a gift in " + uso.zona_en + " (" + uso.codigo + "). " + regalosSinDatos(en)) + ".",
       "You can follow that gift until it is delivered, with its delivery record, from your tracking link."
     ] : [
       "Hola, " + p.nombre + ":",
-      fmtMonedaBolsa(mon, uso.monto) + " de tu aporte fueron para " + uso.nombre + ", " + uso.edad + " años, de " + uso.zona_es + ": " + uso.deseo_es + ".",
+      fmtMonedaBolsa(mon, uso.monto) + " de tu aporte fueron para " + (uso.con_datos
+        ? uso.nombre_publico + ", " + uso.edad + " años, de " + uso.zona_es + ": " + uso.deseo_es
+        : "un regalo de " + uso.zona_es + " (" + uso.codigo + "). " + regalosSinDatos(en)) + ".",
       "Puedes seguir ese regalo hasta que se entregue, con su acta, desde tu enlace de seguimiento."
     ];
   }
@@ -4150,7 +4167,7 @@ async function adminRegalosBolsaAsignar(env, c, quien) {
   if (await regalosDatosEliminados(env)) return json(REGALOS_YA_BORRADOS, 409);
   const col = moneda === "EUR" ? "valor_eur" : moneda === "USD" ? "valor_usd" : "valor_cop";
   const r = await env.DB.prepare(
-    "SELECT r.id, r.codigo, r.deseo_es, r.deseo_en, k." + col + " AS valor, n.nombre_publico, n.edad, z.nombre_es AS zona_es, z.nombre_en AS zona_en, " +
+    "SELECT r.id, r.codigo, k." + col + " AS valor, " + NINO_HACIA_AFUERA + ", z.nombre_es AS zona_es, z.nombre_en AS zona_en, " +
     "CASE WHEN " + REGALO_LIBRE + " THEN 1 ELSE 0 END AS libre FROM regalos r JOIN regalo_categorias k ON k.id = r.categoria_id " +
     "JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_zonas z ON z.id = r.zona_id WHERE r.campana_id = ? AND r.codigo = ?"
   ).bind(REGALOS_CAMPANA, codigo).first();
@@ -4199,7 +4216,7 @@ async function adminRegalosBolsaAsignar(env, c, quien) {
   await adminRegalosAuditar(env, quien, "financió " + r.codigo + " desde la bolsa en " + moneda + " (" + usos.map((u) => u.ref).join(", ") + ")");
   for (const u of usos) {
     try {
-      await correoRegalosBolsa(env, u.ref, { monto: u.monto, nombre: r.nombre_publico, edad: r.edad, zona_es: r.zona_es, zona_en: r.zona_en, deseo_es: r.deseo_es, deseo_en: r.deseo_en });
+      await correoRegalosBolsa(env, u.ref, { ...r, monto: u.monto });
     } catch (e) { console.error("correo uso bolsa", u.ref, e && e.message); }
   }
   return json({ ok: true, codigo: r.codigo, moneda, valor: r.valor, usos });
@@ -4354,9 +4371,9 @@ async function apiRegalosSeguimiento(env, ref, token) {
   /* Cada ítem con el regalo que de verdad se financió: el escogido o su sustituto. */
   const { results } = await env.DB.prepare(
     "SELECT i.resultado, o.codigo AS escogido, " +
-    "r.codigo, r.zona_id, r.deseo_es, r.deseo_en, r.talla, r.estado, r.pedido_ref, " +
+    "r.codigo, r.zona_id, r.estado, r.pedido_ref, " +
     "r.financiado_en, r.comprado_en, r.despachado_en, r.entregado_en, r.entrega, " +
-    "n.nombre_publico, n.edad, z.nombre_es AS zona_es, z.nombre_en AS zona_en, z.departamento " +
+    NINO_HACIA_AFUERA + ", z.nombre_es AS zona_es, z.nombre_en AS zona_en, z.departamento " +
     "FROM regalo_pedido_items i JOIN regalos o ON o.id = i.regalo_id " +
     "JOIN regalos r ON r.id = COALESCE(i.sustituto_id, i.regalo_id) " +
     "JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_zonas z ON z.id = r.zona_id " +
@@ -4369,7 +4386,7 @@ async function apiRegalosSeguimiento(env, ref, token) {
     const suyo = r.pedido_ref === ref;
     return {
       codigo: r.codigo, escogido: r.escogido, resultado: r.resultado || null,
-      nombre: r.nombre_publico, edad: r.edad,
+      sin_datos: !r.con_datos, nombre: r.nombre_publico, edad: r.edad,
       zona_es: r.zona_es, zona_en: r.zona_en, departamento: r.departamento,
       deseo_es: r.deseo_es, deseo_en: r.deseo_en || null, talla: r.talla || null,
       estado: suyo ? r.estado : (p.estado === "pagado" ? "sin_cupo" : "apartado"),
@@ -4388,12 +4405,12 @@ async function apiRegalosSeguimiento(env, ref, token) {
     let usos = [];
     try {
       usos = ((await env.DB.prepare(
-        "SELECT u.monto, r.codigo, r.deseo_es, r.deseo_en, r.estado, r.financiado_en, r.comprado_en, r.despachado_en, r.entregado_en, r.entrega, " +
-        "n.nombre_publico, n.edad, z.nombre_es AS zona_es, z.nombre_en AS zona_en, z.departamento " +
+        "SELECT u.monto, r.codigo, r.estado, r.financiado_en, r.comprado_en, r.despachado_en, r.entregado_en, r.entrega, " +
+        NINO_HACIA_AFUERA + ", z.nombre_es AS zona_es, z.nombre_en AS zona_en, z.departamento " +
         "FROM regalo_bolsa_usos u JOIN regalos r ON r.id = u.regalo_id JOIN regalo_ninos n ON n.id = r.nino_id " +
         "JOIN regalo_zonas z ON z.id = r.zona_id WHERE u.pedido_ref = ? ORDER BY u.id"
       ).bind(ref).all()).results || []).map((u) => ({
-        monto: u.monto, codigo: u.codigo, nombre: u.nombre_publico, edad: u.edad, deseo_es: u.deseo_es, deseo_en: u.deseo_en || null,
+        monto: u.monto, codigo: u.codigo, sin_datos: !u.con_datos, nombre: u.nombre_publico, edad: u.edad, deseo_es: u.deseo_es, deseo_en: u.deseo_en || null,
         zona_es: u.zona_es, zona_en: u.zona_en, departamento: u.departamento, estado: u.estado,
         financiado_en: f(u.financiado_en), comprado_en: f(u.comprado_en), despachado_en: f(u.despachado_en), entregado_en: f(u.entregado_en), acta: u.entrega || null
       }));
@@ -4520,7 +4537,7 @@ const regalosAvisoYa = (env, paso, ref) => {
    salió. Una consulta, sin importar cuántos regalos se movieron (no se pasan
    los códigos: D1 acepta 100), y sin valores sueltos, para que la cola de «Hoy»
    cuente con esta misma. Con los datos ya borrados no sale ninguno: el correo
-   diría «—» en vez del nombre de cada niño. */
+   no diría de ningún niño más que «Ya no mostramos sus datos». */
 const regalosPorAvisarSQL = (env, paso, conBolsa) =>
   "SELECT p.ref, lower(trim(p.email)) || '|' || p.idioma AS donante, " +
   "SUM(CASE WHEN g.estado IN ('" + REGALOS_ANTES_DE[paso].join("', '") + "') THEN 1 ELSE 0 END) AS antes, " +
@@ -4568,7 +4585,7 @@ async function regalosDatosCorreo(env, refs, paso) {
     ).bind(...trozo).all()).results || [];
     for (const p of ps) out.set(p.ref, { p, filas: [] });
     const filas = await regalosConBolsa(async (conBolsa) => (await env.DB.prepare(
-      "SELECT g.ref, r.codigo, r.deseo_es, r.deseo_en, r.entrega, n.nombre_publico, n.edad, z.nombre_es, z.nombre_en " +
+      "SELECT g.ref, r.codigo, r.entrega, " + NINO_HACIA_AFUERA + ", z.nombre_es, z.nombre_en " +
       "FROM (SELECT id, pedido_ref AS ref FROM regalos WHERE pedido_ref IN (" + m + ")" +
       (conBolsa ? " UNION SELECT regalo_id, pedido_ref FROM regalo_bolsa_usos WHERE pedido_ref IN (" + m + ")" : "") + ") g " +
       "JOIN regalos r ON r.id = g.id JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_zonas z ON z.id = r.zona_id " +
@@ -4732,7 +4749,7 @@ async function correoRegalosEstado(env, ref, paso, pre) {
     ).bind(ref).first();
     if (!p1 || !p1.email) return null;
     grupo = [{ p: p1, filas: (await env.DB.prepare(
-      "SELECT r.codigo, r.deseo_es, r.deseo_en, n.nombre_publico, n.edad, z.nombre_es, z.nombre_en, i.resultado " +
+      "SELECT r.codigo, " + NINO_HACIA_AFUERA + ", z.nombre_es, z.nombre_en, i.resultado " +
       "FROM regalo_pedido_items i JOIN regalos r ON r.id = COALESCE(i.sustituto_id, i.regalo_id) " +
       "JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_zonas z ON z.id = r.zona_id " +
       "WHERE i.pedido_ref = ? AND r.pedido_ref = ? ORDER BY i.id"
@@ -4756,8 +4773,9 @@ async function correoRegalosEstado(env, ref, paso, pre) {
   const dePedido = (r) => " · " + (r.refs.length > 1 ? (en ? "orders " : "pedidos ") : (en ? "order " : "pedido ")) +
     r.refs.join(en ? " and " : " y ") + (algoBolsa && r.bolsa ? (en ? " (shared fund)" : " (bolsa común)") : "");
   const items = filas.map((r) =>
-    r.nombre_publico + ", " + r.edad + (en ? " · " : " años · ") + (en ? (r.deseo_en || r.deseo_es) : r.deseo_es) +
-    " · " + (en ? r.nombre_en : r.nombre_es) + " (" + r.codigo + ")" + (varios ? dePedido(r) : "") +
+    (r.con_datos ? r.nombre_publico + ", " + r.edad + (en ? " · " : " años · ") + (en ? (r.deseo_en || r.deseo_es) : r.deseo_es)
+                 : (en ? "A gift" : "Un regalo")) +
+    " · " + (en ? r.nombre_en : r.nombre_es) + " (" + r.codigo + ")" + (r.con_datos ? "" : " · " + regalosSinDatos(en)) + (varios ? dePedido(r) : "") +
     (paso === "entregado" && !unaActa && r.entrega ? (en ? " · record " : " · acta ") + r.entrega : ""));
   let intro = T.p;
   if (paso !== "financiado" && todoBolsa) intro = paso === "entregado" && !unaActa ? T.bolsaVarias : T.bolsa;
@@ -7205,7 +7223,20 @@ function formEditar(cod){
 function campo(etq, id, v, tipo, off){
   return "<label>" + esc(etq) + "<input id='" + id + "' type='" + (tipo || "text") + "' value='" + esc(v == null ? "" : v) + "'" + (off ? " disabled" : "") + "></label>";
 }
+/* Quitar la autorización o el asentimiento de un regalo que ya tiene donante:
+   se dice qué cambia antes de guardar (23 dic 2026). */
+function confirmaRetiro(cod){
+  var n = D.ninos.filter(function(x){ return x.codigo === cod; })[0];
+  if (!n || ["financiado", "comprado", "despachado", "entregado"].indexOf(n.estado) < 0) return true;
+  if (!n.autoriza_datos || n.asentimiento === 0) return true;
+  if ($("e-ad").checked && $("e-asen").value !== "0") return true;
+  return confirm("El regalo de " + cod + " ya tiene donante. Si guardas sin la autorización o el asentimiento:" + NL + NL +
+    "• El donante deja de ver el nombre, la edad y el deseo en su seguimiento y en los correos que falten. Ve el código, la zona, el recorrido y el acta." + NL +
+    "• Los correos que ya se le enviaron no se pueden retirar." + NL +
+    "• El regalo sigue su curso: no se cancela ni cambia de estado." + NL + NL + "¿Guardar?");
+}
 function guardarNino(cod){
+  if (!confirmaRetiro(cod)) return;
   enviar("/api/admin/regalos/nino", {
     codigo: cod, nombre_publico: $("e-np").value, edad: Number($("e-edad").value), genero: $("e-gen").value,
     comunidad: $("e-com").value, acudiente_nombre: $("e-acu").value, acudiente_parentesco: $("e-par").value,
@@ -24388,7 +24419,7 @@ async function apiPortalRegalos(request, env) {
     ).bind(REGALOS_CAMPANA).all(),
     /* SOLO LO PÚBLICO de cada niño: las columnas se eligen una por una. */
     env.DB.prepare(
-      "SELECT r.codigo, n.nombre_publico AS nombre, n.edad, r.zona_id AS zona, r.deseo_es AS deseo, r.talla, k.nombre_es AS categoria, " +
+      "SELECT r.codigo, " + NINO_HACIA_AFUERA + ", r.zona_id AS zona, k.nombre_es AS categoria, " +
       "k.valor_usd, k.valor_cop, r.estado, r.via, r.pedido_ref, r.reserva_ref, " +
       "CASE WHEN r.estado = 'publicado' AND r.reservado_hasta >= datetime('now') THEN 1 ELSE 0 END AS reservado, " +
       "CASE WHEN n.autoriza_foto = 1 AND n.foto_key IS NOT NULL THEN 1 ELSE 0 END AS foto " +
@@ -24411,7 +24442,8 @@ async function apiPortalRegalos(request, env) {
   return json({
     ok: true,
     zonas: zonas.results || [],
-    regalos: (regalos.results || []).map((r) => Object.assign(r, { reservado: !!r.reservado, foto: enVivo && r.foto ? "/api/portal/regalos/foto/" + r.codigo : null })),
+    regalos: (regalos.results || []).map(({ nombre_publico, deseo_es, deseo_en, con_datos, ...r }) => Object.assign(r, {
+      nombre: nombre_publico, deseo: deseo_es, sin_datos: !con_datos, reservado: !!r.reservado, foto: enVivo && r.foto ? "/api/portal/regalos/foto/" + r.codigo : null })),
     pedidos: (pedidos.results || []).map((p) => {
       let items = [];
       try { items = JSON.parse(p.items || "[]"); } catch (e) { items = []; }
@@ -27529,8 +27561,8 @@ function pintarRegalos(){
       var est = r.estado === "publicado" ? (r.reservado ? "Reservado" : "Disponible") : (RG_EST[r.estado] || r.estado);
       return "<tr><td>" + (r.foto ? '<button type="button" class="rg-ver" data-rg-ver="' + esc(r.codigo) + '" aria-label="Ver en grande la foto de ' + esc(r.nombre) + ", " + esc(r.codigo) +
         '"><img src="' + esc(r.foto) + '" alt="" loading="lazy" width="52" height="52"></button>' : '<small class="sub">Sin foto</small>') + "</td>" +
-        "<td><strong>" + esc(r.codigo) + "</strong></td><td>" + esc(r.nombre) + ", " + r.edad + (r.edad === 1 ? " año" : " años") + "</td>" +
-        "<td>" + esc(r.deseo) + (r.talla ? " · talla " + esc(r.talla) : "") + '<br><small class="sub">' + esc(r.categoria) + "</small></td>" +
+        "<td><strong>" + esc(r.codigo) + "</strong></td><td>" + (r.sin_datos ? "Ya no mostramos sus datos" : esc(r.nombre) + ", " + r.edad + (r.edad === 1 ? " año" : " años")) + "</td>" +
+        "<td>" + (r.sin_datos ? "" : esc(r.deseo)) + (r.talla ? " · talla " + esc(r.talla) : "") + '<br><small class="sub">' + esc(r.categoria) + "</small></td>" +
         '<td class="cifra-t">' + usd(r.valor_usd) + "</td>" +
         '<td><span class="pill' + (r.estado !== "publicado" ? " ok" : r.reservado ? " ambar" : "") + '">' + esc(est) + "</span>" +
         (r.pedido_ref ? '<br><small class="sub">' + esc(r.pedido_ref) + (r.via === "usd" ? " · dólares" : r.via === "cop" ? " · pesos" : "") + "</small>" : "") + "</td></tr>";

@@ -1076,8 +1076,9 @@ function rgPintaSeg(){
       return '<li class="' + (f ? 'is-on' : '') + '"><span>' + rgEsc(t("rg.paso." + p)) + '</span>' +
         (f ? '<span class="mu">' + rgEsc(rgFecha(f.slice(0, 10))) + (p === "entregado" && it.acta ? ' · ' + rgEsc(t("rg.seg.acta").replace("{a}", it.acta)) : '') + '</span>' : '') + '</li>';
     }).join("");
-    return '<article class="rg-seg-item"><p class="rg-quien"><strong>' + rgEsc(it.nombre) + '</strong>, ' + rgEsc(rgEdad(it.edad)) +
-      ' · ' + rgEsc(rgIngles() && it.deseo_en ? it.deseo_en : it.deseo_es) + '</p>' +
+    return '<article class="rg-seg-item"><p class="rg-quien">' + (it.sin_datos ? rgEsc(t("rg.seg.sindatos"))
+      : '<strong>' + rgEsc(it.nombre) + '</strong>, ' + rgEsc(rgEdad(it.edad)) +
+        ' · ' + rgEsc(rgIngles() && it.deseo_en ? it.deseo_en : it.deseo_es)) + '</p>' +
       '<p class="rg-donde">' + rgEsc((rgIngles() ? it.zona_en : it.zona_es) + " · " + it.departamento) + ' · ' + rgEsc(it.codigo) + '</p>' +
       nota + (it.estado === "sin_cupo" || it.estado === "apartado" ? '' : '<ol class="rg-linea">' + linea + '</ol>') + '</article>';
   }).join("");

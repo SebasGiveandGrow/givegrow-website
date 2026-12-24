@@ -2921,6 +2921,7 @@ var I18N = {
     "rg.seg.acta":"acta {a}",
     "rg.seg.sust":"Cuando llegó tu pago, el niño que escogiste ya tenía regalo. El tuyo fue para este niño de la misma zona.",
     "rg.seg.sincupo":"Cuando llegó tu pago este regalo ya lo había tomado otro donante, y no quedaba otro niño libre en la zona. Te vamos a escribir para acordar a dónde va.",
+    "rg.seg.sindatos":"Ya no mostramos sus datos",
     "rg.pe.pendiente":"Esperando el pago",
     "rg.pe.pagado":"Pagado",
     "rg.pe.fallido":"El pago no pasó",
@@ -4025,7 +4026,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "10f39299", impacto: "59c96b4d", regalos: "e2c14ead", apadrinamiento: "808641b5", proyectos: "350ce295" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "10f39299", impacto: "59c96b4d", regalos: "28054ed3", apadrinamiento: "808641b5", proyectos: "350ce295" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",

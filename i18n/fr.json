@@ -155,6 +155,7 @@
   "rg.seg.acta": "acte de livraison {a}",
   "rg.seg.sust": "Quand votre paiement est arrivé, l’enfant que vous aviez choisi avait déjà un cadeau. Le vôtre est allé à cet enfant de la même zone.",
   "rg.seg.sincupo": "Quand votre paiement est arrivé, un autre donateur avait déjà pris ce cadeau et il ne restait aucun autre enfant dans la zone. Nous vous écrirons pour convenir avec vous de sa destination.",
+  "rg.seg.sindatos": "Nous n’affichons plus ses données",
   "rg.pe.pendiente": "En attente de paiement",
   "rg.pe.pagado": "Payé",
   "rg.pe.fallido": "Le paiement n’a pas abouti",

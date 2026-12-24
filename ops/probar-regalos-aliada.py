@@ -173,6 +173,15 @@ linea(foto("LET-0001", aliada)[0] == 404, "ni sirve la foto aunque se pida por s
 linea(sorted(p["ref"] for p in d.get("pedidos", [])) == ["RG-2026-000101"] or len(d.get("pedidos", [])) >= 1,
       "sus pedidos en dólares siguen ahí para conciliar")
 
+sql("UPDATE regalo_ninos SET autoriza_datos = 0 WHERE id = 1")
+st, d, _ = pedir("/api/portal/regalos", None, aliada)
+linea(d.get("regalos") == [] and "LET-0001" in json.dumps(d.get("pedidos")), "si la familia retira la autorización, queda solo el código en el pedido")
+sql("UPDATE regalo_ninos SET autoriza_datos = 1, nombre_publico = '—' WHERE id = 1; UPDATE regalos SET deseo_es = '—' WHERE id = 1")
+st, d, _ = pedir("/api/portal/regalos", None, aliada)
+r = (d.get("regalos") or [{}])[0]
+linea(r.get("codigo") == "LET-0001" and r.get("sin_datos") is True and all(r.get(x) is None for x in ("nombre", "edad", "deseo", "talla")),
+      "y con los datos ya borrados, el regalo sin edad ni rayas (%s)" % r)
+
 print("\n== 5. una campaña cerrada no se cobra en /api/checkout ==")
 st, d, _ = pedir("/api/checkout", {"monto": 50000, "frecuencia": "unico", "modo": "dirigida", "destino": "brigada-emergencia-2026-08", "proyecto": "x"})
 linea(st == 422 and d.get("error") == "campana_cerrada", "la brigada (cerrada el 1 dic): 422 campana_cerrada (%s %s)" % (st, d.get("error")))

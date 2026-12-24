@@ -2603,6 +2603,7 @@
   "rg.seg.acta": "report {a}",
   "rg.seg.sust": "When your payment arrived, the child you chose already had a gift. Yours went to this child in the same area.",
   "rg.seg.sincupo": "When your payment arrived, another donor had already taken this gift and no other child in the area was left. We will write to you to agree where it goes.",
+  "rg.seg.sindatos": "We no longer show their details",
   "rg.pe.pendiente": "Awaiting payment",
   "rg.pe.pagado": "Paid",
   "rg.pe.fallido": "Payment did not go through",
