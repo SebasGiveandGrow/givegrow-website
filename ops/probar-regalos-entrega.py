@@ -128,12 +128,13 @@ const el = (id) => els[id] || (els[id] = mudo());
 const document = mudo(); document.getElementById = el;
 let guion;
 const fetch = (url, o) => {
+  if (url === "/api/admin/regalos/estado") return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ movidos: 1, correos_pendientes: 11 })) });
   if (url !== "/api/admin/regalos/correos") return new Promise(() => {});
   v.durante.push(el("b-paso").disabled); v.saltar.push(JSON.parse(o.body).saltar);
   const d = JSON.stringify(guion.shift());
   return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(d) });
 };
-const c = require("vm").createContext({ document, fetch, window: mudo(), history: mudo(), location: { hash: "" }, confirm: () => true });
+const c = require("vm").createContext({ document, fetch, window: mudo(), history: mudo(), location: { hash: "" }, confirm: (t) => (v.pregunta = t, true) });
 require("vm").runInContext(require("fs").readFileSync(0, "utf8"), c);
 c.D = { avisos: {} };
 const ronda = async (...tandas) => {
@@ -147,6 +148,24 @@ const ronda = async (...tandas) => {
   v.sin_llave = await ronda({ correos: 0, correos_simulados: 6, correos_pendientes: 5 });
   v.texto = await ronda({ correos: 5, correos_fallidos: ["RG-2026-009799"], correos_pendientes: 6 }, { correos: 6, correos_pendientes: 1 }, { correos: 0, correos_pendientes: 1 });
   v.despues = el("b-paso").disabled;
+  /* Una sola ronda: dos actas de Leticia, un regalo por entregar y otro aparte. */
+  const nino = (codigo, estado, ref, dia) => ({ codigo, estado, zona_id: "leticia", comunidad: "", pedido_ref: ref, pedido_dia: dia, bolsa_donantes: [] });
+  const actas = [{ numero: "AE-2026-000002", fecha: "2026-12-20", sector: "Leticia", lugar: "", regalos: 0 }, { numero: "AE-2026-000001", fecha: "2026-12-08", sector: "Leticia", lugar: "", regalos: 0 }];
+  c.D = { avisos: {}, categorias: [], egresos: [], pedidos: [], actas, zonas: [{ id: "leticia", nombre_es: "Leticia", fecha_entrega: "2026-12-08" }],
+    ninos: [nino("LET-0001", "comprado", "RG-2026-000001", "2026-11-20"), nino("LET-0002", "financiado", "RG-2026-000002", "2026-12-15")] };
+  c.cargar = () => Promise.resolve();
+  const { durante, saltar } = v;
+  v.actas = []; v.marcada = [];
+  const lote = async (irA) => {
+    irA(); guion = [{ correos: 11, correos_pendientes: 0 }]; v.durante = []; v.saltar = [];
+    v.actas.push(el("l-acta-sel").value); v.marcada.push(el("l-despues").checked);
+    c.aplicarPaso(); for (let i = 0; i < 20; i++) await new Promise((s) => setTimeout(s, 5));
+    return { pregunta: v.pregunta, tandas: v.saltar.length, dice: el("m-envio").textContent, queda: el("l-despues").checked };
+  };
+  v.lote1 = await lote(() => c.irASigue("por_entregar", "leticia"));
+  c.D.ninos[0].estado = "entregado"; c.D.ninos[1].estado = "comprado";
+  v.lote2 = await lote(() => { c.F.estado = "posterior"; c.marcarFiltrados(); c.pasoComun(); });
+  Object.assign(v, { durante, saltar });
   console.log(JSON.stringify(v));
 })();
 """
@@ -477,6 +496,7 @@ pedir(CORREO + "/resuelto", {"nota": "Se le escribió por otro medio (prueba)"})
 linea(avisos().get("listos") == 0 and terminar() == 0 and hoy("regalos_avisos_pendientes") == 0, "sus cuatro pedidos salen de la lista, no solo el que dice la fila")
 pedir(CORREO + "/resuelto", {"deshacer": True})
 linea(avisos().get("listos") == 1 and terminar() == 1 and [ref for ref in SUYOS if ref in BUZON[-1]["texto"]] == SUYOS, "de vuelta en la cola, sale: un correo con los cuatro")
+linea(ACTA in BUZON[-1]["texto"] and "AE-2026-009793" in BUZON[-1]["texto"], "y con las dos actas: dos lotes, un solo correo")
 linea(hoy("correos_fallidos") == 0 and hoy("regalos_avisos_pendientes") == 0 and terminar() == 0, "«Hoy» queda en cero y no sale otro")
 
 print("\n== 15. sin cupo del día se corta en el primero, y nadie queda por avisado ==")
@@ -525,6 +545,13 @@ linea(v.get("apagado") == {"comprado": False, "despachado": True, "entregado": T
 linea(v.get("saltar") == [[], ["RG-2026-009799"], ["RG-2026-009799"]], "cada tanda dice cuáles ya fallaron, y sin avance se detiene (%s)" % v.get("saltar"))
 linea("11 correos enviados" in v.get("texto", "") and "se detuvo" in v.get("texto", "") and "Falta 1 donante" in v.get("texto", ""), "y lo dice (%s)" % v.get("texto"))
 linea("No salió ninguno: falta la llave" in v.get("sin_llave", ""), "sin llave de correo no dice que salieron (%s)" % v.get("sin_llave"))
+a, b = v.get("lote1") or {}, v.get("lote2") or {}
+linea(v.get("marcada") == [True, False] and v.get("actas") == ["AE-2026-000001", "AE-2026-000002"],
+      "si queda un regalo aparte, los correos se dejan para el final; y cada lote sugiere su acta (%s %s)" % (v.get("marcada"), v.get("actas")))
+linea(a.get("tandas") == 0 and "Correo: NINGUNO por ahora" in a.get("pregunta", "") and "No salió ningún correo: 11 donantes quedan pendientes" in a.get("dice", "") and a.get("queda") is False,
+      "el primer lote no escribe, lo pregunta y lo dice (%s)" % a.get("dice"))
+linea(b.get("tandas") == 1 and "NINGUNO" not in b.get("pregunta", "x") and "LET-0002" in b.get("pregunta", "") and "11 correos enviados" in b.get("dice", ""),
+      "y el último los manda todos juntos (%s)" % b.get("dice"))
 # `wrangler dev` no corta una petición cuando el cliente se va (medido: con y sin
 # waitUntil da igual), y Cloudflare sí. Por eso esto se mira en el código.
 for f in ("adminRegalosCorreos", "adminReenviarCorreo"):
