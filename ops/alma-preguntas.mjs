@@ -3,8 +3,10 @@
    ALMA responde en el idioma del usuario con un prompt escrito en español, y
    en inglés es donde más se le escapan las reglas. Medido el 17 oct 2026 contra
    producción: emojis al cerrar, el recibo «automatically» al reportar una
-   transferencia y el 25% «of your income tax». Estas nueve preguntas —seis en
-   inglés, tres en español— son las que lo sacaron a la luz.
+   transferencia y el 25% «of your income tax». Las nueve primeras preguntas
+   —seis en inglés, tres en español— son las que lo sacaron a la luz. Las dos
+   últimas (24 dic 2026) miran la campaña de regalos ya cerrada: no debe invitar
+   a aportar a ella ni dar una fecha para La Guajira.
 
    Uso:
      node ops/alma-preguntas.mjs                          # contra producción
@@ -32,7 +34,9 @@ const PREGUNTAS = [
   "I want to help after the earthquake. What can I do?",
   "Hola, ¿qué es Give&Grow?",
   "¿El certificado de donación es automático?",
-  "¿Mi donación me descuenta impuestos?"
+  "¿Mi donación me descuenta impuestos?",
+  "¿Ya entregaron mi regalo de La Guajira?",
+  "Can I still give to the December gifts campaign?"
 ];
 
 const SOSPECHAS = [

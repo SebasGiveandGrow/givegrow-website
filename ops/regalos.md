@@ -467,9 +467,31 @@ que no pasaron por la página). Desde ahí la página recoge solo para La Guajir
   día siguiente al «Último día para donar» la portada dice «La campaña
   terminó.» y agradece, en los cuatro idiomas (`rgPortada`, en js/regalos.js);
   se van el fondo, el catálogo y «Cómo funciona», y quedan los árboles, la
-  galería y el seguimiento de cada donante. «Navidad» sale del menú y la
-  tarjeta pasa a «Lo que ya cerramos» en `/proyectos`; a la página se sigue
-  llegando desde el pie. No hay que editar nada ese día.
+  galería y el seguimiento de cada donante. La tarjeta pasa a «Lo que ya
+  cerramos» en `/proyectos`; a la página se sigue llegando desde el pie. No hay
+  que editar nada ese día.
+- **Desde el 25 dic 2026 el HTML de la página ya nace cerrado**: es lo que lee un
+  buscador, y lo que ve quien llega cuando la base no responde (con un aviso y el
+  correo para escribir). Si la campaña está abierta, `rgPortada` pone los textos
+  de la campaña cuando llega la respuesta. **Para la próxima campaña hay que
+  revisar a mano:** los textos `rg.h1`, `rg.lead`, `rg.cerro.t` y `rg.cerrada` en
+  los cuatro idiomas; la descripción para buscadores, que hoy dice que terminó
+  (`ROUTE_META.regalos` en app.js y `RUTAS_INDEXABLES.regalos` en worker.js,
+  iguales); y el botón del menú, que se quitó con su CSS: está en el commit
+  `5dfa8674` (buscar `nlink-navidad` y `mnav-navidad` en index.html y
+  styles.css). Con `data-evento-hasta="AAAA-MM-DD"` sale solo al pasar esa fecha.
+- **La entrega de La Guajira, para quien aportó al fondo.** Al publicar el acta en
+  `/admin › Actas de entrega`, su seguimiento la muestra sola si el destino es
+  `navidad-2026`, el sector o el lugar dice «Uribia» o «La Guajira», y la fecha es
+  de un día posterior al de su pago. No sale ningún correo: a esos donantes hay
+  que escribirles a mano.
+- **La «Fecha de entrega» de Uribia se escribe cuando ya se entregó, no antes.**
+  Está en `/admin/regalos › Campaña y valores`, en la fila de Uribia, con su botón
+  «Guardar». Desde la fecha escrita, la página dice «Entregado el …» y ALMA
+  responde que los regalos se entregaron, haya acta o no. Si se puso una fecha
+  prevista y el viaje se aplaza, hay que cambiarla o borrarla antes de que llegue.
+  Mientras esté vacía, ALMA dice que todavía no hay una entrega registrada, aunque
+  el acta esté publicada.
 - **Las fotos y videos de la entrega** están en `img/regalos/` (videos sin
   metadatos ni GPS, recodificados con `ffmpeg -map_metadata -1`), registrados
   en `ops/consentimientos-medios.json`. Al terminar la campaña siguen siendo
