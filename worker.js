@@ -6277,7 +6277,8 @@ function paginaRegalosAdmin() {
       <label id="x-evid" hidden>Remisión o guía del envío (opcional)<input id="l-evid"></label>
       <span id="x-acta" hidden><label>Acta de entrega<select id="l-acta-sel"></select></label>
         <label id="x-acta-otro" hidden>Número del acta<input id="l-acta" placeholder="AE-2026-000000"></label>
-        <a class="b chico" id="a-crear-acta" href="/admin#entregas" target="_blank" rel="noopener">Crear el acta en Entregas</a></span>
+        <a class="b chico" id="a-crear-acta" href="/admin#entregas" target="_blank" rel="noopener">Crear el acta en Entregas</a>
+        <label class="chk"><input type="checkbox" id="l-despues"> Dejar los correos para el final (falta otro lote)</label></span>
       <button class="b full" id="b-paso">Aplicar</button>
       <div class="lote-msg"><span class="msg" id="m-lote" role="status"></span>
         <div class="res-lote" id="r-lote"></div>
@@ -6568,9 +6569,10 @@ function textoAparte(L){
   return (L.length === 1 ? "1 queda aparte" : L.length + " quedan aparte") + ": su pedido es posterior a la entrega " +
     (fechas.length === 1 ? "del " + diaMes(fechas[0]) : "de su zona") + ".";
 }
-/* Marca lo que muestra la lista menos esos, y devuelve lo que hay que decir. */
+/* Marca lo que muestra la lista menos esos, y devuelve lo que hay que decir.
+   Con el filtro puesto en ellos («Verlos») sí los marca: se pidieron. */
 function marcarFiltrados(){
-  var L = filtrados(), fuera = L.filter(posterior);
+  var L = filtrados(), fuera = F.estado === "posterior" ? [] : L.filter(posterior);
   L.forEach(function(n){ if (fuera.indexOf(n) < 0) SEL[n.codigo] = true; });
   return fuera.length ? " " + textoAparte(fuera) : "";
 }
@@ -6600,6 +6602,18 @@ function ponerFiltros(){
   $("f-zona").value = F.zona; $("f-estado").value = F.estado; $("f-q").value = F.q;
   pintarDonantes(); pintarComunidades();
 }
+/* UNA SOLA RONDA DE CORREOS (23 dic 2026, lo pidió Sebas). El correo de
+   «llegaron» sale al aplicar cada lote, y quien tenía regalos en dos lotes
+   recibía dos. Con la casilla marcada el lote mueve y no escribe: sus donantes
+   quedan pendientes y salen todos juntos con el último lote, un correo cada
+   uno. Se marca sola cuando en la zona quedan regalos aparte (los de pedidos
+   posteriores, todavía sin entregar), porque escribir después se puede y
+   retirar un correo no. */
+function correosAlFinal(zona){
+  var n = D.ninos.filter(function(x){ return !SEL[x.codigo] && (!zona || x.zona_id === zona) && posterior(x); }).length;
+  $("l-despues").checked = n > 0;
+  return n ? " Quedó marcado «Dejar los correos para el final», porque " + cuantos(n, "regalo queda", "regalos quedan") + " aparte: así salen todos juntos con el último lote." : "";
+}
 function irASigue(id, zona){
   var x = SIGUE.filter(function(s){ return s.id === id; })[0]; if (!x) return;
   SEL = {};
@@ -6612,6 +6626,7 @@ function irASigue(id, zona){
   pintarNinos();
   if (x.acta) {
     sugerirActa(zona);
+    aparte += correosAlFinal(zona);
     aviso("m-lote", Object.keys(SEL).length + " seleccionado(s) de " + nombreZona(zona) + " para «" + PASOS[x.paso] + "». Escoge el acta de esta entrega " +
       "(si cada comunidad tiene la suya, filtra por Comunidad) y pulsa Aplicar. «Entregado» no se deshace." + aparte);
     $("l-acta-sel").focus();
@@ -6693,6 +6708,7 @@ function limpiarDocumentos(){
   $("l-acta-sel").value = ""; $("l-acta").value = "";
   $("l-egreso-sel").value = ""; $("l-egreso").value = "";
   $("l-evid").value = ""; $("l-por").value = "";
+  $("l-despues").checked = false;
   pintarExtrasPaso();
 }
 /* ¿El sector o el lugar del acta nombran este sitio? */
@@ -6712,14 +6728,19 @@ function comunidadComun(){
    entrega: primero la comunidad de los seleccionados, si todos comparten
    una; si no, la zona (23 dic 2026: Leticia tiene un acta para toda la zona,
    con sector «Leticia», y no salía sugerida en ninguna comunidad). Si ninguna
-   acta nombra ese lugar, no sugiere nada. Solo si todavía no se escogió. */
+   acta nombra ese lugar, no sugiere nada. Solo si todavía no se escogió. Con
+   dos actas del mismo lugar, la del día de la entrega de la zona; y nunca una
+   anterior al pedido de alguno de los seleccionados, que el servidor rechaza. */
 function sugerirActa(zona){
   if (!zona || $("l-acta-sel").value) return;
+  var desde = "", dia = entregaPasada(zona);
+  D.ninos.forEach(function(n){ if (SEL[n.codigo] && n.pedido_ref && n.pedido_dia > desde) desde = n.pedido_dia; });
   var com = comunidadComun(), sitios = [];
   if (com) sitios.push(com);
   sitios.push(nombreZona(zona));
   for (var i = 0; i < sitios.length; i++) {
-    var a = (D.actas || []).filter(function(x){ return actaNombra(x, sitios[i]); })[0];
+    var sirven = (D.actas || []).filter(function(x){ return actaNombra(x, sitios[i]) && x.fecha >= desde; });
+    var a = sirven.filter(function(x){ return x.fecha === dia; })[0] || sirven[0];
     if (a) { $("l-acta-sel").value = a.numero; pintarExtrasPaso(); return; }
   }
 }
@@ -7360,6 +7381,7 @@ function nombresDe(L, f){
    donante: por eso el acta va con todo lo que la identifica. */
 function aplicarPaso(){
   var cods = Object.keys(SEL), p = $("l-paso").value, conCorreo = CON_CORREO.indexOf(p) >= 0;
+  var despues = p === "entregado" && $("l-despues").checked;
   if (conCorreo && ENVIANDO) return;
   if (!cods.length) { aviso("m-lote", "Selecciona al menos un niño.", true); return; }
   var L = D.ninos.filter(function(n){ return SEL[n.codigo]; });
@@ -7388,7 +7410,8 @@ function aplicarPaso(){
     var tarde = a ? L.filter(function(n){ return n.pedido_ref && n.pedido_dia > a.fecha; }) : [];
     if (tarde.length) lineas.unshift("OJO: no van a pasar " + tarde.map(function(n){ return n.codigo; }).sort().join(", ") +
       ", porque su pedido es posterior a esta acta. Antes hay que hablar con el donante." + NL);
-    lineas.push(avisoDonantes(L.filter(function(n){ return tarde.indexOf(n) < 0; }), "entregado"));
+    lineas.push(despues ? "Correo: NINGUNO por ahora. Salen todos juntos con el último lote, o con " + BOTON_AVISOS + "."
+      : avisoDonantes(L.filter(function(n){ return tarde.indexOf(n) < 0; }), "entregado"));
     lineas.push("No se puede deshacer.");
   }
   if (p === "financiar") {
@@ -7414,7 +7437,7 @@ function aplicarPaso(){
   if (!ENVIANDO) aviso("m-envio", "");
   /* Desde ya, y no al empezar los correos: entre lo uno y lo otro se vuelve a
      leer todo, y el botón de pendientes quedaba a la vista varios segundos. */
-  if (conCorreo) ponerEnviando(true);
+  if (conCorreo && !despues) ponerEnviando(true);
   /* Solo va el dato del paso: el servidor guarda en la bitácora el primero
      que llegue, y un egreso de la tanda anterior quedaba como detalle de una
      entrega. */
@@ -7429,6 +7452,11 @@ function aplicarPaso(){
     limpiarDocumentos();
     return cargar().then(function(){
       if (!conCorreo) return;
+      if (despues) {
+        if (d.correos_pendientes) aviso("m-envio", "No salió ningún correo: " + cuantos(d.correos_pendientes, "donante queda pendiente", "donantes quedan pendientes") +
+          ". Salen todos juntos con el próximo lote de «Entregado» sin esa casilla, o arriba con " + BOTON_AVISOS + ".");
+        return;
+      }
       if (d.correos_pendientes || d.correos_error) return enviarAvisos(p, d.correos_pendientes || 0);
       ponerEnviando(false);
       if (d.correos_esperan) aviso("m-envio", textoCorreos({ enviados: 0, mal: [], faltan: 0, esperan: d.correos_esperan }));
@@ -7636,7 +7664,7 @@ document.addEventListener("click", function(ev){
   if (t.closest("[data-aparte]")) {
     SEL = {};
     F.zona = ""; F.estado = "posterior"; F.q = ""; F.donante = ""; F.comunidad = "";
-    ponerFiltros(); pintarNinos();
+    ponerFiltros(); limpiarDocumentos(); pintarNinos();
     $("r-lote").innerHTML = "";
     aviso("m-lote", "La lista muestra los regalos cuyo pedido es posterior a la entrega de su zona. Antes de moverlos, habla con cada donante.");
     return;
@@ -7801,6 +7829,7 @@ document.addEventListener("change", function(ev){
       limpiarDocumentos();
       var aparte = marcarFiltrados();
       $("l-paso").value = "entregado"; pintarExtrasPaso(); sugerirActa(F.zona);
+      aparte += correosAlFinal(F.zona);
       aviso("m-lote", Object.keys(SEL).length + " seleccionado(s) " + (F.comunidad ? "de esa comunidad" : "de toda la zona") +
         " para «" + PASOS.entregado + "». Escoge el acta y pulsa Aplicar." + aparte);
       pintarNinos(); $("l-acta-sel").focus(); return;

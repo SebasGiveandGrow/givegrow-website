@@ -170,6 +170,12 @@ lo que el donante espera saber.
   cinco subpeticiones y el plan gratuito de Workers da 50), y va diciendo cuántos
   faltan: «Enviando los correos… 6 enviados. Faltan N donantes. No cierres esta
   pestaña.».
+- **Una sola ronda cuando hay varios lotes** (23 dic 2026). Con la casilla
+  «Dejar los correos para el final (falta otro lote)», «Entregado» mueve los
+  regalos y no escribe a nadie; sus donantes quedan pendientes. El último lote
+  se aplica SIN la casilla y ahí salen todos, un correo por donante, cada regalo
+  con el acta de su entrega. Se marca sola si en la zona quedan regalos aparte.
+  Si no hay otro lote, salen con «Enviar los avisos pendientes de «Entregado»».
 - **Mientras diga «Enviando…», no se cierra la pestaña ni se aplica otro lote.**
   «Aplicar» queda apagado para Despachado y Entregado, y el navegador pregunta
   antes de cerrar. Si de todos modos se cierra, no se pierde ni se repite nada:
@@ -472,7 +478,8 @@ después.
   cuenta y al lado dice «N quedan aparte: su pedido es posterior a la entrega
   del 8 dic.», con el botón «Verlos» (es el filtro de «Estado» «Pedido posterior
   a la entrega»). En la lista, su fila lleva «pedido del <día>, posterior a la
-  entrega». «Seleccionar los filtrados» tampoco los marca, y lo dice.
+  entrega». «Seleccionar los filtrados» tampoco los marca, y lo dice; con ese
+  filtro puesto, sí.
 - **Qué deja hacer el sistema.** Marcados a mano, «Comprado» y «Despachado» los
   aceptan («Despachado» le escribe al donante). «Entregado» no los acepta con
   un acta anterior al pedido: los rechaza uno por uno, el resto del lote sigue,
@@ -480,8 +487,9 @@ después.
   entrega posterior al pedido sí pasan. Se compara el día en que se hizo el
   pedido, no el del pago, y no hay forma de saltárselo. Un pedido ya pagado
   tampoco se puede anular desde el panel.
-- **Qué se hace con cada uno lo decide Sebas, hablando con cada donante.** Hasta
-  entonces se dejan en «Financiado». Si ese donante tiene otros pedidos que sí
+- **Qué se hace con cada uno lo decide Sebas.** Los tres de Leticia se
+  entregaron (Sebas, 23 dic 2026) y se avisan en la misma ronda que los demás:
+  ver el paso 3 de abajo. Mientras no se decida, se dejan en «Financiado». Si ese donante tiene otros pedidos que sí
   se entregaron, su correo sale con esos y no menciona el que falta.
 - **Frenan el borrado de los datos.** Mientras sigan sin resolverse, «Eliminar
   los datos personales de la campaña» responde «Falta: N regalo(s) financiados
@@ -568,6 +576,18 @@ Regalos: LET-…
 ```
 
 - El acta y su fecha tienen que ser las del paso 1.
+- **Si quedan regalos aparte, los correos esperan.** La casilla «Dejar los
+  correos para el final» ya viene marcada y la pregunta dice «Correo: NINGUNO por
+  ahora…». Se acepta así, y al terminar dice «No salió ningún correo: N donantes
+  quedan pendientes…». **No tocar todavía «Enviar los avisos pendientes».**
+  Después, el segundo lote:
+  1. Registrar otra acta como en el paso 1, con la fecha real de esa segunda
+     entrega (del día del último pedido o posterior).
+  2. «Verlos», «Seleccionar los filtrados», «Marcar comprado», **Aplicar**.
+  3. Otra vez «Seleccionar los filtrados»: queda «Marcar entregado (con acta)»
+     con la segunda acta. La casilla de los correos va SIN marcar. **Aplicar**:
+     ahora la pregunta dice a cuántos donantes se les escribe, los de los dos
+     lotes, y salen todos.
 - **Si empieza por «OJO», Cancelar.** «OJO: el acta es de otro lugar…» es que se
   escogió la que no era. «OJO: no van a pasar LET-…, porque su pedido es
   posterior a esta acta…» es que se marcó a mano alguno de los que quedan aparte.
