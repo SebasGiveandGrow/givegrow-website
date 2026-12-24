@@ -92,6 +92,7 @@ const BATERIAS = [
   { nombre: "bolsa-lista", peso: 10, archivo: "ops/probar-bolsa-lista.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "respaldo-latido", peso: 8, archivo: "ops/probar-respaldo-latido.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   { nombre: "certificados-drive", peso: 22, archivo: "ops/probar-certificados-drive.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
+  { nombre: "regalos-cuentas", peso: 54, archivo: "ops/probar-regalos-cuentas.py", banco: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
   /* `resend: true` = el Worker tiene llave de correo y le habla a un Resend de
      mentira que atiende la propia batería (en PUERTO + 1). Sin llave, todo
      correo «sale»: no se ve qué pasa cuando lo rechazan, cuando se acaba el

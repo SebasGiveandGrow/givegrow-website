@@ -309,7 +309,34 @@ dato de un niño va en la dirección ni en `localStorage`.
   quién lo financió si no fue un pedido (fondo o empresa), las fechas de cada
   paso, egreso, guía o remisión, acta y fecha del acta. **No lleva** nombres,
   fotos, deseos, acudientes ni comunidad: es lo mismo que el borrado
-  conserva, para tenerlo antes de borrar.
+  conserva, para tenerlo antes de borrar. Desde el 24 dic 2026 trae al final
+  **moneda**, **valor_pagado** (el valor del regalo en su pedido, o lo que tomó
+  de la bolsa; vacío si lo pagó una empresa o un fondo), **total_egreso** (en
+  pesos; vacío si el egreso está anulado) y **regalos_en_ese_egreso**. El costo
+  no se reparte entre los regalos: se dan los dos datos. Son cifras internas.
+
+## Los regalos en las cuentas (24 dic 2026)
+
+- El aporte de un pedido se guarda con modo «fondo» y sin `destino_id`, y eso
+  **no se cambia**: de ahí dependen «Hoy», las actas y el rastreo. Las cuentas
+  lo reconocen porque su guía está en `regalo_pedidos` (`REGALOS_DE_APORTE`, en
+  worker.js). Una sola regla para el certificado, el recibo, `aportes.csv`, el
+  Resumen, los reportes, la tabla y el filtro de Aportes, Transferencias, la
+  ficha de la persona y el aviso interno.
+- **La frase del numeral 6 del certificado y del recibo está en
+  `REGALOS_DESTINO.destinacion`** y en ningún otro sitio. Se firma bajo
+  juramento: la aprueba el fundador. El cajón de emisión la muestra antes de
+  emitir. Un certificado ya emitido conserva la que tenía.
+- **«Fondo de La Guajira» solo se dice cuando es seguro.** La bolsa fue común a
+  las tres zonas hasta la mañana del 18 dic 2026; cuenta como fondo desde el
+  19, y solo si ese dinero no se usó en una ficha. Lo demás dice «Regalos de
+  diciembre 2026». El certificado y el recibo usan siempre la frase general.
+- En **«Donaciones por fundación»** es una fila con clase «Campaña». «Entregado»
+  son los pagos con todos sus regalos en «Entregado». De la bolsa cuenta igual
+  lo ya asignado a una ficha (`regalo_bolsa_usos`); de lo que no se ha asignado
+  no consta qué se entregó: va en la nota, con su monto, y en ninguna de las dos
+  columnas.
+- Una campaña nueva necesita sus propios nombres en `REGALOS_DESTINO`.
 
 ## Cartas, videos y noticias (0049)
 

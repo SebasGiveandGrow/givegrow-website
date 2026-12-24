@@ -1644,6 +1644,13 @@ function fmtPesos(centavos) {
   const pesos = Math.round(Number(centavos || 0) / 100);
   return "$" + pesos.toLocaleString("es-CO");
 }
+/* Un monto con SU moneda. Desde la 0072 también entran euros, y «o es dólar o
+   es peso» escribía 20 € como «$20 COP». */
+function fmtMonto(centavos, moneda) {
+  const m = String(moneda || "COP").toUpperCase();
+  if (m === "COP") return fmtPesos(centavos) + " COP";
+  return (m === "USD" ? "US$" : m + " ") + (Number(centavos || 0) / 100).toFixed(2);
+}
 
 /* Envoltura sobria, sin imágenes ni columnas: un correo institucional que se lee
    igual en cualquier cliente y no se rompe si se bloquean las imágenes. */
@@ -1698,10 +1705,7 @@ async function correoAporteAprobado(env, aporte, email, nombre, carnet) {
      llega en centavos de DOLAR y este correo decia siempre «COP»: US$15 le
      llegaba al donante como «$15 COP» — su propio recibo por correo con un
      monto y una moneda que no son los que pago (auditoria del 28 sep 2026). */
-  const enUsd = String(aporte.moneda || "COP").toUpperCase() === "USD";
-  const monto = enUsd
-    ? "US$" + (Number(aporte.monto_centavos || 0) / 100).toFixed(2)
-    : fmtPesos(aporte.monto_centavos) + " COP";
+  const monto = fmtMonto(aporte.monto_centavos, aporte.moneda);
 
   const asunto = en
     ? `Your gift is confirmed · ${guia}`
@@ -1777,14 +1781,15 @@ async function correoAvisoInterno(env, aporte, email, nombre) {
      camino de Wompi, que liquida en pesos. Un cobro de PayPal son DOLARES: con
      el texto fijo, US$35 llegaba al buzon como «$3.500 COP» — un numero que no
      es ni el monto ni la moneda. */
-  const enUsd = String(aporte.moneda || "COP").toUpperCase() === "USD";
-  const montoTexto = enUsd
-    ? "US$" + (Number(aporte.monto_centavos || 0) / 100).toFixed(2)
-    : fmtPesos(aporte.monto_centavos) + " COP";
+  let regalos = null;
+  try {
+    const r = await env.DB.prepare("SELECT " + REGALOS_DE_APORTE + " AS clave FROM aportes a WHERE a.guia = ?").bind(aporte.guia).first();
+    regalos = r && r.clave;
+  } catch (e) { console.error("destino de regalos", aporte.guia, e && e.message); }
   const filas = [
     ["Guía", aporte.guia],
-    ["Monto", montoTexto],
-    ["Destino", aporte.modo === "dirigida" ? (aporte.destino_id || "?") : "Fondo general"],
+    ["Monto", fmtMonto(aporte.monto_centavos, aporte.moneda)],
+    ["Destino", regalos ? nombreDestino(regalos) : aporte.modo === "dirigida" ? (aporte.destino_id || "?") : "Fondo general"],
     ["Frecuencia", { unico: "Único", mensual: "Mensual", anual: "Anual" }[aporte.frecuencia] || aporte.frecuencia],
     ["Certificado", aporte.quiere_certificado ? "SÍ lo pidió" : "no"],
     ["Donante", nombre || "(sin nombre)"],
@@ -2076,8 +2081,8 @@ async function apiRecibo(env, guia, token) {
   if (!/^[a-f0-9]{32}$/.test(String(token || ""))) return json({ error: "token_invalido" }, 403);
 
   const a = await env.DB.prepare(
-    "SELECT guia, estado, monto_centavos, moneda, modo, destino_id, proyecto, frecuencia, " +
-    "nota, idioma, metodo_pago, creada_en, aprobada_en, token, fecha_pago, donante_id, confirmacion FROM aportes WHERE guia = ?"
+    "SELECT guia, estado, monto_centavos, moneda, modo, destino_id, proyecto, frecuencia, " + REGALOS_DE_APORTE + " AS regalos_destino, " +
+    "nota, idioma, metodo_pago, creada_en, aprobada_en, token, fecha_pago, donante_id, confirmacion FROM aportes a WHERE guia = ?"
   ).bind(g).first();
 
   /* Mismo 403 exista o no la guía: distinguirlos convertiría este endpoint en un
@@ -2119,6 +2124,7 @@ async function apiRecibo(env, guia, token) {
 
   const bytes = await recibo({
     ...a,
+    destinacion: a.regalos_destino ? destinacionDe(a) : null,
     aprobada_en: a.aprobada_en ? fechaCO(a.aprobada_en) : null,
     creada_en: a.creada_en ? fechaCO(a.creada_en) : null
   }, selloCO(), tarjeta);
@@ -5958,18 +5964,33 @@ async function adminRegalosRecorrido(env) {
     "SELECT r.codigo, r.zona_id, k.nombre_es AS tipo, r.estado, r.pedido_ref, r.via, " +
     "CASE WHEN r.pedido_ref IS NULL THEN r.financiado_por END AS financiado_por, " +
     "r.publicado_en, r.financiado_en, r.comprado_en, r.egreso, r.despachado_en, r.evidencia, " +
-    "r.entregado_en, r.entrega, e.fecha AS acta_fecha " +
+    "r.entregado_en, r.entrega, e.fecha AS acta_fecha, " +
+    /* EL DINERO DE CADA REGALO (24 dic 2026): lo que valía en su pedido, o lo
+       que tomó de la bolsa, en la moneda de quien pagó. El regalo puede ser el
+       que reemplazó al escogido, por eso `sustituto_id`. Sin repartir nada: el
+       total del egreso y cuántos regalos lo comparten van tal cual. */
+    "CASE WHEN r.pedido_ref IS NOT NULL THEN COALESCE(p.moneda, CASE WHEN p.via = 'usd' THEN 'USD' ELSE 'COP' END) " +
+    "ELSE (SELECT MAX(u.moneda) FROM regalo_bolsa_usos u WHERE u.regalo_id = r.id) END AS moneda, " +
+    "CASE WHEN r.pedido_ref IS NOT NULL THEN (SELECT CASE COALESCE(p.moneda, CASE WHEN p.via = 'usd' THEN 'USD' ELSE 'COP' END) " +
+    "WHEN 'EUR' THEN i.valor_eur WHEN 'USD' THEN i.valor_usd ELSE i.valor_cop END FROM regalo_pedido_items i " +
+    "WHERE i.pedido_ref = r.pedido_ref AND COALESCE(i.sustituto_id, i.regalo_id) = r.id AND COALESCE(i.resultado, '') <> 'sin_cupo' LIMIT 1) " +
+    "ELSE (SELECT SUM(u.monto) FROM regalo_bolsa_usos u WHERE u.regalo_id = r.id) END AS valor_pagado, " +
+    "g.total_centavos AS egreso_total, CASE WHEN r.egreso <> '' THEN COUNT(*) OVER (PARTITION BY r.egreso) END AS egreso_regalos " +
     "FROM regalos r LEFT JOIN regalo_categorias k ON k.id = r.categoria_id " +
     "LEFT JOIN entregas e ON e.numero = r.entrega " +
+    "LEFT JOIN regalo_pedidos p ON p.ref = r.pedido_ref " +
+    "LEFT JOIN egresos g ON g.numero = r.egreso AND g.anulado_en IS NULL " +
     "WHERE r.campana_id = ? ORDER BY r.zona_id, r.codigo"
   ).bind(REGALOS_CAMPANA).all();
   const dia = (x) => (x ? selloCO(x).slice(0, 10) : "");
   const linea = (xs) => xs.map((x) => '"' + String(x == null ? "" : x).replace(/"/g, '""') + '"').join(";");
   const filas = [linea(["codigo", "zona", "tipo", "estado", "pedido", "via", "financiado_por", "publicado", "financiado",
-    "comprado", "egreso", "despachado", "guia_o_remision", "entregado", "acta", "fecha_del_acta"])]
+    "comprado", "egreso", "despachado", "guia_o_remision", "entregado", "acta", "fecha_del_acta",
+    "moneda", "valor_pagado", "total_egreso", "regalos_en_ese_egreso"])]
     .concat((results || []).map((r) => linea([r.codigo, r.zona_id, r.tipo, r.estado, r.pedido_ref, r.via, r.financiado_por,
       dia(r.publicado_en), dia(r.financiado_en), dia(r.comprado_en), r.egreso, dia(r.despachado_en), r.evidencia,
-      dia(r.entregado_en), r.entrega, r.acta_fecha])));
+      dia(r.entregado_en), r.entrega, r.acta_fecha,
+      r.moneda, r.valor_pagado, r.egreso_total == null ? "" : Math.round(Number(r.egreso_total) / 100), r.egreso_regalos])));
   return new Response("\ufeff" + filas.join("\r\n") + "\r\n", {
     headers: {
       "content-type": "text/csv; charset=utf-8", "cache-control": "no-store",
@@ -9194,6 +9215,58 @@ const MEDIO_APORTE =
 const TIPO_APORTE =
   "(CASE WHEN a.suscripcion IS NOT NULL THEN 'membresia' " +
   "WHEN a.frecuencia IN ('mensual','anual') THEN 'mensual' ELSE 'unico' END)";
+/* EL DESTINO DE UN APORTE DE REGALOS (24 dic 2026). Los pagos de la campaña se
+   guardan con modo «fondo» y sin destino_id —de eso dependen «Hoy», las actas
+   y el rastreo, y no se cambia—, así que las cuentas los daban por «Fondo
+   general». La regla es una sola: su guía está en `regalo_pedidos`.
+
+   LA GUAJIRA, SOLO CUANDO ES SEGURO. `bolsa = 1` quiso decir dos cosas: hasta
+   el 18 dic 2026, la bolsa común de las tres zonas; desde ese día, a media
+   mañana (#747), el fondo de La Guajira. No se sabe qué leyó quien donó el
+   mismo 18, así que el fondo cuenta desde el 19 (día colombiano), y solo si
+   ese dinero no se asignó a una ficha, que puede ser de otra zona. Los demás
+   aportes a la bolsa llevan el nombre de la campaña, que es cierto siempre.
+
+   UNA CAMPAÑA NUEVA necesita aquí sus propios nombres: esto solo reconoce los
+   pedidos de la de 2026. */
+const REGALOS_DESTINO = Object.freeze({
+  clave: "navidad-2026", nombre: "Regalos de diciembre 2026",
+  claveFondo: "navidad-2026-guajira", nombreFondo: "Regalos de diciembre 2026 · fondo de La Guajira",
+  fondoDesde: "2026-12-19",
+  /* LO QUE DICEN EL NUMERAL 6 DEL CERTIFICADO Y EL RECIBO. Se firma bajo
+     juramento: la aprueba el fundador y se cambia solo aquí. Va en español y
+     sin el número RG. Un certificado ya emitido conserva la que tenía. */
+  destinacion: "la campaña Regalos de diciembre 2026, de regalos de Navidad para niñas y niños de Leticia, Uribia y Medellín"
+});
+const REGALOS_DE_APORTE =
+  "(SELECT CASE WHEN p.bolsa = 1 AND p.bolsa_usado = 0 AND date(p.creado_en, '-5 hours') >= '" + REGALOS_DESTINO.fondoDesde + "' " +
+  "THEN '" + REGALOS_DESTINO.claveFondo + "' ELSE '" + REGALOS_DESTINO.clave + "' END " +
+  "FROM regalo_pedidos p WHERE p.guia = a.guia AND p.campana_id = '" + REGALOS_DESTINO.clave + "')";
+/* El destino con que las cuentas agrupan: '' es el fondo general. */
+const DESTINO_APORTE = "COALESCE(" + REGALOS_DE_APORTE + ", a.destino_id, '')";
+function nombreDestino(clave, proyecto) {
+  if (clave === REGALOS_DESTINO.clave) return REGALOS_DESTINO.nombre;
+  if (clave === REGALOS_DESTINO.claveFondo) return REGALOS_DESTINO.nombreFondo;
+  return clave ? (proyecto || clave) : "Fondo general";
+}
+/* ¿YA SE ENTREGÓ ESTE PAGO? «si» o «no», para «Donaciones por fundación». En
+   Regalos nadie mueve el aporte: se mueve cada regalo. El pago cuenta cuando
+   TODOS los regalos que financió están en «Entregado». Un aporte a la bolsa
+   dice «bolsa»: lo ya asignado a una ficha se reparte con `regalo_bolsa_usos`
+   (LO_ASIGNADO_DE_BOLSA) y del resto no consta qué se entregó. */
+const ENTREGA_APORTE =
+  "CASE WHEN a.estado = 'entregada' THEN 'si' ELSE COALESCE((SELECT CASE WHEN p.bolsa = 1 THEN 'bolsa' " +
+  "WHEN EXISTS (SELECT 1 FROM regalo_pedido_items i WHERE i.pedido_ref = p.ref) AND NOT EXISTS (" +
+  "SELECT 1 FROM regalo_pedido_items i LEFT JOIN regalos r ON r.id = COALESCE(i.sustituto_id, i.regalo_id) AND r.pedido_ref = p.ref " +
+  "WHERE i.pedido_ref = p.ref AND COALESCE(r.estado, '') <> 'entregado') THEN 'si' ELSE 'no' END " +
+  "FROM regalo_pedidos p WHERE p.guia = a.guia AND p.campana_id = '" + REGALOS_DESTINO.clave + "'), 'no') END";
+/* Solo pesos: las otras monedas no entran en «Entregado» ni en «Por entregar».
+   `monto` está en pesos y los aportes en centavos. */
+const LO_ASIGNADO_DE_BOLSA =
+  "SELECT COALESCE(SUM(u.monto), 0) * 100 AS asignado, " +
+  "COALESCE(SUM(CASE WHEN r.estado = 'entregado' THEN u.monto END), 0) * 100 AS entregado " +
+  "FROM regalo_bolsa_usos u JOIN regalos r ON r.id = u.regalo_id JOIN regalo_pedidos q ON q.ref = u.pedido_ref " +
+  "JOIN aportes a ON a.guia = q.guia WHERE u.moneda = 'COP' AND a.moneda = 'COP' AND " + ENTREGA_APORTE + " = 'bolsa' AND " + APORTE_CONFIRMADO;
 /* LA FECHA DEL DINERO, en día colombiano: la del extracto si la escribió una
    persona (`fecha_pago`, la misma que decide el año gravable del
    certificado), si no la de la aprobación, y si no hubo pago, la de cuando se
@@ -9217,7 +9290,9 @@ const ETIQ_FINANZAS = Object.freeze({
 const ORDEN_APORTES = {
   fecha: FECHA_APORTE, creada: "a.creada_en", monto: "a.monto_centavos", guia: "a.guia", estado: "a.estado",
   donante: "d.nombre COLLATE NOCASE", medio: MEDIO_APORTE, tipo: TIPO_APORTE,
-  destino: "COALESCE(a.proyecto, a.destino_id, '')"
+  /* Por el nombre que se ve, no por la clave. */
+  destino: "COALESCE(CASE " + REGALOS_DE_APORTE + " WHEN '" + REGALOS_DESTINO.clave + "' THEN '" + REGALOS_DESTINO.nombre + "' WHEN '" +
+    REGALOS_DESTINO.claveFondo + "' THEN '" + REGALOS_DESTINO.nombreFondo + "' END, a.proyecto, a.destino_id, '')"
 };
 const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -9240,7 +9315,10 @@ function filtroAportes(sp) {
   const tipo = String(sp.get("tipo") || "");
   if (ETIQ_FINANZAS.tipo[tipo]) { w.push(TIPO_APORTE + " = ?"); args.push(tipo); }
   const dest = limpiar(sp.get("destino"), 80);
-  if (dest === "fondo") w.push("a.destino_id IS NULL");
+  if (dest === "fondo") w.push("a.destino_id IS NULL AND " + REGALOS_DE_APORTE + " IS NULL");
+  /* La campaña entera, con lo de su fondo; y el fondo solo. */
+  else if (dest === REGALOS_DESTINO.clave) w.push(REGALOS_DE_APORTE + " IS NOT NULL");
+  else if (dest === REGALOS_DESTINO.claveFondo) w.push(REGALOS_DE_APORTE + " = '" + REGALOS_DESTINO.claveFondo + "'");
   else if (dest) { w.push("a.destino_id = ? COLLATE NOCASE"); args.push(dest); }
   const moneda = String(sp.get("moneda") || "").toUpperCase();
   if (/^[A-Z]{3}$/.test(moneda)) { w.push("a.moneda = ?"); args.push(moneda); }
@@ -9286,6 +9364,7 @@ async function adminAportes(env, url, quien) {
     "a.quiere_certificado, a.consent_muro, a.idioma, a.nota, a.metodo_pago, a.creada_en, " +
     "a.aprobada_en, a.entregada_en, a.fecha_pago, a.referencia_pago, a.comprobante, a.confirmacion, " +
     "a.confirmado_por, a.confirmado_en, a.suscripcion, a.proveedor, a.wompi_transaction_id, " +
+    REGALOS_DE_APORTE + " AS regalos_destino, " +
     MEDIO_APORTE + " AS medio, " + TIPO_APORTE + " AS tipo, " + FECHA_APORTE + " AS fecha, " +
     "d.nombre AS donante, d.email AS correo, d.telefono AS telefono, " +
     "d.doc_tipo AS doc_tipo, d.doc_numero AS doc_numero, d.ciudad AS ciudad, a.token, " +
@@ -9321,7 +9400,8 @@ async function adminAportes(env, url, quien) {
   for (const f of (r.results || [])) {
     const pre = precertificado({ ...f, nombre: f.donante });
     f.cert_pre = { nombre: pre.nombre, doc_tipo: pre.doc_tipo, doc_numero: pre.doc_numero, ciudad: pre.ciudad,
-                   referencia: pre.fuenteReferencia };
+                   referencia: pre.fuenteReferencia, destinacion: destinacionDe(f) };
+    if (f.regalos_destino) f.destino_nombre = nombreDestino(f.regalos_destino);
     delete f.identidad_pasarela; delete f.certificado_datos;
   }
   /* Con el flujo de firma APAGADO ningun certificado tendra firmas nunca, asi
@@ -9349,6 +9429,10 @@ async function adminAportes(env, url, quien) {
       "SELECT COALESCE(destino_id, '') AS id, MAX(proyecto) AS nombre, COUNT(*) AS n FROM aportes " +
       "GROUP BY COALESCE(destino_id, '') ORDER BY n DESC LIMIT 60"
     ).all();
+    /* Aparte de `destinos`, que también llena el destino de un acta y el de un
+       pago sin guía: estos solo sirven para filtrar. */
+    const rg = await env.DB.prepare("SELECT DISTINCT " + REGALOS_DE_APORTE + " AS id FROM aportes a").all();
+    const deRegalos = (rg.results || []).map((x) => x.id).filter(Boolean).sort();
     const ms = await env.DB.prepare("SELECT DISTINCT moneda FROM aportes ORDER BY moneda").all();
     /* Para el formulario del acta (23 dic 2026): las campañas de Regalos son
        destino de actas aunque ningún aporte las tenga. Aparte de `destinos`,
@@ -9358,7 +9442,10 @@ async function adminAportes(env, url, quien) {
       deActas = ((await env.DB.prepare("SELECT id, nombre_es AS nombre FROM regalo_campanas ORDER BY id DESC").all()).results || [])
         .map((x) => ({ id: x.id, nombre: "Regalos · " + (x.nombre_es || x.nombre || x.id) }));
     } catch (e) { deActas = []; }
-    opciones = { destinos: ds.results || [], destinos_actas: deActas, monedas: (ms.results || []).map((x) => x.moneda) };
+    opciones = { destinos: ds.results || [], destinos_actas: deActas,
+      destinos_regalos: deRegalos.length ? [{ id: REGALOS_DESTINO.clave, nombre: REGALOS_DESTINO.nombre + " (toda la campaña)" }]
+        .concat(deRegalos.includes(REGALOS_DESTINO.claveFondo) ? [{ id: REGALOS_DESTINO.claveFondo, nombre: REGALOS_DESTINO.nombreFondo }] : []) : [],
+      monedas: (ms.results || []).map((x) => x.moneda) };
   }
   return json({ aportes: r.results || [], firma_activa: firmaConfigurada(env),
                 /* Que casilla puede firmar quien mira el panel: «rl», «rf» o null.
@@ -9383,7 +9470,7 @@ async function adminAportesCSV(env, url) {
   const f = filtroAportes(sp);
   const r = await env.DB.prepare(
     "SELECT a.guia, a.estado, a.monto_centavos, a.moneda, a.destino_id, a.proyecto, a.quiere_certificado, " +
-    "a.referencia_pago, a.wompi_transaction_id, a.creada_en, a.confirmado_por, " +
+    "a.referencia_pago, a.wompi_transaction_id, a.creada_en, a.confirmado_por, " + DESTINO_APORTE + " AS destino, " +
     MEDIO_APORTE + " AS medio, " + TIPO_APORTE + " AS tipo, " + FECHA_APORTE + " AS fecha, " +
     "(" + APORTE_CONFIRMADO + ") AS confirmado, " +
     "d.nombre AS donante, d.email AS correo, d.doc_tipo, d.doc_numero, d.ciudad, " +
@@ -9401,7 +9488,7 @@ async function adminAportesCSV(env, url) {
   const filas = (r.results || []).map((a) => [
     a.guia, a.fecha || "", E.estado[a.estado] || a.estado, a.confirmado ? "si" : "no",
     E.medio[a.medio] || a.medio, E.tipo[a.tipo] || a.tipo,
-    a.destino_id ? (a.proyecto || a.destino_id) : "Fondo general", a.moneda, monto(a.monto_centavos, a.moneda),
+    nombreDestino(a.destino, a.proyecto), a.moneda, monto(a.monto_centavos, a.moneda),
     a.donante || "", a.correo || "", a.doc_tipo || "", a.doc_numero || "", a.ciudad || "",
     a.quiere_certificado ? "si" : "no", a.certificado || "", a.referencia_pago || "", a.wompi_transaction_id || "",
     a.creada_en ? selloCO(a.creada_en) : "", a.confirmado_por || ""
@@ -9448,8 +9535,9 @@ async function adminFinanzas(env, url) {
                            " GROUP BY 1, 2 ORDER BY centavos DESC", desde, hasta),
     por_tipo: await todas("SELECT " + TIPO_APORTE + " AS clave, a.moneda AS moneda, COUNT(*) AS n, SUM(a.monto_centavos) AS centavos" + CONF +
                           " GROUP BY 1, 2 ORDER BY centavos DESC", desde, hasta),
-    por_destino: await todas("SELECT COALESCE(a.destino_id, '') AS clave, MAX(a.proyecto) AS nombre, a.moneda AS moneda, COUNT(*) AS n, " +
-                             "SUM(a.monto_centavos) AS centavos" + CONF + " GROUP BY 1, 3 ORDER BY centavos DESC LIMIT 40", desde, hasta)
+    por_destino: (await todas("SELECT " + DESTINO_APORTE + " AS clave, MAX(a.proyecto) AS nombre, a.moneda AS moneda, COUNT(*) AS n, " +
+                              "SUM(a.monto_centavos) AS centavos" + CONF + " GROUP BY 1, 3 ORDER BY centavos DESC LIMIT 40", desde, hasta))
+      .map((x) => Object.assign(x, { nombre: nombreDestino(x.clave, x.nombre) }))
   };
   /* Lo que entró sin guía y por eso NO está arriba: cobros del enlace directo
      de Wompi y donaciones del botón de PayPal. Es dinero confirmado, pero sin
@@ -10597,12 +10685,18 @@ async function resumenBanco(env, desde, hasta, ingresosCop, egresosNeto) {
   const sinGuia = suma((x) => ["wompi", "ipn", "pago_sin_guia"].includes(x.tipo) && !x.moneda_origen);
   const paypalCop = suma((x) => x.moneda_origen === "USD");
   const paypalUsd = en.filter((x) => x.moneda_origen === "USD").reduce((t, x) => t + Number(x.origen || 0), 0);
+  /* Los euros, en su propia fila: caían en «fechas de corte», que no es la
+     causa, y con los dólares dañarían la tasa. */
+  const paypalOtras = [...new Set(en.map((x) => x.moneda_origen).filter((m) => m && m !== "USD"))].sort().map((moneda) => {
+    const l = en.filter((x) => x.moneda_origen === moneda), t = (k) => l.reduce((s, x) => s + Number(x[k] || 0), 0);
+    return { moneda, n: t("n"), cop: t("centavos"), origen: t("origen") };
+  });
   const saldos = await todas(
     "SELECT cuenta, saldo_centavos, fecha FROM movimientos_banco m WHERE fecha BETWEEN ? AND ? AND saldo_centavos IS NOT NULL " +
     "AND NOT EXISTS (SELECT 1 FROM movimientos_banco o WHERE o.cuenta = m.cuenta AND o.saldo_centavos IS NOT NULL AND o.fecha BETWEEN ? AND ? " +
     "AND (o.fecha > m.fecha OR (o.fecha = m.fecha AND (o.lote_id > m.lote_id OR (o.lote_id = m.lote_id AND o.posicion > m.posicion)))))",
     desde, hasta, desde, hasta);
-  const credExplica = Number(m.cred_sin) + Number(m.cred_ign) + comisiones + ajustesCred + sinGuia + paypalCop;
+  const credExplica = Number(m.cred_sin) + Number(m.cred_ign) + comisiones + ajustesCred + sinGuia + paypalCop + paypalOtras.reduce((t, x) => t + x.cop, 0);
   const debExplica = Number(m.deb_sin) + Number(m.deb_ign) + ajustesDeb;
   return {
     sin_extracto: false, completo, cobertura: lotes,
@@ -10612,7 +10706,7 @@ async function resumenBanco(env, desde, hasta, ingresosCop, egresosNeto) {
     entradas: {
       diferencia: Number(m.creditos) - ingresosCop,
       sin_conciliar: { centavos: m.cred_sin, n: m.n_cred_sin }, ignorados: m.cred_ign, comisiones, ajustes: ajustesCred,
-      sin_guia: sinGuia, paypal: { cop: paypalCop, usd: paypalUsd },
+      sin_guia: sinGuia, paypal: { cop: paypalCop, usd: paypalUsd, otras: paypalOtras },
       otras: Number(m.creditos) - ingresosCop - credExplica
     },
     salidas: {
@@ -10922,6 +11016,9 @@ function precertificado(a) {
 }
 
 function destinacionDe(a) {
+  /* `a.regalos_destino` es REGALOS_DE_APORTE. No se usa a.proyecto: lleva el RG- y
+     puede estar en inglés. */
+  if (a.regalos_destino) return REGALOS_DESTINO.destinacion;
   if (a.modo === "dirigida") {
     const p = a.proyecto || a.destino_id;
     /* Las campañas propias van con el prefijo `brigada-` en `destino_id` — ver
@@ -11206,7 +11303,7 @@ async function adminEmitirCertificado(request, env, guia, quien) {
   try { cuerpo = await request.json(); } catch { /* cuerpo opcional */ }
 
   const a = await env.DB.prepare(
-    "SELECT a.guia, a.estado, a.monto_centavos, a.moneda, a.modo, a.destino_id, a.proyecto, " +
+    "SELECT a.guia, a.estado, a.monto_centavos, a.moneda, a.modo, a.destino_id, a.proyecto, " + REGALOS_DE_APORTE + " AS regalos_destino, " +
     "a.quiere_certificado, a.aprobada_en, a.wompi_transaction_id, a.donante_id, " +
     "a.confirmacion, a.referencia_pago, a.metodo_pago, a.fecha_pago, a.identidad_pasarela, a.certificado_datos, " +
     "d.nombre AS nombre, d.email AS email, d.doc_tipo AS doc_tipo, d.doc_numero AS doc_numero, " +
@@ -19124,10 +19221,7 @@ async function correoReversaPaypal(env, a, tipo, devuelto) {
   const para = env.CORREO_AVISOS;
   if (!para) return avisoSinBuzon(env, "reversa-paypal");
   const titulo = (devuelto ? "Le devolvieron la plata a un aporte: " : "Disputa abierta sobre un aporte: ") + a.guia;
-  const monto = String(a.moneda || "COP").toUpperCase() === "USD"
-    ? "US$" + (Number(a.monto_centavos || 0) / 100).toFixed(2)
-    : fmtPesos(a.monto_centavos) + " COP";
-  const filas = [["Guía", a.guia], ["Monto", monto], ["Evento de PayPal", tipo]];
+  const filas = [["Guía", a.guia], ["Monto", fmtMonto(a.monto_centavos, a.moneda)], ["Evento de PayPal", tipo]];
   return enviarCorreo(env, {
     para,
     asunto: "ATENCIÓN · " + titulo,
@@ -20404,14 +20498,18 @@ function enCOFecha(t) {
 async function regalosVencidosEnReportadas(env, filas) {
   if (!filas.length) return;
   const l = ((await env.DB.prepare(
-    "SELECT p.guia, p.ref, CASE WHEN p.estado = 'pendiente' AND COALESCE(p.bolsa, 0) = 0 " +
+    "SELECT p.guia, p.ref, " + REGALOS_DE_APORTE + " AS destino, CASE WHEN p.estado = 'pendiente' AND COALESCE(p.bolsa, 0) = 0 " +
     "AND p.creado_en <= datetime('now', ?) AND NOT EXISTS (SELECT 1 FROM regalos r WHERE r.reserva_ref = p.ref " +
     "AND r.estado = 'publicado' AND r.reservado_hasta >= datetime('now')) THEN 1 ELSE 0 END AS vencida " +
     "FROM regalo_pedidos p JOIN aportes a ON a.guia = p.guia WHERE a.estado = 'reportada' AND p.canal = 'banco'"
   ).bind("-" + REGALOS_RESERVA_USD_H + " hours").all()).results || []);
   const por = {};
   l.forEach((x) => { por[x.guia] = x; });
-  filas.forEach((a) => { const x = por[a.guia]; if (x) a.regalos = { ref: x.ref, vencida: !!x.vencida }; });
+  filas.forEach((a) => {
+    const x = por[a.guia]; if (!x) return;
+    a.regalos = { ref: x.ref, vencida: !!x.vencida };
+    if (x.destino) a.destino_nombre = nombreDestino(x.destino);
+  });
 }
 
 /* Confirmar es contrastar contra el extracto y dejarlo firmado con nombre. Por
@@ -30392,13 +30490,14 @@ async function adminContacto(env, url) {
   if (c.donantes.length) {
     aportes = (await env.DB.prepare(
       "SELECT a.guia, a.estado, a.monto_centavos, a.moneda, " + FECHA_APORTE + " AS fecha, a.frecuencia, " +
-      "a.destino_id, a.proyecto, a.suscripcion, " + MEDIO_APORTE + " AS medio, a.quiere_certificado, a.wompi_transaction_id, " +
+      "a.destino_id, a.proyecto, " + REGALOS_DE_APORTE + " AS regalos_destino, a.suscripcion, " + MEDIO_APORTE + " AS medio, a.quiere_certificado, a.wompi_transaction_id, " +
       "CASE WHEN " + APORTE_CONFIRMADO + " THEN 1 ELSE 0 END AS confirmado " +
       "FROM aportes a WHERE a.donante_id IN (" + huecos(c.donantes) + ") ORDER BY fecha DESC, a.guia DESC"
     ).bind(...c.donantes).all()).results || [];
   }
   const porAnio = {};
   for (const a of aportes) {
+    if (a.regalos_destino) a.destino_nombre = nombreDestino(a.regalos_destino);
     if (!a.confirmado) continue;
     const anio = String(a.fecha || "").slice(0, 4) || "?";
     const m = String(a.moneda || "COP").toUpperCase();
@@ -31225,7 +31324,7 @@ const REPORTES = Object.freeze({
   banco: "Banco y panel: conciliación del año",
   fundaciones: "Donaciones por fundación"
 });
-const AVISO_REPORTE = "Cifras operativas del panel, no estados financieros. Solo pagos confirmados. Pesos y dólares por separado, sin convertir.";
+const AVISO_REPORTE = "Cifras operativas del panel, no estados financieros. Solo pagos confirmados. Cada moneda por separado, sin convertir.";
 
 async function datosReporte(env, tipo, anio) {
   const desde = anio + "-01-01", hasta = anio + "-12-31";
@@ -31236,25 +31335,35 @@ async function datosReporte(env, tipo, anio) {
   const CONF = " FROM aportes a WHERE " + APORTE_CONFIRMADO + " AND " + EN;
   const meses = Array.from({ length: 12 }, (_, i) => anio + "-" + String(i + 1).padStart(2, "0"));
   const nomMes = (m) => { const n = MESES_ES[Number(m.slice(5, 7)) - 1]; return n.charAt(0).toUpperCase() + n.slice(1); };
+  /* LO QUE NO ES PESO NI DÓLAR (24 dic 2026). La página de Regalos en francés
+     cobra en euros: un informe los descartaba sin decirlo y otro los sumaba a
+     los pesos. Van escritos con su moneda, en su propia columna, y esa columna
+     solo sale si hay algo. */
+  const sumarOtra = (o, x) => { const y = o[x.moneda] || (o[x.moneda] = { n: 0, c: 0 }); y.n += Number(x.n || 0); y.c += Number(x.centavos || 0); };
+  const otrasTexto = (o) => Object.keys(o).sort().map((m) => m + " " +
+    (o[m].c / 100).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
+    " (" + o[m].n + (o[m].n === 1 ? " pago)" : " pagos)")).join(" · ");
+  const colOtras = (filas) => filas.some((x) => x.otras) ? [{ k: "otras", t: "Otras monedas", tipo: "texto" }] : [];
   const pivote = (filas) => {
-    /* [{clave, moneda, n, centavos}] → [{clave, n_cop, cop, n_usd, usd}] */
+    /* [{clave, moneda, n, centavos}] → [{clave, n_cop, cop, n_usd, usd, otras}] */
     const por = new Map();
     for (const x of filas) {
       const k = x.clave == null ? "" : String(x.clave);
-      const o = por.get(k) || { clave: k, nombre: x.nombre || null, n_cop: 0, cop: 0, n_usd: 0, usd: 0, n_otra: 0 };
+      const o = por.get(k) || { clave: k, nombre: x.nombre || null, n_cop: 0, cop: 0, n_usd: 0, usd: 0, otras: {} };
       if (x.moneda === "COP") { o.n_cop += Number(x.n || 0); o.cop += Number(x.centavos || 0); }
       else if (x.moneda === "USD") { o.n_usd += Number(x.n || 0); o.usd += Number(x.centavos || 0); }
-      else o.n_otra += Number(x.n || 0);
+      else sumarOtra(o.otras, x);
       if (x.nombre) o.nombre = x.nombre;
       por.set(k, o);
     }
-    return [...por.values()].sort((a, b) => b.cop - a.cop || b.usd - a.usd);
+    return [...por.values()].map((o) => Object.assign(o, { otras: otrasTexto(o.otras) })).sort((a, b) => b.cop - a.cop || b.usd - a.usd);
   };
   const colsDinero = [{ k: "n_cop", t: "Pagos en pesos", tipo: "n" }, { k: "cop", t: "Pesos", tipo: "cop" },
                       { k: "n_usd", t: "Pagos en dólares", tipo: "n" }, { k: "usd", t: "Dólares", tipo: "usd" }];
   const totalDe = (filas, ks) => { const t = {}; ks.forEach((k) => { t[k] = filas.reduce((s, x) => s + Number(x[k] || 0), 0); }); return t; };
   const R = { tipo, titulo: REPORTES[tipo], anio, desde, hasta, aviso: AVISO_REPORTE, notas: [], cifras: [], secciones: [] };
 
+  let otrasTotal = "";
   if (tipo === "donaciones" || tipo === "donantes") {
     const tot = pivote(await todas("SELECT 'total' AS clave, a.moneda AS moneda, COUNT(*) AS n, SUM(a.monto_centavos) AS centavos" + CONF + " GROUP BY a.moneda", desde, hasta))[0] ||
       { n_cop: 0, cop: 0, n_usd: 0, usd: 0 };
@@ -31263,6 +31372,9 @@ async function datosReporte(env, tipo, anio) {
       "WHERE " + APORTE_CONFIRMADO + " AND a.donante_id IS NOT NULL GROUP BY a.donante_id) WHERE f BETWEEN ? AND ?", desde, hasta);
     R.cifras.push({ etiqueta: "Ingresos confirmados en pesos", tipo: "cop", valor: tot.cop, nota: tot.n_cop + (tot.n_cop === 1 ? " pago" : " pagos") });
     R.cifras.push({ etiqueta: "Ingresos confirmados en dólares (PayPal, sin convertir)", tipo: "usd", valor: tot.usd, nota: tot.n_usd + (tot.n_usd === 1 ? " pago" : " pagos") });
+    otrasTotal = tot.otras || "";
+    if (otrasTotal) R.cifras.push({ etiqueta: "Ingresos confirmados en otras monedas (PayPal, sin convertir)", tipo: "texto", valor: otrasTotal,
+      nota: "aparte: no están sumados en pesos ni en dólares" });
     R.cifras.push({ etiqueta: "Donantes con pago confirmado", tipo: "n", valor: don.n || 0, nota: "fichas distintas con al menos un pago confirmado en el año" });
     R.cifras.push({ etiqueta: "Pagos confirmados sin ficha de donante", tipo: "n", valor: don.sin || 0, nota: "suman como dinero, no como donantes" });
     R.cifras.push({ etiqueta: "Donantes nuevos", tipo: "n", valor: nuevos.n || 0, nota: "su primer pago confirmado, de toda la historia, fue este año" });
@@ -31275,23 +31387,23 @@ async function datosReporte(env, tipo, anio) {
     const filasMes = meses.map((m) => {
       const x = pm.find((y) => y.clave === m) || { n_cop: 0, cop: 0, n_usd: 0, usd: 0 };
       const d = donMes.find((y) => y.m === m);
-      return { mes: nomMes(m), n_cop: x.n_cop, cop: x.cop, n_usd: x.n_usd, usd: x.usd, donantes: d ? d.n : 0 };
+      return { mes: nomMes(m), n_cop: x.n_cop, cop: x.cop, n_usd: x.n_usd, usd: x.usd, otras: x.otras, donantes: d ? d.n : 0 };
     });
     R.secciones.push({ titulo: "Mes a mes", fuente: "Aportes con pago confirmado, por la fecha del dinero (la del extracto, si no la de la aprobación).",
-      columnas: [{ k: "mes", t: "Mes", tipo: "texto" }].concat(colsDinero, [{ k: "donantes", t: "Donantes del mes", tipo: "n" }]),
-      filas: filasMes, total: Object.assign({ mes: "Año" }, totalDe(filasMes, ["n_cop", "cop", "n_usd", "usd"]), { donantes: null }) });
+      columnas: [{ k: "mes", t: "Mes", tipo: "texto" }].concat(colsDinero, colOtras(filasMes), [{ k: "donantes", t: "Donantes del mes", tipo: "n" }]),
+      filas: filasMes, total: Object.assign({ mes: "Año", otras: otrasTotal }, totalDe(filasMes, ["n_cop", "cop", "n_usd", "usd"]), { donantes: null }) });
     const medio = pivote(await todas("SELECT " + MEDIO_APORTE + " AS clave, a.moneda AS moneda, COUNT(*) AS n, SUM(a.monto_centavos) AS centavos" + CONF + " GROUP BY 1, 2", desde, hasta))
       .map((x) => Object.assign(x, { concepto: ETIQ_FINANZAS.medio[x.clave] || x.clave }));
     R.secciones.push({ titulo: "Por medio de pago", fuente: "Wompi, PayPal y transferencia directa, por la regla MEDIO_APORTE de Finanzas.",
-      columnas: [{ k: "concepto", t: "Medio", tipo: "texto" }].concat(colsDinero), filas: medio, total: Object.assign({ concepto: "Total" }, totalDe(medio, ["n_cop", "cop", "n_usd", "usd"])) });
-    const destino = pivote(await todas("SELECT COALESCE(a.destino_id, '') AS clave, MAX(a.proyecto) AS nombre, a.moneda AS moneda, COUNT(*) AS n, SUM(a.monto_centavos) AS centavos" + CONF + " GROUP BY 1, 3", desde, hasta))
-      .map((x) => Object.assign(x, { concepto: x.clave ? (x.nombre || x.clave) : "Fondo general" }));
+      columnas: [{ k: "concepto", t: "Medio", tipo: "texto" }].concat(colsDinero, colOtras(medio)), filas: medio, total: Object.assign({ concepto: "Total", otras: otrasTotal }, totalDe(medio, ["n_cop", "cop", "n_usd", "usd"])) });
+    const destino = pivote(await todas("SELECT " + DESTINO_APORTE + " AS clave, MAX(a.proyecto) AS nombre, a.moneda AS moneda, COUNT(*) AS n, SUM(a.monto_centavos) AS centavos" + CONF + " GROUP BY 1, 3", desde, hasta))
+      .map((x) => Object.assign(x, { concepto: nombreDestino(x.clave, x.nombre) }));
     R.secciones.push({ titulo: "Por destino o programa", fuente: "De más a menos pesos. Las primeras filas son los destinos principales del año.",
-      columnas: [{ k: "concepto", t: "Destino", tipo: "texto" }].concat(colsDinero), filas: destino, total: Object.assign({ concepto: "Total" }, totalDe(destino, ["n_cop", "cop", "n_usd", "usd"])) });
+      columnas: [{ k: "concepto", t: "Destino", tipo: "texto" }].concat(colsDinero, colOtras(destino)), filas: destino, total: Object.assign({ concepto: "Total", otras: otrasTotal }, totalDe(destino, ["n_cop", "cop", "n_usd", "usd"])) });
     const tipoA = pivote(await todas("SELECT " + TIPO_APORTE + " AS clave, a.moneda AS moneda, COUNT(*) AS n, SUM(a.monto_centavos) AS centavos" + CONF + " GROUP BY 1, 2", desde, hasta))
       .map((x) => Object.assign(x, { concepto: ETIQ_FINANZAS.tipo[x.clave] || x.clave }));
     R.secciones.push({ titulo: "Por tipo de aporte", fuente: "«Membresía» es la que tiene cobro automático.",
-      columnas: [{ k: "concepto", t: "Tipo", tipo: "texto" }].concat(colsDinero), filas: tipoA, total: Object.assign({ concepto: "Total" }, totalDe(tipoA, ["n_cop", "cop", "n_usd", "usd"])) });
+      columnas: [{ k: "concepto", t: "Tipo", tipo: "texto" }].concat(colsDinero, colOtras(tipoA)), filas: tipoA, total: Object.assign({ concepto: "Total", otras: otrasTotal }, totalDe(tipoA, ["n_cop", "cop", "n_usd", "usd"])) });
     /* Lo que entró y NO está arriba, dicho aparte: dinero sin guía y
        transferencias que el donante reportó y nadie ha verificado. */
     const aparte = [];
@@ -31310,7 +31422,7 @@ async function datosReporte(env, tipo, anio) {
       "WHERE a.estado = 'reportada' AND " + EN + " GROUP BY a.moneda", desde, hasta), "Transferencias reportadas sin verificar (no son dinero confirmado)");
     const ap = pivote(aparte.map((x) => ({ clave: x.concepto, moneda: x.moneda, n: x.n, centavos: x.centavos }))).map((x) => Object.assign(x, { concepto: x.clave }));
     R.secciones.push({ titulo: "Lo que entró y no está arriba", fuente: "No se suma a las cifras de arriba: sin guía no hay recibo ni certificado, y lo reportado no está verificado.",
-      columnas: [{ k: "concepto", t: "Qué", tipo: "texto" }].concat(colsDinero), filas: ap });
+      columnas: [{ k: "concepto", t: "Qué", tipo: "texto" }].concat(colsDinero, colOtras(ap)), filas: ap });
   }
 
   if (tipo === "donantes") {
@@ -31332,7 +31444,10 @@ async function datosReporte(env, tipo, anio) {
       "SUM((SELECT COUNT(*) FROM certificados_drive x WHERE x.guia = a.guia)) AS en_drive " +
       "FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id WHERE " + APORTE_CONFIRMADO + " AND " + EN +
       " GROUP BY a.donante_id ORDER BY (a.donante_id IS NULL), cop DESC, usd DESC, d.nombre COLLATE NOCASE", desde, hasta);
+    const otrasDe = new Map(pivote(await todas("SELECT a.donante_id AS clave, a.moneda AS moneda, COUNT(*) AS n, SUM(a.monto_centavos) AS centavos" + CONF +
+      " AND a.moneda NOT IN ('COP', 'USD') GROUP BY 1, 2", desde, hasta)).map((x) => [x.clave, x.otras]));
     const out = filas.map((x) => ({
+      otras: otrasDe.get(x.id == null ? "" : String(x.id)) || "",
       nombre: x.id == null ? "Sin ficha de donante" : (x.nombre || "(sin nombre)"),
       documento: x.doc_numero ? ((x.doc_tipo || "") + " " + x.doc_numero).trim() : "", correo: x.email || "", ciudad: x.ciudad || "",
       n_cop: x.n_cop, cop: x.cop, n_usd: x.n_usd, usd: x.usd,
@@ -31350,8 +31465,8 @@ async function datosReporte(env, tipo, anio) {
     R.notas.push("El documento y el correo son datos personales (Ley 1581): este archivo no se comparte fuera del contador.");
     R.secciones.push({ titulo: "Una fila por donante", fuente: "Aportes con pago confirmado en el año, por la fecha del dinero, sumados por ficha de donante.",
       columnas: [{ k: "nombre", t: "Donante", tipo: "texto" }, { k: "documento", t: "Documento", tipo: "texto" }, { k: "correo", t: "Correo", tipo: "texto" },
-        { k: "ciudad", t: "Ciudad", tipo: "texto" }].concat(colsDinero, [{ k: "certificado", t: "Certificado de donación", tipo: "texto" }]),
-      filas: out, total: Object.assign({ nombre: out.length + (out.length === 1 ? " fila" : " filas") }, totalDe(out, ["n_cop", "cop", "n_usd", "usd"])) });
+        { k: "ciudad", t: "Ciudad", tipo: "texto" }].concat(colsDinero, colOtras(out), [{ k: "certificado", t: "Certificado de donación", tipo: "texto" }]),
+      filas: out, total: Object.assign({ nombre: out.length + (out.length === 1 ? " fila" : " filas"), otras: otrasTotal }, totalDe(out, ["n_cop", "cop", "n_usd", "usd"])) });
   }
 
   /* DONACIONES POR FUNDACIÓN (29 oct 2026, ítem 43). Una fila por destino:
@@ -31366,23 +31481,35 @@ async function datosReporte(env, tipo, anio) {
     const filasPor = new Map();
     const fila = (d) => {
       if (!filasPor.has(d)) {
-        filasPor.set(d, { clave: d, concepto: d === "" ? "Fondo general" : (red.mapa.get(d) || d),
-          clase: d === "" ? "Fondo general" : red.mapa.has(d) ? "Fundación de la red" : "Campaña u otro destino",
-          n_cop: 0, cop: 0, entregado: 0, por_entregar: 0, usd: 0, egresos: 0, actas: 0, familias: 0, intenciones: 0 });
+        filasPor.set(d, { clave: d, concepto: d === REGALOS_DESTINO.clave ? REGALOS_DESTINO.nombre : d === "" ? "Fondo general" : (red.mapa.get(d) || d),
+          clase: d === REGALOS_DESTINO.clave ? "Campaña" : d === "" ? "Fondo general" : red.mapa.has(d) ? "Fundación de la red" : "Campaña u otro destino",
+          n_cop: 0, cop: 0, entregado: 0, por_entregar: 0, usd: 0, otras: {}, egresos: 0, actas: 0, familias: 0, intenciones: 0 });
       }
       return filasPor.get(d);
     };
+    /* Regalos es UNA fila, con su fondo adentro: sus actas y sus egresos llegan
+       con el mismo id (`navidad-2026`) y tienen que caer en ella. */
+    const filaDe = (d) => fila(d === REGALOS_DESTINO.claveFondo ? REGALOS_DESTINO.clave : d);
+    let regalosBolsa = 0;
     for (const id of red.mapa.keys()) fila(id);
-    const rec = await todas("SELECT COALESCE(a.destino_id, '') AS d, MAX(a.proyecto) AS nombre, a.moneda AS moneda, COUNT(*) AS n, SUM(a.monto_centavos) AS c, " +
-      "SUM(CASE WHEN a.estado = 'entregada' THEN a.monto_centavos ELSE 0 END) AS ce" + CONF + " GROUP BY 1, 3", desde, hasta);
+    const rec = await todas("SELECT " + DESTINO_APORTE + " AS d, MAX(a.proyecto) AS nombre, a.moneda AS moneda, COUNT(*) AS n, SUM(a.monto_centavos) AS centavos, " +
+      ENTREGA_APORTE + " AS entrega" + CONF + " GROUP BY 1, 3, 6", desde, hasta);
     for (const x of rec) {
-      const f = fila(x.d);
+      const f = filaDe(x.d), c = Number(x.centavos || 0);
       if (x.nombre && f.clase === "Campaña u otro destino") f.concepto = String(x.nombre);
-      if (x.moneda === "USD") f.usd += Number(x.c || 0);
-      else { f.n_cop += Number(x.n || 0); f.cop += Number(x.c || 0); f.entregado += Number(x.ce || 0); f.por_entregar += Number(x.c || 0) - Number(x.ce || 0); }
+      if (x.moneda === "USD") f.usd += c;
+      else if (x.moneda !== "COP") sumarOtra(f.otras, x);
+      else {
+        f.n_cop += Number(x.n || 0); f.cop += c;
+        if (x.entrega === "si") f.entregado += c; else if (x.entrega === "bolsa") regalosBolsa += c; else f.por_entregar += c;
+      }
     }
-    for (const x of await todas("SELECT COALESCE(a.destino_id, '') AS d, COUNT(*) AS n FROM aportes a WHERE a.estado = 'intencion' " +
-      "AND date(a.creada_en, '-5 hours') BETWEEN ? AND ? GROUP BY 1", desde, hasta)) fila(x.d).intenciones += Number(x.n || 0);
+    if (regalosBolsa) {
+      const b = await una(LO_ASIGNADO_DE_BOLSA + " AND " + EN, desde, hasta), f = fila(REGALOS_DESTINO.clave);
+      f.entregado += b.entregado; f.por_entregar += b.asignado - b.entregado; regalosBolsa -= b.asignado;
+    }
+    for (const x of await todas("SELECT " + DESTINO_APORTE + " AS d, COUNT(*) AS n FROM aportes a WHERE a.estado = 'intencion' " +
+      "AND date(a.creada_en, '-5 hours') BETWEEN ? AND ? GROUP BY 1", desde, hasta)) filaDe(x.d).intenciones += Number(x.n || 0);
     for (const x of await quizas(() => todas("SELECT COALESCE(centro, '') AS d, SUM(total_centavos) AS c FROM egresos " +
       "WHERE anulado_en IS NULL AND centro IS NOT NULL AND centro <> 'estructura' AND fecha BETWEEN ? AND ? GROUP BY 1", desde, hasta), [])) fila(x.d).egresos += Number(x.c || 0);
     for (const x of await quizas(() => todas("SELECT destino_id AS d, COUNT(*) AS n, SUM(COALESCE(familias, 0)) AS f FROM entregas " +
@@ -31392,22 +31519,30 @@ async function datosReporte(env, tipo, anio) {
     /* El fondo general no se «entrega» a nadie: financia la operación. Su
        saldo no es una deuda con una fundación, así que no sale ni suma. */
     if (filasPor.has("")) filasPor.get("").por_entregar = null;
-    const orden = { "Fundación de la red": 0, "Campaña u otro destino": 1, "Fondo general": 2 };
-    const filas = [...filasPor.values()].sort((a, b) => orden[a.clase] - orden[b.clase] || b.cop - a.cop || a.concepto.localeCompare(b.concepto, "es"));
+    const orden = { "Fundación de la red": 0, "Campaña": 1, "Campaña u otro destino": 1, "Fondo general": 2 };
+    const otrasRed = {};
+    for (const x of rec) if (x.moneda !== "COP" && x.moneda !== "USD") sumarOtra(otrasRed, x);
+    const filas = [...filasPor.values()].map((f) => Object.assign(f, { otras: otrasTexto(f.otras) })).sort((a, b) => orden[a.clase] - orden[b.clase] || b.cop - a.cop || a.concepto.localeCompare(b.concepto, "es"));
     const tot = totalDe(filas, ["n_cop", "cop", "entregado", "por_entregar", "usd", "egresos", "actas", "familias", "intenciones"]);
     R.cifras.push({ etiqueta: "Recibido y confirmado, en pesos", tipo: "cop", valor: tot.cop, nota: tot.n_cop + (tot.n_cop === 1 ? " pago" : " pagos") });
     R.cifras.push({ etiqueta: "Ya marcado como entregado", tipo: "cop", valor: tot.entregado });
     R.cifras.push({ etiqueta: "Confirmado y todavía por entregar", tipo: "cop", valor: tot.por_entregar,
       nota: filas.filter((f) => f.por_entregar > 0).length + " destino(s) con saldo por entregar" });
     R.secciones.push({ titulo: "Destino por destino",
-      fuente: "Recibido: aportes con pago confirmado del año. Entregado: los marcados «entregada». Egresos: gastos con ese centro de costo. Actas: publicadas, con las familias que dicen. Intenciones: donaciones iniciadas y no pagadas (no son dinero).",
+      fuente: "Recibido: aportes con pago confirmado del año. Entregado: los marcados «entregada»; en Regalos, según el estado de cada regalo. Egresos: gastos con ese centro de costo. Actas: publicadas, con las familias que dicen. Intenciones: donaciones iniciadas y no pagadas (no son dinero).",
       columnas: [{ k: "concepto", t: "Destino", tipo: "texto" }, { k: "clase", t: "Tipo", tipo: "texto" },
         { k: "n_cop", t: "Pagos", tipo: "n" }, { k: "cop", t: "Recibido", tipo: "cop" }, { k: "entregado", t: "Entregado", tipo: "cop" },
-        { k: "por_entregar", t: "Por entregar", tipo: "cop" }, { k: "usd", t: "Recibido en dólares", tipo: "usd" },
+        { k: "por_entregar", t: "Por entregar", tipo: "cop" }, { k: "usd", t: "Recibido en dólares", tipo: "usd" }].concat(colOtras(filas), [
         { k: "egresos", t: "Egresos con su centro", tipo: "cop" }, { k: "actas", t: "Actas", tipo: "n" },
-        { k: "familias", t: "Familias en actas", tipo: "n" }, { k: "intenciones", t: "Intenciones sin pagar", tipo: "n" }],
-      filas, total: Object.assign({ concepto: "Total", clase: "" }, tot) });
+        { k: "familias", t: "Familias en actas", tipo: "n" }, { k: "intenciones", t: "Intenciones sin pagar", tipo: "n" }]),
+      filas, total: Object.assign({ concepto: "Total", clase: "", otras: otrasTexto(otrasRed) }, tot) });
     R.notas.push("Las fundaciones de la red salen aunque estén en cero. Una campaña (la brigada) o el fondo general salen solo si tuvieron movimiento.");
+    if (filasPor.has(REGALOS_DESTINO.clave)) {
+      R.notas.push(REGALOS_DESTINO.nombre + ": un pago cuenta como entregado cuando todos sus regalos están en «Entregado» en /admin/regalos. " +
+        "De la bolsa (la común o el fondo de La Guajira) cuenta igual lo que ya se asignó a un niño de la lista." +
+        (regalosBolsa ? " Hay " + fmtPesos(regalosBolsa) + " de la bolsa sin asignar a ninguno: aquí no consta cuánto de eso ya se entregó, " +
+          "y por eso no están ni en «Entregado» ni en «Por entregar»." : ""));
+    }
     if (!red.completo) R.notas.push("No se pudo leer la lista de fundaciones de la red: los destinos salen con su id y faltan las que están en cero.");
   }
 
@@ -31504,6 +31639,7 @@ async function datosReporte(env, tipo, anio) {
           { concepto: "Ajustes", cop: E.ajustes },
           { concepto: "Entró sin guía (Wompi, PayPal, pagos sin guía)", cop: E.sin_guia },
           { concepto: "PayPal en pesos según el banco", cop: E.paypal.cop, usd: E.paypal.usd },
+          ...E.paypal.otras.map((x) => ({ concepto: "PayPal en pesos según el banco · " + otrasTexto({ [x.moneda]: { n: x.n, c: x.origen } }), cop: x.cop })),
           { concepto: "Otras diferencias (fechas de corte)", cop: E.otras }
         ] });
       R.secciones.push({ titulo: "De dónde sale la diferencia de los cargos", fuente: "Cargos del banco menos egresos netos del panel, desarmados.",
@@ -33200,8 +33336,7 @@ async function adminBuscar(env, url) {
 const ESTADO_APORTE_BUSCA = { intencion: "intento sin pagar", pendiente: "pendiente", error: "error", aprobada: "pagado",
   en_distribucion: "en distribución", entregada: "entregado", rechazada: "rechazado", reportada: "transferencia por verificar", anulada: "anulado" };
 function montoBusca(c, moneda) {
-  return String(moneda || "COP").toUpperCase() === "USD"
-    ? "US$" + (Number(c || 0) / 100).toFixed(2) : fmtPesos(c);
+  return String(moneda || "COP").toUpperCase() === "COP" ? fmtPesos(c) : fmtMonto(c, moneda);
 }
 
 /* ========================================================================
@@ -39982,7 +40117,7 @@ textarea { font-size: 16px }
 .fin-bloque h3,.fin-graf h3{margin:0 0 2px;font-family:"Inter",sans-serif;font-size:var(--fs-15);font-weight:700;letter-spacing:0}
 .fin-fuente{margin:0 0 8px;font-size:var(--fs-12);color:var(--mu)}
 .fin-graf{border:1px solid var(--bd);border-radius:10px;background:var(--surface);padding:16px 18px 10px;margin:8px 0 22px;position:relative;overflow:hidden}
-.fin-svg{overflow-x:auto}
+.fin-svg,.fin-graf details{overflow-x:auto}
 .fin-svg svg{min-width:620px}
 .fin-ley{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 4px;font-size:var(--fs-12);color:var(--ink-soft)}
 .fin-ley i{display:inline-block;width:18px;height:0;border-top:2px solid var(--gm);vertical-align:middle;margin-right:6px}
@@ -41391,11 +41526,15 @@ function pintarResumen(d){
   var box = document.getElementById("resumen"); if (!box) return;
   /* POR MONEDA (Fase 2): hasta aquí se sumaban los centavos de dólar de PayPal
      como si fueran pesos. Los pesos son la cifra; los dólares van aparte. */
-  var por = {}, usd = { n: 0, c: 0 };
+  /* Una cifra por moneda: con los euros de Regalos, «dólares» sumaba las dos. */
+  var por = {}, otras = {}, otrasN = 0;
   (d.por_estado || []).forEach(function(x){
     var m = String(x.moneda || "COP").toUpperCase();
     if (m !== "COP"){
-      if (APROBADOS.indexOf(x.estado) >= 0){ usd.n += Number(x.n || 0); usd.c += Number(x.centavos || 0); usd.m = m; }
+      if (APROBADOS.indexOf(x.estado) >= 0){
+        var y = otras[m] || (otras[m] = { n: 0, c: 0 });
+        y.n += Number(x.n || 0); y.c += Number(x.centavos || 0); otrasN += Number(x.n || 0);
+      }
       por[x.estado] = por[x.estado] || { n: 0, centavos: 0 }; por[x.estado].n += Number(x.n || 0);
       return;
     }
@@ -41404,11 +41543,12 @@ function pintarResumen(d){
   });
   var n = function(k){ return Number((por[k] || {}).n || 0); };
   var c = function(k){ return Number((por[k] || {}).centavos || 0); };
-  var pagN = n("aprobada") + n("en_distribucion") + n("entregada") - usd.n;
+  var pagN = n("aprobada") + n("en_distribucion") + n("entregada") - otrasN;
   var pagC = c("aprobada") + c("en_distribucion") + c("entregada");
   var celdas = [
     [pesos(pagC), pagN + (pagN === 1 ? " aporte pagado en pesos" : " aportes pagados en pesos") + " · el dinero está en la cuenta"]];
-  if (usd.n) celdas.push([dinero(usd.c, usd.m), usd.n + (usd.n === 1 ? " aporte pagado" : " aportes pagados") + " en " + usd.m + " · sin convertir"]);
+  Object.keys(otras).sort().reverse().forEach(function(m){ var y = otras[m];
+    celdas.push([dinero(y.c, m), y.n + (y.n === 1 ? " aporte pagado" : " aportes pagados") + " en " + m + " · sin convertir"]); });
   celdas = celdas.concat([
     [String(n("reportada")), "transferencias por verificar · " + pesos(c("reportada")) + " según el donante"],
     [String(Number(d.certificados_pendientes || 0)), "certificados por emitir"],
@@ -41615,7 +41755,7 @@ function pintarCert(guia, a){
   if (mon !== "COP"){
     cajonAbrir({ ey: "Certificado de donación", titulo: "Certificado · " + guia,
       cuerpo: '<dl class="pn-ficha"><dt>Aporte</dt><dd>' + esc(guia) + "</dd><dt>Monto</dt><dd>" + dinero(a.monto_centavos, mon) +
-        "</dd><dt>Donante</dt><dd>" + esc(a.donante || "—") + "</dd></dl>" +
+        "</dd><dt>Donante</dt><dd>" + esc(a.donante || "—") + "</dd><dt>Destinación</dt><dd>" + esc(pre.destinacion || "—") + "</dd></dl>" +
         '<p class="pn-nota"><strong>Esta minuta es solo para pesos.</strong> El aporte es en ' + esc(mon) +
         ": el texto del certificado dice «M/cte.» y declara una transferencia a la cuenta de Bancolombia. " +
         "Se hace en Drive, con un número del consecutivo que reserva el panel.</p>",
@@ -41633,7 +41773,9 @@ function pintarCert(guia, a){
   if (!vCiu) faltan.push("su ciudad de domicilio");
   var cuerpo =
     '<dl class="pn-ficha"><dt>Aporte</dt><dd>' + esc(guia) + "</dd><dt>Monto</dt><dd>" + pesos(a.monto_centavos) +
-    "</dd><dt>Donante</dt><dd>" + esc(a.donante || "—") + (a.correo ? "<br><small>" + esc(a.correo) + "</small>" : "") + "</dd></dl>" +
+    "</dd><dt>Donante</dt><dd>" + esc(a.donante || "—") + (a.correo ? "<br><small>" + esc(a.correo) + "</small>" : "") + "</dd>" +
+    /* Lo que va a decir el numeral 6, con la misma función que lo emite. */
+    "<dt>Destinación</dt><dd>" + esc(pre.destinacion || "—") + "<br><small>Así saldrá en el numeral 6 del certificado.</small></dd></dl>" +
     '<p class="mu" style="margin:0 0 14px">Lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento: revisa los datos antes de emitir.</p>' +
     (a.quiere_certificado ? "" :
       '<p class="pn-nota"><strong>Al donar no pidió certificado.</strong> Emítelo si te lo pidió después. Necesita su documento de identidad: si no lo tienes, pídeselo antes de emitir.</p>') +
@@ -47401,7 +47543,8 @@ function abrirForma(id){
 }
 
 /* ==== FINANZAS: LAS TABLAS (Fase 2) ==== */
-function destinoAporte(a){ return a.destino_id ? (a.proyecto || a.destino_id) : "Fondo general"; }
+/* destino_nombre lo pone el servidor en los aportes de Regalos. */
+function destinoAporte(a){ return a.destino_nombre || (a.destino_id ? (a.proyecto || a.destino_id) : "Fondo general"); }
 function confirmadoAporte(a){ return APROBADOS.indexOf(a.estado) >= 0; }
 function estadoAporteHTML(a){
   var t = esc(ESTADO_APORTE_ES[a.estado] || a.estado);
@@ -47444,7 +47587,7 @@ var TB_APORTES = tablaNueva({ id: "tb-aportes", titulo: "Aportes", servidor: tru
     { k: "medio", t: "Medio", opciones: function(){ return opcionesDe(FIN_ETIQ.medio); } },
     { k: "tipo", t: "Tipo", opciones: function(){ return opcionesDe(FIN_ETIQ.tipo); } },
     { k: "destino", t: "Destino o programa", opciones: function(t){
-      return ((t.opc && t.opc.destinos) || []).map(function(d){ return [d.id || "fondo", d.id ? (d.nombre || d.id) : "Fondo general"]; }); } },
+      return ((t.opc && t.opc.destinos_regalos) || []).concat((t.opc && t.opc.destinos) || []).map(function(d){ return [d.id || "fondo", d.id ? (d.nombre || d.id) : "Fondo general"]; }); } },
     { k: "moneda", t: "Moneda", opciones: function(t){ return ((t.opc && t.opc.monedas) || []).map(function(m){ return [m, m]; }); } },
     { k: "desde", t: "Desde", tipo: "fecha" },
     { k: "hasta", t: "Hasta", tipo: "fecha" }
@@ -47705,8 +47848,7 @@ var TB_TRANSF = tablaNueva({ id: "tb-transferencias", titulo: "Transferencias po
        vista sin deslizar la tabla de lado. */
     { k: "monto", t: "Según el donante", num: true, valor: function(a){ return Number(a.monto_centavos || 0); }, celda: function(a){ return pesos(a.monto_centavos); } },
     { k: "ext", t: "En el extracto", valor: function(a){ return { cuadra: 0, revisar: 1, no: 2 }[estadoExtracto(a)]; }, celda: celdaExtracto },
-    { k: "destino", t: "Destino", valor: function(a){ return a.modo === "dirigida" ? (a.proyecto || a.destino_id) : "Fondo general"; },
-      celda: function(a){ return esc(a.modo === "dirigida" ? (a.proyecto || a.destino_id || "?") : "Fondo general"); } },
+    { k: "destino", t: "Destino", valor: destinoAporte, celda: function(a){ return esc(destinoAporte(a)); } },
     { k: "ref", t: "Referencia", valor: function(a){ return a.referencia_pago; }, celda: function(a){ return esc(a.referencia_pago || "—"); } },
     { k: "comp", t: "Comprobante", orden: false, celda: function(a){ return a.comprobante
       ? '<a href="/api/admin/comprobante/' + esc(a.guia) + '" target="_blank" rel="noopener">ver</a>' : '<span class="tb-mal">sin subir</span>'; } },
@@ -48508,8 +48650,8 @@ function pintarFinanzas(d){
   armarGraficaFin(d);
 }
 /* MES A MES: dos líneas, ingresos confirmados en pesos y egresos, en un solo
-   eje (los dos son pesos). Los dólares no se dibujan: no hay tasa, y
-   dibujarlos en el mismo eje sería inventarla; van en la tabla de abajo.
+   eje (los dos son pesos). Las otras monedas no se dibujan: no hay tasa, y
+   dibujarlas en el mismo eje sería inventarla; van en la tabla de abajo.
    La de egresos va punteada y las dos llevan su nombre al final: el color no
    es lo único que las distingue. */
 function cifraCorta(c){
@@ -48531,7 +48673,7 @@ function graficaFin(d){
   var techo = techoBonito(max), ancho = G.W - G.L - G.R, alto = G.H - G.T - G.B;
   var x = function(i){ return G.L + (ancho * i) / 11; }, y = function(c){ return G.T + alto - (alto * Number(c || 0)) / techo; };
   var h = '<div class="fin-graf" id="fin-graf"><h3>Mes a mes · ' + d.periodo.anio + "</h3>" +
-    '<p class="fin-fuente">Ingresos confirmados en pesos y egresos vigentes, por mes. Los dólares no se dibujan (no se convierten): están en la tabla de abajo.</p>' +
+    '<p class="fin-fuente">Ingresos confirmados en pesos y egresos vigentes, por mes. Los dólares y los euros no se dibujan (no se convierten): están en la tabla de abajo.</p>' +
     '<div class="fin-ley"><span><i></i>Ingresos confirmados</span><span><i class="eg"></i>Egresos</span></div>' +
     '<div class="fin-svg"><svg viewBox="0 0 ' + G.W + " " + G.H + '" role="img" aria-label="Ingresos confirmados y egresos por mes de ' + d.periodo.anio + '; las cifras están en la tabla de abajo">';
   for (var k = 0; k <= 4; k++){
@@ -48564,15 +48706,18 @@ function graficaFin(d){
     '<rect id="fin-zona" x="' + G.L + '" y="' + G.T + '" width="' + ancho + '" height="' + alto + '" fill="transparent"></rect></svg></div>' +
     '<div class="fin-tip" id="fin-tip" hidden></div>';
   /* La vista de tabla: las mismas cifras, para leerlas o copiarlas. */
-  var usd = s.some(function(m){ return Object.keys(m.ingresos).some(function(k){ return k !== "COP"; }); });
+  var otras = [];
+  s.forEach(function(m){ Object.keys(m.ingresos).forEach(function(k){ if (k !== "COP" && otras.indexOf(k) < 0) otras.push(k); }); });
+  otras.sort().reverse(); /* USD antes que EUR */
+  var nomMoneda = { USD: "dólares", EUR: "euros" };
   h += "<details><summary>Ver las cifras mes a mes</summary><table class=\\"pn-tabla\\" style=\\"margin-top:8px\\"><thead><tr><th scope=\\"col\\">Mes</th>" +
-    '<th scope="col" class="num">Ingresos (pesos)</th>' + (usd ? '<th scope="col" class="num">Ingresos (dólares)</th>' : "") +
+    '<th scope="col" class="num">Ingresos (pesos)</th>' + otras.map(function(k){ return '<th scope="col" class="num">Ingresos (' + esc(nomMoneda[k] || k) + ")</th>"; }).join("") +
     '<th scope="col" class="num">Egresos</th><th scope="col" class="num">Neto en pesos</th></tr></thead><tbody>' +
     s.map(function(m, i){
       if (m.futuro) return "";
       var n = Number(m.ingresos.COP || 0) - Number(m.egresos || 0);
       return "<tr><td>" + MESES_LARGOS[i] + '</td><td class="num">' + pesos(m.ingresos.COP || 0) + "</td>" +
-        (usd ? '<td class="num">' + (m.ingresos.USD ? dinero(m.ingresos.USD, "USD") : "—") + "</td>" : "") +
+        otras.map(function(k){ return '<td class="num">' + (m.ingresos[k] ? dinero(m.ingresos[k], k) : "—") + "</td>"; }).join("") +
         '<td class="num">' + pesos(m.egresos) + '</td><td class="num">' + (n < 0 ? "−" : "") + pesos(Math.abs(n)) + "</td></tr>";
     }).join("") + "</tbody></table></details></div>";
   return h;
@@ -49279,6 +49424,7 @@ function bloqueBanco(b, nom){
       fila("Ajustes", en.ajustes) +
       fila("Entró sin guía y está conciliado", en.sin_guia) +
       fila("PayPal en pesos, según el banco" + (en.paypal.usd ? " <small>" + esc(dinero(en.paypal.usd, "USD")) + " a " + Math.round(en.paypal.cop / (en.paypal.usd / 100) / 100).toLocaleString("es-CO") + " pesos por dólar</small>" : ""), en.paypal.cop) +
+      en.paypal.otras.map(function(x){ return fila("PayPal en pesos, según el banco <small>" + esc(dinero(x.origen, x.moneda)) + "</small>", x.cop); }).join("") +
       fila("Otras diferencias <small>fechas de corte (un pago del 30 que la pasarela consigna el 1), aportes aún sin conciliar de este u otro mes</small>", en.otras, { siempre: true, cls: "bk-otras" }) +
     '</tbody></table></div><div><p class="bk-sub">De dónde sale la diferencia de las salidas</p><table class="pn-tabla"><tbody>' +
       fila("Cargos sin conciliar" + (sa.sin_conciliar.n ? " (" + numCO(sa.sin_conciliar.n) + ")" : ""), sa.sin_conciliar.centavos) +
@@ -49558,7 +49704,7 @@ function pintarContacto(d){
         return '<li><button type="button" class="ct-link" data-ct-aporte="' + esc(a.guia) + '">' + esc(a.guia) + "</button> · " + esc(a.fecha || "") +
           " · " + (a.confirmado ? dinero(a.monto_centavos, a.moneda) : '<span class="mu">' + dinero(a.monto_centavos, a.moneda) + "</span>") +
           '<small>' + esc((ESTADO_APORTE_ES[a.estado] || a.estado) + " · " + (FIN_ETIQ.medio[a.medio] || a.medio || "") +
-          (a.frecuencia && a.frecuencia !== "unico" ? " · " + a.frecuencia : "") + (a.destino_id ? " · " + (a.proyecto || a.destino_id) : " · Fondo general")) + "</small></li>";
+          (a.frecuencia && a.frecuencia !== "unico" ? " · " + a.frecuencia : "") + " · " + destinoAporte(a)) + "</small></li>";
       }).join("") + "</ul>";
     }
     if ((d.carnets || []).length){
