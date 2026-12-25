@@ -397,7 +397,9 @@ function rgPintaZonas(){
   });
   var mayor = Math.max.apply(null, arboles.map(function(a){ return a.w; }).concat([1]));
   caja.innerHTML = (d.zonas || []).map(function(z, k){
-    var meta = Number(z.meta) || 0, ent = Math.min(z.entregados, meta), fin = Math.min(z.financiados, meta);
+    /* El árbol se llena hasta la meta; la cifra escrita es la real, aunque la
+       pase (Leticia: 450 entregados con meta de 400). */
+    var meta = Number(z.meta) || 0, ent = Number(z.entregados) || 0, fin = Number(z.financiados) || 0;
     var nombre = rgIngles() ? z.nombre_en : z.nombre_es;
     return '<div class="rg-zona">' +
       '<div class="rg-luces" role="img" style="--rg-ancho:' + (arboles[k].w / mayor * 100).toFixed(1) + '%" aria-label="' +
@@ -890,7 +892,7 @@ function rgBancoHtml(b, ref, cop, usd){
   var fila = function(k, v, copiar){ return '<div class="rec-item"><dt>' + rgEsc(k) + '</dt><dd>' + rgEsc(v) +
     (copiar ? ' <button type="button" class="copy" data-act="rgCopiar(this)" data-v="' + rgEsc(v) + '">' + rgEsc(t("rg.banco.copiar")) + '</button>' : '') + '</dd></div>'; };
   return '<dl class="rec-list rg-banco">' +
-    fila(t("rg.banco.concepto"), ref, true) + fila(t("rg.banco.valor"), cop + " COP", false) +
+    fila(t("rg.banco.concepto"), ref, true) + fila(t("rg.banco.valor"), cop + (lang === "en" ? "" : " COP"), false) +
     fila(t("rg.banco.banco"), b.banco, false) + fila(t("rg.banco.cuenta"), b.numero, true) +
     fila(t("rg.banco.titular"), b.titular, false) + fila("NIT", b.nit, false) +
     fila("SWIFT", b.swift, true) + fila(t("rg.banco.dirb"), b.banco_dir, false) + fila(t("rg.banco.dirt"), b.titular_dir, false) +
@@ -1081,7 +1083,7 @@ function rgPintaSeg(){
   /* Las actas de La Guajira posteriores a su pago, con la misma tarjeta del
      rastreo (entregaHTML, app.js). Sin ninguna, no se dice nada más. */
   var actas = d.bolsa && !lista.length && d.bolsa.actas || [];
-  if (actas.length) bolsaCab += '<p class="rg-seg-nota">' + rgEsc(t("rg.fondo.actas")) + '</p><div class="ev-lista">' + actas.map(entregaHTML).join("") + '</div>';
+  if (actas.length) bolsaCab += '<p class="rg-seg-nota">' + rgEsc(t("rg.fondo.actas")) + '</p><div class="ev-lista">' + actas.map(function(e){ return entregaHTML(e, "rg.ev."); }).join("") + '</div>';
   var items = lista.map(function(it){
     var nota = d.bolsa ? '<p class="rg-seg-nota">' + rgEsc(t("rg.bolsa.uso").replace("{m}", rgFmt(monS, it.monto))) + '</p>' : "";
     if (it.resultado === "sustituido") nota = '<p class="rg-seg-nota">' + rgEsc(t("rg.seg.sust")) + '</p>';

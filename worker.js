@@ -54,7 +54,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "7653fad8";
+const STYLES_V = "84cb176b";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -36925,7 +36925,12 @@ async function suprimirInscripcion(env, id, quien, motivo) {
      haya es de otra relación (un carnet, una matrícula, o la auditoría del propio
      equipo si alguien probó el formulario) y no vence con el mensaje. */
   if (correo && f.tipo !== "contacto") {
-    pasos.push(env.DB.prepare("DELETE FROM consentimientos WHERE LOWER(sujeto) = ?").bind(correo));
+    /* Sus autorizaciones y los rastros de ESTA inscripción (la verificación de
+       matrícula se anota con su correo). La auditoría de lo que esa persona haya
+       hecho en el panel es registro de la fundación y no se borra: si alguien del
+       equipo suprimía una prueba suya, desaparecían todos sus movimientos. */
+    pasos.push(env.DB.prepare("DELETE FROM consentimientos WHERE LOWER(sujeto) = ? AND (tipo <> 'auditoria' OR detalle LIKE ?)")
+      .bind(correo, "inscripcion " + id + " %"));
     pasos.push(env.DB.prepare("DELETE FROM correos WHERE LOWER(para) = ? AND guia IS NULL").bind(correo));
   }
   /* El correo del ACUDIENTE de un menor tambien quedo en `correos`: el enlace,

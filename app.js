@@ -1826,7 +1826,7 @@ var I18N = {
     "com.cta.p":"Este beneficio es para los miembros de Give&Grow. Hazte miembro y accede a esta y otras alianzas.",
     "com.cta.btn":"Quiero ser miembro",
     "faq.q7":"¿Puedo hacer un aporte único en lugar de mensual?",
-    "faq.a7":"Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. En todos los casos recibes tu recibo con número de guía al confirmarse el pago. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad.",
+    "faq.a7":"Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. Si pagas en línea, o transfieres y lo reportas, recibes tu recibo con número de guía al confirmarse; en un aporte único por PayPal, el comprobante te lo manda PayPal. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad.",
     "faq.q8":"¿Puedo donar desde el exterior?",
     "faq.a8":"Sí. En la pestaña de PayPal del formulario de donación hay un enlace directo, en dólares. Ten en cuenta que su comisión internacional se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia.",
     "faq.q9":"¿Cómo sé a dónde fue mi aporte?",
@@ -2776,6 +2776,7 @@ var I18N = {
     "rg.foco.entregado":"{n} ya recibió su regalo en Leticia. Ahora recogemos para La Guajira.",
     "rg.fondo.espera":"Tu aporte ya es parte de los regalos de Navidad de las niñas y los niños wayuu de Uribia.",
     "rg.fondo.actas":"Estas entregas en La Guajira son posteriores a tu aporte y ya tienen su acta publicada:",
+    "rg.ev.familias":"familias","rg.ev.con":"Con","rg.ev.recibio":"Recibió",
     "rg.fondo.pp.ok":"PayPal confirmó tu pago. Gracias: tu aporte ya es parte de los regalos de La Guajira.",
     "rg.fondo.banco.p":"Transfiere {cop} a esta cuenta y escribe {ref} en el concepto. Te enviamos estos mismos datos a tu correo. Tu aporte queda registrado cuando confirmamos la transferencia contra el extracto del banco.",
     "rg.fondo.banco.t":"Gracias por tu aporte para La Guajira.",
@@ -3397,7 +3398,7 @@ function mbMonto(cop){
   var libre = document.getElementById("mb-libre");
   if (libre) libre.value = "";
   var bs = document.querySelectorAll(".mb-monto");
-  for (var i=0;i<bs.length;i++) bs[i].classList.toggle("is-on", Number(bs[i].getAttribute("data-m")) === cop);
+  for (var i=0;i<bs.length;i++){ var on = Number(bs[i].getAttribute("data-m")) === cop; bs[i].classList.toggle("is-on", on); bs[i].setAttribute("aria-pressed", on); }
   mbPinta(cop);
 }
 /* «Elegir este nivel», en cada fila: deja el monto puesto y baja a la hoja. */
@@ -3406,7 +3407,7 @@ function mbLibre(){
   var libre = document.getElementById("mb-libre");
   var cop = mbNumero(libre && libre.value);
   var bs = document.querySelectorAll(".mb-monto");
-  for (var i=0;i<bs.length;i++) bs[i].classList.remove("is-on");
+  for (var i=0;i<bs.length;i++){ bs[i].classList.remove("is-on"); bs[i].setAttribute("aria-pressed", "false"); }
   mbPinta(cop);
 }
 
@@ -3703,10 +3704,19 @@ var RUTAS_APARTE = ["aliados", "apadrinar", "proyecto", "vivienda", "ingenieros"
 function rutaConocida(id){
   return id === "inicio" || id === "socialfest" || RUTAS_PATH.indexOf(id) > -1 || RUTAS_APARTE.indexOf(id) > -1;
 }
+/* Parámetros que son de UNA página: al irse a otra no viajan. Con `?d=` puesto,
+   el arranque obedecía el destino y devolvía a Donar a quien tocaba otro enlace
+   del menú; con `?g=`, a Rastrea. */
+var PARAM_DE = { d:"donar", f:"donar", m:"donar", pp:"membresias", ppd:"membresias", g:"rastrea" };
+function sinParamAjenos(q, id){
+  var p = q.replace(/^\?/, "").split("&").filter(function(x){ var k = x.split("=")[0]; return x && (!PARAM_DE.hasOwnProperty(k) || PARAM_DE[k] === id); });
+  return p.length ? "?" + p.join("&") : "";
+}
 function paginaEnOtraCarga(id, reemplaza){
   if (MARCA_MMC || !rutaConocida(id)) return false;
   var todo = /[?&]todo=1(&|$)/.test(location.search);
   var q = location.search.replace(/([?&])todo=1(&|$)/, "$1").replace(/[?&]$/, "");
+  q = sinParamAjenos(q, id);
   var destino;
   if (RUTAS_APARTE.indexOf(id) > -1){
     /* Ya estamos en el archivo entero y aun así falta: no hay a dónde ir. */
@@ -4062,7 +4072,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "e5f31e8a", impacto: "6ff18961", regalos: "870c5095", apadrinamiento: "ee8b6468", proyectos: "176dc358" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "39bbc2a7", impacto: "6ff18961", regalos: "4ad3f7ac", apadrinamiento: "ee8b6468", proyectos: "176dc358" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
@@ -4868,6 +4878,16 @@ function setProject(unitId){
    Con `cop` (viene de la ficha), aporte único por ese valor; sin él, el monto
    que ya estaba escrito se respeta. */
 function donarA(unitId, cop){
+  /* Las demás páginas se sirven solas, sin la calculadora: `go` recargaría y se
+     perdían el programa y el monto. Ahí viajan en la dirección, que /donar lee. */
+  if (!MARCA_MMC && !document.getElementById("page-donar")){
+    var q = new URLSearchParams();
+    if (cop > 0){ q.set("f", "u"); q.set("m", String(Math.round(cop))); }
+    if (unitId) q.set("d", unitId);
+    if (lang === "en") q.set("lang", "en");
+    location.assign("/donar?" + q.toString());
+    return;
+  }
   go("donar");
   Promise.all([loadPartners(), loadProyectos()]).then(function(){
     try { buildProjectSelect(); } catch(e){}
@@ -4961,8 +4981,8 @@ function setPagoVia(v){
   PAGO_VIA = (v === "paypal") ? "paypal" : "wompi";
   var w = document.getElementById("via-wompi");
   var pp = document.getElementById("via-paypal");
-  if (w) w.classList.toggle("on", PAGO_VIA === "wompi");
-  if (pp) pp.classList.toggle("on", PAGO_VIA === "paypal");
+  if (w){ w.classList.toggle("on", PAGO_VIA === "wompi"); w.setAttribute("aria-pressed", PAGO_VIA === "wompi"); }
+  if (pp){ pp.classList.toggle("on", PAGO_VIA === "paypal"); pp.setAttribute("aria-pressed", PAGO_VIA === "paypal"); }
   /* El titulo y el parrafo cambian con la eleccion: dejar «Sales a Wompi»
      mientras esta elegido PayPal seria mentirle a quien va a pagar. */
   var tt = document.querySelector(".pay-now-t");
@@ -5077,15 +5097,26 @@ function cinfLeer(raw, o){
   var w = s.match(/^(\d[\d.,]*)([a-zñó]+)$/);
   if (w){
     var mult = /^mil$/.test(w[2]) ? 1e3 : /^(millón|millon|millones)$/.test(w[2]) ? 1e6 : 0;
-    var base = parseFloat(w[1].replace(/\./g,"").replace(",",".")) || 0;
-    if (mult) return {m:Math.round(base*mult), fmt:true};
+    /* «1.5 millones»: un punto con una o dos cifras detrás es decimal, no de miles. */
+    var num = /^\d+\.\d{1,2}$/.test(w[1]) ? w[1] : w[1].replace(/\./g,"").replace(",",".");
+    var base = parseFloat(num) || 0;
+    /* Al teclear, «2 mil» y «2 millon» pueden ser el comienzo de «2 millones»: no
+       se reescribe el campo todavía; lo hace el blur. */
+    if (mult) return {m:Math.round(base*mult), fmt:!!o.pegado || w[2] === "millones"};
     if ("millones".indexOf(w[2])===0 || "millón".indexOf(w[2])===0) return {m:cinfDigitos(w[1])};
     return {m:0, err:true, aviso:t("calc.solonum")};
   }
   if (/[^\d.,]/.test(s)) return {m:0, err:true, aviso:t("calc.solonum")};
+  /* En inglés la coma es de miles: al teclear, «5,0000» es 50000 a medio
+     escribir. Con dos cifras tras la última coma y PEGADO son centavos. */
+  if (lang === "en" && /^[\d,]+$/.test(s) && !(o.pegado && /,\d{1,2}$/.test(s))) return {m:cinfDigitos(s), fmt:true};
+  /* Y el punto es decimal, en inglés y también en dólares: los centavos se dejan
+     fuera, en vez de multiplicar el monto por cien. */
+  if ((lang === "en" || calc.cur === "USD") && /^[\d,]+\.\d{0,2}$/.test(s)) return {m:cinfDigitos(s.split(".")[0])};
   if (/^[\d.]+$/.test(s)){
     if (o.pegado && /^\d+\.\d{1,2}$/.test(s)) return {m:cinfDigitos(s.split(".")[0]), fmt:true};
-    if (/\.$/.test(s) && !o.pegado) return {m:cinfDigitos(s)};
+    /* «1.» y «1.5» a medio escribir: puede venir «1.500» o «1.5 millones». */
+    if (!o.pegado && (/\.$/.test(s) || /^\d{1,3}\.\d{1,2}$/.test(s))) return {m:cinfDigitos(s)};
     return {m:cinfDigitos(s), fmt:true};
   }
   if (/^\d{1,3}(,\d{3})+$/.test(s)) return {m:cinfDigitos(s), fmt:true};
@@ -5109,7 +5140,7 @@ function cinfConectar(){
     if (inp.getAttribute("data-cinf")) return;
     inp.setAttribute("data-cinf","1");
     inp.addEventListener("input", function(e){
-      var tp = e.inputType || "", borrando = /^delete/.test(tp), pegado = /paste|drop|Replacement/.test(tp);
+      var tp = e.inputType || "", borrando = /^delete/.test(tp), pegado = /paste|drop|replacement/i.test(tp);
       var r = (borrando && /^[\d.,\s$]*$/.test(inp.value)) ? {m:cinfDigitos(inp.value), fmt:true} : cinfLeer(inp.value, {pegado:pegado});
       CINF.err = !!r.err; CINF.aviso = r.aviso || ""; CINF.toco = true;
       calc.val = calc.cur === "USD" ? Math.round(r.m * USD_RATE) : r.m;
@@ -5197,12 +5228,12 @@ function calcUpdate(animar){
   cinfCampos().forEach(function(i){ if (txt) i.setAttribute("aria-invalid","true"); else i.removeAttribute("aria-invalid"); });
   var pg = document.getElementById("pay-go"); if (pg) pg.disabled = !valido;
   /* Y el porqué, junto al botón apagado: el campo queda varias pantallas arriba
-     en el celular. Solo se borra lo que se puso aquí; los demás mensajes de esa
-     línea son de js/pago.js. */
-  var pm = document.getElementById("pay-msg"), porque = valido ? "" : (txt || t("calc.minimo"));
-  if (pm && porque){ if (pm.textContent !== porque) pm.textContent = porque; pm.className = "pay-now-msg err"; pm.style.display = ""; }
-  else if (pm && CINF.payAviso && pm.textContent === CINF.payAviso){ pm.textContent = ""; pm.style.display = "none"; }
-  CINF.payAviso = porque;
+     en el celular. Sin `role=status`: #calc-aviso ya lo anuncia, y dos veces
+     estorba. El botón lo nombra con aria-describedby. */
+  var pq = document.getElementById("pay-porque"), porque = valido ? "" : (txt || t("calc.minimo"));
+  if (pq){ pq.textContent = porque; pq.style.display = porque ? "" : "none"; }
+  var pmv = document.getElementById("pay-msg");
+  if (pmv && porque){ pmv.textContent = ""; pmv.style.display = "none"; }
 
   /* La franja: frecuencia y destino en una línea (el monto está en su campo). */
   var bt = document.getElementById("cinf-b-txt");
@@ -5464,15 +5495,17 @@ function loadPartners(){
    doctrina que ya está publicada en #medicion. */
 var BRIGADA_DESTINO = "brigada-emergencia-2026-08";
 
-function entregaHTML(e){
+function entregaHTML(e, pre){
+  /* `l.map(entregaHTML)` pasa el índice como segundo argumento. */
+  pre = typeof pre === "string" ? pre : "brig.ev.";
   var fotos = (e.fotos||[]).map(function(f){
     return '<a class="ev-foto" href="'+escapeHtml(f.url)+'" target="_blank" rel="noopener">' +
            '<img src="'+escapeHtml(f.url)+'" alt="'+escapeHtml(f.alt||"")+'" loading="lazy"></a>';
   }).join("");
   var meta = [];
-  if (e.familias) meta.push("<b>"+e.familias+"</b> "+escapeHtml(t("brig.ev.familias")));
-  if (e.aliada) meta.push(escapeHtml(t("brig.ev.con"))+" "+escapeHtml(e.aliada));
-  if (e.recibido_por) meta.push(escapeHtml(t("brig.ev.recibio"))+": "+escapeHtml(e.recibido_por));
+  if (e.familias) meta.push("<b>"+e.familias+"</b> "+escapeHtml(t(pre + "familias")));
+  if (e.aliada) meta.push(escapeHtml(t(pre + "con"))+" "+escapeHtml(e.aliada));
+  if (e.recibido_por) meta.push(escapeHtml(t(pre + "recibio"))+": "+escapeHtml(e.recibido_por));
   return '<article class="ev-item">' +
     '<div class="ev-cab"><span class="ev-num">'+escapeHtml(e.numero)+'</span>' +
     '<span class="ev-fecha">'+escapeHtml(e.fecha)+'</span></div>' +
@@ -5582,7 +5615,7 @@ function initFabHero(){
        de abajo es lo único que queda, y el campo suele estar ahí.
    Las páginas ocultas no cruzan la franja (display:none), así que navegar entre
    rutas limpia la marca sola. */
-var FAB_FORMS = "form.ally-form, #page-contacto .field, #page-donar .calc";
+var FAB_FORMS = "form.ally-form, #page-contacto #cf, #page-donar .calc, #page-mi-aporte .card";
 function initFabForms(){
   var dentro = [];
   if ("IntersectionObserver" in window){
@@ -6640,6 +6673,16 @@ function init(){
      aporte único la vuelve a poner en «Único» (ver `setProject`). */
   var qFrec = new URLSearchParams(location.search).get("f") || "";
   if (/^[mau]$/.test(qFrec)) setTimeout(function(){ setFreq(qFrec); }, 0);
+  /* `?m=<pesos>` — el monto elegido en la ficha de una fundación. */
+  var qMonto = Math.round(Number(new URLSearchParams(location.search).get("m")) || 0);
+  if (qMonto >= CINF_MIN && qMonto <= CINF_MAX && document.getElementById("page-donar"))
+    setTimeout(function(){ calc.val = qMonto; cinfPonerMonto(); calcUpdate(); }, 0);
+  /* `?pp=<dólares>&ppd=<destino>` — el mensual por PayPal que se armó en Donar. */
+  var qPP = Number(new URLSearchParams(location.search).get("pp")) || 0;
+  if (qPP > 0 && document.getElementById("mif-monto"))
+    Promise.all([cargarModulo("pago"), loadPartners(), loadProyectos()]).then(function(){
+      miAbrir(qPP, new URLSearchParams(location.search).get("ppd") || "general");
+    }, avisoModulo);
   var qDest = (new URLSearchParams(location.search).get("d") || "").trim();
   if (qDest){
     setTimeout(function(){
@@ -6939,7 +6982,7 @@ function fimpMontos(fid, u){
   var grande = u && u.cop > 25000;
   var qs = grande ? [u.cop, u.cop*2, u.cop*4] : [10000, 20000, 50000, 100000];
   return qs.map(function(q,qi){
-    return '<button type="button" class="fimp-q'+(qi===(grande?0:1)?' on':'')+'" data-cop="'+q+'" data-act="fichaImpCalc(this,\''+escapeHtml(fid)+'\')">$'+q.toLocaleString(lang==="en"?"en-US":"es-CO")+'</button>';
+    return '<button type="button" class="fimp-q'+(qi===(grande?0:1)?' on':'')+'" data-cop="'+q+'" data-act="fichaImpCalc(this,\''+escapeHtml(fid)+'\')">'+fmtCOP(q)+'</button>';
   }).join('');
 }
 function fichaImpUnidad(btn, fid, ui){
@@ -6982,7 +7025,7 @@ function fichaImpCalc(btn, fid){
       var label = (n===1) ? (u[lang]||u.es) : (u[lang+"Pl"]||u.esPl||u.es);
       parts.push("<b>"+n+" "+escapeHtml(label)+"</b>");
     }
-    var amount = "$"+cop.toLocaleString(lang==="en"?"en-US":"es-CO");
+    var amount = fmtCOP(cop);
     out.innerHTML = parts.length
       ? t("ficha.imp.calc").replace("{a}","<b>"+amount+"</b>").replace("{x}",parts.join(" · "))
       : t("ficha.imp.min");
@@ -7672,6 +7715,17 @@ function repMonto(enviando){
   if (mal) e.setAttribute("aria-invalid", "true"); else e.removeAttribute("aria-invalid");
   return mal ? 0 : r.m;
 }
+/* Al volver al campo se quitan los separadores que puso el sitio: borrar un cero
+   de «100.000» dejaba «100.00», que repMonto lee como cien pesos con centavos.
+   Al salir se vuelve a pintar aunque nadie haya escrito nada. */
+document.addEventListener("focusin", function(ev){
+  var e = ev.target;
+  if (e && e.id === "rep-monto" && /^\d{1,3}([.,]\d{3})+$/.test(e.value)) e.value = e.value.replace(/[.,]/g, "");
+});
+document.addEventListener("focusout", function(ev){
+  var e = ev.target;
+  if (e && e.id === "rep-monto" && e.value.trim()) repMonto();
+});
 
 function repSubmit(ev){
   ev.preventDefault();

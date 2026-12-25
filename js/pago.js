@@ -63,16 +63,25 @@ function irAPagarPaypal(){
      Asi que la calculadora decide el MONTO y el formulario de membresia recoge lo
      que PayPal necesita. Se lleva alla con el monto ya puesto, en vez de duplicar
      aqui los campos y la casilla de Ley 1581. */
+  if (document.getElementById("mif-monto")){ miAbrir(usd, calc.projectId || "general"); return; }
+  /* Donar se sirve sola, sin ese formulario: el monto y el programa viajan en la
+     dirección, y /membresias los lee al abrir (ver `init`). */
+  location.assign("/membresias?pp=" + usd.toFixed(2) +
+    (calc.projectId && calc.projectId !== "general" ? "&ppd=" + encodeURIComponent(calc.projectId) : "") +
+    (lang === "en" ? "&lang=en" : ""));
+}
+/* Abre el formulario de membresía por PayPal con el monto y el programa puestos. */
+function miAbrir(usd, destino){
   var campo = document.getElementById("mif-monto");
-  if (campo){ campo.value = usd.toFixed(2); }
+  if (campo && usd >= 5 && usd <= 2000) campo.value = Number(usd).toFixed(2);
   /* Y EL PROGRAMA que se eligio en la calculadora, si el selector de PayPal lo
      tiene. La brigada no puede llegar aqui —con ella la calculadora fuerza
      aporte unico—, y si algo que no esta llegara, el selector se queda en el
      fondo general en vez de quedar en blanco. */
   var dsel = document.getElementById("mif-destino");
   if (dsel){
-    dsel.value = calc.projectId || "general";
-    if (dsel.value !== (calc.projectId || "general")) dsel.value = "general";
+    dsel.value = destino;
+    if (dsel.value !== destino) dsel.value = "general";
   }
   go("membresias");
   setTimeout(function(){
@@ -383,7 +392,7 @@ function graciasConsulta(){
 function graciasReintento(d, p){
   var q = "f=" + ({ mensual:"m", anual:"a" }[d.frecuencia] || "u");
   var u = p && (p.impactUnits || []).filter(function(x){ return x.project === d.proyecto; })[0];
-  var id = u ? u.id : destinoNoAliado(d.destino) ? d.destino : "";
+  var id = u ? u.id : d.destino || "";
   if (id) q += "&d=" + encodeURIComponent(id);
   return "/donar?" + q + (lang === "en" ? "&lang=en" : "");
 }
