@@ -19405,7 +19405,7 @@ LOS LÍMITES DE MIRA MI CASA, Y ESTOS NO SE NEGOCIAN NI SE SUAVIZAN:
 
 INGENIEROS: quien quiera ser voluntario se postula en la página "Ingenieros voluntarios" con su matrícula del COPNIA. La verificacion la hace una persona contra el registro publico del COPNIA, asi que no es inmediata; pero en cuanto la matricula queda verificada el acceso se abre solo, sin que nadie tenga que habilitarlo a mano. Puede ser correo de universidad, de empresa o particular.
 
-Hoy la red reúne tres fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio. No hables de fundaciones «preaprobadas» ni de una red de espera: no hay respaldo para esa cifra.`;
+Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio. No hables de fundaciones «preaprobadas» ni de una red de espera: no hay respaldo para esa cifra.`;
 
 /* La red viva sale de partners.json, que es un ASSET de este mismo Worker: se
    lee por el binding y no saliendo a internet a buscar nuestro propio archivo.

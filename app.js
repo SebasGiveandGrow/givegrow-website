@@ -1026,7 +1026,7 @@ var I18N = {
     "hub.intro.p2":"Es nuestro motor operativo en terreno: el puente que conecta la generosidad de donantes y empresas con fundaciones de base verificadas, de forma trazable y sostenible. Recibes recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega.",
     "hub.found.ey":"Fundaciones del HUB SOCIAL",
     "hub.found.t":"Quiénes forman la red hoy",
-    "hub.found.p":"Hoy la red reúne tres fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio — sin nombres ni cifras infladas.",
+    "hub.found.p":"Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio — sin nombres ni cifras infladas.",
     "hub.aporta.ey":"Aliadas que aportan",
     "hub.aporta.t":"Fundaciones que fortalecen el HUB SOCIAL",
     "hub.aporta.p":"No todas las aliadas entran a recibir. Algunas fundaciones suman capacidades, servicios y conocimiento que hacen más fuerte al HUB SOCIAL y a Give&Grow — y así llegan mejor a las comunidades.",
@@ -1361,7 +1361,12 @@ var I18N = {
     "vol.link":"Ver el programa de voluntariado",
     "fund.ey":"Para fundaciones",
     "fund.t":"Aplica al HUB SOCIAL.",
-    "fund.lead":"Hoy la red reúne tres fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio.",
+    "fund.lead":"Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio.",
+    "fund.rec.t":"Qué recibe tu fundación",
+    "fund.rec.p":"Donaciones dirigidas a tus programas, con número de guía. Una ficha pública en este sitio, que se publica cuando la autorizas. Y, cuando aceptamos tu solicitud, un portal propio para seguir el proceso, actualizar tu perfil y subir tus documentos.",
+    "fund.rec.link":"Ver una ficha publicada →",
+    "fund.cost.t":"Cuánto cuesta",
+    "fund.cost.p":"Nada: ni la vinculación ni el convenio tienen costo.",
     "fund.req.t":"Qué buscamos",
     "fund.req.p":"Fundaciones y proyectos comunitarios de base, con trabajo verificable en campo y disposición a la trazabilidad. Cada una entra con verificación y convenio; algunas son proyectos comunitarios de base, y lo decimos en su ficha.",
     "fund.give.t":"Aliadas que aportan",
@@ -1825,7 +1830,8 @@ var I18N = {
     "faq.q10":"¿Qué son ImpactOS y ALMA?",
     "faq.a10":"ImpactOS es el sistema con el que damos trazabilidad al impacto del HUB SOCIAL: ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción. ALMA es la asistente que responde tus dudas sobre la fundación aquí en el sitio.",
     "ndf.badge":"Proyecto comunitario de base",
-    "faq.cta.emp":"Explora las alianzas empresariales →",
+    "faq.cta.track":"Rastrea tu donación →",
+    "faq.cta.grat":"Ver el Programa de Gratitud →",
     "faq.cta.fund":"Vincula tu fundación al HUB SOCIAL →",
     "map.visit":"Ver sitio web",
     "map.leg.f":"Fundaciones aliadas",
@@ -2060,7 +2066,7 @@ var I18N = {
     "imp.pr1.t":"Fotografías reales",
     "imp.pr1.p":"Cada imagen es real: la de 2026, de la Fundación en terreno; la anterior a abril de 2025, del trabajo de campo del fundador antes de constituirla. Sin bancos de fotos ni montajes.",
     "imp.pr2.t":"Rutas en territorio",
-    "imp.pr2.p":"El fundador trabajó casi cuatro años en La Guajira, la Sierra Nevada y las comunas de Medellín; hoy la red opera en Medellín.",
+    "imp.pr2.p":"El fundador trabajó casi cuatro años en La Guajira, la Sierra Nevada y las comunas de Medellín. Hoy las fundaciones de la red trabajan en Antioquia, Córdoba, Cesar, Magdalena, La Guajira y Amazonas, según la ficha de cada una.",
     "imp.pr3.t":"Acta por entrega",
     "imp.pr3.p":"Recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en el rastreo de quien aportó a ese destino cuando la fundación entrega.",
     "imp.ev.ey":"La evidencia",
@@ -2114,7 +2120,7 @@ var I18N = {
        incumplir. Las 12,5 t salen del inventario de carga (lo despachado), NO de la
        suma de actas: no escribir «entregadas con acta». */
     "brig.est.p":"En esos días la brigada entregó ayuda humanitaria en Guática, Armenia, Cartago, Ansermanuevo y la vereda Maracaibo, en Argelia. Cuando las actas firmadas estén revisadas, la cifra pasará a ser la suma de las actas, y explicaremos cualquier diferencia. Las actas se publican aquí y en el rastreo cuando estén revisadas.",
-    "brig.est.sigue":"Desde entonces seguimos entregando y acompañando. Empezó la reconstrucción de tres viviendas: está en curso y todavía no tiene fechas de terminación. Y está arrancando Mira Mi Casa.",
+    "brig.est.sigue":"Desde entonces seguimos entregando y acompañando. Empezó la reconstrucción de tres viviendas: está en curso y todavía no tiene fechas de terminación. Mira Mi Casa, que nació después del sismo, es hoy un programa permanente.",
     "brig.est.mmc":"Conoce Mira Mi Casa",
     "brig.hechos.cap":"El sismo",
     "brig.h1.k":"Magnitud",
@@ -2129,7 +2135,7 @@ var I18N = {
     "brig.h5.v":"Servicio Geológico Colombiano",
     "brig.h6.k":"Estado",
     "brig.h6.v":"Desastre nacional declarado",
-    "brig.hechos.nota":"Las cifras de víctimas y damnificados cambian hora a hora y las publica la UNGRD. No las repetimos aquí: sería publicar un número que mañana es falso.",
+    "brig.hechos.nota":"Las cifras de víctimas y damnificados las publica la UNGRD, la autoridad nacional de gestión del riesgo. No las repetimos aquí: esta página informa lo que hizo la brigada.",
     "brig.mmc.ey":"Qué sigue",
     "brig.mmc.t":"Lo que sigue es Mira Mi Casa. Para que una casa avance hacen falta tres personas distintas.",
     "brig.mmc.p":"La brigada llevó lo que cabe en un camión. Lo que sigue no se carga: es el concepto de un ingeniero sobre una casa concreta, y los materiales para repararla en el orden correcto. Eso pide tres papeles, y cada uno entra por su propia puerta.",
@@ -2147,6 +2153,7 @@ var I18N = {
     "brig.plan.t":"Siete personas y cinco sectores.",
     "brig.plan.p":"La recolección se hizo en centros de acopio de empresas y amigos en Envigado. De ahí salió la carga con el equipo, por carretera, desde el 24 de agosto de 2026.",
     "brig.sec.cap":"Los cinco sectores del plan",
+    "brig.sec.1":"Cali","brig.sec.2":"Pereira","brig.sec.3":"Manizales","brig.sec.4":"Armenia","brig.sec.5":"Chocó",
     "brig.sec.nota":"Las zonas y los puntos de entrega se acordaron con los Consejos Municipales de Gestión del Riesgo y con las fundaciones de cada territorio. Lo que se entregó en cada lugar, y a cuántas familias, se publica con su acta firmada cuando esté revisada: antes no lo afirmamos.",
     "brig.hub.ey":"Cómo entregamos",
     "brig.hub.t":"No llegamos a repartir por nuestra cuenta.",
@@ -2225,14 +2232,13 @@ var I18N = {
     "of.err.detalle":"Cuéntanos qué ofreces.",
     "of.err.datos":"Necesitamos tu autorización para tratar los datos.",
     "brig.no.ey":"Reglas de la brigada",
-    "brig.no.t":"Lo que no vamos a hacer.",
+    "brig.no.t":"Lo que no hacemos.",
     "brig.no1.t":"No entramos sin coordinación.",
     "brig.no1.d":"Nada se desplegó sin el aval del Consejo Municipal de Gestión del Riesgo y de la fundación del territorio.",
     "brig.no2.t":"La brigada no consume lo de las familias.",
     "brig.no2.d":"Su alimentación, alojamiento y equipo se presupuestaron aparte y se reportan aparte.",
     "brig.no3.t":"No prometemos cifras que no tenemos.",
     "brig.no3.d":"No publicamos costos ni equivalencias en pesos sin un soporte verificado.",
-    "brig.cierre":"Sin acta firmada, para nosotros no ocurrió.",
     "calc.brigada.unico":"Aporte único: la brigada es una operación puntual, no una membresía.",
     "calc.trm":"1 USD = {v} COP · TRM oficial del {f}",
     "calc.trm.no":"No pudimos consultar la TRM en este momento.",
@@ -2368,16 +2374,18 @@ var I18N = {
     "origen.ms3.t":"19 mayo 2025 · Registro en Cámara",
     "origen.ms3.p":"Constituida por documento privado el 11 de abril de 2025, queda inscrita ante la Cámara de Comercio de Medellín el 19 de mayo. La calificación en el Régimen Tributario Especial la otorga la DIAN. 2025 es el año de constitución, sin operación: la Fundación empieza a operar en 2026.",
     "origen.ms4.t":"2026 · Primeras aliadas y la brigada",
-    "origen.ms4.p":"Entran al HUB SOCIAL las primeras fundaciones aliadas, cada una con verificación y convenio, y la brigada sale el 24 de agosto tras el sismo. Impact Journey se abre a empresas como piloto. ImpactOS ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción.",
+    "origen.ms4.p":"Entran al HUB SOCIAL las primeras fundaciones aliadas, cada una con verificación y convenio, y la brigada sale el 24 de agosto tras el sismo.",
+    "origen.ms5.t":"Diciembre de 2026 · Las entregas de fin de año",
+    "origen.ms5.p":"Entregamos 513 regalos en el Amazonas, junto con Fundación Ancla Colombia, Entropika y Positive Potential. El 14 de diciembre, 80 niñas y niños fueron al mar con la Fundación Niños del Futuro y Positive Potential.",
     "origen.cta.btn":"Ver el HUB SOCIAL",
     "fund.proc.ey":"El proceso",
     "fund.proc.t":"De la aplicación a la vinculación.",
     "fund.s1.t":"Aplicas",
     "fund.s1.p":"Completas el formulario con la información de tu fundación. Toma 10–15 minutos.",
     "fund.s2.t":"Revisamos",
-    "fund.s2.p":"Estudiamos tu información y verificamos tu trabajo en campo.",
+    "fund.s2.p":"Estudiamos la información que enviaste para saber si encajamos. Tu trabajo en campo lo verificamos después, en la visita del paso 3.",
     "fund.s3.t":"Visita de contexto",
-    "fund.s3.p":"Nos conocemos en territorio para entender tu operación y tus necesidades reales.",
+    "fund.s3.p":"Nos conocemos en territorio para verificar tu trabajo y entender tu operación y tus necesidades reales.",
     "fund.s4.t":"Convenio de cooperación",
     "fund.s4.p":"Formalizamos la alianza con un convenio claro y gratuito, que se firma electrónicamente. Si la fundación está registrada, te pedimos sus documentos básicos —certificado de existencia, RUT, estatutos y cédula del representante legal—. Si es un proyecto social sin registro, hay una versión propia: cédula de quien responde, una descripción del proyecto, el aval de un tercero y evidencia del trabajo. En las dos, unas declaraciones de datos, origen de fondos y conflictos de interés.",
     "fund.s5.t":"Vinculación al HUB SOCIAL",
@@ -3015,14 +3023,13 @@ var I18N = {
     "odsr.ey":"La red y los ODS",
     "odsr.t":"Los Objetivos de Desarrollo Sostenible que trabaja la red",
     "odsr.p":"Cada fundación del HUB declara a qué ODS aporta su trabajo, y cada unidad que se puede apadrinar dice los suyos. Es lo que ellas declaran, no una medición: lo que sí medimos, con su fuente, está en la teoría de cambio.",
-    "odsr.nota":"Declarado por las fundaciones de la red desde su portal. Solo aparecen fundaciones ya vinculadas al HUB.",
+    "odsr.nota":"Aparecen los ODS que cada fundación ya marcó en su portal. La lista crece cuando las demás marcan los suyos. Solo se muestran fundaciones ya vinculadas al HUB.",
     "odsr.link":"Ver la teoría de cambio y sus indicadores →",
     "odsr.vacio":"Las fundaciones de la red están marcando sus ODS. Pronto los verás aquí.",
     "odsr.f1":"1 fundación",
     "odsr.fn":"{n} fundaciones",
     "odsr.u1":"1 unidad para apadrinar",
-    "odsr.un":"{n} unidades para apadrinar",
-    "odsr.nadie":"Ninguna todavía"
+    "odsr.un":"{n} unidades para apadrinar"
   }
 };
 
@@ -4113,7 +4120,9 @@ function conModulo(n, fn){
 }
 /* EL MAPA DE ODS DE LA RED (#hub, ítem 47). Se pide una vez al entrar a la
    ruta y se repinta al cambiar de idioma. Los nombres de las fundaciones
-   vienen de la API: entran con escapeHtml. */
+   vienen de la API: entran con escapeHtml. Solo salen los ODS que alguna
+   fundación marcó: un ODS vacío se leía como que la red no hace ese trabajo,
+   cuando solo significa que nadie lo ha marcado en el portal. */
 var ODSR = null, ODSR_PIDIENDO = false;
 function odsRedCargar(){
   if (ODSR) { odsRedPinta(); return; }
@@ -4128,11 +4137,11 @@ function odsRedPinta(){
   if (!g || !ODSR) return;
   if (!ODSR.fundaciones) { g.innerHTML = '<p class="mu">' + escapeHtml(t("odsr.vacio")) + "</p>"; return; }
   var nom = (ODSR.nombres && ODSR.nombres[lang === "en" ? "en" : "es"]) || [];
-  g.innerHTML = ODSR.ods.map(function(o){
+  g.innerHTML = ODSR.ods.filter(function(o){ return o.fundaciones.length; }).map(function(o){
     var f = o.fundaciones.length;
-    return '<div class="odsr-t' + (f || o.unidades ? "" : " vacio") + '"><span class="odsr-n">' + o.n + '</span><span class="odsr-nom">' + escapeHtml(nom[o.n - 1] || "") + "</span>" +
-      '<span class="odsr-c">' + escapeHtml(f ? (f === 1 ? t("odsr.f1") : t("odsr.fn").replace("{n}", f)) : t("odsr.nadie")) + "</span>" +
-      (f ? '<span class="odsr-f">' + o.fundaciones.map(escapeHtml).join(" · ") + "</span>" : "") +
+    return '<div class="odsr-t"><span class="odsr-n">' + o.n + '</span><span class="odsr-nom">' + escapeHtml(nom[o.n - 1] || "") + "</span>" +
+      '<span class="odsr-c">' + escapeHtml(f === 1 ? t("odsr.f1") : t("odsr.fn").replace("{n}", f)) + "</span>" +
+      '<span class="odsr-f">' + o.fundaciones.map(escapeHtml).join(" · ") + "</span>" +
       (o.unidades ? '<span class="odsr-u">' + escapeHtml(o.unidades === 1 ? t("odsr.u1") : t("odsr.un").replace("{n}", o.unidades)) + "</span>" : "") +
       "</div>";
   }).join("");
