@@ -23093,17 +23093,20 @@ async function apiAsistente(env, c) {
    individuales, y el piloto es justamente eso, el primero. */
 async function correoLeadEmpresa(env, a) {
   const en = a.idioma === "en";
+  /* Desde el 24 dic 2026 el formulario también se abre desde /empresas, y esa
+     empresa llega sin `origen`: no se le habla de una feria a la que no fue. */
+  const feria = !!a.origen;
   const mapa = ETIQUETA_INTERES[en ? "en" : "es"];
   // Sin «nos vemos en el pasillo»: el evento terminó el 16 oct y el formulario sigue vivo.
   const titulo = en ? "Thank you for your interest in Impact Journey."
                     : "Gracias por tu interés en Impact Journey.";
   const parrafos = en ? [
-    "We got your details from the Social Fest page. Someone from Give&Grow will write to you in the coming days — a person, not an autoresponder — for a short conversation: getting to know your team and which areas of your company could open their doors.",
+    (feria ? "We got your details from the Social Fest page." : "We got your details from our Impact Journey form.") + " Someone from Give&Grow will write to you in the coming days — a person, not an autoresponder — for a short conversation: getting to know your team and which areas of your company could open their doors.",
     "With that we design the pilot together. The outbound leg: your team goes to a HUB SOCIAL foundation and works alongside its community. The return leg, which is the heart of it: the foundation's children, young people and families visit your company to see how people work there, what each area does, what they studied and the path to each role.",
     "There is no participation fee. What your company provides is the team's time and open doors; the logistics (transport, refreshments) we agree on together.",
     "Sending this does not commit you to anything. If it is not the moment, it is fine to tell us."
   ] : [
-    "Recibimos tus datos desde la página de Social Fest. Alguien de Give&Grow te escribe en los próximos días —una persona, no un autorespondedor— para una conversación corta: conocer a tu equipo y qué áreas de tu empresa podrían abrir sus puertas.",
+    (feria ? "Recibimos tus datos desde la página de Social Fest." : "Recibimos tus datos desde nuestro formulario de Impact Journey.") + " Alguien de Give&Grow te escribe en los próximos días —una persona, no un autorespondedor— para una conversación corta: conocer a tu equipo y qué áreas de tu empresa podrían abrir sus puertas.",
     "Con eso diseñamos juntos el piloto. La ida: tu equipo va a una fundación del HUB SOCIAL y trabaja junto a su comunidad. La vuelta, que es el corazón: los niños, niñas, jóvenes y familias de esa fundación visitan tu empresa para ver cómo se trabaja ahí, qué hace cada área, qué estudió cada persona y qué camino lleva a cada cargo.",
     "No hay cuota de participación. Lo que pone tu empresa es el tiempo del equipo y las puertas abiertas; la logística (transporte, refrigerios) la acordamos juntos.",
     "Enviar esto no te compromete a nada. Si no es el momento, también está bien decírnoslo."
@@ -23120,7 +23123,8 @@ async function correoLeadEmpresa(env, a) {
 
   return enviarCorreo(env, {
     para: a.email,
-    asunto: en ? "Impact Journey · Give&Grow at Social Fest" : "Impact Journey · Give&Grow en Social Fest",
+    asunto: !feria ? "Impact Journey · Give&Grow"
+      : en ? "Impact Journey · Give&Grow at Social Fest" : "Impact Journey · Give&Grow en Social Fest",
     texto: [titulo, "", ...parrafos, "", filas.map(([k, v]) => k + ": " + v).join("\n"), "",
             boton.texto + ": " + boton.url].join("\n"),
     html: plantillaCorreo({ titulo, parrafos, filas, boton }),
@@ -23135,24 +23139,25 @@ async function correoLeadEmpresa(env, a) {
 async function correoAvisoLeadEmpresa(env, a) {
   const para = correoAlianzas(env);
   if (!para) return avisoSinBuzon(env, "aviso-aliado");
+  const titulo = (a.origen ? "Empresa desde Social Fest: " : "Empresa interesada en Impact Journey: ") + a.razon;
   const filas = [
     ["Empresa", a.razon],
     ["Contacto", a.contacto + (a.cargo ? " · " + a.cargo : "")],
     ["Correo", a.email],
     ["Teléfono", a.telefono || "(no dejó)"],
     ["Les interesa", (a.interes || []).map(k => ETIQUETA_INTERES.es[k] || k).join(", ") || "(no marcó)"],
-    ["Viene de", (ORIGENES_EVENTO[a.origen] || a.origen || "evento") + " — formulario corto"]
+    ["Viene de", (ORIGENES_EVENTO[a.origen] || a.origen || "El sitio web") + " — formulario corto"]
   ];
   return enviarCorreo(env, {
     para,
-    asunto: "Empresa desde Social Fest: " + a.razon,
+    asunto: titulo,
     texto: filas.map(([k, v]) => k + ": " + v).join("\n"),
     html: plantillaCorreo({
-      titulo: "Empresa desde Social Fest: " + a.razon,
-      parrafos: ["Dejó sus datos en la página del evento. Ya recibió el acuse con la ida y la vuelta explicadas y un enlace a #voluntariado.",
+      titulo,
+      parrafos: [(a.origen ? "Dejó sus datos en la página del evento." : "Dejó sus datos en el formulario corto de Impact Journey.") + " Ya recibió el acuse con la ida y la vuelta explicadas y un enlace a #voluntariado.",
                  "Es un primer contacto: no hay NIT, ni representante, ni modalidades. Eso se pide si la conversación avanza."],
       filas,
-      cierre: "Está en el panel, en Atender › Solicitudes a la red, con la marca «Social Fest»."
+      cierre: "Está en el panel, en Atender › Solicitudes a la red" + (a.origen ? ", con la marca «Social Fest»." : ".")
     }),
     etiqueta: "aviso-aliado"
   });
@@ -44054,7 +44059,7 @@ function resumenInscripcion(tipo, x, i){
   if (x.formato === "evento"){
     var int = (x.interes || []).map(function(k){ return esc(INTERES_ES[k] || k); }).join(", ");
     return (int ? "Le interesa: " + int : "No marcó interés") +
-      "<br><small>primer contacto en el evento · sin NIT ni modalidades todavía</small>";
+      "<br><small>primer contacto" + (x.origen ? " en el evento" : "") + " · sin NIT ni modalidades todavía</small>";
   }
   var m = (x.modalidades || []).map(function(k){ return esc(MOD_ES[k] || k); }).join(", ");
   var extra = [];
@@ -44126,8 +44131,8 @@ function borradorRespuesta(i, x){
        contestarle a otra persona. */
     asunto = "Impact Journey · Give&Grow";
     cuerpo = en
-      ? "Thank you for stopping by Give&Grow at Social Fest. We would like to tell you how the Impact Journey pilot could work with your team: the outbound leg to a HUB SOCIAL foundation and the return leg to your company. Do you have 20 minutes this week for a call?"
-      : "Gracias por acercarte a Give&Grow en Social Fest. Queremos contarte cómo sería el piloto de Impact Journey con tu equipo: la ida a una fundación del HUB SOCIAL y la vuelta a tu empresa. ¿Tienes 20 minutos esta semana para una llamada?";
+      ? (x.origen ? "Thank you for stopping by Give&Grow at Social Fest." : "Thank you for your interest in Impact Journey.") + " We would like to tell you how the Impact Journey pilot could work with your team: the outbound leg to a HUB SOCIAL foundation and the return leg to your company. Do you have 20 minutes this week for a call?"
+      : (x.origen ? "Gracias por acercarte a Give&Grow en Social Fest." : "Gracias por tu interés en Impact Journey.") + " Queremos contarte cómo sería el piloto de Impact Journey con tu equipo: la ida a una fundación del HUB SOCIAL y la vuelta a tu empresa. ¿Tienes 20 minutos esta semana para una llamada?";
   } else if (i.tipo === "empresa"){
     asunto = en ? "Your alliance request · Give&Grow" : "Tu solicitud de alianza · Give&Grow";
     cuerpo = en

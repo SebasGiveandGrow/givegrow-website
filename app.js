@@ -1061,6 +1061,7 @@ var I18N = {
     "emp.piloto.t":"Te proponemos un piloto, con la ida y la vuelta.",
     "emp.piloto.p":"Tu equipo va a una fundación del HUB SOCIAL, y después esa comunidad visita tu empresa para ver cómo se trabaja ahí. Ya hicimos jornadas con donantes individuales; con un equipo de empresa todavía no, y por eso es un piloto: lo diseñamos juntos.",
     "emp.piloto.btn":"Proponer el piloto",
+    "emp.piloto.href":"/socialfest?desde=empresas#sf-empresa",
     "emp.aliadas.ey":"Red de empresas aliadas",
     "emp.aliadas.t":"Empresas que crecen dando",
     "emp.aliadas.lead":"Aquí verás las empresas que ya suman al impacto, cada una con lo que aporta y con su autorización para aparecer.",
@@ -1741,10 +1742,10 @@ var I18N = {
     "form.email":"Correo",
     "form.msg":"Mensaje",
     "form.send":"Enviar mensaje",
-    "contacto.email":"Correo",
     "cf.err.correo":"Escribe tu correo: ahí te respondemos.",
     "cf.err.msg":"Escribe tu mensaje, por favor.",
     "cf.abierto":"Falta un paso: el mensaje sale desde tu propio correo, revísalo ahí y envíalo. Si no se abrió tu correo, escríbenos a",
+    "contacto.email":"Correo",
     "contacto.phone":"WhatsApp",
     "contacto.loc":"Ubicación",
     "faq.q11":"Mi casa se afectó por el sismo. ¿Qué hacen ustedes?",
@@ -4298,7 +4299,7 @@ function go(id, fromPop){
   alEntrarRuta(id);
   almaIntroRuta(id);
   if (id==="brigada"){ pintarEntregas("brig-entregas", BRIGADA_DESTINO, true); }
-  if (id==="socialfest"){ marcarOrigenEvento("socialfest-2026"); sfHoy(); }
+  if (id==="socialfest"){ if (!desdeEmpresas()) marcarOrigenEvento("socialfest-2026"); sfHoy(); }
   if (id==="transparencia") pintarFechaImpresion();
   mmcMiCaso();
 
@@ -7792,6 +7793,11 @@ function origenEvento(){
   try { return sessionStorage.getItem("gg-origen") || ORIGEN_EVENTO || ""; }
   catch (e) { return ORIGEN_EVENTO || ""; }
 }
+/* «Proponer el piloto», en /empresas, llega con `?desde=empresas`: el formulario
+   corto vive aquí, pero esa empresa no viene de la feria y no se marca así. */
+function desdeEmpresas(){
+  return new URLSearchParams(location.search).get("desde") === "empresas";
+}
 /* Las dos puertas bajan a su bloque. No son anclas `#sf-empresa`: el hash se
    resolvería como ruta y daría 404 (la misma razón de irAFormFund). */
 /* `salto`: al llegar desde un enlace (el QR, un correo) se salta directo, sin
@@ -7869,8 +7875,8 @@ var SF_ERRS = {
 };
 /* El formulario CORTO de empresa: cinco datos y el interés. Entra por
    /api/inscripcion como `empresa` con `formato: "evento"` — ver apiLeadEmpresa
-   en worker.js. El origen va siempre: este formulario solo existe en la
-   página del evento. */
+   en worker.js. El origen va siempre, salvo que venga de /empresas: ver
+   `desdeEmpresas`. */
 function sfSubmit(ev){
   ev.preventDefault();
   var note = document.getElementById("sf-note");
@@ -7894,7 +7900,7 @@ function sfSubmit(ev){
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       tipo: "empresa", formato: "evento",
-      origen: origenEvento() || "socialfest-2026",
+      origen: origenEvento() || (desdeEmpresas() ? "" : "socialfest-2026"),
       razon: val("sf-razon"), contacto: val("sf-nombre"), cargo: val("sf-cargo"),
       correo: val("sf-correo"), telefono: val("sf-tel"),
       interes: interes, autDatos: true,
