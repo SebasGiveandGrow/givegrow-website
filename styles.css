@@ -1780,9 +1780,9 @@ a{min-width:0;overflow-wrap:break-word}
 .ally-form>.ally-check{margin-bottom:10px}
 .cf-datos{margin-bottom:16px}
 /* Una sola frase con su enlace: aquí el texto no va apilado como en las casillas con ayuda. */
-.cf-datos>span{display:block;line-height:1.5}
-.cf-datos>span>span{display:inline}
-.cf-datos a{display:inline;min-height:0;color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+.ally-check.cf-datos>span{display:block;line-height:1.5}
+.ally-check.cf-datos>span>span{display:inline}
+.cf-datos a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
 .ally-form fieldset .ally-check+.ally-check{margin-top:8px}
 .ally-submit{justify-content:center;text-align:center}
 .ally-mas{margin-top:16px;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
