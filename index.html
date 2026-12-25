@@ -2941,17 +2941,17 @@
       <span class="ey rv" data-i18n="contacto.ey">Contacto</span>
       <h1 class="h-sec rv" data-i18n="contacto.t">Hablemos.</h1>
       <div class="grid g2 rv d1" style="margin-top:26px">
-        <div>
-          <div class="field"><label for="cf-name" data-i18n="form.name">Nombre</label><input type="text" id="cf-name"></div>
-          <div class="field"><label for="cf-email" data-i18n="form.email">Correo</label><input type="email" id="cf-email"></div>
+        <form id="cf" data-submit="formSend(event)" novalidate>
+          <div class="field"><label for="cf-name" data-i18n="form.name">Nombre</label><input type="text" id="cf-name" autocomplete="name"></div>
+          <div class="field"><label for="cf-email" data-i18n="form.email">Correo</label><input type="email" id="cf-email" autocomplete="email" required></div>
           <div class="field"><label for="cf-tel" data-i18n="form.tel">Celular o WhatsApp</label><input type="tel" id="cf-tel" maxlength="40" autocomplete="tel" required></div>
-          <div class="field"><label for="cf-msg" data-i18n="form.msg">Mensaje</label><textarea rows="4" id="cf-msg"></textarea></div>
-          <button type="button" class="btn btn-g" data-act="formSend()" data-i18n="form.send">Enviar mensaje</button>
+          <div class="field"><label for="cf-msg" data-i18n="form.msg">Mensaje</label><textarea rows="4" id="cf-msg" required></textarea></div>
+          <button type="submit" class="btn btn-g" data-i18n="form.send">Enviar mensaje</button>
           <p id="cf-note" role="status" aria-live="polite" style="margin-top:12px;font-size:14px;display:none"></p>
-        </div>
+        </form>
         <div class="card">
-          <p><strong data-i18n="contacto.email">Correo</strong><br>contacto@thegiveandgrowproject.org</p>
-          <p style="margin-top:14px"><strong data-i18n="contacto.phone">WhatsApp</strong><br>+57 315 330 5028</p>
+          <p><strong data-i18n="contacto.email">Correo</strong><br><a class="cinf-enlace" href="mailto:contacto@thegiveandgrowproject.org">contacto@thegiveandgrowproject.org</a></p>
+          <p style="margin-top:14px"><strong data-i18n="contacto.phone">WhatsApp</strong><br><a class="cinf-enlace" href="https://wa.me/573153305028">+57 315 330 5028</a></p>
           <p style="margin-top:14px"><strong data-i18n="contacto.loc">Ubicación</strong><br>Medellín, Colombia</p>
         </div>
       </div>

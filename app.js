@@ -1742,6 +1742,9 @@ var I18N = {
     "form.msg":"Mensaje",
     "form.send":"Enviar mensaje",
     "contacto.email":"Correo",
+    "cf.err.correo":"Escribe tu correo: ahí te respondemos.",
+    "cf.err.msg":"Escribe tu mensaje, por favor.",
+    "cf.abierto":"Falta un paso: el mensaje sale desde tu propio correo, revísalo ahí y envíalo. Si no se abrió tu correo, escríbenos a",
     "contacto.phone":"WhatsApp",
     "contacto.loc":"Ubicación",
     "faq.q11":"Mi casa se afectó por el sismo. ¿Qué hacen ustedes?",
@@ -5260,20 +5263,28 @@ function copyAccount(){
   if (lbl){ lbl.textContent = t("copied"); setTimeout(function(){ lbl.textContent = t("copy"); }, 1600); }
 }
 
-function formSend(){
-  var g=function(id){var el=document.getElementById(id);return el?(el.value||"").trim():"";};
+/* Arma un correo en la app de la persona; NO guarda nada en el servidor. Por eso
+   el mensaje no dice «enviado»: en un computador sin programa de correo, o en
+   el navegador de algunas apps, el mailto: no abre nada y no avisa. */
+function formSend(ev){
+  ev.preventDefault();
+  var g=function(id){ var el=document.getElementById(id); return el ? (el.value||"").trim() : ""; };
   var n=g("cf-name"), e=g("cf-email"), m=g("cf-msg"), tel=g("cf-tel");
   var note=document.getElementById("cf-note");
-  var es=(typeof lang!=="undefined" && lang==="es");
-  function show(t,ok){ if(!note)return; note.style.display="block"; note.style.color= ok?"var(--ok)":"var(--err,#c0392b)"; note.textContent=t; }
-  if(!e || !m){ show(es?"Escribe tu correo y un mensaje, por favor.":"Please enter your email and a message.", false); return; }
+  var es=lang==="es";
+  if (!e || !document.getElementById("cf-email").checkValidity()) return allyMal(note, "cf-email", e ? "ally.err.email" : "cf.err.correo");
   /* El celular también aquí (decisión de Sebas, 28 sep 2026): el mensaje llega
      por correo, y la respuesta más rápida muchas veces es por WhatsApp. */
-  if(!telOk(tel)){ show(t("form.err.tel"), false); var ct=document.getElementById("cf-tel"); if (ct) ct.focus(); return; }
+  if (!telOk(tel)) return allyMal(note, "cf-tel", "form.err.tel");
+  if (!m) return allyMal(note, "cf-msg", "cf.err.msg");
   var subject=encodeURIComponent((es?"Contacto web — ":"Web contact — ")+(n||e));
   var body=encodeURIComponent((es?"Nombre: ":"Name: ")+n+"\n"+(es?"Correo: ":"Email: ")+e+"\n"+(es?"Celular: ":"Mobile: ")+tel+"\n\n"+m);
   window.location.href="mailto:contacto@thegiveandgrowproject.org?subject="+subject+"&body="+body;
-  show(es?"Abrimos tu app de correo con el mensaje listo para enviar.":"We opened your email app with the message ready to send.", true);
+  allyMsg(note, t("cf.abierto") + " ", true);
+  var a=document.createElement("a");
+  a.className="cinf-enlace"; a.href="mailto:contacto@thegiveandgrowproject.org"; a.textContent="contacto@thegiveandgrowproject.org";
+  note.appendChild(a);
+  return false;
 }
 
 /* ---------- gallery + lightbox ---------- */
