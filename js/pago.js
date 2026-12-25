@@ -389,7 +389,8 @@ function graciasPinta(d){
      decirle nada. */
   set("gr-monto", d.monto_centavos == null
     ? "—"
-    : (d.moneda === "COP" ? fmtCOP(d.monto_centavos/100) : fmtUSD(d.monto_centavos/100)) + " " + (d.moneda||""));
+    : d.moneda === "COP" ? fmtCOP(d.monto_centavos/100) + (lang === "en" ? "" : " COP")   // en inglés ya lo trae
+    : fmtUSD(d.monto_centavos/100) + " " + (d.moneda||""));
 
   var destino = t("gracias.fondo");
   if (d.modo === "dirigida" && d.destino){

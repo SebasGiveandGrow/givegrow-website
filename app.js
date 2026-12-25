@@ -3284,6 +3284,8 @@ function mbPinta(cop){
   var cifra = document.getElementById("mb-cifra");
   var dres = document.getElementById("mb-dest-res");
   var ok = cop >= MB_MIN && cop <= MB_MAX;
+  document.querySelectorAll(".mb-monto").forEach(function(b){ b.querySelector("b").textContent = fmtCOP(Number(b.getAttribute("data-m"))); });
+  var libre = document.getElementById("mb-libre"); if (libre) libre.placeholder = cinfMiles(50000);
   if (ir){
     ir.setAttribute("href", ok ? mbUrl(cop) : "/pago/metodo" + (lang === "en" ? "?lang=en" : ""));
     ir.setAttribute("aria-disabled", ok ? "false" : "true");
@@ -4570,7 +4572,11 @@ var CINF_MIN = 5000, CINF_MAX = 20000000, CINF_UMBRAL = 10000000;
 
 function cinfSinParen(s){ return String(s||"").replace(/\s*\([^)]*\)\s*$/,""); }
 function cinfMiles(n){ return Math.floor(n).toLocaleString(lang==="en" ? "en-US" : "es-CO"); }
-function cinfFmt(cop){ return calc.cur === "USD" ? "US$" + cinfMiles(cop / USD_RATE) : "$" + cinfMiles(cop); }
+/* `cinfCorto` es para donde la moneda ya está dicha al lado (las columnas y los
+   montos sugeridos); en el resto, en inglés, los pesos llevan «COP». */
+function cinfCorto(cop){ return calc.cur === "USD" ? "US$" + cinfMiles(cop / USD_RATE) : "$" + cinfMiles(cop); }
+function cinfMon(){ return (lang === "en" && calc.cur !== "USD") ? "COP" : ""; }
+function cinfFmt(cop){ return cinfCorto(cop) + (cinfMon() ? " " + cinfMon() : ""); }
 function cinfUnidad(u, n){
   var s = (lang==="en") ? (u.en||u.es) : u.es, p = (lang==="en") ? (u.enPl||u.en||u.es) : (u.esPl||u.es);
   s = cinfSinParen(s); p = cinfSinParen(p);
@@ -4958,7 +4964,8 @@ function payRecNote(){
   n.style.display = "";
 }
 
-function fmtCOP(n){ return "$" + Math.round(n).toLocaleString("es-CO"); }
+/* En inglés, con coma y «COP»: «$50.000» se lee allá como cincuenta dólares. */
+function fmtCOP(n){ return "$" + Math.round(n).toLocaleString(lang === "en" ? "en-US" : "es-CO") + (lang === "en" ? " COP" : ""); }
 function fmtUSD(n){ return "$" + Math.round(n).toLocaleString("en-US"); }
 
 function setCur(c){
@@ -4980,7 +4987,7 @@ function setCur(c){
   var lr = document.getElementById("calc-rate");
   if (lr){
     if (c !== "USD") lr.textContent = "";
-    else if (TRM_INFO) lr.textContent = t("calc.trm").replace("{v}", "$" + Math.round(USD_RATE).toLocaleString("es-CO")).replace("{f}", TRM_INFO.desde);
+    else if (TRM_INFO) lr.textContent = t("calc.trm").replace("{v}", "$" + Math.round(USD_RATE).toLocaleString(lang === "en" ? "en-US" : "es-CO")).replace("{f}", TRM_INFO.desde);
     else lr.textContent = t("calc.trm.no");
   }
   CINF.sugDe = null;
@@ -5088,8 +5095,8 @@ function cinfSug(d){
   var clave = calc.projectId + "|" + calc.cur + "|" + lang;
   if (CINF.sugDe !== clave){
     box.innerHTML = cinfPresets(d).map(function(p){
-      return '<button type="button" data-m="'+p.m+'">'+(p.t ? '<span class="cinf-s-t">'+escapeHtml(p.t)+'</span> <span class="cinf-s-m">'+escapeHtml(cinfFmt(p.m))+'</span>'
-               : '<span class="cinf-s-t cinf-num">'+escapeHtml(cinfFmt(p.m))+'</span>') + '</button>';
+      return '<button type="button" data-m="'+p.m+'">'+(p.t ? '<span class="cinf-s-t">'+escapeHtml(p.t)+'</span> <span class="cinf-s-m">'+escapeHtml(cinfCorto(p.m))+'</span>'
+               : '<span class="cinf-s-t cinf-num">'+escapeHtml(cinfCorto(p.m))+'</span>') + '</button>';
     }).join("");
     box.onclick = function(e){ var b = e.target.closest("button[data-m]"); if (b) setQuick(parseInt(b.getAttribute("data-m"),10)); };
     CINF.sugDe = clave;
@@ -5098,9 +5105,9 @@ function cinfSug(d){
 }
 /* La línea del resultado: la cifra grande (elemento firma) o una frase cuando no alcanza. */
 function cinfResultado(d, m, valido){
-  var r = {tipo:"linea", n:"", u:"", linea:"", notas:[], ajustar:0, plano:""};
+  var r = {tipo:"linea", n:"", mon:"", u:"", linea:"", notas:[], ajustar:0, plano:""};
   if (!valido){ r.linea = (m || CINF.err) ? t("calc.rango") : t("calc.escribe"); return r; }
-  if (!d.cop){ r.tipo = "cifra"; r.n = cinfFmt(m); r.u = cinfPara(d) + "."; r.plano = r.n + " " + r.u; return r; }
+  if (!d.cop){ r.tipo = "cifra"; r.n = cinfCorto(m); r.mon = cinfMon(); r.u = cinfPara(d) + "."; r.plano = cinfFmt(m) + " " + r.u; return r; }
   var u = m / d.cop, ent = Math.floor(u + 1e-9);
   var prog = d.nombre, repite = cinfUnidad(d.u,2).toLowerCase().indexOf(String(prog).toLowerCase()) >= 0;
   var cola = (repite ? "" : " " + t("calc.para").replace("{p}", prog)) + ", " + t("calc.de").replace("{f}", d.fund) + ".";
@@ -5124,6 +5131,7 @@ function calcUpdate(animar){
   var m = calc.val, fr = calc.freq, valido = !CINF.err && m >= CINF_MIN && m <= CINF_MAX;
   var sim = document.getElementById("calc-sim"); if (sim) sim.textContent = calc.cur === "USD" ? "US$" : "$";
   document.querySelectorAll(".cinf-monto-b .cinf-sim").forEach(function(s){ s.textContent = calc.cur === "USD" ? "US$" : "$"; });
+  document.querySelectorAll("#page-donar .cinf-monto").forEach(function(c){ c.setAttribute("data-mon", cinfMon()); });
   cinfMedir();
 
   /* La campaña (brigada) es una operación puntual, no una membresía: fuerza
@@ -5153,11 +5161,11 @@ function calcUpdate(animar){
     var x = CALC_POR_ID[r.getAttribute("data-id")], c = r.querySelector(".cinf-alc"), h;
     if (!x || !c) return;
     if (!valido) h = '<span class="cinf-falta">—</span>';
-    else if (!x.cop) h = '<b>'+escapeHtml(cinfFmt(m))+'</b>';
+    else if (!x.cop) h = '<b>'+escapeHtml(cinfCorto(m))+'</b>';
     else {
       var n = Math.floor(m / x.cop + 1e-9);
       h = n >= 1 ? '<b>'+escapeHtml(cinfMiles(n))+'</b><small>'+escapeHtml(cinfUnidad(x.u, n))+'</small>'
-                 : '<span class="cinf-falta">'+escapeHtml(t("calc.falta").replace("{f}", cinfFmt(x.cop - m)))+'</span>';
+                 : '<span class="cinf-falta">'+escapeHtml(t("calc.falta").replace("{f}", cinfCorto(x.cop - m)))+'</span>';
     }
     if (c.innerHTML !== h){ c.innerHTML = h; var b = c.querySelector("b"); if (animar && b) b.classList.add("cinf-cambia"); }
   });
@@ -5174,11 +5182,11 @@ function calcUpdate(animar){
   if (fi && fn){
     fi.hidden = R.tipo !== "cifra";
     if (R.tipo === "cifra"){
-      if (R.n !== CINF.ultimaN){
-        fn.textContent = R.n;
-        fn.style.setProperty("--len", Math.max(3, R.n.replace(/[.,]/g,"").length + (R.n.match(/[.,]/g)||[]).length*.35));
+      if (R.n + R.mon !== CINF.ultimaN){
+        fn.innerHTML = escapeHtml(R.n) + (R.mon ? ' <small>'+escapeHtml(R.mon)+'</small>' : "");
+        fn.style.setProperty("--len", Math.max(3, R.n.replace(/[.,]/g,"").length + (R.n.match(/[.,]/g)||[]).length*.35 + (R.mon ? 1.6 : 0)));
         if (animar){ fi.classList.remove("cinf-mueve"); void fi.offsetWidth; fi.classList.add("cinf-mueve"); }
-        CINF.ultimaN = R.n;
+        CINF.ultimaN = R.n + R.mon;
       }
       setText("calc-firma-u", R.u);
     } else CINF.ultimaN = "";
