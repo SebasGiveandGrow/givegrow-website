@@ -206,17 +206,8 @@ function pryClic(ev){
   var b = ev.target.closest && ev.target.closest("[data-pry-cargar],[data-pry-donar]");
   if (!b) return;
   if (b.hasAttribute("data-pry-donar")) {
-    /* Servida en /proyectos, la página trae solo su <main>: la calculadora no
-       está y `go` recargaría perdiendo el destino. Ahí va por `?d=`, que /donar
-       ya sabe leer; dentro del sitio completo, sin recargar. */
-    var d = b.getAttribute("data-pry-donar");
-    if (document.getElementById("page-donar")) donarA(d);
-    else {
-      /* Se conservan los demás parámetros, ?lang=en incluido. */
-      var q = new URLSearchParams(location.search); q.delete("todo"); q.set("d", d);
-      if (typeof lang !== "undefined" && lang && lang !== "es" && !q.get("lang")) q.set("lang", lang);
-      location.assign("/donar?" + q.toString());
-    }
+    /* `donarA` sabe si la calculadora está en este documento o si hay que ir. */
+    donarA(b.getAttribute("data-pry-donar"));
     return;
   }
   var clave = b.getAttribute("data-pry-cargar"), de = b.getAttribute("data-pry-de");

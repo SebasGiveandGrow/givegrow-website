@@ -397,17 +397,19 @@ function rgPintaZonas(){
   });
   var mayor = Math.max.apply(null, arboles.map(function(a){ return a.w; }).concat([1]));
   caja.innerHTML = (d.zonas || []).map(function(z, k){
-    /* El árbol se llena hasta la meta; la cifra escrita es la real, aunque la
-       pase (Leticia: 450 entregados con meta de 400). */
-    var meta = Number(z.meta) || 0, ent = Number(z.entregados) || 0, fin = Number(z.financiados) || 0;
+    /* Una zona ya entregada no escribe estas cifras: son las del registro de
+       pedidos (en especie + financiados), y lo entregado lo dice su acta, más
+       abajo en la misma página (513 en Leticia). */
+    var meta = Number(z.meta) || 0, ent = Math.min(z.entregados, meta), fin = Math.min(z.financiados, meta);
     var nombre = rgIngles() ? z.nombre_en : z.nombre_es;
     return '<div class="rg-zona">' +
       '<div class="rg-luces" role="img" style="--rg-ancho:' + (arboles[k].w / mayor * 100).toFixed(1) + '%" aria-label="' +
-        rgEsc(nombre + ": " + t("rg.zona.aria").replace("{f}", fin).replace("{m}", meta)) + '">' + arboles[k].svg + '</div>' +
+        rgEsc(nombre + ": " + (z.entregada && z.fecha_entrega ? t("rg.zona.entregada").replace("{f}", rgFecha(z.fecha_entrega))
+          : t("rg.zona.aria").replace("{f}", fin).replace("{m}", meta))) + '">' + arboles[k].svg + '</div>' +
       '<p class="rg-zona-n">' + rgEsc(meta.toLocaleString(loc)) + '</p>' +
       '<p class="rg-zona-t">' + rgEsc(nombre) + ' <span>' + rgEsc(z.departamento) + '</span></p>' +
-      '<p class="rg-zona-d">' + (borrador ? rgEsc(t("rg.zona.prep"))
-        : rgEsc(t("rg.zona.fin").replace("{n}", fin.toLocaleString(loc))) + ' · ' + rgEsc(t("rg.zona.ent").replace("{n}", ent.toLocaleString(loc)))) + '</p>' +
+      (z.entregada ? '' : '<p class="rg-zona-d">' + (borrador ? rgEsc(t("rg.zona.prep"))
+        : rgEsc(t("rg.zona.fin").replace("{n}", fin.toLocaleString(loc))) + ' · ' + rgEsc(t("rg.zona.ent").replace("{n}", ent.toLocaleString(loc)))) + '</p>') +
       /* CUÁNTO FALTA (investigación de mejoras, 24 oct 2026: los aportes se
          aceleran cuando la meta se ve cerca). Solo con la campaña abierta. */
       /* Zona ya entregada: no falta nada, se agradece (18 dic 2026). */
@@ -892,7 +894,7 @@ function rgBancoHtml(b, ref, cop, usd){
   var fila = function(k, v, copiar){ return '<div class="rec-item"><dt>' + rgEsc(k) + '</dt><dd>' + rgEsc(v) +
     (copiar ? ' <button type="button" class="copy" data-act="rgCopiar(this)" data-v="' + rgEsc(v) + '">' + rgEsc(t("rg.banco.copiar")) + '</button>' : '') + '</dd></div>'; };
   return '<dl class="rec-list rg-banco">' +
-    fila(t("rg.banco.concepto"), ref, true) + fila(t("rg.banco.valor"), cop + (lang === "en" ? "" : " COP"), false) +
+    fila(t("rg.banco.concepto"), ref, true) + fila(t("rg.banco.valor"), cop + (lang === "es" ? " COP" : ""), false) +
     fila(t("rg.banco.banco"), b.banco, false) + fila(t("rg.banco.cuenta"), b.numero, true) +
     fila(t("rg.banco.titular"), b.titular, false) + fila("NIT", b.nit, false) +
     fila("SWIFT", b.swift, true) + fila(t("rg.banco.dirb"), b.banco_dir, false) + fila(t("rg.banco.dirt"), b.titular_dir, false) +

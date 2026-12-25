@@ -57492,8 +57492,8 @@ export default {
        RUTAS_INDEXABLES y del sitemap. En Mira Mi Casa no existen. */
     const rAlm = ruta.match(/^\/(rastrea|mi-aporte|aliados|reportar)\/?$/);
     if (rAlm && !HOST_MMC.test(url.hostname)) {
-      const q = url.searchParams.get("lang") === "en" ? "?lang=en" : "";
-      return Response.redirect(url.origin + "/" + q + "#" + rAlm[1], 302);
+      /* Con lo que traiga: la guía (`?g=`), el idioma y de dónde vino. */
+      return Response.redirect(url.origin + "/" + url.search + "#" + rAlm[1], 302);
     }
 
     return env.ASSETS.fetch(request);

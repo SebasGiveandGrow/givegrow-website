@@ -937,7 +937,7 @@ var I18N = {
     "ap.err.send":"No pudimos enviar tu ofrecimiento. Revisa los datos e intenta otra vez.",
     "track.ey":"Trazabilidad real",
     "track.t":"Rastrea tu donación",
-    "track.lead":"Cada donación tiene un número de guía único. Escríbelo y sigue su recorrido, de principio a fin.",
+    "track.lead":"Tu recibo trae un número de guía único. Escríbelo y sigue el recorrido de tu aporte, de principio a fin.",
     "track.ph":"GG-2026-000001",
     "track.aria":"Número de guía de tu donación",
     "calc.slider.aria":"Ajusta el monto de tu donación",
@@ -1621,7 +1621,7 @@ var I18N = {
     "std.chs.c8":"8 · Personal competente",
     "std.chs.c8.p":"La matrícula de cada ingeniero se verifica a mano en el registro público del COPNIA. Es el único filtro del proyecto y no lo queremos automático. El código de conducta está redactado y pendiente de adopción por el máximo órgano de dirección que definen los estatutos (hoy, el fundador).",
     "std.chs.c9":"9 · Recursos bien manejados",
-    "std.chs.c9.p":"Ningún voluntario recibe ni custodia dinero: todo aporte entra por pasarela o por cuenta bancaria a nombre de la Fundación, genera número de guía y su entrega se documenta con acta firmada por quien recibe. El certificado de donación lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento.",
+    "std.chs.c9.p":"Ningún voluntario recibe ni custodia dinero: todo aporte entra por pasarela o por cuenta bancaria a nombre de la Fundación, queda registrado y su entrega se documenta con acta firmada por quien recibe. El certificado de donación lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento.",
     "std.chs.nota":"Ningún compromiso aparece aquí como cumplido si no podemos mostrar con qué. Cinco van a medias: decirlo es más útil, para quien nos evalúa y para nosotros, que un cuadro entero en verde que no resistiría diez minutos de comprobación.",
     "nav.quejas":"Quejas y sugerencias",
     "qj.ey":"Quejas y sugerencias",
@@ -1830,7 +1830,7 @@ var I18N = {
     "faq.q8":"¿Puedo donar desde el exterior?",
     "faq.a8":"Sí. En la pestaña de PayPal del formulario de donación hay un enlace directo, en dólares. Ten en cuenta que su comisión internacional se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia.",
     "faq.q9":"¿Cómo sé a dónde fue mi aporte?",
-    "faq.a9":"Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado.",
+    "faq.a9":"Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago (en un aporte único por PayPal, el comprobante te lo manda PayPal); el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado.",
     "faq.q10":"¿Qué son ImpactOS y ALMA?",
     "faq.a10":"ImpactOS es el sistema con el que damos trazabilidad al impacto del HUB SOCIAL: ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción. ALMA es la asistente que responde tus dudas sobre la fundación aquí en el sitio.",
     "ndf.badge":"Proyecto comunitario de base",
@@ -1893,7 +1893,7 @@ var I18N = {
     "pay.how.s3.p":"El recibo con tu número de guía te llega apenas se confirma el pago, automático. El certificado de donación (Art. 257 ET) es distinto: lo revisamos y lo firman el Representante Legal y la Revisora Fiscal, así que no es inmediato.",
     "pay.how.sec.t":"Consejos de seguridad",
     "pay.how.sec.p":"Nunca compartas tus claves con nadie y verifica que la página tenga candado (https). Give&Grow no pide contraseñas por WhatsApp ni correo. Si tienes una membresía, puedes terminarla cuando quieras desde el enlace de tu propia membresía.",
-    "faq.a6":"El HUB SOCIAL no es solo un canal para donar: es un centro operativo con cinco rutas que conectan alianzas, donaciones e impacto medible. Tres cosas lo definen. Primero, trazabilidad: tu aporte tiene número de guía y recibo automático; si lo pides, certificado de donación firmado; y cuando la fundación entrega, el acta firmada y sus fotos aparecen en tu rastreo. Segundo, evidencia, no promesas: somos una fundación joven que muestra lo que puede probar, sin cifras infladas, y trabajamos con fundaciones aliadas verificadas en territorio. Tercero, reciprocidad: quien da también crece — los miembros acceden a los beneficios del Programa de Gratitud y las empresas ganan visibilidad como negocios con propósito. Es lo que resume nuestro lema: «Dar para crecer, crecer para dar más».",
+    "faq.a6":"El HUB SOCIAL no es solo un canal para donar: es un centro operativo con cinco rutas que conectan alianzas, donaciones e impacto medible. Tres cosas lo definen. Primero, trazabilidad: tu aporte tiene número de guía y recibo automático (en un aporte único por PayPal, el comprobante lo manda PayPal); si lo pides, certificado de donación firmado; y cuando la fundación entrega, el acta firmada y sus fotos aparecen en tu rastreo. Segundo, evidencia, no promesas: somos una fundación joven que muestra lo que puede probar, sin cifras infladas, y trabajamos con fundaciones aliadas verificadas en territorio. Tercero, reciprocidad: quien da también crece — los miembros acceden a los beneficios del Programa de Gratitud y las empresas ganan visibilidad como negocios con propósito. Es lo que resume nuestro lema: «Dar para crecer, crecer para dar más».",
     "foot.tagline":"Dar para crecer, crecer para dar más.",
     "foot.explore":"Explorar",
     "foot.legal":"Entidad",
@@ -3673,6 +3673,10 @@ function applyLang(l){
      traducir: lo que pinte al llegar ya sale en el idioma vigente. */
   if (moduloListo("mmc") && currentRoute === "caso" && MC.caso) mcPinta();
   if (moduloListo("impacto")){ galeriaIdioma(); mapaIdioma(); }
+  /* Las entregas y el resultado del rastreo se pintan con t() al llegar la
+     respuesta; en inglés podía llegar antes que el diccionario. */
+  if (TRACK_PINTA) TRACK_PINTA();
+  Object.keys(ENT_PINTA || {}).forEach(function(k){ ENT_PINTA[k](); });
   /* Solo si ya hay dato: repintar sin él borraría la fila al cambiar de idioma. */
   if (moduloListo("mmc") && FILA_DATO) filaPinta(FILA_DATO.esperando > 0 ? "hay" : "vacia", FILA_DATO);
 }
@@ -3707,10 +3711,19 @@ function rutaConocida(id){
 /* Parámetros que son de UNA página: al irse a otra no viajan. Con `?d=` puesto,
    el arranque obedecía el destino y devolvía a Donar a quien tocaba otro enlace
    del menú; con `?g=`, a Rastrea. */
-var PARAM_DE = { d:"donar", f:"donar", m:"donar", pp:"membresias", ppd:"membresias", g:"rastrea" };
+var PARAM_DE = { d:"donar", f:"donar", m:"donar", ppm:"membresias", ppd:"membresias", g:"rastrea",
+  rg:"regalos gracias", rt:"regalos gracias", pp:"regalos", cancelado:"regalos", id:"gracias", env:"gracias", sobre:"quejas" };
 function sinParamAjenos(q, id){
-  var p = q.replace(/^\?/, "").split("&").filter(function(x){ var k = x.split("=")[0]; return x && (!PARAM_DE.hasOwnProperty(k) || PARAM_DE[k] === id); });
+  var p = q.replace(/^\?/, "").split("&").filter(function(x){ var k = x.split("=")[0]; return x && (!PARAM_DE.hasOwnProperty(k) || (" " + PARAM_DE[k] + " ").indexOf(" " + id + " ") > -1); });
   return p.length ? "?" + p.join("&") : "";
+}
+/* Los parámetros con los que se va a otra página: los que ya traía (de dónde
+   vino: `utm_*`) sin los ajenos, y el idioma en que se está leyendo. */
+function queryPara(id){
+  var q = new URLSearchParams(sinParamAjenos(location.search, id));
+  q.delete("todo"); q.delete("lang");
+  if (lang === "en") q.set("lang", "en");
+  return q;
 }
 function paginaEnOtraCarga(id, reemplaza){
   if (MARCA_MMC || !rutaConocida(id)) return false;
@@ -4072,7 +4085,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "39bbc2a7", impacto: "6ff18961", regalos: "4ad3f7ac", apadrinamiento: "ee8b6468", proyectos: "176dc358" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "215bcbdc", impacto: "6ff18961", regalos: "57fdb458", apadrinamiento: "ee8b6468", proyectos: "74e5a210" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
@@ -4613,12 +4626,14 @@ function opcionesDestino(conBrigada){
    partners.json; las unidades sí, con su `tema`. Una unidad sin tema sale en
    «Todos» y no en ningún filtro: se le pone el tema en partners.json. */
 var CALC_TEMAS = ["alimentacion","educacion","agua","emergencias"];
-var CALC_DEST = [], CALC_POR_ID = {};
+var CALC_DEST = [], CALC_POR_ID = Object.create(null);
 var CINF = { filtro:"todos", plegado:false, err:false, aviso:"", sugerido:0, toco:false, ultimaN:"", tAnuncio:0 };
 var CINF_MIN = 5000, CINF_MAX = 20000000, CINF_UMBRAL = 10000000;
 
 function cinfSinParen(s){ return String(s||"").replace(/\s*\([^)]*\)\s*$/,""); }
-function cinfMiles(n){ return Math.floor(n).toLocaleString(lang==="en" ? "en-US" : "es-CO"); }
+/* El «+ 0.001»: 12 dólares se guardan como 40.639 pesos, y al volver daban
+   11,99994; sin él se mostraban 11 y se cobraban 12. */
+function cinfMiles(n){ return Math.floor(n + 0.001).toLocaleString(lang==="en" ? "en-US" : "es-CO"); }
 /* `cinfCorto` es para donde la moneda ya está dicha al lado (las columnas y los
    montos sugeridos); en el resto, en inglés, los pesos llevan «COP». */
 function cinfCorto(cop){ return calc.cur === "USD" ? "US$" + cinfMiles(cop / USD_RATE) : "$" + cinfMiles(cop); }
@@ -4781,7 +4796,7 @@ function buildProjectSelect(){
   try { buildRepDestino(); } catch(e){}
   var led = document.getElementById("calc-ledger");
   if (!led) return;
-  CALC_DEST = cinfDestinos(); CALC_POR_ID = {};
+  CALC_DEST = cinfDestinos(); CALC_POR_ID = Object.create(null);
   CALC_DEST.forEach(function(d){ CALC_POR_ID[d.id] = d; });
   if (!CALC_POR_ID[calc.projectId]) calc.projectId = "general";
   calc.partnerId = CALC_POR_ID[calc.projectId].partner || "";
@@ -4881,10 +4896,10 @@ function donarA(unitId, cop){
   /* Las demás páginas se sirven solas, sin la calculadora: `go` recargaría y se
      perdían el programa y el monto. Ahí viajan en la dirección, que /donar lee. */
   if (!MARCA_MMC && !document.getElementById("page-donar")){
-    var q = new URLSearchParams();
+    var q = queryPara("donar");
+    ["d", "f", "m"].forEach(function(k){ q.delete(k); });
     if (cop > 0){ q.set("f", "u"); q.set("m", String(Math.round(cop))); }
     if (unitId) q.set("d", unitId);
-    if (lang === "en") q.set("lang", "en");
     location.assign("/donar?" + q.toString());
     return;
   }
@@ -5030,7 +5045,7 @@ function payRecNote(){
 }
 
 /* En inglés, con coma y «COP»: «$50.000» se lee allá como cincuenta dólares. */
-function fmtCOP(n){ return "$" + Math.round(n).toLocaleString(lang === "en" ? "en-US" : "es-CO") + (lang === "en" ? " COP" : ""); }
+function fmtCOP(n){ return "$" + Math.round(n).toLocaleString(lang === "en" ? "en-US" : "es-CO") + (lang === "es" ? "" : " COP"); }
 function fmtUSD(n){ return "$" + Math.round(n).toLocaleString("en-US"); }
 
 function setCur(c){
@@ -5082,7 +5097,7 @@ function onManual(raw){ var r = cinfLeer(raw, {}); calc.val = r.m; cinfPonerMont
    miles también se entiende; lo ambiguo se pregunta, no se recorta. */
 function cinfCampos(){ return [document.getElementById("calc-top"), document.getElementById("calc-manual")].filter(Boolean); }
 function cinfMostrar(cop){ return cop ? cinfMiles(calc.cur === "USD" ? cop / USD_RATE : cop) : ""; }
-function cinfPonerMonto(){ var v = cinfMostrar(calc.val); cinfCampos().forEach(function(i){ i.value = v; }); cinfMedir(); }
+function cinfPonerMonto(){ var v = cinfMostrar(calc.val); CINF.dec = false; if (!calc.val){ CINF.err = false; CINF.aviso = ""; } cinfCampos().forEach(function(i){ i.value = v; }); cinfMedir(); }
 function cinfMedir(){
   cinfCampos().forEach(function(i){
     var e = i.parentNode.querySelector(".cinf-espejo"); if (!e) return;
@@ -5092,7 +5107,7 @@ function cinfMedir(){
 }
 function cinfDigitos(s){ var d = String(s).replace(/\D/g,"").replace(/^0+/,"").slice(0,12); return d ? parseInt(d,10) : 0; }
 function cinfLeer(raw, o){
-  var s = String(raw).replace(/[\s$]|US/gi,"").toLowerCase(), m;
+  var s = String(raw).replace(/[\s$]|US/gi,"").toLowerCase();
   if (!s) return {m:0};
   var w = s.match(/^(\d[\d.,]*)([a-zñó]+)$/);
   if (w){
@@ -5104,26 +5119,29 @@ function cinfLeer(raw, o){
        se reescribe el campo todavía; lo hace el blur. */
     if (mult) return {m:Math.round(base*mult), fmt:!!o.pegado || w[2] === "millones"};
     if ("millones".indexOf(w[2])===0 || "millón".indexOf(w[2])===0) return {m:cinfDigitos(w[1])};
-    return {m:0, err:true, aviso:t("calc.solonum")};
+    return {m:0, err:true, aviso:"calc.solonum"};
   }
-  if (/[^\d.,]/.test(s)) return {m:0, err:true, aviso:t("calc.solonum")};
+  if (/[^\d.,]/.test(s)) return {m:0, err:true, aviso:"calc.solonum"};
+  /* «1.500.000» y «1,500,000» valen en los dos idiomas, aunque el primer grupo ya
+     se haya reescrito con el otro separador. Con menos de tres cifras al final
+     son centavos, o un grupo a medio escribir: manda la parte entera. */
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) return {m:cinfDigitos(s), fmt:true};
+  if (!(lang === "en" && !o.pegado && s.indexOf(".") < 0) && /^\d{1,3}([.,]\d{3})+[.,]\d{0,2}$/.test(s)) return {m:cinfDigitos(s.replace(/[.,]\d{0,2}$/,"")), dec:true};
   /* En inglés la coma es de miles: al teclear, «5,0000» es 50000 a medio
      escribir. Con dos cifras tras la última coma y PEGADO son centavos. */
   if (lang === "en" && /^[\d,]+$/.test(s) && !(o.pegado && /,\d{1,2}$/.test(s))) return {m:cinfDigitos(s), fmt:true};
   /* Y el punto es decimal, en inglés y también en dólares: los centavos se dejan
      fuera, en vez de multiplicar el monto por cien. */
-  if ((lang === "en" || calc.cur === "USD") && /^[\d,]+\.\d{0,2}$/.test(s)) return {m:cinfDigitos(s.split(".")[0])};
+  if ((lang === "en" || calc.cur === "USD") && /^[\d,]+\.\d{0,2}$/.test(s)) return {m:cinfDigitos(s.split(".")[0]), dec:true};
   if (/^[\d.]+$/.test(s)){
     if (o.pegado && /^\d+\.\d{1,2}$/.test(s)) return {m:cinfDigitos(s.split(".")[0]), fmt:true};
     /* «1.» y «1.5» a medio escribir: puede venir «1.500» o «1.5 millones». */
     if (!o.pegado && (/\.$/.test(s) || /^\d{1,3}\.\d{1,2}$/.test(s))) return {m:cinfDigitos(s)};
     return {m:cinfDigitos(s), fmt:true};
   }
-  if (/^\d{1,3}(,\d{3})+$/.test(s)) return {m:cinfDigitos(s), fmt:true};
   var dc = s.match(/^([\d.]*),(\d{0,2})$/);
-  if (dc) return {m:cinfDigitos(dc[1])};
-  m = cinfDigitos(s);
-  return {m:0, err:true, aviso:t("calc.solonum")};
+  if (dc) return {m:cinfDigitos(dc[1]), dec:true};
+  return {m:0, err:true, aviso:"calc.solonum"};
 }
 /* Reescribir con separadores sin que el cursor salte: se cuentan los dígitos a su izquierda. */
 function cinfReescribir(inp, n){
@@ -5140,9 +5158,17 @@ function cinfConectar(){
     if (inp.getAttribute("data-cinf")) return;
     inp.setAttribute("data-cinf","1");
     inp.addEventListener("input", function(e){
-      var tp = e.inputType || "", borrando = /^delete/.test(tp), pegado = /paste|drop|replacement/i.test(tp);
-      var r = (borrando && /^[\d.,\s$]*$/.test(inp.value)) ? {m:cinfDigitos(inp.value), fmt:true} : cinfLeer(inp.value, {pegado:pegado});
-      CINF.err = !!r.err; CINF.aviso = r.aviso || ""; CINF.toco = true;
+      var tp = e.inputType || "", borrando = /^delete/.test(tp);
+      /* Lo que llega entero (pegar, soltar, autocompletar, un teclado que inserta
+         varias cifras de una vez) no está a medio escribir. */
+      var pegado = !tp || /paste|drop|replacement/i.test(tp) || (tp === "insertText" && String(e.data || "").length > 1), r, dec;
+      if (borrando && /^[\d.,\s$]*$/.test(inp.value)){
+        /* Si había centavos, borrar uno no los junta con los pesos: «50,000.0» no
+           es quinientos mil. En «100.00», que viene de «100.000», sí se juntan. */
+        dec = CINF.dec && inp.value.match(/^(.*)[.,]\d{0,2}\s*$/);
+        r = dec ? {m:cinfDigitos(dec[1]), dec:true} : {m:cinfDigitos(inp.value), fmt:true};
+      } else r = cinfLeer(inp.value, {pegado:pegado});
+      CINF.err = !!r.err; CINF.aviso = r.aviso || ""; CINF.dec = !!r.dec; CINF.toco = true;
       calc.val = calc.cur === "USD" ? Math.round(r.m * USD_RATE) : r.m;
       if (r.fmt) cinfReescribir(inp, r.m);
       cinfCampos().forEach(function(o){ if (o !== inp) o.value = inp.value; });
@@ -5223,7 +5249,7 @@ function calcUpdate(animar){
   }
 
   /* Validación: el aviso sale en la franja y en 02; el botón de pagar se apaga. */
-  var txt = CINF.aviso || (m && m < CINF_MIN ? t("calc.minimo") : (m > CINF_MAX ? t("calc.maximo") : ""));
+  var txt = (CINF.aviso ? t(CINF.aviso) : "") || (m && m < CINF_MIN ? t("calc.minimo") : (m > CINF_MAX ? t("calc.maximo") : ""));
   setText("calc-aviso", txt); setText("cinf-b-aviso", txt);
   cinfCampos().forEach(function(i){ if (txt) i.setAttribute("aria-invalid","true"); else i.removeAttribute("aria-invalid"); });
   var pg = document.getElementById("pay-go"); if (pg) pg.disabled = !valido;
@@ -5516,6 +5542,8 @@ function entregaHTML(e, pre){
   '</article>';
 }
 
+/* Lo último pintado en cada caja, para repetirlo en el otro idioma. */
+var ENT_PINTA = {}, TRACK_PINTA = null;
 function pintarEntregas(cajaId, destino, conVacio){
   var caja = document.getElementById(cajaId);
   if (!caja) return;
@@ -5545,9 +5573,14 @@ function pintarEntregas(cajaId, destino, conVacio){
      El fallo se muestra SIEMPRE, aunque el llamador pase `conVacio` en false:
      ese parámetro dice «no metas ruido cuando legítimamente no hay nada», no
      «esconde los errores». */
-  var falla = function(){
-    caja.innerHTML = '<p class="ev-vacio">'+escapeHtml(t("ev.error"))+'</p>';
+  var poner = function(html){
+    ENT_PINTA[cajaId] = function(){ var c = document.getElementById(cajaId); if (c) c.innerHTML = html(); };
+    ENT_PINTA[cajaId]();
   };
+  var falla = function(){
+    poner(function(){ return '<p class="ev-vacio">'+escapeHtml(t("ev.error"))+'</p>'; });
+  };
+  delete ENT_PINTA[cajaId];
 
   fetch("/api/entregas?destino="+encodeURIComponent(destino))
     .then(function(r){
@@ -5562,10 +5595,10 @@ function pintarEntregas(cajaId, destino, conVacio){
            general; en el rastreo el donante pregunta por SU destino, que puede
            ser cualquiera. (El mensaje de la brigada decía «no ha salido» y se
            corrigió: era falso, la brigada salió del 20 al 23 de agosto.) */
-        var vacio = (cajaId === "track-entregas") ? t("track.ev.vacio") : t("brig.ev.vacio");
-        caja.innerHTML = conVacio ? '<p class="ev-vacio">'+escapeHtml(vacio)+'</p>' : ""; return;
+        var vacio = (cajaId === "track-entregas") ? "track.ev.vacio" : "brig.ev.vacio";
+        poner(function(){ return conVacio ? '<p class="ev-vacio">'+escapeHtml(t(vacio))+'</p>' : ""; }); return;
       }
-      caja.innerHTML = l.map(entregaHTML).join("");
+      poner(function(){ return l.map(entregaHTML).join(""); });
     })
     .catch(falla);
 }
@@ -5615,7 +5648,7 @@ function initFabHero(){
        de abajo es lo único que queda, y el campo suele estar ahí.
    Las páginas ocultas no cruzan la franja (display:none), así que navegar entre
    rutas limpia la marca sola. */
-var FAB_FORMS = "form.ally-form, #page-contacto #cf, #page-donar .calc, #page-mi-aporte .card";
+var FAB_FORMS = "form.ally-form, #page-contacto #cf, #page-donar .calc, #page-mi-aporte .card, #mb-elige";
 function initFabForms(){
   var dentro = [];
   if ("IntersectionObserver" in window){
@@ -6283,7 +6316,7 @@ var ALMA_INTRO_DECISION = { donar:1, reportar:1, membresias:1, apadrinar:1 };
 var ALMA_INTRO_TIEMPO = 20000;
 /* Lo que la invitación no puede tapar. El chequeo es geométrico: se mide
    dónde caería y se mira si pisa alguno de estos de la página activa. */
-var ALMA_INTRO_EVITA = "form, .calc, .field, .ally-form, input:not([type=hidden]), select, textarea";
+var ALMA_INTRO_EVITA = "form, .calc, #mb-elige, .field, .ally-form, input:not([type=hidden]), select, textarea";
 var almaInv = { ruta:null, desde:0, reloj:null, visible:false };
 function almaIntroMemoria(){
   try { var m = JSON.parse(localStorage.getItem(ALMA_INTRO_KEY) || "{}"); return (m && typeof m === "object") ? m : {}; }
@@ -6677,14 +6710,16 @@ function init(){
   var qMonto = Math.round(Number(new URLSearchParams(location.search).get("m")) || 0);
   if (qMonto >= CINF_MIN && qMonto <= CINF_MAX && document.getElementById("page-donar"))
     setTimeout(function(){ calc.val = qMonto; cinfPonerMonto(); calcUpdate(); }, 0);
-  /* `?pp=<dólares>&ppd=<destino>` — el mensual por PayPal que se armó en Donar. */
-  var qPP = Number(new URLSearchParams(location.search).get("pp")) || 0;
-  if (qPP > 0 && document.getElementById("mif-monto"))
+  /* `?ppm=<dólares>&ppd=<destino>` — el mensual por PayPal que se armó en Donar.
+     No se llama `pp`: con `pp=1` devuelve PayPal a quien pagó un regalo. */
+  var qPP = Number(new URLSearchParams(location.search).get("ppm")) || 0;
+  if (qPP >= 5 && qPP <= 2000 && hash === "membresias" && document.getElementById("mif-monto"))
     Promise.all([cargarModulo("pago"), loadPartners(), loadProyectos()]).then(function(){
       miAbrir(qPP, new URLSearchParams(location.search).get("ppd") || "general");
     }, avisoModulo);
   var qDest = (new URLSearchParams(location.search).get("d") || "").trim();
-  if (qDest){
+  /* Con otra página en la almohadilla (/donar?d=…#rastrea) manda la almohadilla. */
+  if (qDest && (!location.hash || hash === "donar")){
     setTimeout(function(){
       /* Y proyectos.json: un destino de campaña (Sonrisas al Mar 2) sale de ahí. */
       Promise.all([loadPartners(), loadProyectos()]).then(function(){
@@ -6699,7 +6734,7 @@ function init(){
   }
 
   var qGuia = (new URLSearchParams(location.search).get("g") || "").toUpperCase();
-  if (/^GG-\d{4}-\d{6}$/.test(qGuia)){
+  if (/^GG-\d{4}-\d{6}$/.test(qGuia) && (!location.hash || hash === "rastrea")){
     hash = "rastrea";
     setTimeout(function(){
       var inp = document.getElementById("track-input");
@@ -6982,7 +7017,7 @@ function fimpMontos(fid, u){
   var grande = u && u.cop > 25000;
   var qs = grande ? [u.cop, u.cop*2, u.cop*4] : [10000, 20000, 50000, 100000];
   return qs.map(function(q,qi){
-    return '<button type="button" class="fimp-q'+(qi===(grande?0:1)?' on':'')+'" data-cop="'+q+'" data-act="fichaImpCalc(this,\''+escapeHtml(fid)+'\')">'+fmtCOP(q)+'</button>';
+    return '<button type="button" class="fimp-q'+(qi===(grande?0:1)?' on':'')+'" aria-pressed="'+(qi===(grande?0:1))+'" data-cop="'+q+'" data-act="fichaImpCalc(this,\''+escapeHtml(fid)+'\')">'+fmtCOP(q)+'</button>';
   }).join('');
 }
 function fichaImpUnidad(btn, fid, ui){
@@ -7013,7 +7048,7 @@ function donarDesdeFicha(fid){
 function fichaImpCalc(btn, fid){
   var out = document.getElementById("fimp-out"); if (!out) return;
   var cop = parseInt(btn && btn.dataset ? btn.dataset.cop : 20000, 10) || 20000;
-  document.querySelectorAll(".fimp-q").forEach(function(b){ b.classList.toggle("on", b===btn); });
+  document.querySelectorAll(".fimp-q").forEach(function(b){ b.classList.toggle("on", b===btn); b.setAttribute("aria-pressed", b===btn); });
   loadPartners().then(function(list){
     var p=null; for (var i=0;i<list.length;i++){ if(list[i].id===fid){ p=list[i]; break; } }
     if (!p || !p.impactUnits || !p.impactUnits.length){ out.textContent=""; return; }
@@ -7087,7 +7122,9 @@ function trackSearch(){
   var guide = normalizeGuide(inp && inp.value);
   if (!guide){ if(inp) inp.focus(); return; }
   box.style.display = "";
-  box.innerHTML = '<p class="track-loading">'+t("track.loading")+'</p>';
+  var poner = function(html){ TRACK_PINTA = function(){ box.innerHTML = html(); }; TRACK_PINTA(); };
+  delete ENT_PINTA["track-entregas"];
+  poner(function(){ return '<p class="track-loading">'+t("track.loading")+'</p>'; });
   /* Con un resultado real delante, el recorrido de ejemplo sobra y puede
      confundirse con el propio aporte: se oculta. Y el resultado vive debajo del
      hero, así que si quedó fuera de la vista (la guía llegó por el QR, o la
@@ -7120,7 +7157,7 @@ function trackSearch(){
          se pisaban. */
       var publico = a && a.guia && PUBLICOS.indexOf(a.estado) >= 0;
       if (publico){
-        box.innerHTML = trackRender(deAporte(a), "sitio");
+        poner(function(){ return trackRender(deAporte(a), "sitio"); });
         pintarEntregas("track-entregas", a.destino || "", true);
         return;
       }
@@ -7129,13 +7166,13 @@ function trackSearch(){
         if (inv && inv.donaciones){
           for (var i=0;i<inv.donaciones.length;i++){ if (normalizeGuide(inv.donaciones[i].guia)===guide){ d = inv.donaciones[i]; break; } }
         }
-        if (d){ box.innerHTML = trackRender(d, "libro"); return; }
+        if (d){ poner(function(){ return trackRender(d, "libro"); }); return; }
         /* Ni pública en D1 ni en el libro. Si D1 la conoce sin confirmar, se lo
            decimos: a alguien cuyo pago falló le sirve más saberlo que ver un
            «no existe». */
-        if (a && a.guia){ box.innerHTML = trackSinConfirmar(a); return; }
-        if (!inv || !inv.donaciones || apiFallo){ box.innerHTML = '<p class="track-error">'+t("track.err.load")+'</p>'; return; }
-        box.innerHTML = trackNotFound(guide);
+        if (a && a.guia){ poner(function(){ return trackSinConfirmar(a); }); return; }
+        if (!inv || !inv.donaciones || apiFallo){ poner(function(){ return '<p class="track-error">'+t("track.err.load")+'</p>'; }); return; }
+        poner(function(){ return trackNotFound(guide); });
       });
     });
 }
@@ -7708,8 +7745,9 @@ function repMonto(enviando){
   var e = document.getElementById("rep-monto"), av = document.getElementById("rep-monto-err");
   if (!e) return 0;
   var r = cinfLeer(e.value, { pegado:true });
-  if (!r.err && r.m) e.value = cinfMiles(r.m);
-  var mal = r.aviso || (!r.m ? (enviando || e.value.trim() ? t("rep.err.monto") : "")
+  /* Con el foco puesto (Enter, enviar) van las cifras solas: ver abajo. */
+  if (!r.err && r.m) e.value = document.activeElement === e ? String(r.m) : cinfMiles(r.m);
+  var mal = (r.aviso ? t(r.aviso) : "") || (!r.m ? (enviando || e.value.trim() ? t("rep.err.monto") : "")
           : r.m < CINF_MIN ? t("rep.err.min") : r.m > CINF_MAX ? t("rep.err.max") : "");
   if (av) av.textContent = mal;
   if (mal) e.setAttribute("aria-invalid", "true"); else e.removeAttribute("aria-invalid");

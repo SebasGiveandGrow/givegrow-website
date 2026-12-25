@@ -66,9 +66,10 @@ function irAPagarPaypal(){
   if (document.getElementById("mif-monto")){ miAbrir(usd, calc.projectId || "general"); return; }
   /* Donar se sirve sola, sin ese formulario: el monto y el programa viajan en la
      dirección, y /membresias los lee al abrir (ver `init`). */
-  location.assign("/membresias?pp=" + usd.toFixed(2) +
-    (calc.projectId && calc.projectId !== "general" ? "&ppd=" + encodeURIComponent(calc.projectId) : "") +
-    (lang === "en" ? "&lang=en" : ""));
+  var q = queryPara("membresias");
+  q.set("ppm", usd.toFixed(2)); q.delete("ppd");
+  if (calc.projectId && calc.projectId !== "general") q.set("ppd", calc.projectId);
+  location.assign("/membresias?" + q.toString());
 }
 /* Abre el formulario de membresía por PayPal con el monto y el programa puestos. */
 function miAbrir(usd, destino){
@@ -85,11 +86,13 @@ function miAbrir(usd, destino){
   }
   go("membresias");
   setTimeout(function(){
-    var sec = document.getElementById("membres-intl");
-    if (sec) sec.scrollIntoView({ block: "start" });
     try { miCalcula(); } catch(e){}
     var n = document.getElementById("mif-nombre");
-    if (n) n.focus();
+    if (n) n.focus({ preventScroll: true });
+    /* El monto que se trajo, a la vista: el foco va al nombre, que es lo primero
+       que falta, y al desplazarse hasta él la cifra quedaba fuera. */
+    var sec = campo || document.getElementById("membres-intl");
+    if (sec) sec.scrollIntoView({ block: campo ? "center" : "start" });
   }, 60);
 }
 /* La casilla del certificado abre sus tres campos; sin marcarla no se ve un
