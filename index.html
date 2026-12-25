@@ -843,14 +843,12 @@
       <h2 class="h-sec rv" data-i18n="grat.biz.t">Los comercios que van entrando</h2>
       <p class="lead rv d1" data-i18n="grat.biz.lead">El programa se arma comercio a comercio. Cada ficha dice qué ofrece ese negocio y bajo qué condiciones, y los beneficios se publican a medida que cada comercio los confirma.</p>
       <div id="grat-grid" class="grat-grid rv d2"></div>
-      <!-- SIN COMERCIOS TODAVÍA (8 oct 2026). Era una caja punteada con una sola
-           frase —«todavía no hay…»— como protagonista de la sección. Ahora el
-           hecho sigue dicho, en una línea, y lo que ocupa el espacio es lo útil
-           para quien llega: cómo entra un comercio y qué le pedimos. Con el
-           primer comercio en `status: "activa"` este bloque se oculta y se
-           pinta la rejilla (renderGratitudComercios). -->
-      <div id="grat-empty" class="grat-alta rv d2" style="display:none">
-        <p class="grat-alta-nota" data-i18n="grat.biz.empty">Todavía no hay comercios con convenio firmado. El primero aparecerá aquí, con su beneficio y sus condiciones, el día que firme.</p>
+      <!-- CÓMO ENTRA UN COMERCIO, SIEMPRE A LA VISTA (24 dic 2026). Vivía dentro
+           de #grat-empty y desapareció con el primer comercio publicado, justo
+           cuando otro negocio llega a preguntar cómo se entra. #grat-empty es
+           solo el aviso de que todavía no hay ninguno (renderGratitudComercios). -->
+      <div class="grat-alta rv d2">
+        <p id="grat-empty" class="grat-alta-nota" style="display:none" data-i18n="grat.biz.empty">Todavía no hay comercios con convenio firmado. El primero aparecerá aquí, con su beneficio y sus condiciones, el día que firme.</p>
         <div class="grat-alta-cols">
           <div>
             <h3 class="grat-alta-h" data-i18n="grat.alta.t">Cómo entra un comercio</h3>
@@ -890,7 +888,7 @@
       <h2 class="h-comp3 rv" data-i18n="grat.cta.t" style="margin-bottom:18px">Empieza a recibir.</h2>
       <div class="rv d1" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
         <a class="btn btn-w" href="/membresias" data-i18n="grat.cta.mem">Quiero ser miembro</a>
-        <a class="btn btn-w" href="#aliados" data-i18n="grat.cta.biz">Quiero ser comercio aliado</a>
+        <a class="btn btn-w" href="#aliados" data-act="irAAliadosGratitud()" data-i18n="grat.cta.biz">Quiero ser comercio aliado</a>
       </div>
     </div>
   </section>
@@ -3242,7 +3240,7 @@
       <h1 class="h-sec rv" data-i18n="ally.t">Quiero ser aliado</h1>
       <p class="lead rv d1" data-i18n="ally.lead">Tu empresa puede apoyar el impacto de la forma que elija — sin costo, sin exclusividad, y con reconocimiento. Cuéntanos y te enviaremos el Convenio Marco de Alianza para revisar y firmar.</p>
 
-      <form id="ally-form" class="ally-form rv d2" data-submit="allySubmit(event)">
+      <form id="ally-form" class="ally-form rv d2" style="scroll-margin-top:96px" data-submit="allySubmit(event)">
         <!-- honeypot anti-spam: invisible para humanos; si un bot lo llena, descartamos el envío -->
         <div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden">
           <label for="ally-website2">No completar</label>
