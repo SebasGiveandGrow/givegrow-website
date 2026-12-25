@@ -82,6 +82,22 @@ var GALLERY = [
   {f:"jornadas/mayores_alegria.webp", es:"La alegría también se entrega", en:"Joy is also delivered"}
 ];
 var lbIndex = 0;
+/* De entrada salen nueve: las veintiséis seguidas eran seis pantallas de celular
+   antes de llegar a lo que explica cómo se documentan. */
+var GAL_DE_ENTRADA = 9, GAL_ABIERTA = false;
+function galeriaBoton(){
+  var b = document.getElementById("gal-mas");
+  if (!b) return;
+  b.hidden = GAL_ABIERTA || GALLERY.length <= GAL_DE_ENTRADA;
+  b.textContent = t("imp.fotos.todas").replace("{n}", GALLERY.length);
+}
+function galeriaTodas(){
+  GAL_ABIERTA = true;
+  var items = document.querySelectorAll("#gallery .gal-item");
+  for (var i = 0; i < items.length; i++) items[i].hidden = false;
+  galeriaBoton();
+  if (items[GAL_DE_ENTRADA]) items[GAL_DE_ENTRADA].focus();
+}
 function initGallery(){
   var g = document.getElementById("gallery");
   if (!g || g.dataset.done) return;
@@ -141,8 +157,10 @@ function initGallery(){
     capEl.textContent = cap;
     btn.appendChild(capEl);
     btn.addEventListener("click", function(){ openGalleryLightbox(i); });
+    btn.hidden = i >= GAL_DE_ENTRADA;
     g.appendChild(btn);
   });
+  galeriaBoton();
 }
 /* LOS PIES DE FOTO SIGUEN AL IDIOMA (auditoría preevento, 12 oct 2026).
    `initGallery` arma la rejilla UNA vez, con el idioma de ese momento, y
@@ -159,6 +177,7 @@ function galeriaIdioma(){
     var im = items[i].querySelector("img"); if (im) im.alt = cap;
     var c = items[i].querySelector(".gal-cap"); if (c) c.textContent = cap;
   }
+  galeriaBoton();
 }
 var lbTrigger = null;
 function openGalleryLightbox(i){

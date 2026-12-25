@@ -266,5 +266,7 @@ function pryPinta(){
   /* Una sección sin tarjetas no se muestra (salvo «En curso», que dice que no hay). */
   var sp = pryEl("pry-sec-perm"); if (sp) sp.hidden = !grupos.permanente.length;
   var sc = pryEl("pry-sec-cerr"); if (sc) sc.hidden = !grupos.cerrada.length;
+  /* Sin campaña abierta, lo que ya se hizo va primero: es lo más reciente. */
+  if (sp && sc) sp.parentNode.insertBefore(sc, grupos.activa.length ? sp.nextSibling : sp);
 }
 

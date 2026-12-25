@@ -12,12 +12,16 @@
         "en": "December gifts"
       },
       "resumen": {
-        "es": "Una campaña para reunir mil regalos de Navidad para niñas y niños de Leticia, Uribia y Medellín, y seguir cada uno hasta su entrega, con acta.",
-        "en": "A campaign to raise a thousand Christmas gifts for girls and boys in Leticia, Uribia and Medellín, and to follow each one until it is delivered, with a signed record."
+        "es": "La campaña de Navidad de 2026, para niñas y niños de Leticia, Uribia y Medellín. Las entregas de La Guajira y Medellín se publican cuando se hagan.",
+        "en": "The 2026 Christmas campaign, for girls and boys in Leticia, Uribia and Medellín. The deliveries in La Guajira and Medellín are published once they take place."
       },
       "pagina": "/regalos",
       "avance": {
-        "fuente": "regalos"
+        "cifra": "513",
+        "texto": {
+          "es": "regalos entregados en el Amazonas el 8 de diciembre",
+          "en": "gifts delivered in the Amazon on 8 December"
+        }
       },
       "ayudar": {
         "es": "Regalar",
@@ -39,14 +43,6 @@
             "monto_param": "bolsa"
           }
         ]
-      },
-      "imagen": {
-        "src": "/img/jornadas/guajira_sonrisa.webp",
-        "movil": "/img/jornadas/m/guajira_sonrisa.webp",
-        "alt": {
-          "es": "Una niña wayuu muestra la muñeca que recibió en una entrega en la Alta Guajira",
-          "en": "A Wayuu girl holds up the doll she received at a delivery in the Alta Guajira"
-        }
       }
     },
     {

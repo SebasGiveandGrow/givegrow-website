@@ -110,7 +110,7 @@
         <button class="nlink ndrop-t" type="button" data-i18n="nav.g.nosotros" aria-haspopup="menu" aria-expanded="false" data-act="toggleDrop(this)">Nosotros</button>
         <div class="ndrop-menu ndrop-menu-desc">
           <a href="/origen"><span class="nd-t" data-i18n="nav.origen">Origen</span><span class="nd-d" data-i18n="nav.d.origen">Cómo y por qué nació la fundación</span></a>
-          <a href="/impacto"><span class="nd-t" data-i18n="nav.impacto">Evidencia</span><span class="nd-d" data-i18n="nav.d.impacto">Fotos, mapa e historias verificables</span></a>
+          <a href="/impacto"><span class="nd-t" data-i18n="nav.impacto">Evidencia</span><span class="nd-d" data-i18n="nav.d.impacto">Lo que hicimos este año, con fotos de terreno</span></a>
           <a href="/brigada"><span class="nd-t" data-i18n="nav.brigada">Brigada del sismo, agosto 2026</span><span class="nd-d" data-i18n="nav.d.brigada">El informe: qué se llevó y cómo se entregó</span></a>
           <a href="/impactos"><span class="nd-t" data-i18n="nav.impactos">ImpactOS</span><span class="nd-d" data-i18n="nav.d.impactos">El sistema que registra cada aporte</span></a>
           <a href="/medicion"><span class="nd-t" data-i18n="nav.medicion">Cómo medimos</span><span class="nd-d" data-i18n="nav.d.medicion">Hasta dónde podemos afirmar, y con qué respaldo</span></a>
@@ -165,6 +165,8 @@
   <a class="mmc-nav" href="#apadrinar" data-i18n="mmc.nav.apad">Apadrinar</a>
   <span class="mnav-g" data-i18n="nav.g.proyectos">Proyectos</span>
   <a href="/proyectos" data-i18n="nav.proyectos">Nuestros proyectos</a>
+  <a href="/impacto" data-i18n="nav.impacto">Evidencia</a>
+  <a href="/voluntariado" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</a>
   <!-- Grupo propio: sin esta etiqueta, HUB SOCIAL y Fundaciones se leían como
        parte del grupo de arriba. En la barra de escritorio son enlaces sueltos. -->
   <span class="mnav-g" data-i18n="nav.g.red">Red</span>
@@ -173,7 +175,6 @@
   <span class="mnav-g" data-i18n="nav.empresas">Empresas</span>
   <a href="/empresas" data-i18n="nav.empresas">Empresas</a>
   <a href="/gratitud" data-i18n="nav.gratitud">Programa de Gratitud</a>
-  <a href="/voluntariado" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</a>
   <a href="#aliados" data-i18n="ally.t">Quiero ser aliado</a>
   <span class="mnav-g" data-i18n="nav.membres">Membresías</span>
   <a href="/membresias" data-i18n="nav.membres">Membresías</a>
@@ -181,7 +182,6 @@
   <a href="#mi-aporte" data-i18n="nav.miaporte">Mi aporte</a>
   <span class="mnav-g" data-i18n="nav.g.nosotros">Nosotros</span>
   <a href="/origen" data-i18n="nav.origen">Origen</a>
-  <a href="/impacto" data-i18n="nav.impacto">Evidencia</a>
   <a href="/brigada" data-i18n="nav.brigada">Brigada del sismo, agosto 2026</a>
   <a href="/impactos" data-i18n="nav.impactos">ImpactOS</a>
   <a href="/medicion" data-i18n="nav.medicion">Cómo medimos</a>
@@ -202,7 +202,7 @@
       <p class="hero-eyebrow" data-i18n="hero.eyebrow">Colombia · ESAL · NIT 901.948.930-2</p>
       <h1 data-i18n="hero.title">Una alianza, muchas realidades.</h1>
       <p class="hero-lead" data-i18n="hero.lead">Llevamos tu aporte a fundaciones de base verificadas en Colombia y te mostramos a dónde llegó. No las reemplazamos: las amplificamos. Y aquí, quien da también crece.</p>
-      <p class="hero-impact entra d1" id="hero-impact" hidden></p>
+      <p class="hero-impact hero-impact-espera entra d1" id="hero-impact"></p>
       <div class="hero-cta entra d2">
         <a class="btn btn-g" href="/donar" data-i18n="hero.cta.donar">Donar</a>
         <a class="btn btn-w" href="/hub" data-i18n="hero.cta.hub">Conocer el HUB SOCIAL</a>
@@ -217,6 +217,22 @@
         </dl>
         <a href="/transparencia" data-i18n="hero.cred.link">Ver registro y gobernanza →</a>
       </aside>
+    </div>
+  </section>
+
+  <!-- LO QUE YA PASÓ, antes de explicar cómo funciona (24 dic 2026). Las mismas
+       tres filas salen en Impacto, Empresas y Transparencia: las cifras son las
+       publicadas en /proyectos, /regalos y /brigada. Sin «con acta»: esas actas
+       todavía no están publicadas. -->
+  <section>
+    <div class="wrap">
+      <span class="ey" data-i18n="hizo.ey">Evidencia, no promesas</span>
+      <h2 class="h-sec" data-i18n="hizo.t">Lo que hicimos en 2026.</h2>
+      <ul class="hizo">
+        <li><b class="hizo-n">80</b><p class="hizo-q" data-i18n="hizo.mar.q">niñas y niños viajaron al mar</p><p class="hizo-c" data-i18n="hizo.mar.c">14 de diciembre, junto a la Fundación Niños del Futuro y Positive Potential.</p><a class="card-link" href="/proyectos"><span data-i18n="hizo.mar.a">Ver el proyecto</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n">513</b><p class="hizo-q" data-i18n="hizo.reg.q">regalos entregados en el Amazonas</p><p class="hizo-c" data-i18n="hizo.reg.c">8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential.</p><a class="card-link" href="/regalos"><span data-i18n="hizo.reg.a">Ver las fotos y los videos</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n" data-i18n="hizo.brig.n">12,5 t</b><p class="hizo-q" data-i18n="hizo.brig.q">de ayuda despachadas tras el sismo</p><p class="hizo-c" data-i18n="hizo.brig.c">Agosto, según el inventario de carga de la brigada.</p><a class="card-link" href="/brigada"><span data-i18n="hizo.brig.a">Ver la brigada</span> <span aria-hidden="true">&rarr;</span></a></li>
+      </ul>
     </div>
   </section>
 
@@ -254,7 +270,7 @@
           <h3 data-i18n="home.hub.s3t">La fundación entrega</h3>
           <p data-i18n="home.hub.s3p">El apoyo llega a la comunidad, con acta y registro.</p>
         </div>
-        <div class="hf-arrow hf-back" aria-hidden="true">&larr;</div>
+        <div class="hf-arrow" aria-hidden="true">&rarr;</div>
         <div class="hf-step rv d3">
           <div class="hf-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
           <h3 data-i18n="home.hub.s4t">Recibes la evidencia</h3>
@@ -296,7 +312,7 @@
       <h2 class="h-sec rv" data-i18n="home.funds.t">Conoce las fundaciones</h2>
       <p class="lead rv d1" data-i18n="home.funds.p">Cada una entra con verificación y convenio; algunas son proyectos comunitarios de base, y lo decimos en su ficha. Su costo por unidad de impacto está contrastado contra su propio soporte, no estimado por nosotros.</p>
       <div id="home-funds-grid" class="home-funds rv d2"></div>
-      <a class="btn btn-w rv d3" href="/hub" data-i18n="home.funds.btn">Ver todas en el HUB SOCIAL</a>
+      <a class="btn btn-w home-funds-btn rv d3" href="/hub" data-i18n="home.funds.btn">Ver todas en el HUB SOCIAL</a>
     </div>
   </section>
 
@@ -530,6 +546,17 @@
       </figure>
     </div>
   </section>
+  <section>
+    <div class="wrap">
+      <span class="ey" data-i18n="hizo.ey">Evidencia, no promesas</span>
+      <h2 class="h-sec" data-i18n="hizo.t">Lo que hicimos en 2026.</h2>
+      <ul class="hizo">
+        <li><b class="hizo-n">80</b><p class="hizo-q" data-i18n="hizo.mar.q">niñas y niños viajaron al mar</p><p class="hizo-c" data-i18n="hizo.mar.c">14 de diciembre, junto a la Fundación Niños del Futuro y Positive Potential.</p><a class="card-link" href="/proyectos"><span data-i18n="hizo.mar.a">Ver el proyecto</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n">513</b><p class="hizo-q" data-i18n="hizo.reg.q">regalos entregados en el Amazonas</p><p class="hizo-c" data-i18n="hizo.reg.c">8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential.</p><a class="card-link" href="/regalos"><span data-i18n="hizo.reg.a">Ver las fotos y los videos</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n" data-i18n="hizo.brig.n">12,5 t</b><p class="hizo-q" data-i18n="hizo.brig.q">de ayuda despachadas tras el sismo</p><p class="hizo-c" data-i18n="hizo.brig.c">Agosto, según el inventario de carga de la brigada.</p><a class="card-link" href="/brigada"><span data-i18n="hizo.brig.a">Ver la brigada</span> <span aria-hidden="true">&rarr;</span></a></li>
+      </ul>
+    </div>
+  </section>
   <!-- El piloto va justo después del encabezado (Social Fest, 7 oct 2026): antes
        el segundo bloque era el estado vacío de «empresas aliadas», y lo primero que
        leía una empresa era que todavía no hay ninguna. Honesto, sin decir que ya
@@ -694,7 +721,7 @@
             <small class="vf-help" data-i18n="ff.tel.help">Los datos de contacto son para coordinar entre nosotros. No se publican en el sitio.</small></div>
           <div class="field ally-wide"><label for="ff-zona" data-i18n="ff.zona">Barrio o sector y ciudad donde trabaja</label>
             <input type="text" id="ff-zona" maxlength="160" data-i18n="ff.zona.ph" data-i18n-attr="placeholder" placeholder="Ej. La Honda, Manrique, Medellín" required>
-            <small class="vf-help" data-i18n="ff.zona.help">El sector, no la dirección exacta. En el mapa de la red el pin va a nivel de barrio, nunca a la puerta.</small></div>
+            <small class="vf-help" data-i18n="ff.zona.help">El sector, no la dirección exacta. En el sitio publicamos el barrio, nunca la puerta.</small></div>
           <div class="field"><label for="ff-ciudad" data-i18n="ff.ciudad">Ciudad (opcional)</label>
             <input type="text" id="ff-ciudad" maxlength="80" autocomplete="address-level2"></div>
         </div>
@@ -903,14 +930,20 @@
       <span class="ey rv" data-i18n="imp.ey">Impacto</span>
       <h1 class="h-sec rv" data-i18n="imp.t">Evidencia, no promesas.</h1>
       <p class="lead rv d1" data-i18n="imp.lead">Somos una fundación joven y transparente: en lugar de cifras infladas, te mostramos lo que sí podemos probar — el trabajo en campo, las rutas donde operamos y cómo documentamos cada entrega.</p>
-      <div class="acc-tabs imp-tabs rv d2">
-        <button id="acctab-gal" class="acc-tab on" data-act="accTab('gal')" data-i18n="imp.tab.gal">Galería</button>
-        <button id="acctab-map" class="acc-tab" data-act="accTab('map')" data-i18n="imp.tab.map">Mapa</button>
-        <button id="acctab-blog" class="acc-tab" data-act="accTab('blog')" data-i18n="imp.tab.blog">Historias</button>
-      </div>
-      <div id="acc-gal" class="acc-panel on"><div id="gallery" class="gallery"></div></div>
-      <div id="acc-map" class="acc-panel"><div id="map-filters" class="map-filters"></div><div id="map-box"></div><p id="map-summary" class="map-summary"></p></div>
-      <div id="acc-blog" class="acc-panel"><div id="blog-grid"></div></div>
+      <h2 class="h-comp3 hizo-t" data-i18n="hizo.t">Lo que hicimos en 2026.</h2>
+      <ul class="hizo">
+        <li><b class="hizo-n">80</b><p class="hizo-q" data-i18n="hizo.mar.q">niñas y niños viajaron al mar</p><p class="hizo-c" data-i18n="hizo.mar.c">14 de diciembre, junto a la Fundación Niños del Futuro y Positive Potential.</p><a class="card-link" href="/proyectos"><span data-i18n="hizo.mar.a">Ver el proyecto</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n">513</b><p class="hizo-q" data-i18n="hizo.reg.q">regalos entregados en el Amazonas</p><p class="hizo-c" data-i18n="hizo.reg.c">8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential.</p><a class="card-link" href="/regalos"><span data-i18n="hizo.reg.a">Ver las fotos y los videos</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n" data-i18n="hizo.brig.n">12,5 t</b><p class="hizo-q" data-i18n="hizo.brig.q">de ayuda despachadas tras el sismo</p><p class="hizo-c" data-i18n="hizo.brig.c">Agosto, según el inventario de carga de la brigada.</p><a class="card-link" href="/brigada"><span data-i18n="hizo.brig.a">Ver la brigada</span> <span aria-hidden="true">&rarr;</span></a></li>
+      </ul>
+      <h2 class="h-comp3 hizo-t" data-i18n="imp.fotos.t">Fotos de terreno</h2>
+      <div id="gallery" class="gallery"></div>
+      <p class="gal-mas"><button type="button" class="btn btn-o" id="gal-mas" data-act="galeriaTodas()" data-i18n="imp.fotos.todas" hidden>Ver las {n} fotos</button></p>
+      <!-- OCULTO: el mapa de la red. Desde diciembre de 2026 CARTO exige una clave y
+           tapa el mapa con «API KEY REQUIRED». Vuelve cuando Sebas decida entre
+           pedir esa clave o dibujar un mapa propio; el código sigue en js/impacto.js.
+      <div id="map-filters" class="map-filters"></div><div id="map-box"></div><p id="map-summary" class="map-summary"></p>
+      -->
     </div>
   </section>
   <!-- #IMPACTO ABRE CON LA EVIDENCIA (8 oct 2026). Antes: titular, tres
@@ -986,8 +1019,8 @@
             </div>
             <div class="os-use">
               <b data-i18n="impactos.u1.t">El registro de la red</b>
-              <p data-i18n="impactos.u1.p">El mapa y el muro de aliadas se dibujan desde una sola fuente verificada: quién entró, en qué zona trabaja y con qué consentimiento se publica su material.</p>
-              <a class="card-link" href="/impacto"><span data-i18n="impactos.u1.link">Ver el mapa de la red</span> <span aria-hidden="true">&rarr;</span></a>
+              <p data-i18n="impactos.u1.p">El muro de aliadas se dibuja desde una sola fuente verificada: quién entró, en qué zona trabaja y con qué consentimiento se publica su material.</p>
+              <a class="card-link" href="/hub"><span data-i18n="impactos.u1.link">Ver las fundaciones de la red</span> <span aria-hidden="true">&rarr;</span></a>
             </div>
             <div class="os-use">
               <b data-i18n="impactos.u2.t">El cálculo del impacto</b>
@@ -1876,7 +1909,7 @@
     <div class="wrap">
       <h2 class="h-comp3" data-i18n="pry.cerr.h">Lo que ya cerramos</h2>
       <div class="pry-lista" id="pry-cerr"></div>
-      <p class="mu pry-nota" data-i18n="pry.nota">Evidencia, no promesas: cada cifra sale en vivo de los mismos registros que ves en la página del proyecto. Si una no carga, no la reemplazamos por un número a ojo.</p>
+      <p class="mu pry-nota" data-i18n="pry.nota">Las cifras de la red y de los programas se leen en vivo; las de lo que ya cerramos son datos fijos. Si una no carga, no la reemplazamos por un número a ojo.</p>
     </div>
   </section>
 </main>
@@ -2905,6 +2938,17 @@
       </div>
     </section>
 
+    <section class="inf-sec" aria-labelledby="inf-hizo-t">
+      <div class="inf-lado"><h2 id="inf-hizo-t" class="inf-h2" data-i18n="hizo.t">Lo que hicimos en 2026.</h2></div>
+      <div class="inf-cuerpo">
+      <ul class="hizo">
+        <li><b class="hizo-n">80</b><p class="hizo-q" data-i18n="hizo.mar.q">niñas y niños viajaron al mar</p><p class="hizo-c" data-i18n="hizo.mar.c">14 de diciembre, junto a la Fundación Niños del Futuro y Positive Potential.</p><a class="card-link" href="/proyectos"><span data-i18n="hizo.mar.a">Ver el proyecto</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n">513</b><p class="hizo-q" data-i18n="hizo.reg.q">regalos entregados en el Amazonas</p><p class="hizo-c" data-i18n="hizo.reg.c">8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential.</p><a class="card-link" href="/regalos"><span data-i18n="hizo.reg.a">Ver las fotos y los videos</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n" data-i18n="hizo.brig.n">12,5 t</b><p class="hizo-q" data-i18n="hizo.brig.q">de ayuda despachadas tras el sismo</p><p class="hizo-c" data-i18n="hizo.brig.c">Agosto, según el inventario de carga de la brigada.</p><a class="card-link" href="/brigada"><span data-i18n="hizo.brig.a">Ver la brigada</span> <span aria-hidden="true">&rarr;</span></a></li>
+      </ul>
+      </div>
+    </section>
+
     <section class="inf-sec" aria-labelledby="inf-docs-t">
       <div class="inf-lado">
         <h2 id="inf-docs-t" class="inf-h2" data-i18n="transp.docs.t">Documentos públicos</h2>
@@ -3160,8 +3204,8 @@
         <p id="track-ng-note" role="status" aria-live="polite" style="margin-top:12px;font-size:14px;display:none"></p>
       </div>
       <!-- EL EJEMPLO, EN PAPEL. Explica qué va a ver alguien antes de que busque. No
-           lleva cifras, fechas ni números de acta: describe el recorrido, no un
-           aporte. Se oculta cuando hay un resultado real, para que nadie confunda
+           lleva números de acta ni guías: describe el recorrido, no un aporte. La
+           línea de Leticia es una entrega real y enlaza a sus fotos. Se oculta cuando hay un resultado real, para que nadie confunda
            el ejemplo con lo suyo. -->
       <div class="rastro-ejemplo">
         <span class="ey" data-i18n="track.ej.ey">Antes de buscar</span>
@@ -3171,6 +3215,7 @@
           <li><b data-i18n="track.ej.2.t">En distribución</b><span data-i18n="track.ej.2.p">Tu aporte pasa a la fundación aliada o al destino que elegiste.</span></li>
           <li><b data-i18n="track.ej.3.t">Entregada</b><span data-i18n="track.ej.3.p">Cuando la aliada entrega, el acta firmada y las fotos de las entregas de tu destino aparecen en tu rastreo.</span></li>
         </ol>
+        <p class="rastro-real"><b data-i18n="track.real.t">Una entrega que ya puedes ver:</b> <span data-i18n="track.real.p">el 8 de diciembre de 2026 llegaron 513 regalos al Amazonas.</span> <a class="card-link" href="/regalos"><span data-i18n="hizo.reg.a">Ver las fotos y los videos</span> <span aria-hidden="true">&rarr;</span></a></p>
         <p class="rastro-nota" data-i18n="track.ej.cert">Si pediste certificado de donación, se emite aparte: lo firman el Representante Legal y la Revisora Fiscal, y te lo enviamos cuando esté firmado.</p>
       </div>
       <div class="verif-door"><div class="verif-door-txt"><h3 data-i18n="verif.door.t">¿Atiendes un comercio aliado?</h3><p data-i18n="verif.door.p">Comprueba que el carnet de un miembro esté vigente: escribe su código o su número de cédula, o escanea su QR con tu propio celular.</p></div><a class="btn btn-o verif-door-btn" href="/verificar" data-i18n="verif.door.href" data-i18n-attr="href"><span data-i18n="verif.door.a">Verificar un carnet de membresía</span></a></div>
@@ -4744,13 +4789,17 @@
       </div>
       <div class="foot-gg">
         <h2 data-i18n="foot.explore">Explorar</h2>
+        <a href="/impacto" data-i18n="nav.impacto">Evidencia</a>
         <a href="/hub" data-i18n="nav.hub">HUB SOCIAL</a>
         <a href="/donar" data-i18n="nav.donar">Donar</a>
         <a href="#mi-aporte" data-i18n="nav.miaporte">Mi aporte</a>
         <a href="/verificar" data-i18n="verif.door.href" data-i18n-attr="href"><span data-i18n="foot.verificar">Verificar un carnet</span></a>
         <a href="#aliados" data-i18n="ally.t">Quiero ser aliado</a>
         <a href="/fundaciones" data-i18n="nav.fundaciones">Fundaciones</a>
+        <a href="/voluntariado" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</a>
+        <a href="/origen" data-i18n="nav.origen">Origen</a>
         <a href="/faq" data-i18n="nav.faq">FAQ</a>
+        <a href="/contacto" data-i18n="nav.contacto">Contacto</a>
       </div>
       <div class="foot-gg">
         <h2 data-i18n="foot.legal">Entidad</h2>

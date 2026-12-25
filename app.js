@@ -59,8 +59,8 @@ var I18N = {
     "impactos.live.p":"El módulo en terreno: recibe, clasifica y redistribuye las donaciones, y produce el acta y la foto de cada entrega. Todo lo que este sitio puede probar sale de ahí.",
     "impactos.live.link":"Conoce el HUB SOCIAL",
     "impactos.u1.t":"El registro de la red",
-    "impactos.u1.p":"El mapa y el muro de aliadas se dibujan desde una sola fuente verificada: quién entró, en qué zona trabaja y con qué consentimiento se publica su material.",
-    "impactos.u1.link":"Ver el mapa de la red",
+    "impactos.u1.p":"El muro de aliadas se dibuja desde una sola fuente verificada: quién entró, en qué zona trabaja y con qué consentimiento se publica su material.",
+    "impactos.u1.link":"Ver las fundaciones de la red",
     "impactos.u2.t":"El cálculo del impacto",
     "impactos.u2.p":"La calculadora no estima al aire: usa unidades documentadas por las propias fundaciones. Un plato de comida en Niños del Futuro cuesta $4.000, y de ahí sale la equivalencia que ves.",
     "impactos.u2.link":"Probar la calculadora",
@@ -251,7 +251,7 @@ var I18N = {
     "nav.miaporte":"Mi aporte",
     "nav.d.miaporte":"Rastrea tu donación y gestiona tu membresía",
     "nav.d.origen":"Cómo y por qué nació la fundación",
-    "nav.d.impacto":"Fotos, mapa e historias verificables",
+    "nav.d.impacto":"Lo que hicimos este año, con fotos de terreno",
     "nav.d.impactos":"El sistema que registra cada aporte",
     "nav.medicion":"Cómo medimos",
     "nav.d.medicion":"Hasta dónde podemos afirmar, y con qué respaldo",
@@ -433,7 +433,7 @@ var I18N = {
     "pry.cerr.h":"Lo que ya cerramos",
     "pry.cargando":"Cargando los proyectos…",
     "pry.error":"No pudimos cargar los proyectos. Revisa tu conexión y vuelve a intentarlo.",
-    "pry.nota":"Evidencia, no promesas: cada cifra sale en vivo de los mismos registros que ves en la página del proyecto. Si una no carga, no la reemplazamos por un número a ojo.",
+    "pry.nota":"Las cifras de la red y de los programas se leen en vivo; las de lo que ya cerramos son datos fijos. Si una no carga, no la reemplazamos por un número a ojo.",
     "pry.vacio.curso":"Ahora mismo no hay una campaña abierta. La próxima aparece aquí.",
     "pry.est.activa":"En curso",
     "pry.est.permanente":"Permanente",
@@ -1296,7 +1296,7 @@ var I18N = {
     "ff.nit.help":"Como aparece en el RUT, con el dígito de verificación después del guion.",
     "ff.zona":"Barrio o sector y ciudad donde trabaja",
     "ff.zona.ph":"Ej. La Honda, Manrique, Medellín",
-    "ff.zona.help":"El sector, no la dirección exacta. En el mapa de la red el pin va a nivel de barrio, nunca a la puerta.",
+    "ff.zona.help":"El sector, no la dirección exacta. En el sitio publicamos el barrio, nunca la puerta.",
     "ff.ciudad":"Ciudad (opcional)",
     "ff.email":"Correo de contacto",
     "ff.tel":"Celular o WhatsApp",
@@ -1371,9 +1371,22 @@ var I18N = {
     "grat.lead":"Una red de empresas aliadas que ofrecen beneficios voluntarios a los miembros activos, desde el nivel Retoño, y para los miembros de honor.",
     "imp.ey":"Impacto",
     "imp.t":"Evidencia, no promesas.",
-    "imp.tab.gal":"Galería",
-    "imp.tab.map":"Mapa",
-    "imp.tab.blog":"Historias",
+    "hizo.ey":"Evidencia, no promesas",
+    "hizo.t":"Lo que hicimos en 2026.",
+    "hizo.mar.q":"niñas y niños viajaron al mar",
+    "hizo.mar.c":"14 de diciembre, junto a la Fundación Niños del Futuro y Positive Potential.",
+    "hizo.mar.a":"Ver el proyecto",
+    "hizo.reg.q":"regalos entregados en el Amazonas",
+    "hizo.reg.c":"8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential.",
+    "hizo.reg.a":"Ver las fotos y los videos",
+    "hizo.brig.n":"12,5 t",
+    "hizo.brig.q":"de ayuda despachadas tras el sismo",
+    "hizo.brig.c":"Agosto, según el inventario de carga de la brigada.",
+    "hizo.brig.a":"Ver la brigada",
+    "imp.fotos.t":"Fotos de terreno",
+    "imp.fotos.todas":"Ver las {n} fotos",
+    "track.real.t":"Una entrega que ya puedes ver:",
+    "track.real.p":"el 8 de diciembre de 2026 llegaron 513 regalos al Amazonas.",
     "alma.placeholder":"Escribe tu pregunta...",
     "hero.imgalt":"Padre e hijo juegan con un balón entregado en jornada, en su comunidad wayuu de la Alta Guajira",
     "banner.ey":"La Guajira · enero de 2025 · trabajo de campo del fundador, antes de constituir la Fundación",
@@ -2043,8 +2056,6 @@ var I18N = {
     "imp.pr3.t":"Acta por entrega",
     "imp.pr3.p":"Recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en el rastreo de quien aportó a ese destino cuando la fundación entrega.",
     "imp.ev.ey":"La evidencia",
-    "imp.soon.t":"Estamos documentando las primeras historias.",
-    "imp.soon.p":"Cada historia se publica cuando está documentada, con su acta y la autorización de quien aparece en ella. Ninguna se inventa para llenar este espacio.",
     "start.ey":"¿Por dónde empiezo?",
     "start.t":"Hay un camino para ti.",
     "start.don.t":"Soy donante",
@@ -4135,7 +4146,7 @@ var ACT_FNS = {
   irASeccion:irASeccion,
   qjSalir:qjSalir,
   themeCycle:themeCycle, setLang:setLang, setCalcMode:setCalcMode, setCur:setCur, setFreq:setFreq,
-  payMethod:payMethod, accTab:accTab, setQuick:setQuick, toggleFaq:toggleFaq,
+  payMethod:payMethod, galeriaTodas:function(){ conModulo("impacto", function(){ galeriaTodas(); }); }, setQuick:setQuick, toggleFaq:toggleFaq,
   toggleDrop:toggleDrop, almaSend:almaSend, formSend:formSend,
   qjEnviar:qjEnviar, qjContacto:qjContacto, qjConsultar:qjConsultar,
   copyAccount:copyAccount, goComercios:goComercios, toggleDrawer:toggleDrawer, trackSearch:trackSearch,
@@ -5299,24 +5310,6 @@ function fotoSrcset(ruta){
   return IMG_BASE + "jornadas/thumb/" + raiz + ".webp 400w, "
        + IMG_BASE + "jornadas/m/" + raiz + ".webp 800w";
 }
-/* ---------- impacto tabs (lazy) ---------- */
-function accTab(name){
-  ["gal","map","blog"].forEach(function(x){
-    var tab = document.getElementById("acctab-"+x);
-    var pan = document.getElementById("acc-"+x);
-    if (tab) tab.classList.toggle("on", x===name);
-    if (pan) pan.classList.toggle("on", x===name);
-  });
-  /* Galería y mapa viven en js/impacto.js. Se pintan cuando llega el archivo, y
-     solo si su pestaña sigue abierta: un mapa de Leaflet armado dentro de un
-     panel oculto mide cero y se dibuja mal. */
-  if (name==="gal" || name==="map") conModulo("impacto", function(){
-    var pan = document.getElementById("acc-" + name);
-    if (pan && !pan.classList.contains("on")) return;
-    if (name==="gal") initGallery(); else initMap();
-  });
-  if (name==="blog") initBlog();
-}
 /* Red en el mapa: cada fundación/empresa aliada se agrega a PARTNERS.
    type: "foundation" | "company" | "hub". Coordenadas a nivel de zona/barrio (nunca direcciones privadas). */
 /* EL RESPALDO SOLO LLEVA LO PROPIO DE GIVE&GROW, y esa es la regla, no una
@@ -5471,6 +5464,7 @@ function renderHeroImpact(){
     var amount = (lang==="en") ? "$20,000 COP" : "$20.000";
     el.innerHTML = t("hero.impact").replace("{a}","<b>"+amount+"</b>").replace("{x}","<b>"+n+" "+escapeHtml(label)+"</b>");
     el.hidden = false;
+    el.classList.remove("hero-impact-espera");
   });
 }
 /* ALMA SE APARTA DEL HERO EN MÓVIL. El círculo flotante de ALMA va abajo a la
@@ -6045,20 +6039,6 @@ function stepLightbox(d){
 function closeGalLb(){
   var d = document.getElementById("gal-lb");
   if (d && d.open) d.close();
-}
-/* Historias: estado honesto hasta tener contenido real */
-function initBlog(){
-  var grid = document.getElementById("blog-grid");
-  if (!grid || grid.dataset.done) return;
-  grid.dataset.done = "1";
-  var card = document.createElement("div");
-  card.className = "card rv";
-  card.style.textAlign = "center";
-  var h = document.createElement("h3"); h.textContent = t("imp.soon.t");
-  var p = document.createElement("p"); p.className = "mu"; p.style.marginTop = "8px"; p.textContent = t("imp.soon.p");
-  card.appendChild(h); card.appendChild(p);
-  grid.appendChild(card);
-  initReveal();
 }
 
 /* ---------- FAQ ---------- */
