@@ -324,6 +324,7 @@
   "gracias.slow": "Confirmation is taking longer than usual. Do not close this page in a hurry: save your tracking number and check it under “Track your donation” in a few minutes. If the charge went through, it will appear.",
   "gracias.save": "Save your tracking number. It is the same one you use to follow your gift from start to finish.",
   "gracias.track": "Track my gift",
+  "gracias.retry": "Try again",
   "gracias.home": "Back to home",
   "gracias.pp.t": "Thank you. Your donation went through PayPal.",
   "gracias.pp.p": "On this route your gift carries no tracking number of ours: PayPal emails you the receipt. If you made it monthly, you can pause or cancel it from your own PayPal account, without writing to us. The donation certificate applies to gifts in Colombian pesos for income tax in Colombia, so a gift in dollars through PayPal does not come with one.",

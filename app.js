@@ -1492,6 +1492,7 @@ var I18N = {
     "gracias.slow":"La confirmación está tardando más de lo normal. No cierres esta página con prisa: guarda tu número de guía y consúltalo en «Rastrea tu donación» en unos minutos. Si el cobro se hizo, aparecerá.",
     "gracias.save":"Guarda tu número de guía. Es el mismo con el que puedes rastrear tu aporte de principio a fin.",
     "gracias.track":"Rastrear mi aporte",
+    "gracias.retry":"Intentar de nuevo",
     "gracias.home":"Volver al inicio",
     "gracias.miaporte":"Tu membresía, tu certificado y el rastreo de tus aportes están en Mi aporte →",
     "gracias.sub.t":"Tu membresía quedó registrada.",

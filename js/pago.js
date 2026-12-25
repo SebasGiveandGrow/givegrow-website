@@ -226,7 +226,7 @@ function irAPagar(){
    devuelve NUESTRO estado, que es el que trae el webhook. */
 /* El destino para el que ya se avisó que PayPal no lo marca (ver irAPagarPaypal). */
 var PP_AVISADO = null;
-var GRACIAS = { id:null, guia:null, intentos:0, timer:null };
+var GRACIAS = { id:null, guia:null, intentos:0, timer:null, d:null };
 /* La membresia de PayPal que vuelve por `?sub=`: lo que respondio el servidor
    (`d`), si ya se pidio, y cuantas veces. Se guarda para repintarla al cambiar
    de idioma sin volver a preguntar: la respuesta trae el programa en los dos. */
@@ -260,7 +260,12 @@ function graciasFijo(){
   var clave = new URLSearchParams(location.search).get("sub") ? "sub"
             : location.search.indexOf("donacion=paypal") >= 0 ? "pp"
             : null;
-  if (!clave) return false;
+  if (!clave){
+    /* Un aporte ya pintado se repinta entero: el cambio de idioma acaba de
+       devolverle el título de «confirmando». */
+    if (GRACIAS.d) graciasPinta(GRACIAS.d);
+    return false;
+  }
 
   if (st) st.textContent = t("gracias." + clave + ".t");
   if (sp) sp.textContent = t("gracias." + clave + ".p");
@@ -371,7 +376,20 @@ function graciasConsulta(){
   }).catch(function(){ graciasPerdida(); });
 }
 
+/* «Intentar de nuevo»: /donar con lo que la persona había elegido, para que el
+   segundo intento no caiga callado en el fondo general. El monto no vuelve: el
+   servidor no lo publica si el pago no entró. Va con parámetros y no como
+   «/donar» a secas para que sea una carga de verdad: /gracias se sirve aparte. */
+function graciasReintento(d, p){
+  var q = "f=" + ({ mensual:"m", anual:"a" }[d.frecuencia] || "u");
+  var u = p && (p.impactUnits || []).filter(function(x){ return x.project === d.proyecto; })[0];
+  var id = u ? u.id : destinoNoAliado(d.destino) ? d.destino : "";
+  if (id) q += "&d=" + encodeURIComponent(id);
+  return "/donar?" + q + (lang === "en" ? "&lang=en" : "");
+}
 function graciasPinta(d){
+  GRACIAS.d = d;
+  if (!PARTNERS_DATA) loadPartners().then(function(){ graciasPinta(GRACIAS.d); });
   var led = document.getElementById("gracias-ledger");
   if (led) led.style.display = "";
   var set = function(id, txt){ var e=document.getElementById(id); if(e) e.textContent = txt; };
@@ -392,11 +410,14 @@ function graciasPinta(d){
     : d.moneda === "COP" ? fmtCOP(d.monto_centavos/100) + (lang === "en" ? "" : " COP")   // en inglés ya lo trae
     : fmtUSD(d.monto_centavos/100) + " " + (d.moneda||""));
 
-  var destino = t("gracias.fondo");
+  /* Quién ejecuta y qué programa se eligió. Sin fundación detrás —Mira Mi Casa,
+     una campaña— manda el nombre guardado, y el código solo si no hay otro. */
+  var destino = t("gracias.fondo"), p = null;
   if (d.modo === "dirigida" && d.destino){
-    var lista = PARTNERS_DATA || PARTNERS_FALLBACK || [];
-    var p = lista.filter(function(x){ return x.id === d.destino; })[0];
-    destino = p ? p.name : d.destino;
+    p = (PARTNERS_DATA || PARTNERS_FALLBACK || []).filter(function(x){ return x.id === d.destino; })[0];
+    var up = p && (p.impactUnits || []).filter(function(x){ return x.project === d.proyecto; })[0];
+    var prog = up ? progNombre(up) : d.proyecto;
+    destino = p ? p.name + (prog && prog !== p.name ? " · " + prog : "") : (prog || d.destino);
   }
   /* UN PEDIDO DE REGALOS (0048) vuelve con ?rg= y ?rt=: su aporte es en pesos
      como cualquier otro, pero el donante quiere ver a qué niños fue, no una guía
@@ -407,7 +428,7 @@ function graciasPinta(d){
     br.setAttribute("href", "/?rg=" + encodeURIComponent(rg) + "&rt=" + encodeURIComponent(rt) + "#regalos");
     br.hidden = false;
     destino = t("gracias.regalos.destino");
-  }
+  } else rg = null;
   set("gr-destino", destino);
 
   var etiqueta = { aprobada:"gracias.e.aprobada", rechazada:"gracias.e.rechazada", error:"gracias.e.error" }[d.estado] || "gracias.e.confirmando";
@@ -420,6 +441,16 @@ function graciasPinta(d){
     s.textContent = t(etiqueta);
     ee.appendChild(s);
   }
+
+  /* Un pago que no entró no tiene nada que rastrear ni guía que guardar: lo que
+     sirve es reintentar, y en un pedido de regalos eso se hace en su página. Se
+     escribe en cada pintada, porque la misma pantalla pasa de un estado a otro. */
+  var fallo = d.estado === "rechazada" || d.estado === "error";
+  var re = document.getElementById("gracias-retry"), sv = document.getElementById("gracias-save");
+  if (tr) tr.hidden = fallo;
+  if (sv) sv.hidden = fallo;
+  if (re){ re.hidden = !fallo || !!rg; re.setAttribute("href", graciasReintento(d, p)); }
+  if (br){ br.classList.toggle("btn-g", fallo); br.classList.toggle("btn-o", !fallo); }
 
   var tt = document.getElementById("gracias-t");
   var pp = document.getElementById("gracias-p");

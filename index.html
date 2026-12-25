@@ -1078,7 +1078,7 @@
           <div class="rec-item"><dt data-i18n="gracias.monto">Monto</dt><dd id="gr-monto">—</dd></div>
           <div class="rec-item"><dt data-i18n="gracias.destino">Destino</dt><dd id="gr-destino">—</dd></div>
         </dl>
-        <p class="rec-note mu" data-i18n="gracias.save">Guarda tu número de guía. Es el mismo con el que puedes rastrear tu aporte de principio a fin.</p>
+        <p class="rec-note mu" id="gracias-save" data-i18n="gracias.save">Guarda tu número de guía. Es el mismo con el que puedes rastrear tu aporte de principio a fin.</p>
       </div>
       <!-- LA MEMBRESIA DE PAYPAL que vuelve por `?sub=`: el programa que eligio
            y el estado de la suscripcion, leidos de la base por el servidor
@@ -1092,6 +1092,7 @@
       </div>
       <p class="mu rv d2" id="gracias-nota" style="display:none;margin-top:16px;max-width:70ch"></p>
       <div class="cta-actions rv d2" style="justify-content:flex-start;margin-top:24px">
+        <a class="btn btn-g" href="/donar?f=u" id="gracias-retry" hidden data-i18n="gracias.retry">Intentar de nuevo</a>
         <a class="btn btn-g" href="#rastrea" id="gracias-track" data-i18n="gracias.track">Rastrear mi aporte</a>
         <a class="btn btn-o" href="/regalos" id="gracias-regalos" hidden data-i18n="gracias.regalos">Seguir mis regalos</a>
         <a class="btn btn-o" href="#inicio" data-i18n="gracias.home">Volver al inicio</a>
