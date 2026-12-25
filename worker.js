@@ -54,7 +54,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "6ab7899c";
+const STYLES_V = "3ad5521e";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -2349,6 +2349,7 @@ async function apiInscripcion(request, env, url) {
      las doce casillas del de alianza. Ver `apiLeadEmpresa`. */
   if (c.tipo === "empresa")   return c.formato === "evento" ? await apiLeadEmpresa(env, c) : await apiAliado(env, c);
   if (c.tipo === "fundacion") return await apiFundacion(env, c);
+  if (c.tipo === "contacto")  return await apiContacto(env, c);
 
   const tipo = c.tipo === "voluntario" ? "voluntario" : null;
   if (!tipo) return json({ error: "tipo_no_soportado" }, 400);
@@ -8090,6 +8091,7 @@ const ITEMS_COLA = {
   fundaciones_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(ciudad, '') AS detalle",
   empresas_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(ciudad, '') AS detalle",
   ofrecimientos_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(json_extract(datos, '$.detalle'), json_extract(datos, '$.categoria'), '') AS detalle",
+  mensajes_sin_respuesta: "id AS id, COALESCE(NULLIF(nombre, ''), email) AS titulo, SUBSTR(COALESCE(json_extract(datos, '$.mensaje'), ''), 1, 90) AS detalle",
   apadrinamientos_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(ciudad, '') AS detalle",
   voluntarios_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(json_extract(datos, '$.oficio'), '') AS detalle",
   voluntarios_detenidos: "id AS id, nombre AS titulo, COALESCE(json_extract(datos, '$.oficio'), '') AS detalle, " + CLAVE_CORREO_SQL(""),
@@ -8367,6 +8369,8 @@ async function adminSalud(env, opciones) {
     "Atender › Solicitudes a la red · el acuse le prometió que una persona le escribe", 25, "#sec-entrar", 2);
   await enCola("empresas_sin_respuesta", sinResponder("empresa"),
     "Atender › Solicitudes a la red · espera el Convenio Marco que el acuse le prometió", 26, "#sec-entrar", 2);
+  await enCola("mensajes_sin_respuesta", sinResponder("contacto"),
+    "Atender › Solicitudes a la red › Mensajes · la página le dijo que le respondemos", 27, "#sec-entrar", 2);
   await enCola("ofrecimientos_sin_respuesta", sinResponder("especie"),
     "Bandeja «Ofrecimientos» · el acuse le pidió esperar antes de comprar", 40, "#sec-ofrecimientos", 2);
   await enCola("apadrinamientos_sin_respuesta", sinResponder("apadrinamiento"),
@@ -13130,6 +13134,7 @@ const NOMBRE_COLA_PLAZO = {
   fundaciones_sin_respuesta: "Fundaciones que aplicaron y esperan respuesta",
   empresas_sin_respuesta: "Empresas que pidieron alianza y esperan respuesta",
   ofrecimientos_sin_respuesta: "Ofrecimientos en especie sin responder",
+  mensajes_sin_respuesta: "Mensajes de la página sin responder",
   apadrinamientos_sin_respuesta: "Quieren apadrinar y esperan respuesta",
   voluntarios_sin_respuesta: "Voluntarios sin responder",
   jornadas_sin_cerrar: "Jornadas realizadas sin cerrar (sin certificados ni encuestas)",
@@ -23039,6 +23044,49 @@ async function apiLeadEmpresa(env, c) {
 }
 
 /* ========================================================================
+   Mensaje de la página de Contacto  ·  tipo = "contacto"  (24 dic 2026)
+   ========================================================================
+   Era un `mailto:`: si la persona no tenía un programa de correo, el mensaje no
+   salía y nadie se enteraba. Ahora queda en la bandeja de inscripciones, con un
+   aviso a contacto@. Decisión de Sebas: guardarlos, con una autorización corta.
+   · El nombre es opcional, como siempre lo fue en ese formulario.
+   · SIN acuse por correo a quien escribe: la página ya se lo confirma, y así
+     nadie puede usar el formulario para mandarle un correo nuestro a un tercero.
+   · Se responde desde la fila y se cierra con «Respondido» (estado archivada). */
+async function apiContacto(env, c) {
+  const limpio = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+  const nombre = limpio(c.nombre, 120);
+  const email = limpio(c.email, 200);
+  const mensaje = limpio(c.mensaje, 2000);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "email_invalido" }, 400);
+  if (!mensaje) return json({ error: "mensaje_requerido" }, 400);
+  if (!c.autoriza_datos) return json({ error: "autorizacion_requerida" }, 400);
+  const telefono = limpio(c.telefono, 40);
+  const ins = await env.DB.prepare(
+    "INSERT INTO inscripciones (tipo, estado, nombre, email, telefono, ciudad, datos) " +
+    "VALUES ('contacto', 'nueva', ?, ?, ?, NULL, ?)"
+  ).bind(nombre || null, email, telefono, JSON.stringify({ mensaje, idioma: c.idioma === "en" ? "en" : "es" })).run();
+  const id = ins.meta ? ins.meta.last_row_id : null;
+  await anotarAutorizacion(env, id, "contacto", "cf.datos + rg.f.priv.link");
+  /* El correo no puede tumbar el mensaje: ya está guardado. */
+  try {
+    const para = correoAlianzas(env);
+    const filas = [["Nombre", nombre || "(no lo dejó)"], ["Correo", email], ["Celular", telefono]];
+    if (!para) await avisoSinBuzon(env, "aviso-contacto");
+    else await enviarCorreo(env, {
+      para, asunto: "Mensaje de la página: " + (nombre || email),
+      texto: filas.map(([k, x]) => k + ": " + x).join("\n") + "\n\nMensaje:\n" + mensaje,
+      html: plantillaCorreo({ titulo: "Mensaje de la página", parrafos: ["«" + mensaje + "»"], filas,
+        cierre: "Está en el panel, en Solicitudes a la red › Mensajes. Respóndele desde ahí y márcalo como respondido." }),
+      etiqueta: "aviso-contacto"
+    });
+  } catch (e) {
+    console.error("correo contacto", e && e.message);
+  }
+  return json({ ok: true, id });
+}
+
+/* ========================================================================
    Asistencia al taller del Social Fest  ·  tipo = "asistente"
    ========================================================================
    La versión digital de la lista de asistencia de papel (14 oct 2026), para
@@ -30152,10 +30200,10 @@ function diaCO(v) {
 const ETIQUETAS_CONTACTO = Object.freeze({
   donante: "Donante", miembro: "Miembro", honor: "Honor", fundacion: "Fundación", empresa: "Empresa",
   voluntario: "Voluntario", ingeniero: "Ingeniero", padrino: "Padrino", especie: "Ofrece en especie",
-  socialfest: "Social Fest", asistente: "Asistente al taller", sin_pago: "Intento sin pagar"
+  socialfest: "Social Fest", asistente: "Asistente al taller", contacto: "Escribió por la página", sin_pago: "Intento sin pagar"
 });
 const ETIQUETA_DE_TIPO = { fundacion: "fundacion", empresa: "empresa", voluntario: "voluntario",
-  ingeniero: "ingeniero", apadrinamiento: "padrino", especie: "especie", asistente: "asistente" };
+  ingeniero: "ingeniero", apadrinamiento: "padrino", especie: "especie", asistente: "asistente", contacto: "contacto" };
 const TIPOS_SEGUIMIENTO = ["nota", "llamada", "whatsapp", "correo", "reunion", "otro"];
 
 /* ¿Existe la tabla? Para lo que vive en la 0043: si el código llega antes que
@@ -32936,7 +32984,7 @@ const BUSCA_TOPE = 6;
 const BUSCA_GRUPOS = ["Personas", "Organizaciones", "Fundaciones de la red", "Aportes", "Egresos", "Actas de entrega",
   "Carnets", "Certificados de horas", "Casos", "Inscripciones", "Movimientos del banco"];
 const TIPO_INSC_ES = { voluntario: "Voluntario", fundacion: "Fundación", empresa: "Empresa", ingeniero: "Ingeniero",
-  apadrinamiento: "Padrino", especie: "Ofrecimiento en especie", asistente: "Asistente al taller" };
+  apadrinamiento: "Padrino", especie: "Ofrecimiento en especie", asistente: "Asistente al taller", contacto: "Mensaje de contacto" };
 
 async function adminBuscar(env, url) {
   const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
@@ -33680,7 +33728,7 @@ async function adminInspecciones(env, url) {
   return json({ inspecciones: filas, total: (tot && tot.n) || 0, tope: TOPE_INSPECCIONES, desde });
 }
 
-const TIPOS_INSC = ["voluntario", "fundacion", "empresa", "ingeniero", "apadrinamiento"];
+const TIPOS_INSC = ["voluntario", "fundacion", "empresa", "ingeniero", "apadrinamiento", "contacto"];
 
 /* FILTRAR Y PAGINAR, y el motivo no es comodidad.
 
@@ -36791,6 +36839,22 @@ async function adminBorrarInscripcion(request, env, id, quien) {
    no autorizo en 30 dias. Una sola funcion para que las dos supresiones borren
    exactamente lo mismo y dejen la misma linea de auditoria sin datos. Devuelve
    null si la fila no existe. */
+/* EL CRON: los mensajes de Contacto se borran un año después de respondidos. Es
+   lo que promete la sección 6 de la política (Versión 1.5): si cambia uno,
+   cambia el otro. «Respondido» es `archivada`, y su fecha es `actualizada_en`. */
+async function vencerMensajesContacto(env) {
+  if (!env.DB) return { omitido: "sin_base" };
+  const v = await env.DB.prepare("SELECT id FROM inscripciones WHERE tipo = 'contacto' AND estado = 'archivada' " +
+    "AND actualizada_en <= datetime('now', '-1 year') LIMIT 50").all();
+  let suprimidos = 0;
+  for (const f of v.results || []) {
+    try {
+      if (await suprimirInscripcion(env, f.id, "cron", "mensaje de contacto respondido hace un año (política, sección 6)")) suprimidos++;
+    } catch (e) { console.error("suprimir mensaje de contacto", f.id, e && e.message); }
+  }
+  return { suprimidos };
+}
+
 async function suprimirInscripcion(env, id, quien, motivo) {
   /* Se lee ANTES de borrar el tipo —lo unico que la auditoria conserva— y el
      correo, que no se guarda: sirve para encontrar las otras filas donde vive. */
@@ -42564,6 +42628,7 @@ var COLA_ES = {
   fundaciones_sin_respuesta: "Fundaciones que aplicaron y esperan respuesta",
   empresas_sin_respuesta: "Empresas que pidieron alianza y esperan respuesta",
   ofrecimientos_sin_respuesta: "Ofrecimientos en especie sin responder",
+  mensajes_sin_respuesta: "Mensajes de la página sin responder",
   apadrinamientos_sin_respuesta: "Quieren apadrinar y esperan respuesta",
   voluntarios_sin_respuesta: "Voluntarios sin responder",
   fundaciones_detenidas: "Fundaciones detenidas a mitad del proceso",
@@ -43046,6 +43111,7 @@ var COLA_MOD = {
   fundaciones_sin_respuesta: "alianzas/red",
   empresas_sin_respuesta: "alianzas/red",
   ofrecimientos_sin_respuesta: "alianzas/ofrecimientos",
+  mensajes_sin_respuesta: "alianzas/red",
   apadrinamientos_sin_respuesta: "alianzas/red",
   voluntarios_sin_respuesta: "alianzas/red",
   fundaciones_detenidas: "alianzas/red",
@@ -43115,7 +43181,7 @@ var COLA_MOD = {
 /* El filtro con que abre su «Ver todo»: las que esperan respuesta, de la más
    vieja a la más nueva; las matrículas, solo las que faltan por verificar. */
 var COLA_FILTRO = { fundaciones_sin_respuesta: "respuesta", empresas_sin_respuesta: "respuesta",
-  apadrinamientos_sin_respuesta: "respuesta", voluntarios_sin_respuesta: "respuesta", ingenieros_sin_verificar: "matricula",
+  mensajes_sin_respuesta: "respuesta", apadrinamientos_sin_respuesta: "respuesta", voluntarios_sin_respuesta: "respuesta", ingenieros_sin_verificar: "matricula",
   correos_fallidos: "por_atender", correos_sin_cupo: "por_atender", correos_sin_buzon: "sin_destino", seguimientos_pendientes: "vencidos" ,
   tareas_pendientes: "vencidas", documentos_vencidos: "atencion", documentos_por_vencer: "atencion",
   meal_indicadores_pendientes: "pendientes", portal_por_revisar: "portal", unidades_por_revisar: "unidad",
@@ -43636,7 +43702,7 @@ function cargarSalud(){
 }
 
 /* ---------------- quién quiere entrar ---------------- */
-var TIPO_ES = { voluntario:"Voluntario", fundacion:"Fundación", empresa:"Empresa", ingeniero:"Ingeniero", apadrinamiento:"Apadrinamiento" };
+var TIPO_ES = { voluntario:"Voluntario", fundacion:"Fundación", empresa:"Empresa", ingeniero:"Ingeniero", apadrinamiento:"Apadrinamiento", contacto:"Mensaje" };
 var POB_ES = { ninos:"niños", adolescentes:"adolescentes", jovenes:"jóvenes",
   madres:"madres cabeza de familia", mayores:"adultos mayores", familias:"familias",
   migrante:"migrantes", discapacidad:"personas con discapacidad", otra:"otra" };
@@ -44003,6 +44069,7 @@ var ESP_ING = { estructural:"Ing. estructural", civil:"Ing. civil", geotecnia:"G
    una fundación, a cuántos llega y cómo lleva la cuenta (decide si su cifra se
    publica exacta o con «≈»); de una empresa, qué modalidad pidió. */
 function resumenInscripcion(tipo, x, i){
+  if (tipo === "contacto") return '<div style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:56ch">' + esc(x.mensaje || "") + "</div>";
   if (tipo === "voluntario"){
     var p = [esc(x.oficio || "?") + " · " + esc(NIVEL_ES[x.nivel] || x.nivel || "?")];
     if (x.protocolo_cuidado) p.push("<strong>protocolo de cuidado</strong>");
@@ -44098,13 +44165,13 @@ function filaTope(d, columnas, que, consejo){
 }
 
 var ETIQ_INSC = { voluntario:"Voluntarios", fundacion:"Fundaciones", empresa:"Empresas",
-                  ingeniero:"Ingenieros", apadrinamiento:"Apadrinamientos" };
+                  ingeniero:"Ingenieros", apadrinamiento:"Apadrinamientos", contacto:"Mensajes" };
 
 /* Los botones del filtro. El de «matriculas por verificar» va PRIMERO y con su
    contador: es el unico que bloquea que el concepto de un ingeniero llegue a una
    familia, asi que es lo que hay que ver al abrir la bandeja. */
 /* LOS PLAZOS DE LA BANDEJA, los mismos de las colas de «Hoy» (adminSalud). */
-var PLAZO_INSC = { fundacion: 2, empresa: 2, apadrinamiento: 3, voluntario: 5 };
+var PLAZO_INSC = { fundacion: 2, empresa: 2, contacto: 2, apadrinamiento: 3, voluntario: 5 };
 var ESTADO_INSC_ES = { nueva: "Nueva", en_revision: "En revisión", aceptada: "Aceptada",
                        visitada: "Visitada", convenio: "Convenio", vinculada: "Vinculada",
                        archivada: "Archivada" };
@@ -44281,7 +44348,10 @@ function cargarInscripciones(){
          comprueba lo mismo: esconder el boton no es la cerradura. */
       var conv = i.convenio || {};
       var fichaEnviada = i.ficha_estado === "enviada";
-      var siguiente = i.estado === "nueva" ? ["en_revision","En revisión"]
+      /* Un mensaje no se acepta: se responde y se cierra. */
+      var esMsj = i.tipo === "contacto";
+      var siguiente = esMsj ? (i.estado === "archivada" ? null : ["archivada","Respondido"])
+                    : i.estado === "nueva" ? ["en_revision","En revisión"]
                     : i.estado === "en_revision" ? ["aceptada","Aceptar"]
                     : (i.estado === "aceptada" && esFund) ? ["visitada","Visita hecha"]
                     : (i.estado === "visitada" && esFund && fichaEnviada) ? ["convenio","Iniciar convenio"]
@@ -44329,7 +44399,7 @@ function cargarInscripciones(){
           (enlaces.length ? "<br><small>" + enlaces.join(" · ") + "</small>" : "") +
           (i.tipo === "ingeniero" ? "" : borradorRespuesta(i, x)) + "</td>" +
         "<td>" + esc(enCO(i.creada_en, 10)) + fechaConPlazo(i) + "</td>" +
-        "<td>" + esc(ESTADO_INSC_ES[i.estado] || i.estado) + (i.tipo === "ingeniero" ? "<br>" + selloMatricula(x) : "") + "</td>" +
+        "<td>" + esc(esMsj && i.estado === "archivada" ? "Respondido" : ESTADO_INSC_ES[i.estado] || i.estado) + (i.tipo === "ingeniero" ? "<br>" + selloMatricula(x) : "") + "</td>" +
         "<td>" + (siguiente ? '<button class="btn btn-g" data-ins="' + i.id + '" data-e="' + siguiente[0] + '" data-de="' + esc(i.estado) + '" data-nombre="' + esc(i.nombre || "") + '">' + siguiente[1] + '</button>'
                   : espera ? '<small class="mu">' + espera + "</small>" : "—") +
           (i.tipo === "ingeniero" ? accionesMatricula(i, x) : "") +
@@ -49369,7 +49439,7 @@ var ESTADO_INSC_ES = { nueva: "Nueva, sin responder", en_revision: "En revisión
   convenio: "En convenio", vinculada: "Vinculada", archivada: "Archivada", rechazada: "Rechazada" };
 var CT_ETIQ = { donante: "Donante", miembro: "Miembro", honor: "Honor", fundacion: "Fundación", empresa: "Empresa",
   voluntario: "Voluntario", ingeniero: "Ingeniero", padrino: "Padrino", especie: "Ofrece en especie", socialfest: "Social Fest",
-  sin_pago: "Intento sin pagar" };
+  contacto: "Escribió por la página", sin_pago: "Intento sin pagar" };
 var CT_DATOS = null, CT_FICHA = null;
 
 function chipsEtiquetas(l){
@@ -55931,6 +56001,7 @@ export default {
          recordatorio del dia 7 y la supresion del dia 30. Antes de la alerta,
          que lee su latido como el de los demas. */
       await correrTrabajo(env, "autorizaciones-acudiente", vencerAutorizacionesAcudiente);
+      await correrTrabajo(env, "mensajes-contacto", vencerMensajesContacto);
       await correrTrabajo(env, "alerta-operacion", alertaOperacion);
     })());
   },

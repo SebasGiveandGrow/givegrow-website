@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=6ab7899c">
+<link rel="stylesheet" href="/styles.css?v=3ad5521e">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=9372c7d2" defer></script>
+<script src="/app.js?v=fe7bf3ba" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -2215,12 +2215,12 @@
   <section class="cream">
     <div class="wrap prose">
       <span class="ey rv" data-i18n="brig.plan.ey">Cómo se armó</span>
-      <h2 class="h-sec rv" data-i18n="brig.plan.t">Siete personas y cinco sectores.</h2>
+      <h2 class="h-sec rv" data-i18n="brig.plan.t">Siete personas y cinco lugares.</h2>
       <p class="lead rv d1" data-i18n="brig.plan.p">La recolección se hizo en centros de acopio de empresas y amigos en Envigado. De ahí salió la carga con el equipo, por carretera, desde el 24 de agosto de 2026.</p>
 
       <div class="brig-sec rv d2">
-        <p class="rec-cap" data-i18n="brig.sec.cap">Los cinco sectores del plan</p>
-        <div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.1">Cali</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.2">Pereira</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.3">Manizales</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.4">Armenia</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.5">Chocó</span></div>
+        <p class="rec-cap" data-i18n="brig.sec.cap">Dónde se entregó</p>
+        <div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.1">Guática, Risaralda</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.2">Armenia, Quindío</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.3">Cartago, Valle del Cauca</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.4">Ansermanuevo, Valle del Cauca</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.5">Vereda Maracaibo, en Argelia, Valle del Cauca</span></div>
       </div>
       <p class="mu rv d2 brig-nota" data-i18n="brig.sec.nota">Las zonas y los puntos de entrega se acordaron con los Consejos Municipales de Gestión del Riesgo y con las fundaciones de cada territorio. Lo que se entregó en cada lugar, y a cuántas familias, se publica con su acta firmada cuando esté revisada: antes no lo afirmamos.</p>
     </div>
@@ -2349,7 +2349,7 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="brig.ev.ey">Evidencia</span>
       <h2 class="h-sec rv" data-i18n="brig.ev.t">Cada entrega, con su acta.</h2>
-      <p class="lead rv d1" data-i18n="brig.ev.p">El documento que vale es el acta en papel que firma quien recibe. Aquí publicamos su foto y lo que dice. Si no quedó documentado, para nosotros no ocurrió.</p>
+      <p class="lead rv d1" data-i18n="brig.ev.p">El documento que vale es el acta en papel que firma quien recibe. Estamos revisando las de estas entregas, y aquí se publica cada una con su foto cuando queda lista.</p>
       <!-- Lo llena pintarEntregas() desde /api/entregas. Vacío hasta que salga
            la brigada, y el estado vacío lo dice con todas las letras. -->
       <div class="ev-lista rv d2" id="brig-entregas"></div>
@@ -2990,11 +2990,13 @@
       <h1 class="h-sec rv" data-i18n="contacto.t">Hablemos.</h1>
       <div class="grid g2 rv d1" style="margin-top:26px">
         <form id="cf" data-submit="formSend(event)" novalidate>
-          <div class="field"><label for="cf-name" data-i18n="form.name">Nombre</label><input type="text" id="cf-name" autocomplete="name"></div>
-          <div class="field"><label for="cf-email" data-i18n="form.email">Correo</label><input type="email" id="cf-email" autocomplete="email" required></div>
+          <div class="field"><label for="cf-name" data-i18n="form.name">Nombre</label><input type="text" id="cf-name" maxlength="120" autocomplete="name"></div>
+          <div class="field"><label for="cf-email" data-i18n="form.email">Correo</label><input type="email" id="cf-email" maxlength="200" autocomplete="email" required></div>
           <div class="field"><label for="cf-tel" data-i18n="form.tel">Celular o WhatsApp</label><input type="tel" id="cf-tel" maxlength="40" autocomplete="tel" required></div>
-          <div class="field"><label for="cf-msg" data-i18n="form.msg">Mensaje</label><textarea rows="4" id="cf-msg" required></textarea></div>
-          <button type="submit" class="btn btn-g" data-i18n="form.send">Enviar mensaje</button>
+          <div class="field"><label for="cf-msg" data-i18n="form.msg">Mensaje</label><textarea rows="4" id="cf-msg" maxlength="2000" required></textarea></div>
+          <input type="text" id="cf-web2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+          <label class="ally-check cf-datos"><input type="checkbox" id="cf-datos" required> <span><span data-i18n="cf.datos">Acepto que Give&amp;Grow use mis datos para responderme, según la</span> <a href="#privacidad" data-i18n="rg.f.priv.link">Política de Privacidad</a></span></label>
+          <button type="submit" class="btn btn-g" id="cf-btn" data-i18n="form.send">Enviar mensaje</button>
           <p id="cf-note" role="status" aria-live="polite" style="margin-top:12px;font-size:14px;display:none"></p>
         </form>
         <div class="card">

@@ -1766,7 +1766,11 @@ var I18N = {
     "form.send":"Enviar mensaje",
     "cf.err.correo":"Escribe tu correo: ahí te respondemos.",
     "cf.err.msg":"Escribe tu mensaje, por favor.",
-    "cf.abierto":"Falta un paso: el mensaje sale desde tu propio correo, revísalo ahí y envíalo. Si no se abrió tu correo, escríbenos a",
+    "cf.datos":"Acepto que Give&Grow use mis datos para responderme, según la",
+    "cf.err.datos":"Marca la casilla para que podamos guardar tu mensaje y responderte.",
+    "cf.enviando":"Enviando…",
+    "cf.ok":"Recibimos tu mensaje. Te respondemos al correo o al celular que dejaste.",
+    "cf.err.envio":"No pudimos enviar tu mensaje. Inténtalo de nuevo, o mándalo desde tu correo:",
     "contacto.email":"Correo",
     "contacto.phone":"WhatsApp",
     "contacto.loc":"Ubicación",
@@ -2092,7 +2096,7 @@ var I18N = {
     "start.mmc.btn":"Revisar mi casa →",
     "brig.ev.ey":"Evidencia",
     "brig.ev.t":"Cada entrega, con su acta.",
-    "brig.ev.p":"El documento que vale es el acta en papel que firma quien recibe. Aquí publicamos su foto y lo que dice. Si no quedó documentado, para nosotros no ocurrió.",
+    "brig.ev.p":"El documento que vale es el acta en papel que firma quien recibe. Estamos revisando las de estas entregas, y aquí se publica cada una con su foto cuando queda lista.",
     "brig.ev.vacio":"Todavía no hay entregas publicadas con su acta. Cada jornada aparece aquí cuando su acta firmada está revisada, no antes.",
     "brig.ev.familias":"familias",
     "brig.ev.con":"Con",
@@ -2150,10 +2154,10 @@ var I18N = {
     "brig.mmc3.cta":"Quiero apadrinar",
     "brig.mmc.cierre":"Ninguna de las tres funciona sola: sin fotos no hay concepto, sin concepto no se sabe qué comprar, y sin materiales el concepto se queda en un papel.",
     "brig.plan.ey":"Cómo se armó",
-    "brig.plan.t":"Siete personas y cinco sectores.",
+    "brig.plan.t":"Siete personas y cinco lugares.",
     "brig.plan.p":"La recolección se hizo en centros de acopio de empresas y amigos en Envigado. De ahí salió la carga con el equipo, por carretera, desde el 24 de agosto de 2026.",
-    "brig.sec.cap":"Los cinco sectores del plan",
-    "brig.sec.1":"Cali","brig.sec.2":"Pereira","brig.sec.3":"Manizales","brig.sec.4":"Armenia","brig.sec.5":"Chocó",
+    "brig.sec.cap":"Dónde se entregó",
+    "brig.sec.1":"Guática, Risaralda","brig.sec.2":"Armenia, Quindío","brig.sec.3":"Cartago, Valle del Cauca","brig.sec.4":"Ansermanuevo, Valle del Cauca","brig.sec.5":"Vereda Maracaibo, en Argelia, Valle del Cauca",
     "brig.sec.nota":"Las zonas y los puntos de entrega se acordaron con los Consejos Municipales de Gestión del Riesgo y con las fundaciones de cada territorio. Lo que se entregó en cada lugar, y a cuántas familias, se publica con su acta firmada cuando esté revisada: antes no lo afirmamos.",
     "brig.hub.ey":"Cómo entregamos",
     "brig.hub.t":"No llegamos a repartir por nuestra cuenta.",
@@ -5335,22 +5339,41 @@ function formSend(ev){
   ev.preventDefault();
   var g=function(id){ var el=document.getElementById(id); return el ? (el.value||"").trim() : ""; };
   var n=g("cf-name"), e=g("cf-email"), m=g("cf-msg"), tel=g("cf-tel");
-  var note=document.getElementById("cf-note");
-  var es=lang==="es";
+  var note=document.getElementById("cf-note"), btn=document.getElementById("cf-btn");
+  if (g("cf-web2")){ document.getElementById("cf").reset(); return allyMsg(note, t("cf.ok"), true); }
   if (!e || !document.getElementById("cf-email").checkValidity()) return allyMal(note, "cf-email", e ? "ally.err.email" : "cf.err.correo");
-  /* El celular también aquí (decisión de Sebas, 28 sep 2026): el mensaje llega
-     por correo, y la respuesta más rápida muchas veces es por WhatsApp. */
+  /* El celular también aquí (decisión de Sebas, 28 sep 2026): la respuesta más
+     rápida muchas veces es por WhatsApp. */
   if (!telOk(tel)) return allyMal(note, "cf-tel", "form.err.tel");
   if (!m) return allyMal(note, "cf-msg", "cf.err.msg");
-  var subject=encodeURIComponent((es?"Contacto web — ":"Web contact — ")+(n||e));
-  var body=encodeURIComponent((es?"Nombre: ":"Name: ")+n+"\n"+(es?"Correo: ":"Email: ")+e+"\n"+(es?"Celular: ":"Mobile: ")+tel+"\n\n"+m);
-  window.location.href="mailto:contacto@thegiveandgrowproject.org?subject="+subject+"&body="+body;
-  allyMsg(note, t("cf.abierto") + " ", true);
-  var a=document.createElement("a");
-  a.className="cinf-enlace"; a.href="mailto:contacto@thegiveandgrowproject.org"; a.textContent="contacto@thegiveandgrowproject.org";
-  note.appendChild(a);
+  if (!document.getElementById("cf-datos").checked) return allyMal(note, "cf-datos", "cf.err.datos");
+  /* El mensaje queda en el panel (decisión de Sebas, 24 dic 2026). Antes era un
+     `mailto:`: sin programa de correo no se enviaba nada y nadie se enteraba.
+     Ese camino queda solo de salida si el servidor no lo recibe. */
+  btn.disabled=true;
+  allyMsg(note, t("cf.enviando"), true);
+  fetch("/api/inscripcion", { method:"POST", headers:{ "content-type":"application/json" },
+    body: JSON.stringify({ tipo:"contacto", nombre:n, email:e, telefono:tel, mensaje:m, autoriza_datos:true,
+      web2:"", idioma: lang==="en" ? "en" : "es" })
+  }).then(formRespuesta)
+    .then(function(){ btn.disabled=false; document.getElementById("cf").reset(); allyMsg(note, t("cf.ok"), true); })
+    .catch(function(err){
+      btn.disabled=false;
+      formFallo(note, err, CF_ERRS, "cf.err.envio");
+      if (err && (err.status === 429 || CF_ERRS[err.codigo])) return;
+      var a=document.createElement("a");
+      a.className="cinf-enlace"; a.textContent="contacto@thegiveandgrowproject.org";
+      a.href="mailto:contacto@thegiveandgrowproject.org?subject="+encodeURIComponent((lang==="en"?"Web contact — ":"Contacto web — ")+(n||e))+"&body="+encodeURIComponent(m+"\n\n"+n+"\n"+tel);
+      note.appendChild(document.createTextNode(" ")); note.appendChild(a);
+    });
   return false;
 }
+var CF_ERRS = {
+  email_invalido: ["#cf-email", "ally.err.email"],
+  telefono_requerido: ["#cf-tel", "form.err.tel"],
+  mensaje_requerido: ["#cf-msg", "cf.err.msg"],
+  autorizacion_requerida: ["#cf-datos", "cf.err.datos"]
+};
 
 /* ---------- gallery + lightbox ---------- */
 var IMG_BASE = "/img/";

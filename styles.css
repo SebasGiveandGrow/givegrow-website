@@ -1778,6 +1778,7 @@ a{min-width:0;overflow-wrap:break-word}
 .ally-check{display:flex;gap:11px;align-items:flex-start;padding:14px;border:1.5px solid var(--bd);border-radius:12px;cursor:pointer;transition:border-color .15s,background .15s}
 .ally-check:hover{border-color:var(--gm)}
 .ally-form>.ally-check{margin-bottom:10px}
+.cf-datos{margin-bottom:16px}
 .ally-form fieldset .ally-check+.ally-check{margin-top:8px}
 .ally-submit{justify-content:center;text-align:center}
 .ally-mas{margin-top:16px;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
