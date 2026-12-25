@@ -1904,7 +1904,8 @@ var I18N = {
     "nav.membres":"Membresías",
     "membres.ey":"Membresías",
     "membres.t":"Crece con cada aporte.",
-    "membres.lead":"Hacerte miembro es donar de forma recurrente y crecer con la fundación. Cada nivel suma beneficios a los del anterior, con montos sugeridos y la opción de dar otro valor.",
+    "membres.lead":"Hacerte miembro es donar de forma recurrente y crecer con la fundación. Cada nivel dice qué está disponible hoy y qué está en preparación, con montos sugeridos y la opción de dar otro valor.",
+    "membres.elegir":"Elegir este nivel",
     "membres.tiers.ey":"Tu recorrido",
     "membres.tiers.t":"De semilla a bosque.",
     "membres.t1.t":"Semilla",
@@ -3036,7 +3037,7 @@ var ROUTE_META = {
   estandares:{t:{es:"Marco de actuación · Give&Grow International",en:"How we work · Give&Grow International"},d:{es:"Bajo qué normas trabaja Give&Grow: la Norma Humanitaria Esencial compromiso por compromiso, el límite legal de la Ley 1523, la protección de datos y lo que deliberadamente no afirmamos.",en:"The standards Give&Grow works to: the Core Humanitarian Standard commitment by commitment, the legal limit set by Colombia's Law 1523, data protection, and what we deliberately do not claim."}},
   transparencia:{t:{es:"Transparencia · Give&Grow International",en:"Transparency · Give&Grow International"},d:{es:"Registro oficial, gobernanza, estados financieros y documentos públicos de Fundación Give&Grow International.",en:"Official registration, governance, financial statements and public documents of Give&Grow International."}},
   contacto:{t:{es:"Contacto · Give&Grow International",en:"Contact · Give&Grow International"},d:{es:"Escríbenos para donar, aliar tu empresa o sumar tu fundación al HUB SOCIAL. Medellín, Colombia.",en:"Reach out to donate, partner your company or join your foundation to the Social Hub. Medellín, Colombia."}},
-  membresias:{t:{es:"Membresías · Give&Grow International",en:"Memberships · Give&Grow International"},d:{es:"Hazte miembro de Give&Grow: dona de forma recurrente, crece de Semilla a Bosque y suma beneficios en cada nivel.",en:"Become a Give&Grow member: give monthly, grow from Seed to Forest and add benefits at each tier."}},
+  membresias:{t:{es:"Membresías · Give&Grow International",en:"Memberships · Give&Grow International"},d:{es:"Hazte miembro de Give&Grow: dona de forma recurrente, de Semilla a Bosque. Cada nivel dice qué está disponible hoy y qué está en preparación.",en:"Become a Give&Grow member: give monthly, from Seed to Forest. Each tier says what is available today and what is in preparation."}},
   voluntariado:{t:{es:"Voluntariado e Impact Journey · Give&Grow International",en:"Volunteering & Impact Journey · Give&Grow International"},d:{es:"Cinco formas de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",en:"Five ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."}},
   faq:{t:{es:"Preguntas frecuentes · Give&Grow International",en:"FAQ · Give&Grow International"},d:{es:"Respuestas a las preguntas más comunes sobre donaciones, beneficios tributarios, alianzas y el modelo de Give&Grow.",en:"Answers to common questions about donations, tax benefits, partnerships and the Give&Grow model."}},
   casas:{t:{es:"Casas revisadas · Give&Grow International",en:"Homes reviewed · Give&Grow International"},d:{es:"Registro público del triaje estructural: las casas revisadas por ingenieros voluntarios, sin nombres ni direcciones. Evidencia, no promesas.",en:"Public record of the structural triage: homes reviewed by volunteer engineers, with no names or addresses. Evidence, not promises."}},
@@ -3370,6 +3371,8 @@ function mbMonto(cop){
   for (var i=0;i<bs.length;i++) bs[i].classList.toggle("is-on", Number(bs[i].getAttribute("data-m")) === cop);
   mbPinta(cop);
 }
+/* «Elegir este nivel», en cada fila: deja el monto puesto y baja a la hoja. */
+function mbElegir(cop){ mbMonto(cop); return irASeccion("mb-elige"); }
 function mbLibre(){
   var libre = document.getElementById("mb-libre");
   var cop = mbNumero(libre && libre.value);
@@ -4135,7 +4138,7 @@ function alEntrarRuta(id){
 }
 
 var ACT_FNS = {
-  mbMonto:mbMonto, mbLibre:mbLibre, mbDestino:mbDestino,
+  mbMonto:mbMonto, mbElegir:mbElegir, mbLibre:mbLibre, mbDestino:mbDestino,
   mmcCasoOlvidar:mmcCasoOlvidar,
   irASeccion:irASeccion,
   qjSalir:qjSalir,

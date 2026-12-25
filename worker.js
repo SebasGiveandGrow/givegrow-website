@@ -54612,10 +54612,10 @@ const RUTAS_INDEXABLES = {
   },
   membresias: {
     t: "Membresías · Give&Grow International",
-    d: "Hazte miembro de Give&Grow: dona de forma recurrente, crece de Semilla a Bosque y suma beneficios en cada nivel.",
+    d: "Hazte miembro de Give&Grow: dona de forma recurrente, de Semilla a Bosque. Cada nivel dice qué está disponible hoy y qué está en preparación.",
     en: {
       t: "Memberships · Give&Grow International",
-      d: "Become a Give&Grow member: give monthly, grow from Seed to Forest and add benefits at each tier."
+      d: "Become a Give&Grow member: give monthly, from Seed to Forest. Each tier says what is available today and what is in preparation."
     }
   },
   voluntariado: {
