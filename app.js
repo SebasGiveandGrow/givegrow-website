@@ -251,7 +251,7 @@ var I18N = {
     "nav.miaporte":"Mi aporte",
     "nav.d.miaporte":"Rastrea tu donación y gestiona tu membresía",
     "nav.d.origen":"Cómo y por qué nació la fundación",
-    "nav.d.impacto":"Lo que hicimos este año, con fotos de terreno",
+    "nav.d.impacto":"Lo que hicimos en 2026, y fotos de terreno",
     "nav.d.impactos":"El sistema que registra cada aporte",
     "nav.medicion":"Cómo medimos",
     "nav.d.medicion":"Hasta dónde podemos afirmar, y con qué respaldo",
@@ -427,7 +427,7 @@ var I18N = {
     "nav.g.proyectos":"Proyectos",
     "pry.ey":"Nuestros proyectos",
     "pry.h1":"Lo que tenemos en marcha, y lo que ya entregamos.",
-    "pry.lead":"Estos son los proyectos propios de la Fundación: campañas con fecha de cierre, programas que no se detienen y lo que ya cerramos, con su evidencia. Los programas de las fundaciones aliadas están en el HUB SOCIAL, con su nombre: el crédito es de ellas.",
+    "pry.lead":"Estos son los proyectos propios de la Fundación: campañas con fecha de cierre, programas que no se detienen y lo que ya cerramos. Los programas de las fundaciones aliadas están en el HUB SOCIAL, con su nombre: el crédito es de ellas.",
     "pry.curso.h":"En curso",
     "pry.perm.h":"Programas permanentes",
     "pry.cerr.h":"Lo que ya cerramos",
@@ -1363,7 +1363,7 @@ var I18N = {
     "fund.t":"Aplica al HUB SOCIAL.",
     "fund.lead":"Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio.",
     "fund.rec.t":"Qué recibe tu fundación",
-    "fund.rec.p":"Donaciones dirigidas a tus programas, con número de guía. Una ficha pública en este sitio, que se publica cuando la autorizas. Y, cuando aceptamos tu solicitud, un portal propio para seguir el proceso, actualizar tu perfil y subir tus documentos.",
+    "fund.rec.p":"Donaciones dirigidas a tus programas, con número de guía. Una ficha pública en este sitio, que se publica cuando la autorizas. Y, desde que aceptamos tu solicitud, un portal propio: ahí sigues el proceso, subes tus documentos y, después de la visita, actualizas tu perfil.",
     "fund.rec.link":"Ver una ficha publicada →",
     "fund.cost.t":"Cuánto cuesta",
     "fund.cost.p":"Nada: ni la vinculación ni el convenio tienen costo.",
@@ -2057,7 +2057,7 @@ var I18N = {
     "grat.steps.ey":"Cómo funciona",
     "grat.steps.t":"Tres pasos para empezar a recibir.",
     "grat.s1.t":"Hazte miembro",
-    "grat.s1.p":"Con un aporte mensual o anual te llega el carnet. Los beneficios en comercios empiezan en el nivel Retoño, desde $50.000 al mes. Un aporte único no da carnet.",
+    "grat.s1.p":"Con una membresía, o con un aporte anual pagado en línea, te llega el carnet. Los beneficios en comercios empiezan en el nivel Retoño, desde $50.000 al mes. Un aporte único no da carnet.",
     "grat.s1.btn":"Ver las membresías",
     "grat.s2.t":"Recibe tu carnet",
     "grat.s2.p":"Te llega tu carnet digital: una página que dice si tu membresía está vigente en el momento en que se abre, con un QR y un código de verificación.",
@@ -5332,9 +5332,6 @@ function copyAccount(){
   if (lbl){ lbl.textContent = t("copied"); setTimeout(function(){ lbl.textContent = t("copy"); }, 1600); }
 }
 
-/* Arma un correo en la app de la persona; NO guarda nada en el servidor. Por eso
-   el mensaje no dice «enviado»: en un computador sin programa de correo, o en
-   el navegador de algunas apps, el mailto: no abre nada y no avisa. */
 function formSend(ev){
   ev.preventDefault();
   var g=function(id){ var el=document.getElementById(id); return el ? (el.value||"").trim() : ""; };
@@ -7593,7 +7590,7 @@ function formFallo(note, err, tabla, claveEnvio){
    por eso al llegar al tope el aviso lo dice, también al lector de pantalla. */
 function contarCaracteres(e){
   var c = e.target;
-  if (!c || !c.closest || !c.closest(".ally-form")) return;
+  if (!c || !c.closest || !c.closest(".ally-form, #cf")) return;
   var max = parseInt(c.getAttribute("maxlength"), 10);
   if (!(max >= 40)) return;
   var n = c.value.length;

@@ -1140,7 +1140,7 @@ async function enviarCorreo(env, { para, asunto, texto, html, etiqueta, adjuntos
   const desde = env.CORREO_DESDE || CORREO_DESDE_DEF;
   const base = { etiqueta, para, asunto, guia };
   const internos = [env.CORREO_AVISOS, env.CORREO_MMC, env.CORREO_ALIANZAS].filter(Boolean);
-  const responder = internos.includes(para) ? null : (responderA || buzonDeRespuesta(env, etiqueta));
+  const responder = responderA || (internos.includes(para) ? null : buzonDeRespuesta(env, etiqueta));
   /* La direccion de contacto va tambien al PIE del correo: un cliente que no
      respeta Reply-To —o una persona que reenvia el correo— sigue sabiendo a
      donde escribir. `plantillaCorreo` deja la marca y aqui se llena, porque es
@@ -1229,7 +1229,7 @@ async function enviarCorreo(env, { para, asunto, texto, html, etiqueta, adjuntos
    un secreto, lo unico que quedaba era una linea en un log que nadie abre.
 
    Lo que se anota aqui NO lleva datos personales: ver migrations/0032. */
-const TRABAJOS_CRON = ["aviso-septimo-dia", "cobro-mensual", "resumen-diario", "autorizaciones-acudiente", "alerta-operacion"];
+const TRABAJOS_CRON = ["aviso-septimo-dia", "cobro-mensual", "resumen-diario", "autorizaciones-acudiente", "mensajes-contacto", "alerta-operacion"];
 /* 26 y no 24: el cron corre una vez al dia a las 14:00 UTC, y Cloudflare no
    garantiza el minuto. Dos horas de holgura evitan una alarma por un retraso. */
 const LATIDO_TOPE_HORAS = 26;
@@ -1631,7 +1631,12 @@ async function apiPing(env) {
     ).all();
     if (results && results.length) {
       const por = new Map(results.map((r) => [r.trabajo, r.u]));
+      /* Un trabajo que se estrena no ha corrido nunca hasta la mañana siguiente:
+         mientras el despliegue sea de hoy se le espera, y el vigilante no da una
+         alarma falsa. Pasado ese día, no haber corrido sí es un fallo. */
+      const recien = horasDesde(String((vm && vm.timestamp) || "").slice(0, 19).replace("T", " "));
       cronAlDia = TRABAJOS_CRON.every((t) => {
+        if (!por.has(t) && recien != null && recien <= LATIDO_TOPE_HORAS) return true;
         const h = horasDesde(por.get(t));
         return h != null && h <= LATIDO_TOPE_HORAS;
       });
@@ -8369,7 +8374,9 @@ async function adminSalud(env, opciones) {
     "Atender › Solicitudes a la red · el acuse le prometió que una persona le escribe", 25, "#sec-entrar", 2);
   await enCola("empresas_sin_respuesta", sinResponder("empresa"),
     "Atender › Solicitudes a la red · espera el Convenio Marco que el acuse le prometió", 26, "#sec-entrar", 2);
-  await enCola("mensajes_sin_respuesta", sinResponder("contacto"),
+  /* «En revisión» también: a ese estado un mensaje solo llega con «Reabrir», y
+     reabrirlo es decir que sigue sin respuesta. */
+  await enCola("mensajes_sin_respuesta", "SELECT COUNT(*) AS n, MIN(creada_en) AS masViejo FROM inscripciones WHERE tipo = 'contacto' AND estado IN ('nueva','en_revision')",
     "Atender › Solicitudes a la red › Mensajes · la página le dijo que le respondemos", 27, "#sec-entrar", 2);
   await enCola("ofrecimientos_sin_respuesta", sinResponder("especie"),
     "Bandeja «Ofrecimientos» · el acuse le pidió esperar antes de comprar", 40, "#sec-ofrecimientos", 2);
@@ -19362,7 +19369,7 @@ IMPACTOS Y ALMA: ImpactOS es el sistema operativo de Give&Grow (la plataforma di
 
 HUB SOCIAL: Centro operativo en Medellín. 5 rutas: R1 Alianzas con Fundaciones, R2 Gestión de Donaciones, R3 Social Grow, R4 Impact Journey, R5 Conexión Laboral. Proceso operativo: visita de contexto, onboarding, gestión de necesidades y entrega con acta. El donante recibe recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en su rastreo cuando la fundación entrega, no antes.
 
-CÓMO ENTRA UNA FUNDACIÓN, cinco pasos y en este orden: 1 aplica en el sitio, 2 revisamos y verificamos su trabajo, 3 visita de contexto en su territorio, 4 convenio de cooperación, 5 vinculación al HUB SOCIAL. Aplicar NO es entrar, y hay que decirlo así. El cuestionario largo —logo, fotos, unidad de impacto con su costo documentado y las autorizaciones de imagen— llega DESPUÉS de la visita, no antes: pedirlo antes sería pedirle documentación a alguien con quien todavía no se ha hablado. Nada se cobra, nunca, en ninguna dirección.
+CÓMO ENTRA UNA FUNDACIÓN, cinco pasos y en este orden: 1 aplica en el sitio, 2 revisamos la información que envió, 3 visita de contexto en su territorio, donde verificamos su trabajo, 4 convenio de cooperación, 5 vinculación al HUB SOCIAL. Aplicar NO es entrar, y hay que decirlo así. El cuestionario largo —logo, fotos, unidad de impacto con su costo documentado y las autorizaciones de imagen— llega DESPUÉS de la visita, no antes: pedirlo antes sería pedirle documentación a alguien con quien todavía no se ha hablado. Nada se cobra, nunca, en ninguna dirección.
 
 DONACIONES: Transferencia a Bancolombia Cuenta de Ahorros 31000009221 (NIT 901.948.930-2). Mejor aún: que la reporte en el sitio (#reportar). El orden es este, y no se cambia: 1) al reportarla recibe su NÚMERO DE GUÍA AL INSTANTE y sube ahí mismo el comprobante; 2) después una persona la contrasta contra el extracto bancario; 3) solo entonces le llega el RECIBO (y, si lo pidió, se tramita el certificado). NUNCA digas que el número de guía llega después de la verificación, ni que el recibo llega en el acto: el número es inmediato y el recibo no.
 
@@ -19385,7 +19392,9 @@ POBLACIONES OBJETIVO: la misión busca impactar todo tipo de población vulnerab
 
 SISMO DEL 10 DE AGOSTO DE 2026 (la brigada ya terminó). Magnitud 7,4, epicentro cerca de San José del Palmar (Chocó), 103 km de profundidad, según el Servicio Geológico Colombiano. Desastre nacional declarado. NO des cifras de víctimas: en las primeras horas las fuentes iban de 132 a más de 240 y no repetimos números que no podemos verificar. Remite a las fuentes oficiales.
 
-LA BRIGADA YA SALIO Y TERMINO: salio el 24 de agosto de 2026 hacia la zona afectada, con las fundaciones de cada territorio. No des fecha de cierre: no esta documentada. HABLA DE ELLA EN PASADO. NO afirmes cuantas familias recibieron ayuda ni en cuantos territorios se entrego: las actas firmadas se publican en el rastreo cuando esten revisadas, y hasta entonces no hay cifra que dar. Es un error grave decir que esta en terreno o que se necesitan cosas para ella: quien pregunte hoy no puede sumarse a algo que ya paso.
+LA BRIGADA YA SALIO Y TERMINO: del 24 al 27 de agosto de 2026 llevó ayuda a la zona afectada, con las fundaciones de cada territorio, y entregó en cinco lugares: Guática (Risaralda), Armenia (Quindío), Cartago, Ansermanuevo y la vereda Maracaibo de Argelia (Valle del Cauca). HABLA DE ELLA EN PASADO. NO afirmes cuantas familias recibieron ayuda ni que se entrego en cada lugar: las actas firmadas se publican en el rastreo cuando esten revisadas, y hasta entonces no hay cifra que dar. Es un error grave decir que esta en terreno o que se necesitan cosas para ella: quien pregunte hoy no puede sumarse a algo que ya paso.
+
+LO QUE HICIMOS EN 2026, tal como está publicado en la portada y en Transparencia; estas tres cifras las puedes decir así, sin sumarlas ni redondearlas: 80 niñas y niños viajaron al mar el 14 de diciembre (95 personas con mamás y voluntarios), junto a la Fundación Niños del Futuro y Positive Potential; 513 regalos se entregaron en el Amazonas el 8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential; y 12,5 toneladas de ayuda se DESPACHARON tras el sismo, en agosto, según el inventario de carga de la brigada (di despachadas, no entregadas).
 
 SI ALGUIEN QUIERE AYUDAR HOY, lo que esta activo es MIRA MI CASA, no la brigada. Sus tres puertas: una familia reporta su casa, un ingeniero voluntario da un concepto, y alguien apadrina la reparacion (materiales, mano de obra, transporte o dinero). Manda a la puerta que corresponda segun quien te habla.
 
@@ -19656,7 +19665,7 @@ async function almaArmarIndicadores(env) {
     ...(hoy.length ? ["CAMBIOS DESPUÉS DEL ÚLTIMO CORTE:", ...hoy] : []),
     "=== FIN DE INDICADORES ===",
     "Reglas para hablar de logros, resultados o cifras de Give&Grow:",
-    "- Responde SOLO con estas cifras. Si lo que preguntan no está aquí, di que todavía no se mide o no hay dato; no lo estimes.",
+    "- Responde SOLO con estas cifras y con las tres de LO QUE HICIMOS EN 2026. Si lo que preguntan no está en ninguna de las dos, di que todavía no se mide o no hay dato; no lo estimes.",
     "- Cita siempre el periodo o la fecha de corte, y de dónde sale el dato con palabras sencillas.",
     "- Si dice REPORTADO, dilo: «según lo reportado por la Fundación». No lo presentes como registro verificado.",
     "- En CUALQUIER idioma: nunca llames a estas cifras «verificadas», «auditadas» ni «verified/audited» (tampoco en un título): son mediciones registradas por la Fundación y la batería está en validación. Di «registradas» o «reportadas» («recorded», «reported»).",
@@ -23074,11 +23083,13 @@ async function apiContacto(env, c) {
     const filas = [["Nombre", nombre || "(no lo dejó)"], ["Correo", email], ["Celular", telefono]];
     if (!para) await avisoSinBuzon(env, "aviso-contacto");
     else await enviarCorreo(env, {
-      para, asunto: "Mensaje de la página: " + (nombre || email),
+      /* El asunto queda en la tabla `correos`, que nadie purga: por eso lleva el
+         número y no quién escribió. */
+      para, asunto: "Mensaje de la página" + (id ? " · n.º " + id : ""),
       texto: filas.map(([k, x]) => k + ": " + x).join("\n") + "\n\nMensaje:\n" + mensaje,
-      html: plantillaCorreo({ titulo: "Mensaje de la página", parrafos: ["«" + mensaje + "»"], filas,
+      html: plantillaCorreo({ titulo: "Mensaje de la página", parrafos: ("«" + mensaje + "»").split(/\n+/), filas,
         cierre: "Está en el panel, en Solicitudes a la red › Mensajes. Respóndele desde ahí y márcalo como respondido." }),
-      etiqueta: "aviso-contacto"
+      etiqueta: "aviso-contacto", responderA: email
     });
   } catch (e) {
     console.error("correo contacto", e && e.message);
@@ -23431,12 +23442,14 @@ async function correoFundacionAceptada(env, f) {
   const titulo = en ? "Your foundation passed the review."
                     : "Tu fundación pasó la revisión.";
   const parrafos = en ? [
-    "We read your application and verified your work. That closes step 2 of five. It does not mean you are in the HUB yet — what comes next is the context visit.",
+    "We read your application and the information you sent. That closes step 2 of five. We verify your field work in what comes next: the context visit. It does not mean you are in the HUB yet.",
+    "You can already enter your portal with this same email: https://thegiveandgrowproject.org/portal. There you can see which step you are on.",
     "Someone from Give&Grow writes to you to arrange it: we go to your territory, meet your team and understand what you actually need. We do not put a date on this email because we would rather not promise a week nobody can guarantee.",
     "Please do not send your logo, your photos or your cost figures yet. Those come after the visit, together with the image-rights authorisations — children's images are protected by Law 1098 and we publish nothing without written consent.",
     "Nothing is charged, ever, in either direction."
   ] : [
-    "Leímos tu aplicación y verificamos tu trabajo. Con eso queda cerrado el paso 2 de cinco. Todavía no significa que estés en el HUB: lo que sigue es la visita de contexto.",
+    "Leímos tu aplicación y la información que enviaste. Con eso queda cerrado el paso 2 de cinco. Tu trabajo en campo lo verificamos en lo que sigue: la visita de contexto. Todavía no significa que estés en el HUB.",
+    "Ya puedes entrar a tu portal con este mismo correo: https://thegiveandgrowproject.org/portal. Ahí ves en qué paso vas.",
     "Alguien de Give&Grow te escribe para coordinarla: vamos a tu territorio, conocemos a tu equipo y entendemos qué necesitas de verdad. No ponemos fecha en este correo porque preferimos no prometer una semana que nadie puede garantizar.",
     "Por ahora no nos mandes el logo, las fotos ni las cifras de costos. Eso viene después de la visita, junto con las autorizaciones de derechos de imagen — la imagen de los menores está protegida por la Ley 1098 y no publicamos nada sin consentimiento escrito.",
     "Nada se cobra, nunca, en ninguna dirección."
@@ -23458,8 +23471,8 @@ async function correoFundacionAceptada(env, f) {
     /* La advertencia del certificado solo existe en la versión registrada: la
        de proyectos sin registro no pide certificado. */
     nota: (en
-      ? "Do not send them yet: we ask for them in step 4. We tell you now so they do not catch you by surprise."
-      : "No nos los mandes todavía: te los pedimos en el paso 4. Te lo contamos ahora para que no te tome por sorpresa.") +
+      ? "You do not have to send them now: we ask for them in step 4. If you like, you can start uploading them in your portal."
+      : "No tienes que mandarlos ya: te los pedimos en el paso 4. Si quieres, puedes ir subiéndolos en tu portal.") +
       (variante === "registradas"
         ? (en ? " And do not request the certificate of existence yet — it must be no older than 30 days on the day we sign."
               : " Y el certificado de existencia no lo saques aún: debe tener máximo 30 días el día de la firma.")
@@ -33764,7 +33777,7 @@ async function adminInscripciones(env, url) {
     cond.push("COALESCE(json_extract(i.datos, '$.matricula_verificada'), 0) <> 1");
   }
   if (soloSinResponder) {
-    cond.push("i.estado = 'nueva'");
+    cond.push("(i.estado = 'nueva' OR (i.tipo = 'contacto' AND i.estado = 'en_revision'))");
     cond.push("i.tipo <> 'ingeniero'");
   }
   /* `?origen=`: lo que llegó desde un evento (la entrada «Social Fest» del
@@ -36907,7 +36920,11 @@ async function suprimirInscripcion(env, id, quien, motivo) {
     env.DB.prepare("DELETE FROM fichas_fundacion WHERE inscripcion = ?").bind(id),
     env.DB.prepare("DELETE FROM consentimientos WHERE sujeto = ?").bind(sujeto)
   ];
-  if (correo) {
+  /* Un mensaje de Contacto se lleva SOLO lo suyo. A quien escribe por ahí el
+     sitio no le manda correos ni le anota nada con su correo como sujeto: lo que
+     haya es de otra relación (un carnet, una matrícula, o la auditoría del propio
+     equipo si alguien probó el formulario) y no vence con el mensaje. */
+  if (correo && f.tipo !== "contacto") {
     pasos.push(env.DB.prepare("DELETE FROM consentimientos WHERE LOWER(sujeto) = ?").bind(correo));
     pasos.push(env.DB.prepare("DELETE FROM correos WHERE LOWER(para) = ? AND guia IS NULL").bind(correo));
   }
@@ -43541,6 +43558,7 @@ document.addEventListener("click", function(e){
 /* Los nombres de la operación, dichos para una persona. */
 var TRABAJO_ES = { "aviso-septimo-dia": "Aviso del séptimo día a las familias", "cobro-mensual": "Cobro mensual de membresías",
   "resumen-diario": "Resumen diario al equipo", "autorizaciones-acudiente": "Autorizaciones de acudientes (enlace, recordatorio y supresión)",
+  "mensajes-contacto": "Borrado de los mensajes de Contacto respondidos hace un año",
   "alerta-operacion": "Alerta de operación" };
 var CONFIG_ES = { RESEND_API_KEY: "la llave del servicio de correo", WOMPI_PRIVATE_KEY: "la llave privada de Wompi",
   WOMPI_INTEGRITY_SECRET: "el secreto de integridad de Wompi", WOMPI_EVENTS_SECRET: "el secreto de eventos de Wompi",
@@ -44215,7 +44233,7 @@ function borradorRespuesta(i, x){
       : "Gracias por ofrecer tu tiempo. Queremos conocerte y ver juntos dónde encaja mejor tu oficio. ¿Cuándo podemos hablar?";
   } else if (i.tipo === "contacto"){
     /* Con lo que escribió debajo: quien responde escribe entre las dos partes. */
-    var cita = String(x.mensaje || ""); if (cita.length > 600) cita = cita.slice(0, 600) + "…";
+    var cita = String(x.mensaje || ""); if (cita.length > 600) cita = cita.slice(0, 600).replace(/[\\uD800-\\uDBFF]$/, "") + "…";
     asunto = en ? "Your message to Give&Grow" : "Tu mensaje a Give&Grow";
     cuerpo = (en ? "Thank you for writing to us." : "Gracias por escribirnos.") + "\\n\\n\\n\\n" + (en ? "You wrote: " : "Nos escribiste: ") + "«" + cita + "»";
   } else {
@@ -44223,6 +44241,9 @@ function borradorRespuesta(i, x){
     cuerpo = en ? "Thank you for writing to us. When could we talk?" : "Gracias por escribirnos. ¿Cuándo podemos hablar?";
   }
   var texto = saludo + "\\n\\n" + cuerpo + "\\n\\n" + (en ? "Best regards," : "Un abrazo,") + "\\nGive&Grow International";
+  /* Medio emoji suelto hace que encodeURIComponent lance, y con él se caía la
+     tabla entera: lo escribió un desconocido, así que puede venir. */
+  if (texto.toWellFormed) texto = texto.toWellFormed();
   var enlaces = [];
   if (i.email) enlaces.push('<a href="mailto:' + esc(i.email) + "?subject=" + esc(encodeURIComponent(asunto))
     + "&body=" + esc(encodeURIComponent(texto)) + '">Escribirle</a>');
@@ -45311,7 +45332,7 @@ document.addEventListener("click", function(e){
     confirmarPeligro({ titulo: "Suprimir los datos de «" + (ib.getAttribute("data-nombre") || "#" + idIns) + "»",
       detalle: "<p>Se borran para siempre la inscripción #" + esc(idIns) + " (" + esc(ib.getAttribute("data-tipo") || "") +
         ") y sus consentimientos: nombre, correo, teléfono y todo lo que escribió. <strong>No se puede deshacer.</strong></p>" +
-        "<p>Es para cuando la persona pide que borremos sus datos (Ley 1581). Para cerrar una solicitud, usa «Archivar».</p>" +
+        "<p>Es para cuando la persona pide que borremos sus datos (Ley 1581). Para cerrar una solicitud, usa «" + (ib.getAttribute("data-tipo") === "contacto" ? "Respondido" : "Archivar") + "».</p>" +
         '<p class="mu">Queda una línea de auditoría con quién, cuándo y el motivo, sin el nombre ni el correo.</p>',
       motivo: true, etiquetaMotivo: "Motivo", boton: "Suprimir para siempre",
       hacer: function(mot){
@@ -45369,9 +45390,12 @@ function moverInscripcion(id, estado, b, op){
           cargarInscripciones();
           return false;
         }
-        var inverso = (estado === "archivada" && op.de === "en_revision") ? "en_revision"
+        /* Un mensaje se cierra con «Respondido» y de un solo clic: si fue un error,
+           «Deshacer» lo reabre y vuelve a contar como pendiente. */
+        var respondido = etiqueta === "Respondido";
+        var inverso = (estado === "archivada" && (respondido || op.de === "en_revision")) ? "en_revision"
                     : (estado === "en_revision" && op.de === "archivada") ? "archivada" : null;
-        var txt = "«" + nombre + "» pasó a «" + (ESTADO_INSC_ES[estado] || estado) + "»." +
+        var txt = "«" + nombre + "» pasó a «" + (respondido ? etiqueta : ESTADO_INSC_ES[estado] || estado) + "»." +
           (res.d && res.d.aviso === "correo_enviado" ? " Correo enviado." : "");
         if (res.d && res.d.aviso === "correo_fallo"){
           avisoError("«" + nombre + "» quedó en «" + (ESTADO_INSC_ES[estado] || estado) + "», pero el correo a la fundación NO salió. Escríbele tú, o mira la cola de correos en Salud.");
