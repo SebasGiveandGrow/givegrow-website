@@ -537,7 +537,8 @@ var I18N = {
     "ally.f.razon":"Razón social o nombre del emprendimiento *",
     "ally.f.nit":"NIT o documento",
     "ally.f.rep":"Representante legal",
-    "ally.f.contacto":"Contacto (nombre y cargo)",
+    "ally.f.contacto":"Contacto (nombre y cargo) *",
+    "ally.mas":"Cuéntanos más de tu empresa (opcional)",
     "ally.f.correo":"Correo *",
     "ally.f.tel":"Celular o WhatsApp *",
     "ally.f.ciudad":"Ciudad",
@@ -600,6 +601,7 @@ var I18N = {
     "ally.err.serv":"Describe el servicio que ofreces a la población vulnerable.",
     "ally.err.send":"No pudimos enviar tu solicitud. Vuelve a intentarlo en un momento, o escríbenos a contacto@thegiveandgrowproject.org.",
     "ally.err.razon":"Nos falta la razón social o el nombre del emprendimiento.",
+    "ally.err.contacto":"Escribe el nombre de la persona a quien le respondemos.",
     "ally.err.email":"Revisa el correo: parece que tiene algo raro.",
     "form.err.muchas":"Ya recibimos varios envíos desde este correo hace un momento. Si ya mandaste el tuyo, no hace falta repetirlo: te escribimos a ese correo. Si no, espera unos minutos y vuelve a intentarlo.",
     "form.lim.lleno":"llegaste al límite. Si pegaste un texto, revisa que no se haya cortado el final.",
@@ -1061,6 +1063,7 @@ var I18N = {
     "emp.piloto.t":"Te proponemos un piloto, con la ida y la vuelta.",
     "emp.piloto.p":"Tu equipo va a una fundación del HUB SOCIAL, y después esa comunidad visita tu empresa para ver cómo se trabaja ahí. Ya hicimos jornadas con donantes individuales; con un equipo de empresa todavía no, y por eso es un piloto: lo diseñamos juntos.",
     "emp.piloto.btn":"Proponer el piloto",
+    "emp.piloto.href":"/socialfest?desde=empresas#sf-empresa",
     "emp.aliadas.ey":"Red de empresas aliadas",
     "emp.aliadas.t":"Empresas que crecen dando",
     "emp.aliadas.lead":"Aquí verás las empresas que ya suman al impacto, cada una con lo que aporta y con su autorización para aparecer.",
@@ -1754,6 +1757,9 @@ var I18N = {
     "form.email":"Correo",
     "form.msg":"Mensaje",
     "form.send":"Enviar mensaje",
+    "cf.err.correo":"Escribe tu correo: ahí te respondemos.",
+    "cf.err.msg":"Escribe tu mensaje, por favor.",
+    "cf.abierto":"Falta un paso: el mensaje sale desde tu propio correo, revísalo ahí y envíalo. Si no se abrió tu correo, escríbenos a",
     "contacto.email":"Correo",
     "contacto.phone":"WhatsApp",
     "contacto.loc":"Ubicación",
@@ -1913,7 +1919,8 @@ var I18N = {
     "nav.membres":"Membresías",
     "membres.ey":"Membresías",
     "membres.t":"Crece con cada aporte.",
-    "membres.lead":"Hacerte miembro es donar de forma recurrente y crecer con la fundación. Cada nivel suma beneficios a los del anterior, con montos sugeridos y la opción de dar otro valor.",
+    "membres.lead":"Hacerte miembro es donar de forma recurrente y crecer con la fundación. Cada nivel dice qué está disponible hoy y qué está en preparación, con montos sugeridos y la opción de dar otro valor.",
+    "membres.elegir":"Elegir este nivel",
     "membres.tiers.ey":"Tu recorrido",
     "membres.tiers.t":"De semilla a bosque.",
     "membres.t1.t":"Semilla",
@@ -2006,8 +2013,6 @@ var I18N = {
     "emp.why.2.p":"Cada aporte con destino, acta y reporte verificable. Evidencia, no promesas.",
     "emp.why.3.t":"Marca con propósito",
     "emp.why.3.p":"Reconocimiento como empresa aliada y visibilidad ante una comunidad que valora el propósito.",
-    "emp.why.4.t":"Impact Journey",
-    "emp.why.4.p":"Un día en campo para tu equipo, con comunidades reales. RSE que se vive.",
     "emp.levels.ey":"Tres formas de aliarte",
     "emp.levels.t":"Elige el nivel de tu alianza.",
     "emp.how.ey":"Cómo funciona",
@@ -2039,8 +2044,9 @@ var I18N = {
     "grat.c5":"Odontología",
     "grat.steps.ey":"Cómo funciona",
     "grat.steps.t":"Tres pasos para empezar a recibir.",
-    "grat.s1.t":"Dona",
-    "grat.s1.p":"Haz tu aporte y conviértete en miembro activo.",
+    "grat.s1.t":"Hazte miembro",
+    "grat.s1.p":"Con un aporte mensual o anual te llega el carnet. Los beneficios en comercios empiezan en el nivel Retoño, desde $50.000 al mes. Un aporte único no da carnet.",
+    "grat.s1.btn":"Ver las membresías",
     "grat.s2.t":"Recibe tu carnet",
     "grat.s2.p":"Te llega tu carnet digital: una página que dice si tu membresía está vigente en el momento en que se abre, con un QR y un código de verificación.",
     "grat.s3.t":"Presenta y disfruta",
@@ -3035,15 +3041,15 @@ var ROUTE_META = {
   impactos:{t:{es:"ImpactOS · Give&Grow International",en:"ImpactOS · Give&Grow International"},d:{es:"Qué es ImpactOS, la plataforma del ecosistema Give&Grow, y qué módulo está operando hoy: el HUB SOCIAL.",en:"What ImpactOS is, the platform behind the Give&Grow ecosystem, and which module runs today: the HUB SOCIAL."}},
   brigada:{t:{es:"Brigada de atención a emergencia · Give&Grow International",en:"Emergency response brigade · Give&Grow International"},d:{es:"Terremoto del 10 de agosto de 2026. La brigada de Give&Grow salió el 24 de agosto y entregó en Guática, Armenia, Cartago, Ansermanuevo y la vereda Maracaibo (Argelia). El informe de lo que se hizo.",en:"The 10 August 2026 earthquake. Give&Grow's brigade set out on 24 August and delivered in Guática, Armenia, Cartago, Ansermanuevo and the village of Maracaibo (Argelia). The report of what was done."}},
   reportar:{t:{es:"Reportar una transferencia · Give&Grow International",en:"Report a transfer · Give&Grow International"},d:{es:"¿Ya transferiste a la cuenta de la Fundación? Repórtalo y recibe tu número de guía para seguir tu aporte.",en:"Already transferred to the Foundation's account? Report it and get your tracking number to follow your gift."}},
-  donar:{t:{es:"Donar · Give&Grow International",en:"Donate · Give&Grow International"},d:{es:"Haz tu donación a Give&Grow con trazabilidad completa y beneficio tributario. Cada aporte transforma una vida.",en:"Donate to Give&Grow with full traceability and a tax benefit. Every gift transforms a life."}},
+  donar:{t:{es:"Donar · Give&Grow International",en:"Donate · Give&Grow International"},d:{es:"Elige el destino, calcula tu beneficio tributario y sigue tu aporte con su número de guía.",en:"Choose the destination, estimate your tax benefit and follow your gift with its tracking number."}},
   medicion:{t:{es:"Cómo medimos · Give&Grow International",en:"How we measure · Give&Grow International"},d:{es:"Contribución y no atribución, los tres peldaños de la medición, cómo publicamos un número y el reporte de jornada para la empresa aliada.",en:"Contribution rather than attribution, the three rungs of measurement, how we publish a figure, and the journey report for partner companies."}},
   "teoria-de-cambio":{t:{es:"Teoría de cambio · Give&Grow International",en:"Theory of change · Give&Grow International"},d:{es:"La teoría de cambio de Give&Grow: qué hacemos, qué buscamos que cambie, los supuestos y los doce indicadores con los que lo comprobamos, cada uno con su estado real.",en:"Give&Grow's theory of change: what we do, what we aim to change, the assumptions and the twelve indicators we use to check it, each with its real status."}},
   quejas:{t:{es:"Quejas y sugerencias · Give&Grow International",en:"Feedback and complaints · Give&Grow International"},d:{es:"Cuéntale a Give&Grow una queja, una sugerencia o una felicitación, sin identificarte si prefieres, y consulta en qué va con tu código. Con una ruta confidencial aparte para conductas inapropiadas, abuso o corrupción.",en:"Send Give&Grow a complaint, a suggestion or a compliment, anonymously if you prefer, and check its status with your code. With a separate confidential route for misconduct, abuse or corruption."}},
   estandares:{t:{es:"Marco de actuación · Give&Grow International",en:"How we work · Give&Grow International"},d:{es:"Bajo qué normas trabaja Give&Grow: la Norma Humanitaria Esencial compromiso por compromiso, el límite legal de la Ley 1523, la protección de datos y lo que deliberadamente no afirmamos.",en:"The standards Give&Grow works to: the Core Humanitarian Standard commitment by commitment, the legal limit set by Colombia's Law 1523, data protection, and what we deliberately do not claim."}},
   transparencia:{t:{es:"Transparencia · Give&Grow International",en:"Transparency · Give&Grow International"},d:{es:"Registro oficial, gobernanza, estados financieros y documentos públicos de Fundación Give&Grow International.",en:"Official registration, governance, financial statements and public documents of Give&Grow International."}},
   contacto:{t:{es:"Contacto · Give&Grow International",en:"Contact · Give&Grow International"},d:{es:"Escríbenos para donar, aliar tu empresa o sumar tu fundación al HUB SOCIAL. Medellín, Colombia.",en:"Reach out to donate, partner your company or join your foundation to the Social Hub. Medellín, Colombia."}},
-  membresias:{t:{es:"Membresías · Give&Grow International",en:"Memberships · Give&Grow International"},d:{es:"Hazte miembro de Give&Grow: dona de forma recurrente, crece de Semilla a Bosque y suma beneficios en cada nivel.",en:"Become a Give&Grow member: give monthly, grow from Seed to Forest and add benefits at each tier."}},
-  voluntariado:{t:{es:"Voluntariado e Impact Journey · Give&Grow International",en:"Volunteering & Impact Journey · Give&Grow International"},d:{es:"Tres maneras de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",en:"Three ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."}},
+  membresias:{t:{es:"Membresías · Give&Grow International",en:"Memberships · Give&Grow International"},d:{es:"Hazte miembro de Give&Grow: dona de forma recurrente, de Semilla a Bosque. Cada nivel dice qué está disponible hoy y qué está en preparación.",en:"Become a Give&Grow member: give monthly, from Seed to Forest. Each tier says what is available today and what is in preparation."}},
+  voluntariado:{t:{es:"Voluntariado e Impact Journey · Give&Grow International",en:"Volunteering & Impact Journey · Give&Grow International"},d:{es:"Cinco formas de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",en:"Five ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."}},
   faq:{t:{es:"Preguntas frecuentes · Give&Grow International",en:"FAQ · Give&Grow International"},d:{es:"Respuestas a las preguntas más comunes sobre donaciones, beneficios tributarios, alianzas y el modelo de Give&Grow.",en:"Answers to common questions about donations, tax benefits, partnerships and the Give&Grow model."}},
   casas:{t:{es:"Casas revisadas · Give&Grow International",en:"Homes reviewed · Give&Grow International"},d:{es:"Registro público del triaje estructural: las casas revisadas por ingenieros voluntarios, sin nombres ni direcciones. Evidencia, no promesas.",en:"Public record of the structural triage: homes reviewed by volunteer engineers, with no names or addresses. Evidence, not promises."}},
   caso:{t:{es:"Tu caso · Give&Grow International",en:"Your case · Give&Grow International"},d:{es:"Consulta en qué va tu caso de vivienda y agrega las fotos que te pidieron.",en:"Check where your housing case stands and add the photos you were asked for."}},
@@ -3376,6 +3382,8 @@ function mbMonto(cop){
   for (var i=0;i<bs.length;i++) bs[i].classList.toggle("is-on", Number(bs[i].getAttribute("data-m")) === cop);
   mbPinta(cop);
 }
+/* «Elegir este nivel», en cada fila: deja el monto puesto y baja a la hoja. */
+function mbElegir(cop){ mbMonto(cop); return irASeccion("mb-elige"); }
 function mbLibre(){
   var libre = document.getElementById("mb-libre");
   var cop = mbNumero(libre && libre.value);
@@ -4141,7 +4149,7 @@ function alEntrarRuta(id){
 }
 
 var ACT_FNS = {
-  mbMonto:mbMonto, mbLibre:mbLibre, mbDestino:mbDestino,
+  mbMonto:mbMonto, mbElegir:mbElegir, mbLibre:mbLibre, mbDestino:mbDestino,
   mmcCasoOlvidar:mmcCasoOlvidar,
   irASeccion:irASeccion,
   qjSalir:qjSalir,
@@ -4306,7 +4314,7 @@ function go(id, fromPop){
   alEntrarRuta(id);
   almaIntroRuta(id);
   if (id==="brigada"){ pintarEntregas("brig-entregas", BRIGADA_DESTINO, true); }
-  if (id==="socialfest"){ marcarOrigenEvento("socialfest-2026"); sfHoy(); }
+  if (id==="socialfest"){ if (!desdeEmpresas()) marcarOrigenEvento("socialfest-2026"); sfHoy(); }
   if (id==="transparencia") pintarFechaImpresion();
   mmcMiCaso();
 
@@ -5271,20 +5279,28 @@ function copyAccount(){
   if (lbl){ lbl.textContent = t("copied"); setTimeout(function(){ lbl.textContent = t("copy"); }, 1600); }
 }
 
-function formSend(){
-  var g=function(id){var el=document.getElementById(id);return el?(el.value||"").trim():"";};
+/* Arma un correo en la app de la persona; NO guarda nada en el servidor. Por eso
+   el mensaje no dice «enviado»: en un computador sin programa de correo, o en
+   el navegador de algunas apps, el mailto: no abre nada y no avisa. */
+function formSend(ev){
+  ev.preventDefault();
+  var g=function(id){ var el=document.getElementById(id); return el ? (el.value||"").trim() : ""; };
   var n=g("cf-name"), e=g("cf-email"), m=g("cf-msg"), tel=g("cf-tel");
   var note=document.getElementById("cf-note");
-  var es=(typeof lang!=="undefined" && lang==="es");
-  function show(t,ok){ if(!note)return; note.style.display="block"; note.style.color= ok?"var(--ok)":"var(--err,#c0392b)"; note.textContent=t; }
-  if(!e || !m){ show(es?"Escribe tu correo y un mensaje, por favor.":"Please enter your email and a message.", false); return; }
+  var es=lang==="es";
+  if (!e || !document.getElementById("cf-email").checkValidity()) return allyMal(note, "cf-email", e ? "ally.err.email" : "cf.err.correo");
   /* El celular también aquí (decisión de Sebas, 28 sep 2026): el mensaje llega
      por correo, y la respuesta más rápida muchas veces es por WhatsApp. */
-  if(!telOk(tel)){ show(t("form.err.tel"), false); var ct=document.getElementById("cf-tel"); if (ct) ct.focus(); return; }
+  if (!telOk(tel)) return allyMal(note, "cf-tel", "form.err.tel");
+  if (!m) return allyMal(note, "cf-msg", "cf.err.msg");
   var subject=encodeURIComponent((es?"Contacto web — ":"Web contact — ")+(n||e));
   var body=encodeURIComponent((es?"Nombre: ":"Name: ")+n+"\n"+(es?"Correo: ":"Email: ")+e+"\n"+(es?"Celular: ":"Mobile: ")+tel+"\n\n"+m);
   window.location.href="mailto:contacto@thegiveandgrowproject.org?subject="+subject+"&body="+body;
-  show(es?"Abrimos tu app de correo con el mensaje listo para enviar.":"We opened your email app with the message ready to send.", true);
+  allyMsg(note, t("cf.abierto") + " ", true);
+  var a=document.createElement("a");
+  a.className="cinf-enlace"; a.href="mailto:contacto@thegiveandgrowproject.org"; a.textContent="contacto@thegiveandgrowproject.org";
+  note.appendChild(a);
+  return false;
 }
 
 /* ---------- gallery + lightbox ---------- */
@@ -7207,6 +7223,8 @@ function allySubmit(ev){
     document.getElementById("ally-form").reset(); allyToggleGrat(); allyToggleServ(); allySector();
     return allyMsg(note, t("ally.ok"), true);
   }
+  if (!val("ally-razon")) return allyMal(note, "ally-razon", "ally.err.razon");
+  if (!val("ally-contacto")) return allyMal(note, "ally-contacto", "ally.err.contacto");
   if (!telOk(val("ally-tel"))) return allyMal(note, "ally-tel", "form.err.tel");
   // Al menos una forma de apoyar
   var anyMod = chk("mod-donacion")||chk("mod-rse")||chk("mod-gratitud")||chk("mod-servicios")||chk("mod-voluntariado")||chk("mod-difusion");
@@ -7761,6 +7779,11 @@ function origenEvento(){
   try { return sessionStorage.getItem("gg-origen") || ORIGEN_EVENTO || ""; }
   catch (e) { return ORIGEN_EVENTO || ""; }
 }
+/* «Proponer el piloto», en /empresas, llega con `?desde=empresas`: el formulario
+   corto vive aquí, pero esa empresa no viene de la feria y no se marca así. */
+function desdeEmpresas(){
+  return new URLSearchParams(location.search).get("desde") === "empresas";
+}
 /* Las dos puertas bajan a su bloque. No son anclas `#sf-empresa`: el hash se
    resolvería como ruta y daría 404 (la misma razón de irAFormFund). */
 /* `salto`: al llegar desde un enlace (el QR, un correo) se salta directo, sin
@@ -7838,8 +7861,8 @@ var SF_ERRS = {
 };
 /* El formulario CORTO de empresa: cinco datos y el interés. Entra por
    /api/inscripcion como `empresa` con `formato: "evento"` — ver apiLeadEmpresa
-   en worker.js. El origen va siempre: este formulario solo existe en la
-   página del evento. */
+   en worker.js. El origen va siempre, salvo que venga de /empresas: ver
+   `desdeEmpresas`. */
 function sfSubmit(ev){
   ev.preventDefault();
   var note = document.getElementById("sf-note");
@@ -7863,7 +7886,7 @@ function sfSubmit(ev){
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       tipo: "empresa", formato: "evento",
-      origen: origenEvento() || "socialfest-2026",
+      origen: origenEvento() || (desdeEmpresas() ? "" : "socialfest-2026"),
       razon: val("sf-razon"), contacto: val("sf-nombre"), cargo: val("sf-cargo"),
       correo: val("sf-correo"), telefono: val("sf-tel"),
       interes: interes, autDatos: true,
