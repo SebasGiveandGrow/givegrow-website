@@ -2993,14 +2993,13 @@ var I18N = {
     "odsr.ey":"La red y los ODS",
     "odsr.t":"Los Objetivos de Desarrollo Sostenible que trabaja la red",
     "odsr.p":"Cada fundación del HUB declara a qué ODS aporta su trabajo, y cada unidad que se puede apadrinar dice los suyos. Es lo que ellas declaran, no una medición: lo que sí medimos, con su fuente, está en la teoría de cambio.",
-    "odsr.nota":"Declarado por las fundaciones de la red desde su portal. Solo aparecen fundaciones ya vinculadas al HUB.",
+    "odsr.nota":"Aparecen los ODS que cada fundación ya marcó en su portal. La lista crece cuando las demás marcan los suyos. Solo se muestran fundaciones ya vinculadas al HUB.",
     "odsr.link":"Ver la teoría de cambio y sus indicadores →",
     "odsr.vacio":"Las fundaciones de la red están marcando sus ODS. Pronto los verás aquí.",
     "odsr.f1":"1 fundación",
     "odsr.fn":"{n} fundaciones",
     "odsr.u1":"1 unidad para apadrinar",
-    "odsr.un":"{n} unidades para apadrinar",
-    "odsr.nadie":"Ninguna todavía"
+    "odsr.un":"{n} unidades para apadrinar"
   }
 };
 
@@ -4087,7 +4086,9 @@ function conModulo(n, fn){
 }
 /* EL MAPA DE ODS DE LA RED (#hub, ítem 47). Se pide una vez al entrar a la
    ruta y se repinta al cambiar de idioma. Los nombres de las fundaciones
-   vienen de la API: entran con escapeHtml. */
+   vienen de la API: entran con escapeHtml. Solo salen los ODS que alguna
+   fundación marcó: un ODS vacío se leía como que la red no hace ese trabajo,
+   cuando solo significa que nadie lo ha marcado en el portal. */
 var ODSR = null, ODSR_PIDIENDO = false;
 function odsRedCargar(){
   if (ODSR) { odsRedPinta(); return; }
@@ -4102,11 +4103,11 @@ function odsRedPinta(){
   if (!g || !ODSR) return;
   if (!ODSR.fundaciones) { g.innerHTML = '<p class="mu">' + escapeHtml(t("odsr.vacio")) + "</p>"; return; }
   var nom = (ODSR.nombres && ODSR.nombres[lang === "en" ? "en" : "es"]) || [];
-  g.innerHTML = ODSR.ods.map(function(o){
+  g.innerHTML = ODSR.ods.filter(function(o){ return o.fundaciones.length; }).map(function(o){
     var f = o.fundaciones.length;
-    return '<div class="odsr-t' + (f || o.unidades ? "" : " vacio") + '"><span class="odsr-n">' + o.n + '</span><span class="odsr-nom">' + escapeHtml(nom[o.n - 1] || "") + "</span>" +
-      '<span class="odsr-c">' + escapeHtml(f ? (f === 1 ? t("odsr.f1") : t("odsr.fn").replace("{n}", f)) : t("odsr.nadie")) + "</span>" +
-      (f ? '<span class="odsr-f">' + o.fundaciones.map(escapeHtml).join(" · ") + "</span>" : "") +
+    return '<div class="odsr-t"><span class="odsr-n">' + o.n + '</span><span class="odsr-nom">' + escapeHtml(nom[o.n - 1] || "") + "</span>" +
+      '<span class="odsr-c">' + escapeHtml(f === 1 ? t("odsr.f1") : t("odsr.fn").replace("{n}", f)) + "</span>" +
+      '<span class="odsr-f">' + o.fundaciones.map(escapeHtml).join(" · ") + "</span>" +
       (o.unidades ? '<span class="odsr-u">' + escapeHtml(o.unidades === 1 ? t("odsr.u1") : t("odsr.un").replace("{n}", o.unidades)) + "</span>" : "") +
       "</div>";
   }).join("");
