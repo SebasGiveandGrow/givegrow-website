@@ -611,8 +611,6 @@ var I18N = {
     "rep.ref":"Número del comprobante (opcional, ayuda mucho)",
     "rep.ref.ph":"El número que aparece en tu comprobante o extracto",
     "rep.dest":"¿A dónde va?",
-    "rep.dest.fondo":"Donde más se necesite (fondo general)",
-    "rep.dest.brigada":"Brigada de atención a emergencia · 5 sectores",
     "rep.nombre":"Nombre o razón social",
     "rep.email":"Correo",
     "rep.cert":"Quiero certificado de donación",
@@ -621,6 +619,8 @@ var I18N = {
     "rep.sending":"Registrando…",
     "rep.err":"No pudimos registrarlo. Intenta de nuevo o escríbenos.",
     "rep.err.monto":"Escribe el monto que transferiste.",
+    "rep.err.min":"Aquí se reportan transferencias desde $5.000. Revisa que no le falten ceros al monto.",
+    "rep.err.max":"Aquí se reportan transferencias de hasta $20.000.000. Si la tuya fue mayor, escríbenos y la registramos contigo.",
     "rep.err.fecha":"Falta la fecha de la transferencia.",
     "rep.err.nombre":"Falta tu nombre.",
     "rep.err.email":"Ese correo no parece válido.",
@@ -2221,7 +2221,6 @@ var I18N = {
     "calc.dest.emergencia":"Sismo del 10 de agosto",
     "brigada.opcion":"Brigada de atención a emergencia · 5 sectores",
     "mmc.donar.opcion":"Mira Mi Casa · reparación de viviendas",
-    "rep.dest.mmc":"Mira Mi Casa · reparación de viviendas",
     "mmc.donar.t":"Alguien tiene que poner los materiales",
     "mmc.donar.p":"A la familia no se le cobra nada, ni aquí ni nunca. Lo que cuesta reparar lo pone quien puede: tu aporte va al fondo de reparación de Mira Mi Casa, con guía y acta como cualquier otro.",
     "mmc.donar.btn":"Aportar a las reparaciones",
@@ -4145,7 +4144,7 @@ var ACT_FNS = {
   maRastrear:maRastrear,
   onSlider:onSlider, onManual:onManual, onNote:onNote, setProject:setProject, donarA:donarA,
   donarBrigada:donarBrigada, allySubmit:allySubmit, allySector:allySector,
-  volSubmit:volSubmit, volNivel:volNivel, ofSubmit:ofSubmit, repSubmit:repSubmit,
+  volSubmit:volSubmit, volNivel:volNivel, ofSubmit:ofSubmit, repSubmit:repSubmit, repMonto:repMonto,
   fundSubmit:fundSubmit, fundOtra:fundOtra, fundPers:fundPers, fundRol:fundRol, irAFormFund:irAFormFund,
   /* `miSubmit` y `miCalcula` (la membresia internacional) estuvieron fuera de
      esta lista y el boton «Continuar a PayPal» no hacia NADA: la delegacion solo
@@ -4731,6 +4730,7 @@ function buildProjectSelect(){
   /* La membresía se repinta en el mismo momento que la calculadora: las dos
      dependen de que `partners.json` haya llegado. */
   try { buildMbDestino(); } catch(e){}
+  try { buildRepDestino(); } catch(e){}
   var led = document.getElementById("calc-ledger");
   if (!led) return;
   CALC_DEST = cinfDestinos(); CALC_POR_ID = {};
@@ -7580,6 +7580,43 @@ function volNivel(){
    eso el mensaje de éxito dice «todavía no está confirmado» sin rodeos. */
 var REP_TOKEN = null, REP_GUIA = null;
 
+/* A DÓNDE VA UNA TRANSFERENCIA: los mismos destinos de Donar. La campaña que ya
+   cerró no sale de `opcionesDestino`, y se conserva mientras siga en el marcado:
+   quien transfirió para ella todavía puede reportarlo. */
+function buildRepDestino(){
+  var sel = document.getElementById("rep-dest");
+  if (!sel) return;
+  var previo = sel.value, campana = sel.querySelector("option[data-evento-hasta]");
+  sel.innerHTML = opcionesDestino(false);
+  if (campana) sel.insertBefore(campana, sel.options[0].nextSibling);
+  sel.value = previo;
+  if (sel.value !== previo) sel.value = "general";
+}
+/* Lo que viaja al servidor, con la misma forma que manda la calculadora: el id
+   de quien ejecuta y el nombre del programa, no el id de la unidad. */
+function repDestino(){
+  var sel = document.getElementById("rep-dest"), v = sel ? sel.value : "general";
+  if (v === MMC_DESTINO.id) return { destino: MMC_DESTINO.destino, proyecto: t("mmc.donar.opcion") };
+  if (v === "sonrisas-al-mar-2") return { destino: v, proyecto: t("rep.dest.sonrisas") };
+  var u = IMPACT_UNITS.filter(function(x){ return x.id === v; })[0];
+  var opt = sel && sel.options[sel.selectedIndex], quien = opt ? opt.getAttribute("data-partner") : "";
+  return (u && quien) ? { destino: quien, proyecto: progGuardado(u) } : null;
+}
+/* El monto se escribe como se escribe un monto: «100.000», «100 mil». Al salir
+   del campo queda con sus separadores, para ver qué se entendió antes de enviar.
+   `pegado`: «100000.00», copiado del extracto, son cien mil y no diez millones. */
+function repMonto(enviando){
+  var e = document.getElementById("rep-monto"), av = document.getElementById("rep-monto-err");
+  if (!e) return 0;
+  var r = cinfLeer(e.value, { pegado:true });
+  if (!r.err && r.m) e.value = cinfMiles(r.m);
+  var mal = r.aviso || (!r.m ? (enviando || e.value.trim() ? t("rep.err.monto") : "")
+          : r.m < CINF_MIN ? t("rep.err.min") : r.m > CINF_MAX ? t("rep.err.max") : "");
+  if (av) av.textContent = mal;
+  if (mal) e.setAttribute("aria-invalid", "true"); else e.removeAttribute("aria-invalid");
+  return mal ? 0 : r.m;
+}
+
 function repSubmit(ev){
   ev.preventDefault();
   var note = document.getElementById("rep-note");
@@ -7589,19 +7626,15 @@ function repSubmit(ev){
 
   if (val("rep-web2")){ document.getElementById("rep").reset(); return allyMsg(note, t("rep.ok.t"), true); }
 
-  var monto = Math.round(Number(val("rep-monto")) || 0);
-  if (!(monto >= 5000 && monto <= 20000000)) return allyMal(note, "rep-monto", "rep.err.monto");
+  var monto = repMonto(true);
+  if (!monto){ note.textContent = ""; document.getElementById("rep-monto").focus(); return false; }
   if (!val("rep-fecha")) return allyMal(note, "rep-fecha", "rep.err.fecha");
   if (!val("rep-nombre")) return allyMal(note, "rep-nombre", "rep.err.nombre");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val("rep-email"))) return allyMal(note, "rep-email", "rep.err.email");
   if (!telOk(val("rep-tel"))) return allyMal(note, "rep-tel", "form.err.tel");
   if (!chk("rep-datos")) return allyMal(note, "rep-datos", "rep.err.datos");
 
-  var brigada = false;   // la brigada ya no recibe aportes (1 dic 2026); su opción salió del formulario
-  /* Mira Mi Casa por el mismo camino que la brigada: es un destino real que no
-     es una fundación aliada. `etiquetaDestino()` NO sirve aquí —lee el selector
-     de la calculadora, que es otro— así que la etiqueta se toma de su clave. */
-  var repDestino = val("rep-dest") === "miramicasa" ? MMC_DESTINO.destino : val("rep-dest") === "sonrisas" ? "sonrisas-al-mar-2" : null;
+  var dest = repDestino();
   btn.disabled = true;
   allyMsg(note, t("rep.sending"), true);
 
@@ -7611,9 +7644,9 @@ function repSubmit(ev){
       monto: monto,
       fecha: val("rep-fecha"),
       referencia: val("rep-ref"),
-      modo: (brigada || repDestino) ? "dirigida" : "fondo",
-      destino: repDestino || (brigada ? BRIGADA.destino : null),
-      proyecto: repDestino === "sonrisas-al-mar-2" ? t("rep.dest.sonrisas") : repDestino ? t("mmc.donar.opcion") : (brigada ? t("brigada.opcion") : null),
+      modo: dest ? "dirigida" : "fondo",
+      destino: dest ? dest.destino : null,
+      proyecto: dest ? dest.proyecto : null,
       nombre: val("rep-nombre"),
       email: val("rep-email"),
       telefono: val("rep-tel"),
