@@ -601,8 +601,10 @@
       <div class="cta-box rv">
         <h2 data-i18n="emp.grat.t" class="h-comp3">Tu marca, en la red del Programa de Gratitud.</h2>
         <p data-i18n="emp.grat.p">Como empresa aliada puedes sumarte al Programa de Gratitud y llegar a nuestra comunidad de miembros con beneficios — ganando clientes mientras aportas.</p>
-        <a class="btn btn-o" href="/gratitud" data-i18n="emp.grat.btn">Ver Programa de Gratitud</a>
-        <a class="btn btn-g" href="/gratitud" data-act="goComercios()" data-i18n="emp.grat.btn2" style="margin-left:12px">Ver comercios aliados</a>
+        <div class="cta-actions">
+          <a class="btn btn-o" href="/gratitud" data-i18n="emp.grat.btn">Ver Programa de Gratitud</a>
+          <a class="btn btn-g" href="/gratitud" data-act="goComercios()" data-i18n="emp.grat.btn2">Ver comercios aliados</a>
+        </div>
       </div>
     </div>
   </section>
@@ -610,7 +612,7 @@
     <div class="wrap center">
       <h2 class="h-comp3 rv" data-i18n="emp.cta.t" style="margin-bottom:14px">Hablemos de tu alianza</h2>
       <p class="lead rv d1" data-i18n="emp.cta.p" style="margin-left:auto;margin-right:auto">Diseñamos el aporte a la medida de tu empresa, con beneficio tributario y reportes verificables. Cuéntanos tu objetivo y construimos la ruta juntos.</p>
-      <div class="rv d2" style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap"><a class="btn btn-w" href="#aliados" data-i18n="ally.t">Quiero ser aliado</a><a class="btn btn-o" href="/contacto" data-i18n="emp.cta.btn">Quiero conversar</a></div>
+      <div class="cta-actions rv d2" style="margin-top:24px"><a class="btn btn-w" href="#aliados" data-i18n="ally.t">Quiero ser aliado</a><a class="btn btn-o" href="/contacto" data-i18n="emp.cta.btn">Quiero conversar</a></div>
     </div>
   </section>
 </main>
@@ -826,7 +828,7 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="grat.cats.ey">Categorías</span>
       <h2 class="h-sec rv" data-i18n="grat.cats.t">Beneficios en lo que vives cada día.</h2>
-      <div class="eco-row rv d1" style="margin-top:24px">
+      <div class="eco-row rv d1" style="justify-content:flex-start;margin-top:24px">
         <span class="eco-chip"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v7a2 2 0 0 0 2 2 2 2 0 0 0 2-2V2M6 11v11M19 2c-1.7 0-3 2-3 5s1.3 4 3 4v11"/></svg><span data-i18n="grat.c1">Gastronomía</span></span>
         <span class="eco-chip"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3 12 6 8 3 3.5 6 6 9.2 8 8v11h8V8l2 1.2L20.5 6z"/></svg><span data-i18n="grat.c2">Moda</span></span>
         <span class="eco-chip"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18 9l-4.2 1.3L12 15l-1.8-4.7L6 9l4.2-1.3z"/><path d="M19 14l.8 1.9L22 17l-2.2.7L19 20l-.8-2.3L16 17l2.2-1.1z"/></svg><span data-i18n="grat.c3">Belleza</span></span>
@@ -3532,7 +3534,7 @@
         <!-- VA DESMARCADA, y no es un detalle: pedirle a alguien que pague mas
              tiene que ser una decision suya. Precargada seria cobrarle un
              sobrecosto que no eligio. -->
-        <label class="ally-check"><input type="checkbox" id="mif-cubre" data-change="miCalcula()"><span><b data-i18n="mi.cubre">Súmale la comisión de PayPal, para que a la fundación le llegue completo</b><small data-i18n="mi.cubre.h">Opcional. Te cobran un poco más cada mes y tu aporte llega íntegro.</small></span></label>
+        <label class="ally-check" style="margin-bottom:16px"><input type="checkbox" id="mif-cubre" data-change="miCalcula()"><span><b data-i18n="mi.cubre">Súmale la comisión de PayPal, para que a la fundación le llegue completo</b><small data-i18n="mi.cubre.h">Opcional. Te cobran un poco más cada mes y tu aporte llega íntegro.</small></span></label>
 
         <!-- EL PROGRAMA, el mismo selector de la membresia en pesos: lo arma
              `opcionesDestino(false)` —mismos valores, fondo general por
@@ -3554,7 +3556,7 @@
         <div class="field"><label for="mif-tel" data-i18n="mi.tel">Celular o WhatsApp, con el código de tu país</label>
           <input type="tel" id="mif-tel" maxlength="40" autocomplete="tel" placeholder="+1 555 123 4567" required></div>
 
-        <label class="ally-check"><input type="checkbox" id="mif-datos"><span><b data-i18n="mi.datos">Autorizo el tratamiento de mis datos para gestionar mi membresía y enviarme el recibo de cada aporte, conforme a la Ley 1581 de 2012.</b><small data-i18n="mi.datos.h">Puedes pedir que los borremos escribiendo a privacidad@thegiveandgrowproject.org.</small></span></label>
+        <label class="ally-check" style="margin-bottom:16px"><input type="checkbox" id="mif-datos"><span><b data-i18n="mi.datos">Autorizo el tratamiento de mis datos para gestionar mi membresía y enviarme el recibo de cada aporte, conforme a la Ley 1581 de 2012.</b><small data-i18n="mi.datos.h">Puedes pedir que los borremos escribiendo a privacidad@thegiveandgrowproject.org.</small></span></label>
 
         <!-- Trampa para bots, igual que en los otros siete formularios. -->
         <input type="text" id="mif-web2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
@@ -3765,7 +3767,7 @@
       <span class="ey rv" data-i18n="vol.port.ey">Dónde puedes estar</span>
       <h2 class="h-sec rv" data-i18n="vol.port.t">Una red, muchas realidades</h2>
       <p class="lead rv d1" data-i18n="vol.port.p">Un solo acuerdo con Give&amp;Grow abre varias experiencias distintas. Ninguna fundación sola puede ofrecer eso.</p>
-      <div id="vol-pob" class="eco-row rv d2" style="margin-top:22px"></div>
+      <div id="vol-pob" class="eco-row rv d2" style="justify-content:flex-start;margin-top:22px"></div>
       <p class="mu rv d2" style="margin-top:16px;font-size:14px;max-width:62ch" data-i18n="vol.port.note">Así está diseñado el modelo. Cada experiencia se abre cuando hay una fundación aliada verificada para esa población — y la red crece una alianza a la vez.</p>
       <p class="rv d2" style="margin-top:10px"><a class="card-link" href="/medicion"><span data-i18n="med.link">Cómo medimos lo que pasa en una jornada</span> <span aria-hidden="true">&rarr;</span></a></p>
     </div>
@@ -3865,12 +3867,12 @@
         <div class="field"><label for="vf-disp" data-i18n="vf.disp">Disponibilidad (opcional)</label>
           <input type="text" id="vf-disp" data-i18n="vf.disp.ph" data-i18n-attr="placeholder" placeholder="Un sábado al mes, dos horas a la semana, por proyecto…"></div>
 
-        <label class="ally-check"><input type="checkbox" id="vf-captura"><span><b data-i18n="vf.captura">Voy a fotografiar o grabar</b><small data-i18n="vf.captura.help">Marcarlo no es un problema, es lo que activa el protocolo de imagen. El consentimiento va primero que la cámara, y lo deciden la fundación y las familias — nunca quien visita.</small></span></label>
+        <label class="ally-check" style="margin-bottom:16px"><input type="checkbox" id="vf-captura"><span><b data-i18n="vf.captura">Voy a fotografiar o grabar</b><small data-i18n="vf.captura.help">Marcarlo no es un problema, es lo que activa el protocolo de imagen. El consentimiento va primero que la cámara, y lo deciden la fundación y las familias — nunca quien visita.</small></span></label>
 
         <div class="field"><label for="vf-msg" data-i18n="vf.msg">¿Algo que quieras contarnos? (opcional)</label>
           <textarea id="vf-msg" rows="3" maxlength="600" data-i18n="vf.msg.ph" data-i18n-attr="placeholder" placeholder="Qué te mueve, qué te gustaría hacer, qué dudas tienes."></textarea></div>
 
-        <label class="ally-check"><input type="checkbox" id="vf-datos"><span data-i18n="vf.datos">Autorizo el tratamiento de mis datos para que Give&amp;Grow me contacte sobre voluntariado, conforme a la Ley 1581 de 2012 y a su Política de Privacidad.</span></label>
+        <label class="ally-check" style="margin-bottom:16px"><input type="checkbox" id="vf-datos"><span data-i18n="vf.datos">Autorizo el tratamiento de mis datos para que Give&amp;Grow me contacte sobre voluntariado, conforme a la Ley 1581 de 2012 y a su Política de Privacidad.</span></label>
 
         <!-- Trampa para bots: invisible y sin etiqueta. Si llega llena, no se guarda. -->
         <input type="text" id="vf-web2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
