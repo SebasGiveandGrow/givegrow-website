@@ -537,7 +537,8 @@ var I18N = {
     "ally.f.razon":"Razón social o nombre del emprendimiento *",
     "ally.f.nit":"NIT o documento",
     "ally.f.rep":"Representante legal",
-    "ally.f.contacto":"Contacto (nombre y cargo)",
+    "ally.f.contacto":"Contacto (nombre y cargo) *",
+    "ally.mas":"Cuéntanos más de tu empresa (opcional)",
     "ally.f.correo":"Correo *",
     "ally.f.tel":"Celular o WhatsApp *",
     "ally.f.ciudad":"Ciudad",
@@ -600,6 +601,7 @@ var I18N = {
     "ally.err.serv":"Describe el servicio que ofreces a la población vulnerable.",
     "ally.err.send":"No pudimos enviar tu solicitud. Vuelve a intentarlo en un momento, o escríbenos a contacto@thegiveandgrowproject.org.",
     "ally.err.razon":"Nos falta la razón social o el nombre del emprendimiento.",
+    "ally.err.contacto":"Escribe el nombre de la persona a quien le respondemos.",
     "ally.err.email":"Revisa el correo: parece que tiene algo raro.",
     "form.err.muchas":"Ya recibimos varios envíos desde este correo hace un momento. Si ya mandaste el tuyo, no hace falta repetirlo: te escribimos a ese correo. Si no, espera unos minutos y vuelve a intentarlo.",
     "form.lim.lleno":"llegaste al límite. Si pegaste un texto, revisa que no se haya cortado el final.",
@@ -7243,6 +7245,8 @@ function allySubmit(ev){
     document.getElementById("ally-form").reset(); allyToggleGrat(); allyToggleServ(); allySector();
     return allyMsg(note, t("ally.ok"), true);
   }
+  if (!val("ally-razon")) return allyMal(note, "ally-razon", "ally.err.razon");
+  if (!val("ally-contacto")) return allyMal(note, "ally-contacto", "ally.err.contacto");
   if (!telOk(val("ally-tel"))) return allyMal(note, "ally-tel", "form.err.tel");
   // Al menos una forma de apoyar
   var anyMod = chk("mod-donacion")||chk("mod-rse")||chk("mod-gratitud")||chk("mod-servicios")||chk("mod-voluntariado")||chk("mod-difusion");

@@ -3249,11 +3249,17 @@
         <h2 class="h-comp3 ally-sec" data-i18n="ally.s.empresa">Datos de la empresa</h2>
         <div class="ally-grid">
           <div class="field"><label for="ally-razon" data-i18n="ally.f.razon">Razón social o nombre del emprendimiento *</label><input type="text" id="ally-razon" maxlength="160" required></div>
-          <div class="field"><label for="ally-nit" data-i18n="ally.f.nit">NIT o documento</label><input type="text" id="ally-nit" maxlength="40"></div>
-          <div class="field"><label for="ally-rep" data-i18n="ally.f.rep">Representante legal</label><input type="text" id="ally-rep" maxlength="120"></div>
-          <div class="field"><label for="ally-contacto" data-i18n="ally.f.contacto">Contacto (nombre y cargo)</label><input type="text" id="ally-contacto" maxlength="160"></div>
+          <div class="field"><label for="ally-contacto" data-i18n="ally.f.contacto">Contacto (nombre y cargo) *</label><input type="text" id="ally-contacto" maxlength="160" required></div>
           <div class="field"><label for="ally-correo" data-i18n="ally.f.correo">Correo *</label><input type="email" id="ally-correo" maxlength="200" required autocomplete="email"></div>
           <div class="field"><label for="ally-tel" data-i18n="ally.f.tel">Celular o WhatsApp *</label><input type="tel" id="ally-tel" maxlength="40" autocomplete="tel" required></div>
+        </div>
+        <!-- Nada obligatorio aquí dentro: con el <details> cerrado, el error y el
+             foco de allyMal caerían en un campo que no se ve. -->
+        <details style="margin-top:16px;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)">
+          <summary style="padding:13px 0;cursor:pointer;font-weight:600;font-size:var(--fs-15);color:var(--acc)" data-i18n="ally.mas">Cuéntanos más de tu empresa (opcional)</summary>
+          <div class="ally-grid" style="padding:4px 0 20px">
+          <div class="field"><label for="ally-nit" data-i18n="ally.f.nit">NIT o documento</label><input type="text" id="ally-nit" maxlength="40"></div>
+          <div class="field"><label for="ally-rep" data-i18n="ally.f.rep">Representante legal</label><input type="text" id="ally-rep" maxlength="120"></div>
           <div class="field"><label for="ally-ciudad" data-i18n="ally.f.ciudad">Ciudad</label><input type="text" id="ally-ciudad" maxlength="80"></div>
           <div class="field"><label for="ally-sector" data-i18n="ally.f.sector">Sector o industria</label><select id="ally-sector" data-change="allySector()">
             <option value="" data-i18n="ally.sector.ph">Selecciona…</option>
@@ -3279,7 +3285,8 @@
           <div class="field ally-wide"><label for="ally-aporta" data-i18n="ally.f.aporta">En una frase, ¿qué aporta tu empresa?</label><input type="text" id="ally-aporta" maxlength="90" data-i18n="ally.f.aporta.ph" data-i18n-attr="placeholder" placeholder="Ej. Padrinazgo de 200 platos al mes"></div>
           <div class="field ally-wide"><label for="ally-porque" data-i18n="ally.f.porque">¿Por qué quiere aliarse tu empresa? (opcional)</label><textarea id="ally-porque" rows="3" maxlength="800" data-i18n="ally.porque.ph" data-i18n-attr="placeholder" placeholder="Qué mueve a tu empresa a apoyar, y si hay una causa o un territorio que le importe en particular."></textarea>
             <small class="vf-help" data-i18n="ally.porque.help">Si la alianza se firma, esto es lo que cuenta la ficha de tu empresa en el sitio. Con tus palabras es mejor que con las nuestras.</small></div>
-        </div>
+          </div>
+        </details>
 
         <h2 class="h-comp3 ally-sec" data-i18n="ally.s.mods">¿Cómo quieres apoyar? (elige una o varias)</h2>
         <div class="ally-mods">
