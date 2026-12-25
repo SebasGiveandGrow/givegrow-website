@@ -1795,7 +1795,7 @@
   <section>
     <div class="wrap">
       <h2 class="h-sec" data-i18n="apu.cat.h">Lo que puedes apadrinar</h2>
-      <div class="apu-calc">
+      <div class="apu-calc" data-apu-con hidden>
         <label for="apu-monto" data-i18n="apu.calc.l">¿Cuánto quieres aportar al mes?</label>
         <p class="mu" data-i18n="apu.calc.ayuda">Escribe un monto en pesos y te mostramos para cuántas unidades alcanza.</p>
         <input type="text" id="apu-monto" inputmode="numeric" autocomplete="off" data-input="apuCalcula()" placeholder="100.000">
@@ -1822,8 +1822,8 @@
       <form id="apu-form" class="ally-form apu-form" data-submit="apuInteres(event)" novalidate>
         <div class="field"><label for="apu-nombre" data-i18n="apu.f.nombre">Tu nombre</label><input id="apu-nombre" autocomplete="name" maxlength="120"></div>
         <div class="field"><label for="apu-email" data-i18n="apu.f.email">Tu correo</label><input id="apu-email" type="email" autocomplete="email" maxlength="160"></div>
-        <div class="field"><label for="apu-unidad" data-i18n="apu.f.unidad">Qué quieres apadrinar</label><select id="apu-unidad"><option value="" data-i18n="apu.f.unidad.cual">Todavía no sé</option></select></div>
-        <div class="field"><label for="apu-cant" data-i18n="apu.f.cant">Cuántas</label><input id="apu-cant" type="number" min="1" max="50" value="1"></div>
+        <div class="field" data-apu-con hidden><label for="apu-unidad" data-i18n="apu.f.unidad">Qué quieres apadrinar</label><select id="apu-unidad"><option value="" data-i18n="apu.f.unidad.cual">Todavía no sé</option></select></div>
+        <div class="field" data-apu-con hidden><label for="apu-cant" data-i18n="apu.f.cant">Cuántas</label><input id="apu-cant" type="number" min="1" max="50" value="1"></div>
         <label class="ally-check"><input type="checkbox" id="apu-priv"> <span><span data-i18n="apu.f.priv">Acepto que Give&amp;Grow use mis datos para avisarme cuando abra el aporte mensual, según la</span> <a href="#privacidad" data-i18n="apu.f.priv.link">Política de Privacidad</a></span></label>
         <input type="text" id="apu-web2" tabindex="-1" autocomplete="off" aria-hidden="true" class="apu-trampa">
         <button type="submit" class="btn btn-g" id="apu-enviar" data-i18n="apu.f.enviar">Avísame</button>

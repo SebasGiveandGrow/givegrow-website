@@ -2666,6 +2666,8 @@
   "apu.calc.ayuda": "Enter an amount in Colombian pesos and we'll show you how many units it covers.",
   "apu.cargando": "Loading the units…",
   "apu.vacio": "The Hub foundations are adding their units and our team is verifying their costs. Leave your email below and we'll let you know when they're ready.",
+  "apu.mientras": "Until it opens, you can set up a monthly gift to the program you choose.",
+  "apu.mientras.a": "Go to Donate",
   "apu.error": "We couldn't load the units. Check your connection and try again.",
   "apu.nota": "Evidence, not promises: we only publish units whose cost we have verified against the foundation's supporting documents. If a foundation changes a unit, it is removed from here until we review it again.",
   "apu.mes": "per month",

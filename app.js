@@ -2951,6 +2951,8 @@ var I18N = {
     "apu.calc.ayuda":"Escribe un monto en pesos y te mostramos para cuántas unidades alcanza.",
     "apu.cargando":"Cargando las unidades…",
     "apu.vacio":"Las fundaciones del HUB están cargando sus unidades y el equipo está verificando sus costos. Déjanos tu correo abajo y te avisamos cuando estén.",
+    "apu.mientras":"Mientras abre, puedes hacer un aporte mensual al programa que elijas.",
+    "apu.mientras.a":"Ir a Donar",
     "apu.error":"No pudimos cargar las unidades. Revisa tu conexión e intenta de nuevo.",
     "apu.nota":"Evidencia, no promesas: solo publicamos unidades cuyo costo verificamos con soportes de la fundación. Si una fundación cambia una unidad, sale de aquí hasta que la revisemos otra vez.",
     "apu.mes":"al mes",

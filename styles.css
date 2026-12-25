@@ -3494,6 +3494,9 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 .apu-calc input{width:100%;font:inherit;font-size:var(--fs-17);padding:11px 13px;border:1px solid var(--bd);border-radius:10px;background:var(--surface);color:var(--ink)}
 .apu-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 .apu-vacio{grid-column:1/-1;padding:22px;border:1px dashed var(--bd);border-radius:12px;color:var(--mu)}
+.apu-mientras{grid-column:1/-1;margin:0}
+.apu-mientras .card-link{display:flex;margin-top:4px}
+.apu-form .field[hidden]{display:none}
 .apu-u{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--bd);border-radius:12px;padding:20px}
 .apu-u-de{font-size:var(--fs-12);letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:0}
 .apu-u-t{font-size:var(--fs-h4);line-height:1.25;margin:6px 0 8px}
