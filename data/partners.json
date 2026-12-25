@@ -1,5 +1,5 @@
 {
-  "_doc": "Fuente única de la red Give&Grow. Alta de aliado = agregar un objeto. type: foundation|company|hub. Coordenadas a nivel de zona/barrio, nunca direcciones privadas. impactUnits alimenta la calculadora. gallery[] = fotos curadas auto-alojadas en /img/<id>/ con alt bilingüe {src, alt:{es,en}}. consent{} = registro de autorizaciones {logo, photos: bool; minorsImageProtected; date: YYYY-MM-DD; source} — EL NOMBRE DE QUIEN AUTORIZO NO VA AQUI: este archivo se sirve publicamente y un nombre en un archivo publico es dato personal publicado aunque nadie lo renderice. El rastro de Ley 1581 vive en la tabla privada `consentimientos`, sujeto \"aliada <id>\"; se movio con ops/mover-grantedby.mjs: el logo solo se renderiza si consent.logo===true y la galería solo si consent.photos===true (hub exento). Sin consentimiento registrado no se publica material de terceros. EMPRESA ALIADA (type:company): sale en el muro de #empresas (y en Gratitud si su modalidad la incluye). Campos: modalidad[] = subconjunto de ['padrinazgo','journey','alianza','gratitud'] (lo que la empresa aporta); sector {es,en} opcional; aporta{es,en} y recibe{es,en} opcionales (líneas cortas de reciprocidad); logo + consent.logo===true para mostrar logo. Solo se publica una empresa con convenio firmado (evidencia, no promesas). FICHA DE EMPRESA (#empresa/<id>, desde el 26 sep 2026): la tarjeta del muro abre su ficha en el sitio y su web va dentro. Opcionales para la ficha: ciudad (texto), instagram (url), url (su sitio), profile.tagline{es,en} (una frase), profile.about{es,en} (qué hace la empresa y por qué se alió), gallery[] con consent.photos===true. Solo el nombre es obligatorio: todo lo demás, si falta, simplemente no se pinta. ROL DE FUNDACIÓN (type:foundation): campo `rol` = arreglo con 'recibe' (beneficiaria del Hub) y/o 'aporta' (fortalece al Hub con servicios/capacidades). Sin `rol` = se asume ['recibe'] (retrocompatible). Una fundación puede tener ambos. Las que incluyen 'aporta' salen además en el muro 'Aliadas que aportan' de #hub; usa `aporta{es,en}` (línea corta: qué le entrega al Hub y a Give&Grow). Las que solo tienen 'aporta' NO aparecen como beneficiarias. PROGRAMAS FORMATIVOS: en profile.programs[], marcar `formativo: true` en los programas que desarrollan capacidades en personas (formación, oficios, arte, emprendimiento). El sitio los agrupa en la sección 'La red ya forma' de #hub, SIEMPRE con el nombre de la fundación que los ejecuta: el crédito es suyo, Give&Grow solo canaliza, documenta y da visibilidad. TEMA (20 nov 2026): cada unidad de impactUnits lleva `tema` = alimentacion|educacion|agua|emergencias; con eso se filtran la calculadora y la red de #hub. Una unidad sin tema sale solo en «Todos». Una fundación sin unidades con costo declara `temas[]` para salir en esos filtros.",
+  "_doc": "Fuente única de la red Give&Grow. Alta de aliado = agregar un objeto. type: foundation|company|hub. Coordenadas a nivel de zona/barrio, nunca direcciones privadas. impactUnits alimenta la calculadora. gallery[] = fotos curadas auto-alojadas en /img/<id>/ con alt bilingüe {src, alt:{es,en}}. consent{} = registro de autorizaciones {logo, photos: bool; minorsImageProtected; date: YYYY-MM-DD; source} — EL NOMBRE DE QUIEN AUTORIZO NO VA AQUI: este archivo se sirve publicamente y un nombre en un archivo publico es dato personal publicado aunque nadie lo renderice. El rastro de Ley 1581 vive en la tabla privada `consentimientos`, sujeto \"aliada <id>\"; se movio con ops/mover-grantedby.mjs: el logo solo se renderiza si consent.logo===true y la galería solo si consent.photos===true (hub exento). Sin consentimiento registrado no se publica material de terceros. EMPRESA ALIADA (type:company): sale en el muro de #empresas (y en Gratitud si su modalidad la incluye). Campos: modalidad[] = subconjunto de ['padrinazgo','journey','alianza','gratitud'] (lo que la empresa aporta); sector {es,en} opcional; aporta{es,en} y recibe{es,en} opcionales (líneas cortas de reciprocidad); logo + consent.logo===true para mostrar logo. Solo se publica una empresa con convenio firmado (evidencia, no promesas). FICHA DE EMPRESA (#empresa/<id>, desde el 26 sep 2026): la tarjeta del muro abre su ficha en el sitio y su web va dentro. Opcionales para la ficha: ciudad (texto), instagram (url), url (su sitio), profile.tagline{es,en} (una frase), profile.about{es,en} (qué hace la empresa y por qué se alió), gallery[] con consent.photos===true. Solo el nombre es obligatorio: todo lo demás, si falta, simplemente no se pinta. ROL DE FUNDACIÓN (type:foundation): campo `rol` = arreglo con 'recibe' (beneficiaria del Hub) y/o 'aporta' (fortalece al Hub con servicios/capacidades). Sin `rol` = se asume ['recibe'] (retrocompatible). Una fundación puede tener ambos. Las que incluyen 'aporta' salen además en el muro 'Aliadas que aportan' de #hub; usa `aporta{es,en}` (línea corta: qué le entrega al Hub y a Give&Grow). Las que solo tienen 'aporta' NO aparecen como beneficiarias. PROGRAMAS FORMATIVOS: en profile.programs[], marcar `formativo: true` en los programas que desarrollan capacidades en personas (formación, oficios, arte, emprendimiento). El sitio los agrupa en la sección 'La red ya forma' de #hub, SIEMPRE con el nombre de la fundación que los ejecuta: el crédito es suyo, Give&Grow solo canaliza, documenta y da visibilidad. TEMA (20 nov 2026): cada unidad de impactUnits lleva `tema` = alimentacion|educacion|agua|emergencias; con eso se filtran la calculadora y la red de #hub. Una unidad sin tema sale solo en «Todos». Una fundación sin unidades con costo declara `temas[]` para salir en esos filtros. NOMBRES EN INGLÉS (dic 2026): `projectEn` en impactUnits y `nameEn` en profile.programs y profile.lineas, opcionales y solo para nombres comunes («Becas»); un nombre propio («Borboletas») no los lleva. Son solo de pantalla: `project` y `name` siguen siendo texto en español, y `project` es lo que se guarda con el aporte.",
   "partners": [
     {
       "id": "hub-medellin",
@@ -94,6 +94,7 @@
           "tema": "educacion",
           "cop": 300000,
           "project": "Becas",
+          "projectEn": "Scholarships",
           "es": "beca mensual de baile",
           "esPl": "becas mensuales de baile",
           "en": "monthly dance scholarship",
@@ -180,6 +181,7 @@
         "programs": [
           {
             "name": "Comedor comunitario",
+            "nameEn": "Community kitchen",
             "desc": {
               "es": "Más de 100 niñas y niños reciben cada día una comida caliente y nutritiva. Cada uno entra según su necesidad real y su situación se acompaña de forma continua.",
               "en": "More than 100 children receive a hot, nutritious meal every day. Each one joins according to real need and their situation is followed up continuously."
@@ -213,6 +215,7 @@
           },
           {
             "name": "Becas",
+            "nameEn": "Scholarships",
             "desc": {
               "es": "Formación profesional para 7 niños y jóvenes con talento y compromiso, en las academias Move Danza y Elements, incluyendo transporte seguro desde sus hogares.",
               "en": "Professional training for 7 committed, talented children and youth at the Move Danza and Elements academies, including safe transport from their homes."
@@ -221,6 +224,7 @@
           },
           {
             "name": "Entregas",
+            "nameEn": "Deliveries",
             "desc": {
               "es": "Entregas que devuelven dignidad al hogar: camas y zapatos para las familias del sector.",
               "en": "Deliveries that restore dignity at home: beds and shoes for families in the area."
@@ -265,6 +269,7 @@
           "tema": "alimentacion",
           "cop": 150000,
           "project": "Mercado familiar",
+          "projectEn": "Family grocery kit",
           "es": "mercado familiar para un mes",
           "esPl": "mercados familiares para un mes",
           "en": "monthly grocery kit for a family",
@@ -383,6 +388,7 @@
         "programs": [
           {
             "name": "Escuelas",
+            "nameEn": "Schools",
             "desc": {
               "es": "Aulas e infraestructura educativa con sistemas modulares y prefabricados, que permiten entregar rápido, barato y duradero en zonas remotas. La fundación reporta 689 aulas, 17 comedores, 15 cocinas y 42 baños construidos desde 2002 en Cesar, Magdalena, La Guajira y Amazonas, con 7.031 estudiantes y docentes beneficiados.",
               "en": "Classrooms and educational infrastructure using modular and prefabricated systems, which allow fast, low-cost and durable delivery in remote areas. The foundation reports 689 classrooms, 17 canteens, 15 kitchens and 42 toilets built since 2002 across Cesar, Magdalena, La Guajira and Amazonas, benefiting 7,031 students and teachers."
@@ -390,6 +396,7 @@
           },
           {
             "name": "Becas",
+            "nameEn": "Scholarships",
             "desc": {
               "es": "Matrícula, materiales y transporte para que jóvenes de bajos recursos accedan a la educación superior.",
               "en": "Tuition, materials and transport so young people with low incomes can access higher education."
@@ -397,6 +404,7 @@
           },
           {
             "name": "Microcréditos",
+            "nameEn": "Microloans",
             "desc": {
               "es": "Préstamos pequeños a mujeres en situación de vulnerabilidad, incluidas mujeres con realidad carcelaria, para fortalecer sus negocios y la economía familiar.",
               "en": "Small loans to women in vulnerable situations, including women affected by imprisonment, to strengthen their businesses and household economy."
@@ -404,6 +412,7 @@
           },
           {
             "name": "Apadrinamiento",
+            "nameEn": "Sponsorship",
             "desc": {
               "es": "En Leticia y Medellín: apoyo educativo, atención médica y acompañamiento a niñas y niños en entornos seguros.",
               "en": "In Leticia and Medellín: educational support, medical care and mentoring for children in safe environments."
@@ -411,6 +420,7 @@
           },
           {
             "name": "Acceso a agua segura",
+            "nameEn": "Access to safe water",
             "desc": {
               "es": "Filtros y acueductos comunitarios para reducir las enfermedades transmitidas por el agua, sobre todo en zonas rurales donde el acceso sigue siendo limitado.",
               "en": "Community filters and water systems to reduce waterborne disease, especially in rural areas where access remains limited."
@@ -418,6 +428,7 @@
           },
           {
             "name": "Brigadas de salud",
+            "nameEn": "Health brigades",
             "desc": {
               "es": "Atención médica, apoyo a la niñez y actividades comunitarias, lideradas por voluntarios.",
               "en": "Medical care, support for children and community activities, led by volunteers."
@@ -425,6 +436,7 @@
           },
           {
             "name": "Reinserción social",
+            "nameEn": "Social reintegration",
             "desc": {
               "es": "Acompañamiento a personas privadas de la libertad en su rehabilitación, el fortalecimiento de sus vínculos familiares y su reintegración, para reducir la reincidencia.",
               "en": "Support for people deprived of liberty through rehabilitation, strengthening family ties and reintegration, to reduce reoffending."
@@ -432,6 +444,7 @@
           },
           {
             "name": "Justicia restaurativa",
+            "nameEn": "Restorative justice",
             "desc": {
               "es": "Espacios de diálogo entre víctimas, ofensores y comunidades, para la reconciliación y la convivencia.",
               "en": "Spaces for dialogue between victims, offenders and communities, for reconciliation and coexistence."
@@ -447,6 +460,7 @@
           },
           {
             "name": "Conservación de la biodiversidad",
+            "nameEn": "Biodiversity conservation",
             "desc": {
               "es": "Protección de la biodiversidad y uso sostenible de los recursos naturales, con énfasis en la Amazonía colombiana.",
               "en": "Biodiversity protection and sustainable use of natural resources, with a focus on the Colombian Amazon."
@@ -454,6 +468,7 @@
           },
           {
             "name": "Educación y liderazgo comunitario",
+            "nameEn": "Community education and leadership",
             "desc": {
               "es": "Con organizaciones aliadas y comunidades indígenas: educación ambiental, formación de liderazgo y proyectos sostenibles que conservan ecosistemas y generan oportunidades locales.",
               "en": "With partner organizations and Indigenous communities: environmental education, leadership training and sustainable projects that protect ecosystems and create local opportunities."
@@ -472,6 +487,7 @@
         "lineas": [
           {
             "name": "Educación y empoderamiento",
+            "nameEn": "Education and empowerment",
             "desc": {
               "es": "Construir el acceso y sostenerlo: infraestructura donde no la hay, y después las becas, los microcréditos y el apadrinamiento que hacen que ese acceso se convierta en oportunidad económica. La fundación la alinea con los ODS 4, 5 y 8 — educación de calidad, igualdad de género y trabajo decente.",
               "en": "Build access and then sustain it: infrastructure where there is none, followed by the scholarships, microcredit and sponsorship that turn that access into economic opportunity. The foundation aligns it with SDGs 4, 5 and 8 — quality education, gender equality and decent work."
@@ -479,6 +495,7 @@
           },
           {
             "name": "Salud y agua",
+            "nameEn": "Health and water",
             "desc": {
               "es": "Llevar servicios básicos a donde el sistema no llega, con soluciones que quedan instaladas —filtros, acueductos— más atención directa por brigadas. Alineada con los ODS 3 y 6: salud y bienestar, agua limpia y saneamiento.",
               "en": "Bring basic services where the system does not reach, with solutions that stay in place — filters, water systems — plus direct care through brigades. Aligned with SDGs 3 and 6: good health and wellbeing, clean water and sanitation."
@@ -486,6 +503,7 @@
           },
           {
             "name": "Paz y reconciliación",
+            "nameEn": "Peace and reconciliation",
             "desc": {
               "es": "Trabajar los dos lados del conflicto: quien cumplió una pena y necesita volver, y las comunidades que tienen que recibirlo. El deporte entra aquí como prevención, no como recreación. Alineada con los ODS 11 y 16: comunidades sostenibles, paz, justicia e instituciones sólidas.",
               "en": "Work both sides of conflict: the person who served a sentence and needs to return, and the communities that must receive them. Sport belongs here as prevention, not recreation. Aligned with SDGs 11 and 16: sustainable communities, peace, justice and strong institutions."
@@ -493,6 +511,7 @@
           },
           {
             "name": "Medioambiente",
+            "nameEn": "Environment",
             "desc": {
               "es": "Conservar con quien vive en el territorio, no a pesar de ellos: liderazgo indígena y proyectos que generan ingresos locales, para que la conservación se sostenga sola. Alineada con el ODS 15, vida de ecosistemas terrestres.",
               "en": "Conserve with the people who live in the territory, not despite them: Indigenous leadership and projects that generate local income, so conservation can sustain itself. Aligned with SDG 15, life on land."
@@ -522,6 +541,7 @@
           "tema": "agua",
           "cop": 250000,
           "project": "Filtros de agua",
+          "projectEn": "Water filters",
           "es": "filtro de agua por familia",
           "esPl": "filtros de agua por familia",
           "en": "household water filter",
@@ -598,6 +618,7 @@
         "programs": [
           {
             "name": "Agua potable",
+            "nameEn": "Drinking water",
             "desc": {
               "es": "Acueductos comunitarios que administran las propias comunidades indígenas, y filtros domiciliarios en la vereda Granizal de Bello, que no tiene acueducto. La fundación reporta agua potable para 25 comunidades indígenas y 7 colegios desde 2014 (unas 10.600 personas), y 939 filtros entregados en Granizal, de los que hoy 3.785 personas usan uno activo.",
               "en": "Community water systems run by the Indigenous communities themselves, and household filters in Granizal, in Bello, which has no water mains. The foundation reports drinking water for 25 Indigenous communities and 7 schools since 2014 (about 10,600 people), and 939 filters delivered in Granizal, where 3,785 people now use an active one."
@@ -605,6 +626,7 @@
           },
           {
             "name": "Conservación",
+            "nameEn": "Conservation",
             "desc": {
               "es": "Investigación, educación ambiental y ciencia ciudadana con las comunidades locales: censos de grandes vertebrados en Colombia y Perú, y monitoreo de fauna en humedales y ecosistemas urbanos, con un semillero de jóvenes y docentes que se reúne cada semana.",
               "en": "Research, environmental education and citizen science with local communities: large-vertebrate surveys in Colombia and Peru, and wildlife monitoring in wetlands and urban ecosystems, with a weekly group of young people and teachers."
@@ -612,6 +634,7 @@
           },
           {
             "name": "Bienestar animal",
+            "nameEn": "Animal welfare",
             "desc": {
               "es": "Jornadas de esterilización de perros y gatos. La fundación reporta 3.796 esterilizaciones.",
               "en": "Spay and neuter campaigns for dogs and cats. The foundation reports 3,796 procedures."

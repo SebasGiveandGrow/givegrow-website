@@ -26124,6 +26124,9 @@ async function mezclarUnidadesVerificadas(env, data) {
     if (UIMP_TEMAS[f.tema]) u.tema = f.tema;
     const lista = Array.isArray(p.impactUnits) ? p.impactUnits : (p.impactUnits = []);
     const k = lista.findIndex((x) => x && x.id === id);
+    /* `projectEn` traduce el nombre del archivo: si la fundación lo cambió, ya
+       no es su traducción y en inglés se muestra el nombre nuevo. */
+    if (k > -1 && u.project && u.project !== lista[k].project) u.projectEn = undefined;
     if (k > -1) lista[k] = Object.assign({}, lista[k], u); else lista.push(u);
   }
 }
@@ -53766,6 +53769,9 @@ async function destinosMembresia(env) {
                programa si lo tiene, o la unidad en su idioma. */
             es: String(u.project || u.es || u.id).slice(0, 120),
             en: String(u.project || u.en || u.es || u.id).slice(0, 120),
+            /* Solo para mostrar, igual que en Donar. `en` se guarda con el
+               aporte y no cambia. */
+            enPantalla: String(u.projectEn || u.project || u.en || u.es || u.id).slice(0, 120),
             fundacion: String(p.name || "").slice(0, 120)
           }));
         }
@@ -53794,7 +53800,7 @@ async function destinoMembresia(env, valor) {
    fundacion va delante porque el credito del programa es suyo. */
 function nombreDestinoMb(d, en) {
   if (!d) return en ? "Where it's needed most (general fund)" : "Donde más se necesite (fondo general)";
-  const prog = en ? d.en : d.es;
+  const prog = en ? (d.enPantalla || d.en) : d.es;
   return d.fundacion ? d.fundacion + " · " + prog : prog;
 }
 

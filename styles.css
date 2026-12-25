@@ -1365,7 +1365,7 @@ html[data-theme="dark"] .prog-logo{background:#000}
 .pay-now-t{font-size:var(--fs-h4);margin:0 0 8px;color:var(--on-dark)}
 .pay-now-p{margin:0;font-size:var(--fs-14);line-height:1.55;color:var(--on-dark-3);max-width:52ch}
 .pay-now-rec{margin:14px 0 0;font-size:var(--fs-14);line-height:1.55;color:var(--on-dark-2);border-left:3px solid #E8A24C;padding-left:14px}
-.pay-now-btn{margin-top:20px;width:100%;background:var(--gm);box-shadow:none}
+.pay-now-btn{margin-top:20px;width:100%;justify-content:center;background:var(--gm);box-shadow:none}
 .pay-now-btn:hover{background:#37955F}
 .pay-now-btn:disabled{opacity:.6;cursor:default}
 .pay-now-msg{margin:12px 0 0;font-size:var(--fs-14);color:var(--on-dark-3)}
@@ -1733,6 +1733,8 @@ html[data-theme="dark"] .track-cta :is(h3:not(:where(.h-comp4)),:where(.h-comp3)
 .ally-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .ally-wide{grid-column:1 / -1}
 .ally-form .field{display:flex;flex-direction:column;gap:6px}
+.field .campo-err{margin:0;font-size:var(--fs-14);line-height:1.45;color:var(--err)}
+.field .campo-err:empty{display:none}
 /* 14 px y no 13 (auditoría 7 oct 2026): en #socialfest, #fundaciones y #aliados
    el rótulo de cada campo quedaba más chico que la ayuda que lo acompaña. */
 .ally-form label{font-size:var(--fs-14);font-weight:600;color:var(--ink-soft)}
@@ -1775,6 +1777,7 @@ a{min-width:0;overflow-wrap:break-word}
 
 .ally-check{display:flex;gap:11px;align-items:flex-start;padding:14px;border:1.5px solid var(--bd);border-radius:12px;cursor:pointer;transition:border-color .15s,background .15s}
 .ally-check:hover{border-color:var(--gm)}
+.ally-form>.ally-check{margin-bottom:10px}
 /* ===== casillas de verificación =====
    Una casilla nativa no acepta `border-radius`: el navegador la dibuja él y
    `accent-color` solo le cambia el relleno. Para redondearla hay que apagar el
@@ -3503,6 +3506,9 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 .apu-calc input{width:100%;font:inherit;font-size:var(--fs-17);padding:11px 13px;border:1px solid var(--bd);border-radius:10px;background:var(--surface);color:var(--ink)}
 .apu-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 .apu-vacio{grid-column:1/-1;padding:22px;border:1px dashed var(--bd);border-radius:12px;color:var(--mu)}
+.apu-mientras{grid-column:1/-1;margin:0}
+.apu-mientras .card-link{display:flex;margin-top:4px}
+.apu-form .field[hidden]{display:none}
 .apu-u{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--bd);border-radius:12px;padding:20px}
 .apu-u-de{font-size:var(--fs-12);letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:0}
 .apu-u-t{font-size:var(--fs-h4);line-height:1.25;margin:6px 0 8px}
@@ -3625,8 +3631,12 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 .cinf-banda-c{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 22px}
 .cinf-b-txt{margin:0;font-size:var(--fs-15);line-height:1.45;color:var(--ink-soft);min-width:0}
 .cinf-b-txt b{font-weight:600;color:var(--ink)}
+/* El atajo al pago, solo cuando la página va en una columna: ahí la lista de
+   destinos deja el botón de pagar varias pantallas abajo. */
+.cinf-b-ir{display:none}
 .cinf-b-aviso{flex-basis:100%;margin:0;font-size:var(--fs-14);color:var(--ink-soft)}
 .cinf-b-aviso:empty{display:none}
+#calc-paso-pagar{scroll-margin-top:var(--nav-h,72px)}
 #calc-paso-dest{scroll-margin-top:calc(var(--nav-h,72px) + var(--cinf-banda-h,96px))}
 
 /* El campo del monto (los dos son iguales; el de la franja, más chico) */
@@ -3638,6 +3648,8 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 .cinf-monto:focus-within{border-bottom-color:var(--acc);box-shadow:0 1px 0 var(--acc)}
 .cinf-espejo{position:absolute;visibility:hidden;white-space:pre;pointer-events:none}
 .cinf-monto-b{justify-content:flex-start}
+/* «COP» después de la cifra, solo en inglés y en pesos (ver `cinfMon`). */
+.cinf-monto[data-mon="COP"]::after{content:"COP";font-size:var(--fs-14);font-weight:600;color:var(--mu)}
 .cinf-monto-b .cinf-sim{font-size:var(--fs-h4)}
 .cinf-monto-b input,.cinf-monto-b .cinf-espejo{font-size:var(--fs-h3)}
 .cinf-monto-b input{text-align:left}
@@ -3731,6 +3743,7 @@ html[data-theme="dark"] .cinf-gr-logo:not([src^="/img/icon/"]),html[data-theme="
 .cinf-firma{margin:0}
 .cinf-firma[hidden]{display:none}
 .cinf-firma-n{display:block;font-family:var(--font-display);font-weight:600;font-size:clamp(34px,calc(100cqi / (var(--len,3) * .8)),84px);line-height:1;letter-spacing:-.035em;color:var(--acc);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cinf-firma-n small{font-size:.4em;letter-spacing:0;color:var(--mu)}
 .cinf-firma-u{display:block;margin-top:12px;font-family:"Fraunces",Georgia,serif;font-style:italic;font-weight:400;font-size:var(--fs-h3);line-height:1.3;color:var(--ink);max-width:40ch;text-wrap:pretty}
 .cinf-firma.cinf-mueve .cinf-firma-n{animation:cinfSube .32s var(--ease)}
 @keyframes cinfSube{from{opacity:.35;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -3753,6 +3766,7 @@ html[data-theme="dark"] .cinf-gr-logo:not([src^="/img/icon/"]),html[data-theme="
 .cinf-legal{margin:12px 0 0;font-size:var(--fs-13);line-height:1.5;color:var(--mu);max-width:72ch}
 .calc.cinf-pago{max-width:none;margin:24px 0 0}
 .calc.cinf-pago .calc-note{margin-top:0}
+.calc-note[hidden] + .pay-now{margin-top:0;padding-top:0;border-top:0}
 
 @media (max-width:900px){
   .cinf-sec,.cinf-banda{grid-template-columns:minmax(0,1fr);gap:12px}
@@ -3760,12 +3774,14 @@ html[data-theme="dark"] .cinf-gr-logo:not([src^="/img/icon/"]),html[data-theme="
   .cinf-sec{padding:20px 0 32px}
   .cinf-lado{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline}
   .cinf-banda .cinf-lado{display:block}
+  .cinf-b-ir{display:inline-flex;align-items:center;margin-left:auto;min-height:44px;padding:8px 14px;font-size:var(--fs-14);box-shadow:none}
+  .cinf-b-txt{flex-basis:100%}
   .cinf-lado .cinf-h{margin:0}
   .cinf-lado .cinf-nota{grid-column:1/-1;margin-top:4px}
 }
 @media (max-width:720px){
   .cinf-banda{padding:10px 0 12px}
-  .cinf-banda-c{gap:2px 16px}
+  .cinf-banda-c{gap:2px 10px}
   .cinf-sep{display:none}
   .cinf-ver-i{margin-right:18px}
   .cinf-fila{grid-template-columns:32px minmax(0,1fr) minmax(84px,auto);gap:2px 12px;padding:12px 4px}

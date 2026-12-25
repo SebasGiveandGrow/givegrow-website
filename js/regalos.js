@@ -67,7 +67,7 @@ function rgGuardaLista(){
   try { sessionStorage.setItem("gg_rg_lista", JSON.stringify(RG.lista)); } catch (e) {}
 }
 function rgEsc(s){ return escapeHtml(s == null ? "" : String(s)); }
-function rgCOP(n){ return "$" + Number(n || 0).toLocaleString("es-CO"); }
+function rgCOP(n){ return fmtCOP(Number(n || 0)); }
 function rgUSD(n){ return "US$" + Number(n || 0).toLocaleString("en-US"); }
 /* La moneda que ve el donante: dólares con la aliada o con PayPal (0070). */
 /* EUROS (27 nov 2026): la página en francés cobra en euros con PayPal. La
