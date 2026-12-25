@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=fec4c48c">
+<link rel="stylesheet" href="/styles.css?v=6ab7899c">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=c3bb212e" defer></script>
+<script src="/app.js?v=9372c7d2" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -3306,9 +3306,9 @@
         </div>
         <!-- Nada obligatorio aquí dentro: con el <details> cerrado, el error y el
              foco de allyMal caerían en un campo que no se ve. -->
-        <details style="margin-top:16px;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)">
-          <summary style="padding:13px 0;cursor:pointer;font-weight:600;font-size:var(--fs-15);color:var(--acc)" data-i18n="ally.mas">Cuéntanos más de tu empresa (opcional)</summary>
-          <div class="ally-grid" style="padding:4px 0 20px">
+        <details class="ally-mas">
+          <summary data-i18n="ally.mas">Cuéntanos más de tu empresa (opcional)</summary>
+          <div class="ally-grid">
           <div class="field"><label for="ally-nit" data-i18n="ally.f.nit">NIT o documento</label><input type="text" id="ally-nit" maxlength="40"></div>
           <div class="field"><label for="ally-rep" data-i18n="ally.f.rep">Representante legal</label><input type="text" id="ally-rep" maxlength="120"></div>
           <div class="field"><label for="ally-ciudad" data-i18n="ally.f.ciudad">Ciudad</label><input type="text" id="ally-ciudad" maxlength="80"></div>
