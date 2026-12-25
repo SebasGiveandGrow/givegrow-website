@@ -3225,7 +3225,7 @@ function renderFormacion(){
         var g = progs[k]; if (g.formativo !== true) continue;
         var desc = (g.desc && (g.desc[lang]||g.desc.es)) || "";
         html += '<a class="card form-card" href="#fundacion/'+encodeURIComponent(p.id)+'">'
-              + '<h3>'+escapeHtml(g.name)+'</h3>'
+              + '<h3>'+escapeHtml(progFicha(g))+'</h3>'
               + '<span class="form-fund">'+escapeHtml(p.name)+'</span>'
               + '<p>'+escapeHtml(desc)+'</p>'
               + '<span class="card-link">'+escapeHtml(t("hub.form.link"))+' <span aria-hidden="true">&rarr;</span></span></a>';
@@ -4548,8 +4548,7 @@ function opcionesDestino(conBrigada){
     html += '<optgroup label="'+escapeHtml(p.name)+'">';
     for (var k=0;k<p.impactUnits.length;k++){
       var u = p.impactUnits[k];
-      var label = u.project ? u.project : (u[lang]||u.es);
-      html += '<option value="'+escapeHtml(u.id)+'" data-partner="'+escapeHtml(p.id)+'">'+escapeHtml(label)+'</option>';
+      html += '<option value="'+escapeHtml(u.id)+'" data-partner="'+escapeHtml(p.id)+'">'+escapeHtml(progNombre(u))+'</option>';
     }
     html += '</optgroup>';
   }
@@ -4584,6 +4583,14 @@ function cinfUnidad(u, n){
    logo propio si la fundación lo publicó en `profile.programs[].logo`; si no,
    el de la fundación. */
 var CALC_GRUPOS = [];
+/* EL NOMBRE DE UN PROGRAMA, en sus dos usos. `progGuardado` es el que viaja con
+   el aporte (recibo, certificado, actas): siempre el de la fundación.
+   `progNombre` es el de la pantalla: en inglés usa `projectEn` si lo hay, que
+   solo lo llevan los nombres comunes («Becas»); los propios no se traducen. */
+function progGuardado(u){ return u.project || cinfSinParen(u[lang]||u.es); }
+function progNombre(u){ return (lang === "en" && u.projectEn) || progGuardado(u); }
+/* Lo mismo para los programas y las líneas de la ficha, con `nameEn`. */
+function progFicha(g){ return g ? (lang === "en" && g.nameEn) || redTxt(g.name) : ""; }
 function cinfLogoPrograma(p, u){
   var progs = (p.profile && p.profile.programs) || [], nom = String(u.project || "").toLowerCase();
   for (var i=0;i<progs.length;i++){
@@ -4614,7 +4621,7 @@ function cinfDestinos(){
     for (var k=0;k<p.impactUnits.length;k++){
       var u = p.impactUnits[k]; if (!u || !u.id || !(u.cop > 0)) continue;
       d.push({ id:u.id, grupo:p.id, logo:cinfLogoPrograma(p, u), tema:(CALC_TEMAS.indexOf(u.tema)>=0 ? u.tema : null),
-               nombre:u.project || cinfSinParen(u[lang]||u.es), fund:p.name, partner:p.id, u:u, cop:u.cop });
+               nombre:progNombre(u), fund:p.name, partner:p.id, u:u, cop:u.cop });
       n++;
     }
     if (n) CALC_GRUPOS.push({ id:p.id, nombre:p.name, frase:redTxt(pr.tagline) || redTxt(pr.badge), logo:(p.logo && canShowLogo(p)) ? p.logo : "" });
@@ -4832,14 +4839,14 @@ function donarA(unitId, cop){
   });
 }
 /* Nombre legible del destino elegido, tal como debe leerse en el recibo y en el
-   certificado: programa y fundación, en el idioma de la página. */
+   certificado. Es el que se GUARDA; en pantalla va `CALC_POR_ID[…].nombre`. */
 function etiquetaDestino(){
   if (!calc.projectId || calc.projectId === "general") return null;
   if (esBrigada(calc.projectId)) return t("brigada.opcion");
   if (CAMP_DEST[calc.projectId]) return CAMP_DEST[calc.projectId].nombre;
   if (esMMC(calc.projectId)) return t("mmc.donar.opcion");
   var d = CALC_POR_ID[calc.projectId];
-  if (d && d.u) return d.nombre;
+  if (d && d.u) return progGuardado(d.u);
   return calc.projectId;
 }
 
@@ -5594,12 +5601,12 @@ function renderAliadas(){
       if (us.length){
         prog = '<ul class="rinf-mini">' + us.map(function(u, k){
           return '<li data-tema="'+escapeHtml(u.tema||"")+'"'+(k >= 4 ? ' hidden' : '')+'><button type="button" data-dest="'+escapeHtml(u.id)+'">'
-            + '<span class="rinf-m-t"><b>'+escapeHtml(u.project || cinfUnidad(u,1))+'</b> <span>'+escapeHtml(cinfUnidad(u,1))+(u.verificada ? ", "+escapeHtml(t("red.verificado")) : "")+'</span></span>'
+            + '<span class="rinf-m-t"><b>'+escapeHtml(u.project ? progNombre(u) : cinfUnidad(u,1))+'</b> <span>'+escapeHtml(cinfUnidad(u,1))+(u.verificada ? ", "+escapeHtml(t("red.verificado")) : "")+'</span></span>'
             + '<span class="rinf-m-c">'+escapeHtml(fmtCOP(u.cop))+'<i aria-hidden="true">→</i></span><span class="sr-only"> '+escapeHtml(t("red.llevar"))+'</span></button></li>';
         }).join("") + '</ul>'
           + (us.length > 4 ? '<p class="rinf-mas"><button type="button" class="cinf-enlace" data-mas>'+escapeHtml(t("red.vermas").replace("{n}", us.length))+'</button></p>' : '');
       } else {
-        var progs = (pr.programs||[]).map(function(x){ return redTxt(x && x.name); }).filter(Boolean);
+        var progs = (pr.programs||[]).map(progFicha).filter(Boolean);
         prog = '<p class="rinf-sincosto">' + (fundAporta(p) ? '<b>'+escapeHtml(t("red.aporta.t"))+'</b> '+escapeHtml(t("red.aporta.p")) : escapeHtml(t("red.sincosto"))) + '</p>'
           + (progs.length ? '<p class="rinf-todos">'+escapeHtml(t("red.programas") + progs.join(", "))+'.</p>' : '');
       }
@@ -5877,14 +5884,14 @@ function renderFicha(fid){
     if (about) main += '<p class="ficha-about">'+about+'</p>';
     if (quote) main += '<blockquote class="ficha-quote">'+quote+'</blockquote>';
     main += fichaBloques(t("ficha.prog.t"), (pr.programs||[]).map(function(g){
-      var gLogo = g.logo ? '<div class="prog-logo"><img src="'+esc(g.logo)+'" alt="'+esc(g.name)+'" loading="lazy"></div>' : '';
-      return '<div class="fprog">'+gLogo+'<h3>'+esc(g.name)+'</h3><p>'+esc((g.desc && (g.desc[lang]||g.desc.es))||"")+'</p></div>';
+      var gLogo = g.logo ? '<div class="prog-logo"><img src="'+esc(g.logo)+'" alt="'+esc(progFicha(g))+'" loading="lazy"></div>' : '';
+      return '<div class="fprog">'+gLogo+'<h3>'+esc(progFicha(g))+'</h3><p>'+esc((g.desc && (g.desc[lang]||g.desc.es))||"")+'</p></div>';
     }));
     /* LAS LÍNEAS DE TRABAJO, que no son lo mismo que los programas: un programa
        es algo que está corriendo y se puede contar; una línea es el marco que
        explica por qué existe. Primero lo que hay, después el marco. Opcional. */
     main += fichaBloques(t("ficha.lineas.t"), (pr.lineas||[]).map(function(ln){
-      return '<div class="fprog"><h3>'+esc(ln.name)+'</h3><p>'+esc((ln.desc && (ln.desc[lang]||ln.desc.es))||"")+'</p></div>';
+      return '<div class="fprog"><h3>'+esc(progFicha(ln))+'</h3><p>'+esc((ln.desc && (ln.desc[lang]||ln.desc.es))||"")+'</p></div>';
     }));
     main += fichaBloques(t("sello.red.t"), respaldadas(p).map(function(hh){
       return '<a class="fprog fprog-link" href="#fundacion/'+encodeURIComponent(hh.id)+'">'
@@ -5931,7 +5938,7 @@ function renderFicha(fid){
       var us = p.impactUnits;
       if (us.length > 1){
         lat += '<p class="fimp-cap">'+t("ficha.imp.prog")+'</p><div class="fimp-units" role="group" aria-label="'+esc(t("ficha.imp.prog"))+'">' + us.map(function(x,xi){
-          return '<button type="button" class="fimp-u'+(xi===0?' on':'')+'" aria-pressed="'+(xi===0)+'" data-act="fichaImpUnidad(this,\''+esc(p.id)+'\','+xi+')">'+esc(x.project || x[lang] || x.es)+'</button>';
+          return '<button type="button" class="fimp-u'+(xi===0?' on':'')+'" aria-pressed="'+(xi===0)+'" data-act="fichaImpUnidad(this,\''+esc(p.id)+'\','+xi+')">'+esc(progNombre(x))+'</button>';
         }).join('') + '</div>';
       }
       lat += '<div class="fimp-row" id="fimp-row">' + fimpMontos(p.id, u) + '</div><p id="fimp-out" data-fid="'+esc(p.id)+'" data-ui="0"></p><div id="fimp-inc" class="fimp-inc" hidden></div>';
@@ -8225,7 +8232,7 @@ function renderGratitudComercios(){
         + '<span class="grat-cat">'+escapeHtml(catLabel)+(c.ciudad?' · '+escapeHtml(c.ciudad):'')+'</span></div></div>'
         + (ben ? '<p class="grat-benefit">'+escapeHtml(ben)+'</p>' : '')
         + '<dl class="grat-meta">'
-        + (c.nivelDesde ? '<div><dt>'+t("grat.card.nivel")+'</dt><dd>'+escapeHtml(c.nivelDesde)+'</dd></div>' : '')
+        + (c.nivelDesde ? '<div><dt>'+t("grat.card.nivel")+'</dt><dd>'+escapeHtml((lang === "en" && c.nivelDesdeEn) || c.nivelDesde)+'</dd></div>' : '')
         + (redime ? '<div><dt>'+t("grat.card.redime")+'</dt><dd>'+escapeHtml(redime)+'</dd></div>' : '')
         + '</dl>'
         + '<span class="grat-card-more">'+t("grat.card.more")+' &rarr;</span>'
@@ -8292,7 +8299,7 @@ function renderComercio(cid){
     var lat = '<div class="benefit-coupon"><div class="bc-main">'
       + '<span class="bc-eyebrow">'+t("com.benefit.t")+'</span>'
       + (ben ? '<p class="bc-benefit">'+esc(ben)+'</p>' : '')
-      + (c.nivelDesde ? '<span class="bc-level">'+t("grat.card.nivel")+' · '+esc(c.nivelDesde)+'</span>' : '')
+      + (c.nivelDesde ? '<span class="bc-level">'+t("grat.card.nivel")+' · '+esc((lang === "en" && c.nivelDesdeEn) || c.nivelDesde)+'</span>' : '')
       + '</div>';
     if (redime || cond){
       lat += '<div class="bc-perf" aria-hidden="true"></div><dl class="bc-terms">'

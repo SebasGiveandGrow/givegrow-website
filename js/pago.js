@@ -45,7 +45,8 @@ function irAPagarPaypal(){
     var dirigido = calc.projectId && calc.projectId !== "general";
     if (dirigido && PP_AVISADO !== calc.projectId){
       PP_AVISADO = calc.projectId;
-      aviso(t("pay.pp.sindestino").split("{p}").join(etiquetaDestino() || ""), true);
+      var dv = CALC_POR_ID[calc.projectId];
+      aviso(t("pay.pp.sindestino").split("{p}").join((dv && dv.nombre) || etiquetaDestino() || ""), true);
       return;
     }
     aviso(t("pay.pp.unico"), false); location.href = PAYPAL_ENLACE; return;
