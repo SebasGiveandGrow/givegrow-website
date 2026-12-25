@@ -2000,8 +2000,6 @@ var I18N = {
     "emp.why.2.p":"Cada aporte con destino, acta y reporte verificable. Evidencia, no promesas.",
     "emp.why.3.t":"Marca con propósito",
     "emp.why.3.p":"Reconocimiento como empresa aliada y visibilidad ante una comunidad que valora el propósito.",
-    "emp.why.4.t":"Impact Journey",
-    "emp.why.4.p":"Un día en campo para tu equipo, con comunidades reales. RSE que se vive.",
     "emp.levels.ey":"Tres formas de aliarte",
     "emp.levels.t":"Elige el nivel de tu alianza.",
     "emp.how.ey":"Cómo funciona",
