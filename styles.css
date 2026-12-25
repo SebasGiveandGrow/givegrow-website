@@ -1363,7 +1363,7 @@ html[data-theme="dark"] .prog-logo{background:#000}
 .pay-now-t{font-size:var(--fs-h4);margin:0 0 8px;color:var(--on-dark)}
 .pay-now-p{margin:0;font-size:var(--fs-14);line-height:1.55;color:var(--on-dark-3);max-width:52ch}
 .pay-now-rec{margin:14px 0 0;font-size:var(--fs-14);line-height:1.55;color:var(--on-dark-2);border-left:3px solid #E8A24C;padding-left:14px}
-.pay-now-btn{margin-top:20px;width:100%;background:var(--gm);box-shadow:none}
+.pay-now-btn{margin-top:20px;width:100%;justify-content:center;background:var(--gm);box-shadow:none}
 .pay-now-btn:hover{background:#37955F}
 .pay-now-btn:disabled{opacity:.6;cursor:default}
 .pay-now-msg{margin:12px 0 0;font-size:var(--fs-14);color:var(--on-dark-3)}
@@ -3615,8 +3615,12 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 .cinf-banda-c{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 22px}
 .cinf-b-txt{margin:0;font-size:var(--fs-15);line-height:1.45;color:var(--ink-soft);min-width:0}
 .cinf-b-txt b{font-weight:600;color:var(--ink)}
+/* El atajo al pago, solo cuando la página va en una columna: ahí la lista de
+   destinos deja el botón de pagar varias pantallas abajo. */
+.cinf-b-ir{display:none}
 .cinf-b-aviso{flex-basis:100%;margin:0;font-size:var(--fs-14);color:var(--ink-soft)}
 .cinf-b-aviso:empty{display:none}
+#calc-paso-pagar{scroll-margin-top:var(--nav-h,72px)}
 #calc-paso-dest{scroll-margin-top:calc(var(--nav-h,72px) + var(--cinf-banda-h,96px))}
 
 /* El campo del monto (los dos son iguales; el de la franja, más chico) */
@@ -3746,6 +3750,7 @@ html[data-theme="dark"] .cinf-gr-logo:not([src^="/img/icon/"]),html[data-theme="
 .cinf-legal{margin:12px 0 0;font-size:var(--fs-13);line-height:1.5;color:var(--mu);max-width:72ch}
 .calc.cinf-pago{max-width:none;margin:24px 0 0}
 .calc.cinf-pago .calc-note{margin-top:0}
+.calc-note[hidden] + .pay-now{margin-top:0;padding-top:0;border-top:0}
 
 @media (max-width:900px){
   .cinf-sec,.cinf-banda{grid-template-columns:minmax(0,1fr);gap:12px}
@@ -3753,12 +3758,14 @@ html[data-theme="dark"] .cinf-gr-logo:not([src^="/img/icon/"]),html[data-theme="
   .cinf-sec{padding:20px 0 32px}
   .cinf-lado{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline}
   .cinf-banda .cinf-lado{display:block}
+  .cinf-b-ir{display:inline-flex;align-items:center;margin-left:auto;min-height:44px;padding:8px 14px;font-size:var(--fs-14);box-shadow:none}
+  .cinf-b-txt{flex-basis:100%}
   .cinf-lado .cinf-h{margin:0}
   .cinf-lado .cinf-nota{grid-column:1/-1;margin-top:4px}
 }
 @media (max-width:720px){
   .cinf-banda{padding:10px 0 12px}
-  .cinf-banda-c{gap:2px 16px}
+  .cinf-banda-c{gap:2px 10px}
   .cinf-sep{display:none}
   .cinf-ver-i{margin-right:18px}
   .cinf-fila{grid-template-columns:32px minmax(0,1fr) minmax(84px,auto);gap:2px 12px;padding:12px 4px}

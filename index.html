@@ -2431,6 +2431,7 @@
                 <span class="cinf-espejo" aria-hidden="true"></span>
                 <input id="calc-top" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-describedby="cinf-b-aviso">
               </div>
+              <button type="button" class="btn btn-g cinf-b-ir" data-act="cinfIr('calc-paso-pagar')" data-i18n="calc.ir">Ir al pago</button>
               <p class="cinf-b-txt" id="cinf-b-txt"></p>
               <p class="cinf-b-aviso" id="cinf-b-aviso"></p>
             </div>
@@ -2527,7 +2528,7 @@
                    oscuro en los dos temas y cuyo CSS no puede depender de
                    --surface ni --ink (lo advierte el comentario de arriba). -->
               <div class="cur-toggle" id="pay-via" role="group" aria-label="Con qué pasarela pagar" data-i18n="donar.via.aria" data-i18n-attr="aria-label">
-                <button type="button" id="via-wompi" class="on" data-act="setPagoVia('wompi')" data-i18n="pay.via.wompi">Bancolombia</button>
+                <button type="button" id="via-wompi" class="on" data-act="setPagoVia('wompi')" data-i18n="pay.via.wompi">Tarjeta</button>
                 <button type="button" id="via-paypal" data-act="setPagoVia('paypal')" data-i18n="pay.via.paypal">PayPal</button>
               </div>
           <h2 class="h-comp4 pay-now-t" data-i18n="pay.now.t">Tarjeta o Botón Bancolombia</h2>
@@ -2578,11 +2579,11 @@
       <!-- El camino principal (pago en línea) ya cerró la calculadora arriba. Aquí
            queda TODO lo demás: el dinero por otro canal y el aporte que no es dinero. -->
       <h2 id="pay-heading" class="h-sec rv" data-i18n="pay.other" style="margin-bottom:12px">Otras formas de aportar</h2>
-      <p class="lead rv d1" data-i18n="pay.other.p" style="margin-left:auto;margin-right:auto">Si prefieres no pagar en línea, o si tu aporte no es dinero.</p>
+      <p class="lead rv d1" data-i18n="pay.other.p" style="margin-left:auto;margin-right:auto">Si prefieres transferir a nuestra cuenta, si aportas con PayPal desde fuera de Colombia, o si tu aporte no es dinero.</p>
 
       <p id="pay-money-cap" class="rec-cap pay-other-cap rv d2" data-i18n="pay.other.money">Transferencia o PayPal</p>
       <div class="pay-tabs rv d2" role="tablist" aria-labelledby="pay-money-cap">
-        <button type="button" id="paytab-banco" class="pay-tab on" role="tab" aria-selected="true" aria-controls="pay-banco" tabindex="0" data-act="payMethod('banco')" data-i18n="pay.tab.banco">Bancolombia</button>
+        <button type="button" id="paytab-banco" class="pay-tab on" role="tab" aria-selected="true" aria-controls="pay-banco" tabindex="0" data-act="payMethod('banco')" data-i18n="pay.tab.banco">Transferencia bancaria</button>
         <button type="button" id="paytab-paypal" class="pay-tab" role="tab" aria-selected="false" aria-controls="pay-paypal" tabindex="-1" data-act="payMethod('paypal')" data-i18n="pay.tab.paypal">PayPal</button>
       </div>
       <div id="pay-banco" class="pay-panel on rv d2" role="tabpanel" aria-labelledby="paytab-banco" tabindex="0">

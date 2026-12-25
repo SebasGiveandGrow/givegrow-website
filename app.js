@@ -1434,7 +1434,7 @@ var I18N = {
     "pay.now.t":"Tarjeta o Botón Bancolombia",
     "pay.now.p":"Sales a Wompi, la pasarela de pagos de Bancolombia, y vuelves con tu número de guía. Nosotros nunca vemos ni guardamos los datos de tu medio de pago.",
     "pay.now.btn":"Continuar al pago",
-    "pay.via.wompi":"Bancolombia",
+    "pay.via.wompi":"Tarjeta",
     "pay.via.paypal":"PayPal",
     "pay.now.t.pp":"PayPal, en dólares",
     "pay.now.p.pp":"Para quien no está en Colombia. Convertimos tu aporte con la TRM oficial del día y PayPal cobra en dólares. Su comisión internacional se lleva cerca del 10 %.",
@@ -1448,6 +1448,7 @@ var I18N = {
     "pay.now.cerrado":"El pago en línea está cerrado en este momento, así que reintentar no va a servir. Aporta por transferencia con los datos de abajo: recibes tu número de guía al instante y subes ahí mismo el comprobante.",
     "pay.now.monto":"Ese monto está fuera de lo que acepta la pasarela: el mínimo es $5.000 y el máximo $20.000.000. Si quieres aportar más, escríbenos y lo coordinamos.",
     "pay.now.rec.m":"La membresía mensual es un débito automático de verdad: al continuar registras tu tarjeta en la página segura de Wompi, el primer cobro sale hoy y los siguientes cada mes. Va al fondo general y la terminas cuando quieras.",
+    "pay.now.rec.m.dest":"La membresía mensual es un débito automático de verdad: al continuar registras tu tarjeta en la página segura de Wompi, el primer cobro sale hoy y los siguientes cada mes. Va a {destino} y la terminas cuando quieras.",
     "pay.now.rec.a":"Un aporte anual se cobra una sola vez, hoy: no es un débito automático. Si quieres repetirlo el año que viene, vuelves y lo haces de nuevo.",
     "pay.cert":"Quiero certificado de donación",
     "pay.cert.h":"Opcional. Sirve para el descuento tributario en Colombia y lo firman el Representante Legal y la Revisora Fiscal.",
@@ -1462,7 +1463,7 @@ var I18N = {
     "pay.cert.ciudad":"Ciudad de domicilio",
     "pay.cert.err":"Para el certificado necesitamos el número de documento (solo números y letras) y tu ciudad.",
     "pay.other":"Otras formas de aportar",
-    "pay.other.p":"Si prefieres no pagar en línea, o si tu aporte no es dinero.",
+    "pay.other.p":"Si prefieres transferir a nuestra cuenta, si aportas con PayPal desde fuera de Colombia, o si tu aporte no es dinero.",
     "pay.other.money":"Transferencia o PayPal",
     "give.extra.t":"Más allá del dinero",
     "give.extra.p":"Más allá del aporte monetario, puedes sumar de otras formas. Cuéntanos cuál te interesa y te contactamos.",
@@ -1505,7 +1506,7 @@ var I18N = {
     "gracias.pp.p":"Por este camino tu aporte no lleva número de guía nuestro: el comprobante te lo envía PayPal a tu correo. Si la hiciste mensual, la pausas o la cancelas desde tu propia cuenta de PayPal, sin escribirnos. El certificado de donación aplica a donaciones en pesos colombianos para el impuesto de renta en Colombia, así que un aporte en dólares por PayPal no lo lleva.",
     "gracias.lost.t":"No encontramos esa transacción.",
     "gracias.lost.p":"Puede que el enlace haya perdido su identificador. Si hiciste un aporte, busca tu número de guía en el correo de confirmación y consúltalo en «Rastrea tu donación».",
-    "pay.tab.banco":"Bancolombia",
+    "pay.tab.banco":"Transferencia bancaria",
     "pay.tab.paypal":"PayPal",
     "pay.banco.note":"Transfiere y repórtalo en el sitio: recibes tu número de guía al instante y subes ahí mismo el comprobante. Lo contrastamos contra el extracto y te llega tu recibo; si lo pediste, después el certificado firmado.",
     "pay.bank":"Banco",
@@ -2236,6 +2237,7 @@ var I18N = {
     "calc.ver":"Ver:",
     "calc.todos":"Todos",
     "calc.cambiar":"Cambiar destino",
+    "calc.ir":"Ir al pago",
     "calc.p2.t":"Monto",
     "calc.p2.nota":"Los montos sugeridos se ajustan a lo que elegiste. También puedes escribir el tuyo.",
     "calc.freq.aria":"Frecuencia",
@@ -2290,7 +2292,7 @@ var I18N = {
     "calc.para":"para {p}",
     "pay.now.campcerrada":"Esa campaña ya no recibe aportes (o solo recibe aportes únicos). Elige otro destino o el fondo general y vuelve a intentarlo.",
     "calc.d.cerrado":"Ese destino ya no recibe aportes: la campaña cerró o el enlace es viejo. Elige otro; si no eliges, tu aporte va al fondo general.",
-    "pay.pp.sindestino":"Por PayPal tu aporte no queda marcado para «{p}»: PayPal no nos deja pasarle el destino. Para que quede marcado, paga con Bancolombia (Wompi); si prefieres PayPal, escribe «{p}» en la nota del pago y vuelve a tocar el botón.",
+    "pay.pp.sindestino":"Por PayPal tu aporte no queda marcado para «{p}»: PayPal no nos deja pasarle el destino. Para que quede marcado, paga con «Tarjeta», que también acepta el Botón Bancolombia; si prefieres PayPal, escribe «{p}» en la nota del pago y vuelve a tocar el botón.",
     "calc.de":"de la {f}",
     "calc.cada":"Cada {u} cuesta {c}.",
     "calc.costo.verif":"Costo verificado por Give&Grow.",
@@ -2317,6 +2319,7 @@ var I18N = {
     "calc.r.evid":"Evidencia",
     "calc.desc.v":"{v} de descuento posible (25 %); costo neto {n}, si te aplica.",
     "calc.evid":"Acta de entrega y número de guía para rastrear tu aporte.",
+    "calc.evid.pp":"PayPal te envía el comprobante a tu correo. Por este camino tu aporte no lleva número de guía nuestro.",
     "calc.evid.brigada":"Actas de entrega por sector y número de guía para rastrear tu aporte.",
     "calc.guia":"El número de guía se asigna al confirmar el pago; con él consultas el acta.",
     "calc.incluye":"Qué incluye",
@@ -4142,7 +4145,7 @@ var ACT_FNS = {
   copyAccount:copyAccount, goComercios:goComercios, toggleDrawer:toggleDrawer, trackSearch:trackSearch,
   trackNoGuide:trackNoGuide, trackNoGuideSend:trackNoGuideSend, skipToContent:skipToContent,
   maRastrear:maRastrear,
-  onSlider:onSlider, onManual:onManual, onNote:onNote, setProject:setProject, donarA:donarA,
+  cinfIr:cinfIr, onSlider:onSlider, onManual:onManual, onNote:onNote, setProject:setProject, donarA:donarA,
   donarBrigada:donarBrigada, allySubmit:allySubmit, allySector:allySector,
   volSubmit:volSubmit, volNivel:volNivel, ofSubmit:ofSubmit, repSubmit:repSubmit, repMonto:repMonto,
   fundSubmit:fundSubmit, fundOtra:fundOtra, fundPers:fundPers, fundRol:fundRol, irAFormFund:irAFormFund,
@@ -4957,10 +4960,17 @@ function payRecNote(){
     if (rte) rte.hidden = (PAGO_VIA === "paypal");
     if (gu) gu.hidden = (PAGO_VIA === "paypal" && calc.freq === "u");
   }
+  /* El mensaje solo viaja por /api/checkout. Pedirlo donde no se envía sería
+     hacerle escribir a alguien algo que se pierde. */
+  var nota = document.querySelector("#page-donar .calc-note");
+  if (nota) nota.hidden = (PAGO_VIA === "paypal" || calc.freq === "m");
   var n = document.getElementById("pay-rec-note");
   if (!n) return;
   if (calc.freq === "u" || PAGO_VIA === "paypal"){ n.style.display = "none"; n.textContent = ""; return; }
-  n.textContent = t(calc.freq === "a" ? "pay.now.rec.a" : "pay.now.rec.m");
+  var d = CALC_POR_ID[calc.projectId];
+  n.textContent = calc.freq === "a" ? t("pay.now.rec.a")
+    : (d && d.id !== "general") ? t("pay.now.rec.m.dest").replace("{destino}", d.nombre + (d.fund ? " (" + d.fund + ")" : ""))
+    : t("pay.now.rec.m");
   n.style.display = "";
 }
 
@@ -5151,6 +5161,13 @@ function calcUpdate(animar){
   setText("calc-aviso", txt); setText("cinf-b-aviso", txt);
   cinfCampos().forEach(function(i){ if (txt) i.setAttribute("aria-invalid","true"); else i.removeAttribute("aria-invalid"); });
   var pg = document.getElementById("pay-go"); if (pg) pg.disabled = !valido;
+  /* Y el porqué, junto al botón apagado: el campo queda varias pantallas arriba
+     en el celular. Solo se borra lo que se puso aquí; los demás mensajes de esa
+     línea son de js/pago.js. */
+  var pm = document.getElementById("pay-msg"), porque = valido ? "" : (txt || t("calc.minimo"));
+  if (pm && porque){ if (pm.textContent !== porque) pm.textContent = porque; pm.className = "pay-now-msg err"; pm.style.display = ""; }
+  else if (pm && CINF.payAviso && pm.textContent === CINF.payAviso){ pm.textContent = ""; pm.style.display = "none"; }
+  CINF.payAviso = porque;
 
   /* La franja: frecuencia y destino en una línea (el monto está en su campo). */
   var bt = document.getElementById("cinf-b-txt");
@@ -5218,11 +5235,16 @@ function calcUpdate(animar){
   var filas = "";
   if (d.cop) filas += '<div><dt>'+escapeHtml(t("calc.r.costo"))+'</dt><dd><span class="cinf-num">'+escapeHtml(fmtCOP(d.cop))+'</span> · 1 '+escapeHtml(cinfUnidad(d.u,1))
     + '<small>'+escapeHtml(t(d.u.verificada ? "calc.costo.verif" : "calc.costo.rep"))+'</small></dd></div>';
-  filas += '<div><dt>'+escapeHtml(t("calc.r.desc"))+'</dt><dd>'+escapeHtml(t("calc.desc.v").replace("{v}", valido ? cinfFmt(m*0.25) : "—").replace("{n}", valido ? cinfFmt(m*0.75) : "—"))+'</dd></div>';
+  /* Con PayPal no hay certificado ni, por eso, descuento; y el aporte único por
+     su botón no lleva guía nuestra. La membresía por PayPal sí la lleva. */
+  var porPaypal = PAGO_VIA === "paypal";
+  var leg = document.querySelector("#page-donar .cinf-legal"); if (leg) leg.hidden = porPaypal;
+  if (!porPaypal) filas += '<div><dt>'+escapeHtml(t("calc.r.desc"))+'</dt><dd>'+escapeHtml(t("calc.desc.v").replace("{v}", valido ? cinfFmt(m*0.25) : "—").replace("{n}", valido ? cinfFmt(m*0.75) : "—"))+'</dd></div>';
   if (fr === "m" && valido) filas += '<div><dt>'+escapeHtml(t("calc.r.anual"))+'</dt><dd class="cinf-num">'+escapeHtml(cinfFmt(m*12))+'</dd></div>';
   if (fr !== "u" && !campana) filas += '<div><dt>'+escapeHtml(t("calc.r.nivel"))+'</dt><dd><span class="cinf-tier">'+tier.svg+'</span> '+escapeHtml(tier[lang] || tier.es)
     + (TRM_INFO ? '<small>'+escapeHtml("~ " + Math.round(monthlyCop/USD_RATE) + (lang==="en" ? " USD / month" : " USD / mes"))+'</small>' : '')+'</dd></div>';
-  filas += '<div><dt>'+escapeHtml(t("calc.r.evid"))+'</dt><dd>'+escapeHtml(t(campana ? "calc.evid.brigada" : "calc.evid"))+'<small>'+escapeHtml(t("calc.guia"))+'</small></dd></div>';
+  filas += '<div><dt>'+escapeHtml(t("calc.r.evid"))+'</dt><dd>'
+    + (porPaypal && fr === "u" ? escapeHtml(t("calc.evid.pp")) : escapeHtml(t(campana ? "calc.evid.brigada" : "calc.evid"))+'<small>'+escapeHtml(t("calc.guia"))+'</small>')+'</dd></div>';
   var res = document.getElementById("calc-resumen"); if (res) res.innerHTML = filas;
   payRecNote();
 }
@@ -6586,6 +6608,10 @@ function init(){
      puede llevar cualquier enlace que quiera traer a alguien con su causa ya
      elegida. Solo se acepta un destino que EXISTA en el selector: así un `?d=`
      inventado no deja la calculadora en un estado que no se puede pintar. */
+  /* `?f=m|a|u` — la frecuencia ya elegida, sola o junto a `?d=`. Una campaña de
+     aporte único la vuelve a poner en «Único» (ver `setProject`). */
+  var qFrec = new URLSearchParams(location.search).get("f") || "";
+  if (/^[mau]$/.test(qFrec)) setTimeout(function(){ setFreq(qFrec); }, 0);
   var qDest = (new URLSearchParams(location.search).get("d") || "").trim();
   if (qDest){
     setTimeout(function(){
