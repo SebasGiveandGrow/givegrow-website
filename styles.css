@@ -2470,6 +2470,15 @@ html[data-theme="dark"] body:has(#page-regalos.active) nav{background:var(--nav-
 .rg-luces-p{font-size:var(--fs-14);color:var(--mu);max-width:62ch;margin:0}
 .rg-zonas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:26px;align-items:end}
 .rg-zona{min-width:0}
+/* Los tres árboles comparten renglones: sin esto, la zona con una línea menos de
+   texto (la ya entregada) bajaba su árbol 20 px. */
+@supports (grid-template-rows:subgrid){
+  @media(min-width:821px){
+    .rg-zonas{row-gap:0;align-items:start}
+    .rg-zona{display:grid;grid-row:span 7;grid-template-rows:subgrid}
+    .rg-zona .rg-luces{align-self:end}
+  }
+}
 .rg-luces{width:var(--rg-ancho,100%);margin:0 auto 18px}
 .rg-arbol{display:block;width:100%;height:auto;overflow:visible}
 .rg-arbol .rg-l:not([fill]){fill:var(--plata)}
