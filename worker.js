@@ -54,7 +54,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "3ad5521e";
+const STYLES_V = "8d9ab423";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -42784,7 +42784,7 @@ var VISTAS = {
   "finanzas/paypal": { area: "Cuidar el dinero", titulo: "PayPal",
     linea: "Lo que entró por el botón de donaciones y los avisos de PayPal que no encontraron su registro." },
   "alianzas/red": { area: "Atender", titulo: "Solicitudes a la red",
-    linea: "Fundaciones, empresas, voluntarios y padrinos que quieren entrar a la red." },
+    linea: "Fundaciones, empresas, voluntarios y padrinos que quieren entrar a la red, y los mensajes de la página de Contacto." },
   "alianzas/costos": { area: "Acompañar la red", titulo: "Costos de impacto",
     linea: "Lo que cuesta una unidad de lo que hace cada fundación. Al verificarla, sale en la calculadora." },
   "alianzas/tarjetas": { area: "Acompañar la red", titulo: "Tarjetas del HUB",
@@ -44213,6 +44213,11 @@ function borradorRespuesta(i, x){
     cuerpo = en
       ? "Thank you for offering your time. We would like to get to know you and find where your trade fits best. When could we talk?"
       : "Gracias por ofrecer tu tiempo. Queremos conocerte y ver juntos dónde encaja mejor tu oficio. ¿Cuándo podemos hablar?";
+  } else if (i.tipo === "contacto"){
+    /* Con lo que escribió debajo: quien responde escribe entre las dos partes. */
+    var cita = String(x.mensaje || ""); if (cita.length > 600) cita = cita.slice(0, 600) + "…";
+    asunto = en ? "Your message to Give&Grow" : "Tu mensaje a Give&Grow";
+    cuerpo = (en ? "Thank you for writing to us." : "Gracias por escribirnos.") + "\\n\\n\\n\\n" + (en ? "You wrote: " : "Nos escribiste: ") + "«" + cita + "»";
   } else {
     asunto = en ? "Your message to Give&Grow" : "Tu mensaje a Give&Grow";
     cuerpo = en ? "Thank you for writing to us. When could we talk?" : "Gracias por escribirnos. ¿Cuándo podemos hablar?";
