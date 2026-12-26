@@ -4294,9 +4294,10 @@ async function regalosPedidoPagado(env, ref, autor) {
       resumen.financiados++;
       continue;
     }
-    /* Ya lo tomó otro. Otro niño de la misma zona, del mismo tipo de regalo si
-       lo hay, y que no cueste más de lo que se pagó. Hasta cinco intentos por
-       si otro pago le gana también a este. */
+    /* Ya no está: lo tomó otro, o su familia retiró la autorización. Otro niño
+       de la misma zona, del mismo tipo de regalo si lo hay, y que no cueste más
+       de lo que se pagó. Hasta cinco intentos por si otro pago le gana también
+       a este. */
     let sustituto = null;
     for (let intento = 0; intento < 5 && !sustituto; intento++) {
       const cand = await env.DB.prepare(
@@ -4334,12 +4335,26 @@ async function regalosPedidoPagado(env, ref, autor) {
   catch (e) { console.error("correo regalos financiados", ref, e && e.message); }
   if (resumen.sin_cupo && env.CORREO_AVISOS) {
     try {
+      /* El código y en qué estado está cada uno: no siempre lo tomó otro (la
+         familia pudo retirar la autorización). Si esta consulta falla, el aviso
+         sale igual, sin la lista. */
+      const perdidos = await env.DB.prepare(
+        "SELECT r.codigo, r.estado, r.pedido_ref, r.financiado_por, " +
+        "CASE WHEN r.reservado_hasta >= datetime('now') THEN r.reserva_ref END AS reserva " +
+        "FROM regalo_pedido_items i JOIN regalos r ON r.id = i.regalo_id " +
+        "WHERE i.pedido_ref = ? AND i.resultado = 'sin_cupo' ORDER BY i.id"
+      ).bind(ref).all().catch((e) => { console.error("lista sin cupo", ref, e && e.message); return {}; });
+      const uno = resumen.sin_cupo === 1;
       await enviarCorreo(env, {
         para: env.CORREO_AVISOS,
         asunto: "Regalos: el pedido " + ref + " pagó " + resumen.sin_cupo + " regalo(s) sin cupo",
-        texto: "El pedido " + ref + " se pagó, pero " + resumen.sin_cupo + " de sus regalos ya los había " +
-               "tomado otro donante y en la zona no quedaba ninguno libre para reemplazarlos. " +
-               "Ese dinero queda para la campaña: decide en /admin/regalos a qué niño va y avísale al donante.",
+        texto: "El pedido " + ref + " se pagó, pero " + resumen.sin_cupo + " de sus regalos ya no " +
+               (uno ? "estaba disponible" : "estaban disponibles") + " cuando llegó el pago, y en la zona no quedaba ninguno libre para " +
+               (uno ? "reemplazarlo" : "reemplazarlos") + ".\n\n" +
+               (perdidos.results || []).map((r) => "· " + r.codigo + ": " + r.estado +
+                 (r.pedido_ref ? ", del pedido " + r.pedido_ref : r.financiado_por ? ", lo cubre " + r.financiado_por
+                   : r.reserva ? ", apartado por " + r.reserva : "") + "\n").join("") +
+               "\nEse dinero queda para la campaña: decide en /admin/regalos a qué niño va y avísale al donante.",
         etiqueta: "regalos-sin-cupo", guia: ref
       });
     } catch (e) { console.error("aviso sin cupo", ref, e && e.message); }
@@ -4368,10 +4383,12 @@ async function apiRegalosSeguimiento(env, ref, token) {
     }
   }
   const campana = await regalosCampana(env);
+  const recibe = regalosRecibe(campana), hoy = fechaCO(new Date().toISOString());
   /* Cada ítem con el regalo que de verdad se financió: el escogido o su sustituto. */
   const { results } = await env.DB.prepare(
     "SELECT i.resultado, o.codigo AS escogido, " +
-    "r.codigo, r.zona_id, r.estado, r.pedido_ref, " +
+    "r.codigo, r.zona_id, r.estado, r.pedido_ref, z.fecha_entrega AS zona_entrega, " +
+    "CASE WHEN r.reserva_ref = i.pedido_ref AND r.reservado_hasta >= datetime('now') THEN 1 ELSE 0 END AS lo_aparta, " +
     "r.financiado_en, r.comprado_en, r.despachado_en, r.entregado_en, r.entrega, " +
     NINO_HACIA_AFUERA + ", z.nombre_es AS zona_es, z.nombre_en AS zona_en, z.departamento " +
     "FROM regalo_pedido_items i JOIN regalos o ON o.id = i.regalo_id " +
@@ -4384,11 +4401,18 @@ async function apiRegalosSeguimiento(env, ref, token) {
     /* Un regalo que este pedido no financió (lo tomó otro y no hubo sustituto)
        no le enseña al donante el recorrido de otra persona. */
     const suyo = r.pedido_ref === ref;
+    /* NI LOS DATOS DE UN NIÑO QUE YA NO ES PÚBLICO (24 dic 2026). Un pedido que
+       nunca se pagó seguía dando nombre, edad y deseo con la campaña cerrada,
+       aunque el regalo lo hubiera pagado otra persona. Quien sí lo pagó los ve
+       siempre; los demás, mientras lo tengan apartado o la ficha siga en la
+       página (la regla de apiRegalos, sin la vitrina). */
+    const ve = !!r.con_datos && (suyo || !!r.lo_aparta ||
+      (recibe && !["borrador", "retirado"].includes(r.estado) && !(r.zona_entrega && r.zona_entrega <= hoy)));
     return {
       codigo: r.codigo, escogido: r.escogido, resultado: r.resultado || null,
-      sin_datos: !r.con_datos, nombre: r.nombre_publico, edad: r.edad,
+      sin_datos: !ve, nombre: ve ? r.nombre_publico : null, edad: ve ? r.edad : null,
       zona_es: r.zona_es, zona_en: r.zona_en, departamento: r.departamento,
-      deseo_es: r.deseo_es, deseo_en: r.deseo_en || null, talla: r.talla || null,
+      deseo_es: ve ? r.deseo_es : null, deseo_en: ve ? r.deseo_en || null : null, talla: ve ? r.talla || null : null,
       estado: suyo ? r.estado : (p.estado === "pagado" ? "sin_cupo" : "apartado"),
       financiado_en: suyo ? f(r.financiado_en) : null,
       comprado_en: suyo ? f(r.comprado_en) : null,
@@ -4784,8 +4808,8 @@ async function correoRegalosEstado(env, ref, paso, pre) {
   const parrafos = [en ? "Hi " + p.nombre + "," : "Hola, " + p.nombre + ":", intro];
   if (paso === "financiado" && filas.some((r) => r.resultado === "sustituido")) {
     parrafos.push(en
-      ? "One or more of the children you picked had already been chosen by another donor when your payment arrived. Your gift went to another child in the same area, as listed above."
-      : "Uno o más de los niños que escogiste ya los había tomado otro donante cuando llegó tu pago. Tu regalo fue para otro niño de la misma zona, como aparece arriba.");
+      ? "The gift for one or more of the children you picked was no longer available when your payment arrived. Your gift went to another child in the same area, as shown in the list."
+      : "El regalo de uno o más de los niños que escogiste ya no estaba disponible cuando llegó tu pago. Tu regalo fue para otro niño de la misma zona, como aparece en la lista.");
   }
   if (paso === "financiado" && p.via === "cop") {
     parrafos.push(en ? "Your receipt and donation number (" + p.guia + ") arrive in a separate email."
@@ -5550,8 +5574,15 @@ async function adminRegalosAccion(request, env, accion, quien) {
     const codigo = String(c.codigo || "").toUpperCase();
     if (!RE_CODIGO_REGALO.test(codigo)) return json({ error: "codigo_invalido" }, 400);
     if (await regalosDatosEliminados(env)) return json(REGALOS_YA_BORRADOS, 409);
-    const r = await env.DB.prepare("SELECT estado FROM regalos WHERE codigo = ?").bind(codigo).first();
+    const r = await env.DB.prepare(
+      "SELECT r.estado, n.autoriza_datos, n.autoriza_foto, n.asentimiento FROM regalos r JOIN regalo_ninos n ON n.id = r.nino_id WHERE r.codigo = ?"
+    ).bind(codigo).first();
     if (!r) return json({ error: "no_encontrado" }, 404);
+    /* «—» es la señal de datos ya borrados (NINO_CON_DATOS): guardar el nombre
+       vacío le ocultaba todo al donante y dejaba la ficha pública sin nombre. */
+    const nombrePublico = limpiar(c.nombre_publico, 40);
+    if (/^[\s—–-]*$/.test(nombrePublico)) return json({ error: "nombre_requerido",
+      ayuda: "Escribe el nombre de pila o un nombre ficticio: no puede quedar vacío. Para dejar de mostrarlo basta con quitar la autorización de datos." }, 400);
     const edad = Number(c.edad);
     const genero = ["nina", "nino", "otro"].includes(c.genero) ? c.genero : null;
     if (!Number.isInteger(edad) || edad < 0 || edad > 17 || !genero) return json({ error: "datos_invalidos" }, 400);
@@ -5569,15 +5600,19 @@ async function adminRegalosAccion(request, env, accion, quien) {
       ).bind(numero, codigo, codigo).first();
       if (otro) return json({ error: "numero_repetido", ayuda: "Ese número ya lo tiene " + otro.codigo + " en la misma zona." }, 409);
     }
+    /* Sin autorización de datos, o si el niño dijo que no, la de la foto tampoco
+       queda: volver a publicarla exige marcarla otra vez, a propósito. */
+    const retirada = !c.autoriza_datos || asentimiento === 0;
+    const autorizaDatos = c.autoriza_datos ? 1 : 0, autorizaFoto = c.autoriza_foto && !retirada ? 1 : 0;
     /* Lo que el donante escogió no cambia después de escogido. */
     const editableRegalo = ["borrador", "publicado"].includes(r.estado);
     const lote = [env.DB.prepare(
       "UPDATE regalo_ninos SET nombre_publico = ?, edad = ?, genero = ?, comunidad = ?, acudiente_nombre = ?, " +
       "acudiente_parentesco = ?, acudiente_telefono = ?, autoriza_datos = ?, autoriza_foto = ?, notas = ?, " +
       "asentimiento = ?, numero_local = ?, actualizado_en = datetime('now') WHERE codigo = ?"
-    ).bind(limpiar(c.nombre_publico, 40) || "—", edad, genero, limpiar(c.comunidad, 160) || null,
+    ).bind(nombrePublico, edad, genero, limpiar(c.comunidad, 160) || null,
            limpiar(c.acudiente_nombre, 160) || "—", limpiar(c.acudiente_parentesco, 60) || null,
-           limpiar(c.acudiente_telefono, 40) || null, c.autoriza_datos ? 1 : 0, c.autoriza_foto ? 1 : 0,
+           limpiar(c.acudiente_telefono, 40) || null, autorizaDatos, autorizaFoto,
            limpiar(c.notas, 500) || null, asentimiento, numero, codigo)];
     if (editableRegalo) {
       lote.push(env.DB.prepare(
@@ -5587,10 +5622,19 @@ async function adminRegalosAccion(request, env, accion, quien) {
     await env.DB.batch(lote);
     /* Sin autorización de datos, o si el niño dijo que no, un regalo publicado
        vuelve a borrador en el acto. */
-    if ((!c.autoriza_datos || asentimiento === 0) && r.estado === "publicado") {
-      await env.DB.prepare("UPDATE regalos SET estado = 'borrador' WHERE codigo = ? AND estado = 'publicado'").bind(codigo).run();
+    let aBorrador = false;
+    if (retirada && r.estado === "publicado") {
+      const b = await env.DB.prepare("UPDATE regalos SET estado = 'borrador' WHERE codigo = ? AND estado = 'publicado'").bind(codigo).run();
+      aBorrador = !!(b.meta && b.meta.changes);
     }
-    await adminRegalosAuditar(env, quien, "editó " + codigo);
+    /* QUÉ AUTORIZACIÓN CAMBIÓ (24 dic 2026). «editó URI-0001» era lo mismo para
+       una tilde que para un retiro, y no servía para probar qué día se atendió.
+       Solo el código y el cambio, nunca el nombre: la bitácora no se borra. */
+    const decir = (x) => (x == null ? "sin dato" : x ? "sí" : "no");
+    const cambios = [["autorización de datos", r.autoriza_datos, autorizaDatos], ["foto", r.autoriza_foto, autorizaFoto],
+      ["asentimiento", r.asentimiento, asentimiento]].filter(([, a, b]) => decir(a) !== decir(b))
+      .map(([que, a, b]) => " · " + que + ": " + decir(a) + " → " + decir(b)).join("");
+    await adminRegalosAuditar(env, quien, "editó " + codigo + cambios + (aBorrador ? " · volvió a borrador" : ""));
     return json({ ok: true, regalo_editable: editableRegalo });
   }
 
@@ -5981,7 +6025,9 @@ async function adminRegalosRecorrido(env) {
 /* /api/admin/regalos/(foto|autorizacion)/<codigo>
    POST sube el archivo (el cuerpo crudo es el archivo); GET lo devuelve, solo
    al equipo. La foto se guarda sin EXIF —puede traer el GPS de la casa— y la
-   autorización también si es imagen. La clave la pone el servidor. */
+   autorización también si es imagen. La clave la pone el servidor.
+   DELETE borra la foto. La autorización no: es la prueba de lo que firmó el
+   acudiente, y se va con el borrado de toda la campaña. */
 async function adminRegaloArchivo(request, env, codigo, tipoArchivo, quien) {
   if (!env.MEDIA) return json({ error: "media_no_configurado" }, 503);
   const columna = tipoArchivo === "foto" ? "foto_key" : "autorizacion_key";
@@ -5997,6 +6043,29 @@ async function adminRegaloArchivo(request, env, codigo, tipoArchivo, quien) {
       "content-type": (obj.httpMetadata && obj.httpMetadata.contentType) || "application/octet-stream",
       "cache-control": "private, no-store", "x-robots-tag": "noindex"
     } });
+  }
+  if (request.method === "DELETE" && tipoArchivo === "foto") {
+    if (!n.k) return json({ error: "sin_foto", ayuda: codigo + " no tiene foto guardada." }, 404);
+    const otra = () => json({ error: "foto_cambio",
+      ayuda: "La foto de " + codigo + " cambió mientras tanto. Recarga la página y mírala antes de quitarla." }, 409);
+    /* PRIMERO LA BASE, y solo si todavía nombra ESTA foto: si alguien subió otra
+       mientras tanto, no se borra la nueva por la vieja. */
+    const q = await env.DB.prepare(
+      "UPDATE regalo_ninos SET foto_key = NULL, actualizado_en = datetime('now') WHERE id = ? AND foto_key = ?"
+    ).bind(n.id, n.k).run();
+    if (!q.meta || !q.meta.changes) return otra();
+    try { await env.MEDIA.delete(n.k); }
+    catch (e) {
+      /* El archivo sigue en R2: la base lo vuelve a nombrar (si nadie subió otra)
+         para que se pueda intentar de nuevo. Sin esto quedaría guardado, sin
+         ficha que lo muestre, y el panel diría que ya no está. */
+      console.error("quitar foto regalos", codigo, e && e.message);
+      const v = await env.DB.prepare("UPDATE regalo_ninos SET foto_key = ? WHERE id = ? AND foto_key IS NULL").bind(n.k, n.id).run();
+      if (!v.meta || !v.meta.changes) return otra();
+      return json({ error: "no_se_borro", ayuda: "No se pudo borrar el archivo: la foto de " + codigo + " sigue guardada. Vuelve a intentarlo." }, 502);
+    }
+    await adminRegalosAuditar(env, quien, "foto de " + codigo + " quitada");
+    return json({ ok: true });
   }
   if (request.method !== "POST") return json({ error: "metodo_no_permitido" }, 405);
 
@@ -6167,6 +6236,8 @@ function paginaRegalosAdmin() {
   .avisos{color:var(--amber);font-size:.8rem;font-weight:600}
   .msg{font-size:.86rem;color:var(--g);display:block;margin-top:6px}
   .msg.mal{color:var(--err)}
+  /* En el celular la tabla es más ancha que la pantalla: el mensaje no. */
+  #m-ed{max-width:calc(100vw - 56px)}
   .vacio{color:var(--mu);text-align:center;padding:22px 0}
   .filtros{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
   .lote{position:sticky;bottom:0;background:var(--surface);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-top:12px;
@@ -6432,6 +6503,7 @@ function paginaRegalosAdmin() {
       <p class="mu">La meta es lo único que la página promete. Los contadores (publicados · financiados · entregados) salen de la base.</p>
       <div class="tabla"><table><thead><tr><th>Zona</th><th>Meta</th><th>En especie</th><th>Fecha de entrega</th><th>Pub · Fin · Ent</th><th></th></tr></thead>
       <tbody id="tb-zonas"></tbody></table></div>
+      <p class="mu">Desde la fecha de entrega, la página dice «Entregado» en esa zona, aunque no haya acta. Si el viaje se corre, cambia la fecha.</p>
     </div>
     <div class="caja">
       <h2>Valor por tipo de regalo</h2>
@@ -7194,7 +7266,14 @@ function pintarNinos(){
 function formEditar(cod){
   var n = D.ninos.filter(function(x){ return x.codigo === cod; })[0];
   var fila = $("ed-" + cod); if (!n || !fila) return;
+  var fichas = Array.prototype.slice.call(document.querySelectorAll("tr.ed"));
+  var abierta = fichas.filter(function(x){ return !x.hidden; })[0];
+  if (abierta && loEscrito(abierta) !== abierta.alAbrir && !confirm("Hay cambios sin guardar en " + abierta.id.slice(3) +
+    ". Si cierras esa ficha, se pierden." + NL + NL + "¿Cerrarla?")) return;
   if (!fila.hidden) { fila.hidden = true; return; }
+  /* Una ficha abierta a la vez: los campos llevan el mismo id en todas, y con
+     dos se guardaba en esta lo que decía la de más arriba (hasta cerrada). */
+  fichas.forEach(function(x){ x.hidden = true; x.firstChild.innerHTML = ""; });
   var cats = D.categorias.map(function(k){
     return "<option value='" + esc(k.id) + "'" + (k.id === n.categoria_id ? " selected" : "") + ">" + esc(k.nombre_es) + "</option>";
   }).join("");
@@ -7215,25 +7294,59 @@ function formEditar(cod){
     campo("N.º de la fundación", "e-num", n.numero_local, "number") +
     "<label>Asentimiento del niño<select id='e-asen'><option value=''" + (n.asentimiento == null ? " selected" : "") + ">Sin dato</option><option value='1'" + (n.asentimiento === 1 ? " selected" : "") + ">Sí</option><option value='0'" + (n.asentimiento === 0 ? " selected" : "") + ">No</option></select></label>" +
     "<label class='chk'><input type='checkbox' id='e-ad'" + (n.autoriza_datos ? " checked" : "") + "> El acudiente autorizó publicar los datos</label>" +
-    "<label class='chk'><input type='checkbox' id='e-af'" + (n.autoriza_foto ? " checked" : "") + "> El acudiente autorizó publicar la foto</label>" +
+    /* Una ficha retirada antes del 24 dic 2026 conserva la foto autorizada en la
+       base: aquí sale sin marcar, para que volver a publicarla sea a propósito. */
+    "<label class='chk'><input type='checkbox' id='e-af'" + (n.autoriza_foto && n.autoriza_datos && n.asentimiento !== 0 ? " checked" : "") + "> El acudiente autorizó publicar la foto</label>" +
     "</div>" + (bloqueado ? "<p class='mu'>El regalo ya tiene donante: lo que escogió no se cambia.</p>" : "") +
-    "<p><button class='b full' data-guardar='" + esc(cod) + "'>Guardar " + esc(cod) + "</button> <span class='msg' id='m-ed'></span></p>";
+    "<p class='acc'><button class='b full' data-guardar='" + esc(cod) + "'>Guardar " + esc(cod) + "</button>" +
+    (n.foto ? "<button type='button' class='b' data-quitar-foto='" + esc(cod) + "'>Quitar la foto</button>" : "") + "</p>" +
+    "<span class='msg' id='m-ed' role='status'></span>";
   fila.hidden = false;
+  fila.alAbrir = loEscrito(fila);
+}
+/* Lo que dicen los campos de una ficha: se compara con lo que decían al abrirla. */
+function loEscrito(fila){
+  return JSON.stringify(Array.prototype.map.call(fila.querySelectorAll("input,select"), function(i){
+    return i.type === "checkbox" ? i.checked : i.value;
+  }));
 }
 function campo(etq, id, v, tipo, off){
   return "<label>" + esc(etq) + "<input id='" + id + "' type='" + (tipo || "text") + "' value='" + esc(v == null ? "" : v) + "'" + (off ? " disabled" : "") + "></label>";
 }
-/* Quitar la autorización o el asentimiento de un regalo que ya tiene donante:
-   se dice qué cambia antes de guardar (23 dic 2026). */
+/* Quitar la autorización o el asentimiento de un regalo que ya tiene donante,
+   o que alguien tiene apartado y puede estar pagando: se dice qué cambia antes
+   de guardar (23 y 24 dic 2026). */
 function confirmaRetiro(cod){
   var n = D.ninos.filter(function(x){ return x.codigo === cod; })[0];
-  if (!n || ["financiado", "comprado", "despachado", "entregado"].indexOf(n.estado) < 0) return true;
+  if (!n) return true;
+  var tiene = ["financiado", "comprado", "despachado", "entregado"].indexOf(n.estado) >= 0;
+  if (!tiene && !n.reserva) return true;
   if (!n.autoriza_datos || n.asentimiento === 0) return true;
   if ($("e-ad").checked && $("e-asen").value !== "0") return true;
-  return confirm("El regalo de " + cod + " ya tiene donante. Si guardas sin la autorización o el asentimiento:" + NL + NL +
-    "• El donante deja de ver el nombre, la edad y el deseo en su seguimiento y en los correos que falten. Ve el código, la zona, el recorrido y el acta." + NL +
-    "• Los correos que ya se le enviaron no se pueden retirar." + NL +
-    "• El regalo sigue su curso: no se cancela ni cambia de estado." + NL + NL + "¿Guardar?");
+  return confirm("El regalo de " + cod + (tiene ? " ya tiene donante." : " está apartado por " + n.reserva + ", que puede estar pagando.") +
+    " Si guardas sin la autorización o el asentimiento:" + NL + NL +
+    (tiene ? "• El donante deja de ver el nombre, la edad y el deseo en su seguimiento y en los correos que falten. Ve el código, la zona, el recorrido y el acta." + NL +
+      "• Los correos que ya se le enviaron no se pueden retirar." + NL +
+      "• El regalo sigue su curso: no se cancela ni cambia de estado." + NL
+    : "• El regalo vuelve a borrador y sale de la página. El donante deja de ver el nombre, la edad y el deseo." + NL +
+      "• Si el pago llega, va a otro niño de la misma zona. Si no queda ninguno libre, hay que decidirlo a mano." + NL) +
+    (n.foto && n.autoriza_foto ? "• La foto deja de publicarse y su casilla se desmarca." + NL : "") +
+    (n.foto ? "• El archivo de la foto sigue guardado: se borra con «Quitar la foto»." + NL : "") +
+    "• La galería de la entrega no cambia: revisa si el niño sale en sus fotos o videos (ops/regalos.md dice cómo quitarlos)." + NL + NL + "¿Guardar?");
+}
+/* Borra el archivo, no solo lo esconde. La ficha queda abierta: lo que se haya
+   cambiado sin guardar no se pierde. */
+function quitarFoto(cod, b){
+  var n = D.ninos.filter(function(x){ return x.codigo === cod; })[0]; if (!n) return;
+  if (!confirm("Quitar la foto de " + cod + ": el archivo se borra y no se puede recuperar. La autorización firmada se conserva." +
+    ($("e-af").checked ? NL + NL + "Si la familia ya no quiere que se publique una foto, desmarca también esa casilla y guarda." : "") + NL + NL + "¿Quitarla?")) return;
+  b.disabled = true;
+  pedir("/api/admin/regalos/foto/" + encodeURIComponent(cod), { method: "DELETE" }).then(function(){
+    n.foto = 0; b.hidden = true;
+    var celdas = $("ed-" + cod).previousSibling.cells;
+    celdas[2].textContent = ""; celdas[6].textContent = loQueFalta(n).join(" · ");
+    aviso("m-ed", "Foto de " + cod + " borrada.");
+  }).catch(function(e){ b.disabled = false; aviso("m-ed", motivo(e), true); });
 }
 function guardarNino(cod){
   if (!confirmaRetiro(cod)) return;
@@ -7706,7 +7819,10 @@ document.addEventListener("click", function(ev){
     return;
   }
   if ((b = t.closest("[data-zona]"))) {
-    var z = b.getAttribute("data-zona");
+    var z = b.getAttribute("data-zona"), fz = $("zf-" + z).value;
+    var antes = (D.zonas.filter(function(x){ return x.id === z; })[0] || {}).fecha_entrega || "";
+    if (fz > hoyCO() && fz !== antes && !confirm("Desde el " + diaCorto(fz) + " la página dirá «Entregado» en " + nombreZona(z) +
+      ", aunque el viaje se corra y aunque no haya acta." + NL + NL + "¿Guardar la fecha?")) return;
     enviar("/api/admin/regalos/zona", { id: z, meta: Number($("zm-" + z).value), en_especie: Number($("ze-" + z).value || 0), fecha_entrega: $("zf-" + z).value })
       .then(function(){ aviso("m-ajustes", "Zona guardada."); return cargar(); }).catch(function(e){ aviso("m-ajustes", motivo(e), true); });
     return;
@@ -7745,6 +7861,7 @@ document.addEventListener("click", function(ev){
   }
   if ((b = t.closest("[data-editar]"))) { formEditar(b.getAttribute("data-editar")); return; }
   if ((b = t.closest("[data-guardar]"))) { guardarNino(b.getAttribute("data-guardar")); return; }
+  if ((b = t.closest("[data-quitar-foto]"))) { quitarFoto(b.getAttribute("data-quitar-foto"), b); return; }
   if ((b = t.closest("[data-confirmar]"))) {
     var ref = b.getAttribute("data-confirmar");
     var nota = prompt("Confirmar que la aliada recibió el pago del pedido " + ref + ". Nota (fecha y referencia de la aliada):", "");
