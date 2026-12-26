@@ -139,8 +139,11 @@ function rgEntrar(){
     .then(function(d){ RG.datos = d; RG.pidiendo = null; rgLimpiaLista(); rgPreparaFoco(); rgPinta(); rgMuestraFoco(); rgAbreBolsaIr(); rgIrASeg(); })
     .catch(function(){
       RG.pidiendo = null;
-      var c = rgEl("rg-cuenta");
-      if (c) c.textContent = t("rg.e.red");
+      /* Con datos de una visita anterior la página sigue pintada y basta la línea
+         del catálogo. Sin ellos no hay ni árboles: se dice qué pasó y a quién
+         escribir (24 dic 2026; antes el aviso iba dentro del catálogo oculto). */
+      if (RG.datos) rgEl("rg-cuenta").textContent = t("rg.e.red");
+      else rgEl("rg-fallo").hidden = false;
       rgIrASeg();
     });
 }
@@ -222,7 +225,9 @@ function rgPintaEntrega(){
 /* LA PORTADA, TAMBIÉN CERRADA (23 dic 2026). Desde el día siguiente al cierre
    el servidor ya no ofrece nada que pagar, pero el título y el texto seguían
    pidiendo «Aporta lo que puedas» sin un solo botón para hacerlo. Se cambia la
-   clave de i18n y no solo el texto: así el cambio de idioma pinta la que toca. */
+   clave de i18n y no solo el texto: así el cambio de idioma pinta la que toca.
+   Desde el 24 dic 2026 el HTML ya nace con los textos del cierre, y esto es lo
+   que lo abre cuando /api/regalos dice que la campaña está abierta. */
 function rgPortada(cerrada){
   [["rg-tit", "rg.h1", "rg.cerro.t"], ["rg-ent", "rg.lead", "rg.cerrada"]].forEach(function(x){
     var el = rgEl(x[0]), k = cerrada ? x[2] : x[1];
@@ -235,6 +240,8 @@ function rgPortada(cerrada){
 function rgPinta(){
   var d = RG.datos;
   if (!d) return;
+  rgEl("rg-fallo").hidden = true;
+  rgEl("rg-arboles").hidden = false;
   rgPintaZonas();
   var c = d.campana;
   /* Solo abierta muestra el catálogo. Cerrada, quedan la portada con la nota
@@ -1014,11 +1021,15 @@ function rgSeguimiento(ref, tk){
   var sec = rgEl("rg-seguimiento"), cuerpo = rgEl("rg-seg-cuerpo");
   if (!sec || !cuerpo) return;
   sec.hidden = false;
-  cuerpo.textContent = t("rg.cargando");
+  /* Con su clave de i18n: la respuesta puede llegar antes que el idioma. */
+  var dice = function(k){ cuerpo.innerHTML = '<span data-i18n="' + k + '">' + rgEsc(t(k)) + '</span>'; };
+  dice("rg.cargando");
   fetch("/api/regalos/pedido/" + encodeURIComponent(ref) + "?t=" + encodeURIComponent(tk))
-    .then(function(r){ return r.ok ? r.json() : null; })
+    /* Solo un 404 es «no encontramos ese pedido»: con la base caída también se
+       lo decía a quien sí lo tiene (24 dic 2026). */
+    .then(function(r){ if (!r.ok && r.status !== 404) throw new Error("http_" + r.status); return r.ok ? r.json() : null; })
     .then(function(d){
-      if (!d) { cuerpo.textContent = t("rg.seg.no"); return; }
+      if (!d) { dice("rg.seg.no"); return; }
       RG.seg = { ref: ref, tk: tk, d: d };
       rgPintaSeg();
       rgIrASeg();
@@ -1028,7 +1039,7 @@ function rgSeguimiento(ref, tk){
         setTimeout(function(){ if (currentRoute === "regalos") rgSeguimiento(ref, tk); }, 4000);
       }
     })
-    .catch(function(){ cuerpo.textContent = t("rg.e.red"); });
+    .catch(function(){ dice("rg.e.red"); });
 }
 /* Quien llega desde el correo viene a su seguimiento, no a la campaña: se le
    lleva ahí una sola vez, no en cada consulta de las que siguen. Y CON TODO
@@ -1067,6 +1078,10 @@ function rgPintaSeg(){
   var lista = d.bolsa ? (d.bolsa.usos || []) : (d.items || []);
   var bolsaCab = d.bolsa && (lista.length || d.estado === "pagado")
     ? '<p class="rg-seg-nota">' + rgEsc(t(lista.length ? "rg.bolsa.seg" : "rg.fondo.espera")) + '</p>' : '';
+  /* Las actas de La Guajira posteriores a su pago, con la misma tarjeta del
+     rastreo (entregaHTML, app.js). Sin ninguna, no se dice nada más. */
+  var actas = d.bolsa && !lista.length && d.bolsa.actas || [];
+  if (actas.length) bolsaCab += '<p class="rg-seg-nota">' + rgEsc(t("rg.fondo.actas")) + '</p><div class="ev-lista">' + actas.map(entregaHTML).join("") + '</div>';
   var items = lista.map(function(it){
     var nota = d.bolsa ? '<p class="rg-seg-nota">' + rgEsc(t("rg.bolsa.uso").replace("{m}", rgFmt(monS, it.monto))) + '</p>' : "";
     if (it.resultado === "sustituido") nota = '<p class="rg-seg-nota">' + rgEsc(t("rg.seg.sust")) + '</p>';

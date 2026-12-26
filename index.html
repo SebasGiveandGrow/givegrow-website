@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=a6bbc362">
+<link rel="stylesheet" href="/styles.css?v=fec4c48c">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=8e7c4e59" defer></script>
+<script src="/app.js?v=c3bb212e" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -69,18 +69,13 @@
   <div class="nav-in">
     <a class="nlogo" href="#inicio">Give<em>&</em>Grow</a>
     <div class="nlinks">
-      <!-- NAVIDAD (12 nov 2026, pedido de Sebas). Ocupa el lugar de «Emergencia»:
-           Mira Mi Casa sigue abierta en su propio dominio (miramicasa.org) y la
-           brigada vive en «Nosotros». Un regalo envuelto con su moño (la
-           estrella dorada sobre rojo se leía como una bandera, 12 nov 2026).
-           Después de la campaña se quita (o vuelve a lo que haga falta). -->
-      <a class="nlink nlink-navidad" href="/regalos" data-evento-hasta="2026-12-24"><svg class="nn-regalo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12"/><path class="nn-mono" d="M12 8.5c-1.6-3.6-5.5-4-5.5-1.6 0 1.6 3.2 1.6 5.5 1.6zM12 8.5c1.6-3.6 5.5-4 5.5-1.6 0 1.6-3.2 1.6-5.5 1.6z"/></svg><span data-i18n="nav.regalos">Regalos</span></a>
+      <!-- El botón de Navidad iba aquí hasta el 24 dic 2026. Para la próxima campaña,
+           ver «Cuando la campaña cierra» en ops/regalos.md. -->
       <!-- NUESTROS PROYECTOS (1 dic 2026): la puerta estable a las campañas y los
-           programas propios. Las campañas pasan; esta entrada se queda. Mientras
-           está el botón de Navidad, la barra no alcanza para el nombre entero
-           (medido: 33 a 105 px de más entre 1100 y 1440): dice «Proyectos», y
-           cuando Navidad sale sola el 8 dic (data-evento-hasta), vuelve el
-           nombre completo. Ver `.nlinks:has(.nlink-navidad)` en styles.css. -->
+           programas propios. Las campañas pasan; esta entrada se queda. Con un
+           botón de campaña en la barra no alcanza para el nombre entero (medido:
+           33 a 105 px de más entre 1100 y 1440): ahí dice «Proyectos». Ver
+           `.nlinks:has(>[data-evento-hasta])` en styles.css. -->
       <a class="nlink" href="/proyectos"><span class="np-largo" data-i18n="nav.proyectos">Nuestros proyectos</span><span class="np-corto" data-i18n="nav.proyectos.c">Proyectos</span></a>
       <!-- Nav propia de Mira Mi Casa. Oculta salvo cuando el Worker marca el
            <html> con data-marca="mmc" — ver la piel al final de styles.css. -->
@@ -94,7 +89,6 @@
       <div class="ndrop">
         <button class="nlink ndrop-t" type="button" data-i18n="nav.empresas" aria-haspopup="menu" aria-expanded="false" data-act="toggleDrop(this)">Empresas</button>
         <div class="ndrop-menu ndrop-menu-desc">
-          <a href="/socialfest" data-evento-hasta="2026-10-16"><span class="nd-t" data-i18n="evt.sf.k">Social Fest 2026</span><span class="nd-d" data-i18n="evt.sf.nav">14 y 15 de octubre · Ruta N, Medellín</span></a>
           <a href="/empresas"><span class="nd-t" data-i18n="nav.empresas">Empresas</span><span class="nd-d" data-i18n="nav.d.empresas">RSE, alianzas y empresas aliadas</span></a>
           <a href="/gratitud"><span class="nd-t" data-i18n="nav.gratitud">Programa de Gratitud</span><span class="nd-d" data-i18n="nav.d.gratitud">Beneficios de comercios para los miembros</span></a>
           <a href="/voluntariado"><span class="nd-t" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</span><span class="nd-d" data-i18n="nav.d.voluntariado">Cinco formas de participar</span></a>
@@ -169,9 +163,6 @@
   <a class="mmc-nav" href="#casas" data-i18n="mmc.nav.casas">Casas revisadas</a>
   <a class="mmc-nav" href="#ingenieros" data-i18n="mmc.nav.ing">Ingenieros</a>
   <a class="mmc-nav" href="#apadrinar" data-i18n="mmc.nav.apad">Apadrinar</a>
-  <!-- Navidad: el mismo enlace de la barra, con su regalo. -->
-  <span class="mnav-g" data-i18n="nav.g.navidad" data-evento-hasta="2026-12-24">Navidad</span>
-  <a class="mnav-navidad" href="/regalos" data-evento-hasta="2026-12-24"><svg class="nn-regalo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12"/><path class="nn-mono" d="M12 8.5c-1.6-3.6-5.5-4-5.5-1.6 0 1.6 3.2 1.6 5.5 1.6zM12 8.5c1.6-3.6 5.5-4 5.5-1.6 0 1.6-3.2 1.6-5.5 1.6z"/></svg><span data-i18n="nav.regalos.m">Mil regalos de Navidad</span></a>
   <span class="mnav-g" data-i18n="nav.g.proyectos">Proyectos</span>
   <a href="/proyectos" data-i18n="nav.proyectos">Nuestros proyectos</a>
   <!-- Grupo propio: sin esta etiqueta, HUB SOCIAL y Fundaciones se leían como
@@ -180,7 +171,6 @@
   <a href="/hub" data-i18n="nav.hub">HUB SOCIAL</a>
   <a href="/fundaciones" data-i18n="nav.fundaciones">Fundaciones</a>
   <span class="mnav-g" data-i18n="nav.empresas">Empresas</span>
-  <a href="/socialfest" data-evento-hasta="2026-10-16" data-i18n="evt.sf.k">Social Fest 2026</a>
   <a href="/empresas" data-i18n="nav.empresas">Empresas</a>
   <a href="/gratitud" data-i18n="nav.gratitud">Programa de Gratitud</a>
   <a href="/voluntariado" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</a>
@@ -209,7 +199,6 @@
       <img src="/img/jornadas/hero_futbol_1400.webp" alt="Padre e hijo juegan con un balón entregado en jornada, en su comunidad wayuu de la Alta Guajira" fetchpriority="high" decoding="async" data-i18n="hero.imgalt" data-i18n-attr="alt">
     </picture></div>
     <div class="wrap">
-      <a class="evento-pill" href="/socialfest" data-evento-hasta="2026-10-16"><span class="evento-pill-k" data-i18n="evt.sf.k">Social Fest 2026</span> <span data-i18n="evt.sf.d">14 y 15 de octubre · Ruta N</span> <span aria-hidden="true">→</span></a>
       <p class="hero-eyebrow" data-i18n="hero.eyebrow">Colombia · ESAL · NIT 901.948.930-2</p>
       <h1 data-i18n="hero.title">Una alianza, muchas realidades.</h1>
       <p class="hero-lead" data-i18n="hero.lead">Llevamos tu aporte a fundaciones de base verificadas en Colombia y te mostramos a dónde llegó. No las reemplazamos: las amplificamos. Y aquí, quien da también crece.</p>
@@ -1549,8 +1538,12 @@
         </div>
       </div>
       <span class="ey rv" data-i18n="rg.ey">Navidad 2026</span>
-      <h1 class="h-sec rg-h1 rv" id="rg-tit" data-i18n="rg.h1">Leticia ya tiene sus regalos. Ahora, La Guajira.</h1>
-      <p class="lead rv d1" id="rg-ent" data-i18n="rg.lead">Entregamos 513 regalos en el Amazonas. Ahora vamos por las niñas y los niños wayuu de Uribia, en La Guajira, que todavía no tienen regalo de Navidad. Aporta lo que puedas y sigue tu aporte con el enlace que te llega al correo.</p>
+      <!-- NACE CERRADA (24 dic 2026): el titular y la entrada del HTML son los del
+           cierre, que es lo que lee un buscador o quien llega con la API caída. Si
+           la campaña está abierta, `rgPortada` (js/regalos.js) los cambia. -->
+      <h1 class="h-sec rg-h1 rv" id="rg-tit" data-i18n="rg.cerro.t">La campaña terminó.</h1>
+      <p class="lead rv d1" id="rg-ent" data-i18n="rg.cerrada">Gracias a quienes regalaron. Lo que reunimos para La Guajira va a los regalos de las niñas y los niños wayuu de Uribia. Sigue tu regalo con el enlace que te llegó al correo. Las fichas de los niños, con su nombre y su foto, ya no están en esta página, como lo prometimos a sus familias.</p>
+      <p class="ev-vacio" id="rg-fallo" role="status" hidden><span data-i18n="rg.fallo">No pudimos cargar los datos de la campaña. Intenta de nuevo en unos minutos. Si buscas tu pedido y no tienes el enlace del correo, escríbenos a</span> <a href="mailto:contacto@thegiveandgrowproject.org">contacto@thegiveandgrowproject.org</a></p>
       <p class="rg-plazo" id="rg-plazo" aria-live="polite" hidden></p>
       <!-- EL REGALO RÁPIDO (27 nov 2026, pedido de Sebas): para quien no se maneja
            con la tecnología. Un botón, tres pasos y directo al pago: la página
@@ -1575,6 +1568,7 @@
         <p class="mu rg-rapido-nota" data-i18n="rg.rapido.carta">Después podrás escribirles una carta desde el enlace que te llega al correo.</p>
         <p class="rg-rapido-otras"><button type="button" class="rg-quitar" data-act="rgRapidoOtras()" data-i18n="rg.rapido.otras">Prefiero escoger yo o pagar de otra forma</button></p>
       </div>
+      <div id="rg-arboles" hidden>
       <h2 class="rg-luces-t rv d2" data-i18n="rg.luces.t">Una luz por cada niño</h2>
       <p class="rg-luces-p rv d2" data-i18n="rg.luces.p">Cada punto es una niña o un niño de la lista. Se enciende cuando su regalo queda financiado y brilla cuando se entrega.</p>
       <div class="rg-zonas rv d2" id="rg-zonas" aria-live="polite"></div>
@@ -1583,6 +1577,7 @@
         <li><span class="rg-l is-f" aria-hidden="true"></span><span data-i18n="rg.luz.fin">Regalo financiado</span></li>
         <li><span class="rg-l is-e" aria-hidden="true"></span><span data-i18n="rg.luz.ent">Entregado</span></li>
       </ul>
+      </div>
       <p class="rg-comp-camp" id="rg-comp-camp" hidden><button type="button" class="btn btn-w" data-act="rgCompartir()"><span data-i18n="rg.comp.campana">Compartir la campaña</span></button></p>
     </div>
   </section>
@@ -1668,7 +1663,7 @@
 
   <!-- «Cómo funciona» va DESPUÉS de los niños (27 nov 2026, pedido de Sebas):
        primero se ve a quién regalar, y la explicación queda para quien la busca. -->
-  <section class="cream" id="rg-como">
+  <section class="cream" id="rg-como" hidden>
     <div class="wrap">
       <h2 class="h-comp3" data-i18n="rg.como.h">Cómo funciona</h2>
       <div class="steps rg-pasos">
@@ -4813,7 +4808,7 @@
     </div>
     <div class="foot-bottom">
       <span>NIT 901.948.930-2 - ESAL - Medellín, Colombia</span>
-      <span>&copy; 2026 Give&Grow International. <span data-i18n="foot.rights">Todos los derechos reservados.</span></span>
+      <span>&copy; <span id="foot-anio">2026</span> Give&Grow International. <span data-i18n="foot.rights">Todos los derechos reservados.</span></span>
     </div>
   </div>
 </footer>
