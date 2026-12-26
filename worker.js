@@ -21363,7 +21363,7 @@ function paginaVerificar(o) {
     + '<a class="nlogo" href="/" aria-label="' + esc(T.inicio) + '">Give<em>&amp;</em>Grow</a>'
     + (o.certificado
       ? '<a class="vf-volver" href="/voluntariado"><span aria-hidden="true">&larr;</span> ' + esc(T.cVolver) + '</a>'
-      : '<a class="vf-volver" href="/gratitud"><span aria-hidden="true">&larr;</span> ' + esc(T.volver) + '</a>')
+      : '<a class="vf-volver" href="/gratitud' + (en ? '?lang=en' : '') + '"><span aria-hidden="true">&larr;</span> ' + esc(T.volver) + '</a>')
     + '</div></header>\n';
   /* Tras una consulta por cédula, `entrada` es el código del carnet (nunca la
      cédula), así que este enlace no la lleva. */
@@ -53177,7 +53177,7 @@ function paginaMetodoPago(cfg) {
 + '<body>\n'
 + '<main class="wrap pm">\n'
 + '  <div class="pm-top">\n'
-+ '    <a class="card-link" href="/membresias">&larr; ' + esc(T.volver) + '</a>\n'
++ '    <a class="card-link" href="/membresias' + (en ? '?lang=en' : '') + '">&larr; ' + esc(T.volver) + '</a>\n'
 + '    <a class="card-link" href="' + esc(otro) + '" hreflang="' + T.otroLang + '" lang="' + T.otroLang + '">' + esc(T.otroIdioma) + '</a>\n'
 + '  </div>\n'
 + '  <h1 class="pm-t">' + esc(T.h1) + '</h1>\n'
@@ -54524,7 +54524,7 @@ function paginaPagoListo(url, cfg) {
      la seccion del sitio donde vive todo lo de quien ya dono —rastrear la guia,
      recuperar el enlace de la membresia, pedir el certificado— y es a donde
      tiene que poder volver sin buscarla. */
-  const volver = "/#membresias";
+  const volver = "/" + (en ? "?lang=en" : "") + "#membresias";
   const acciones = enlaceBaja
     ? '<a class="btn btn-g" href="' + esc(enlaceBaja) + '">' + esc(T.verMembresia) + '</a>\n'
       + '    <a class="card-link" href="/#mi-aporte">' + esc(T.miAporte) + '</a>\n'
@@ -55056,7 +55056,7 @@ function paginaMembresia(m, lang, estado, tema) {
     + ';text-align:right;font-weight:600">' + esc(v) + '</td></tr>\n');
 
   let cuerpo = ""
-    + '  <p><a class="card-link" href="/membresias">&larr; ' + esc(T.volver) + '</a></p>\n'
+    + '  <p><a class="card-link" href="/membresias' + (en ? '?lang=en' : '') + '">&larr; ' + esc(T.volver) + '</a></p>\n'
     + '  <h1>' + esc(T.titulo) + '</h1>\n';
 
   if (estado === "hecho") {
@@ -55094,7 +55094,7 @@ function paginaMembresia(m, lang, estado, tema) {
     cuerpo += '  <section class="card" style="margin-top:26px;padding:20px">\n'
       + '    <h2 style="margin-top:0">' + esc(T.yaT) + '</h2>\n'
       + '    <p class="mu">' + esc(T.yaP) + '</p>\n'
-      + '    <p style="margin-top:16px"><a class="btn btn-g" href="/membresias">' + esc(T.volverM) + '</a></p>\n'
+      + '    <p style="margin-top:16px"><a class="btn btn-g" href="/membresias' + (en ? '?lang=en' : '') + '">' + esc(T.volverM) + '</a></p>\n'
       + '  </section>\n';
   }
 
@@ -55224,7 +55224,7 @@ function paginaPedirEnlace(lang, enviado, tema) {
   };
 
   const cuerpo = ""
-    + '  <p><a class="card-link" href="/membresias">&larr; ' + esc(T.volver) + '</a></p>\n'
+    + '  <p><a class="card-link" href="/membresias' + (en ? '?lang=en' : '') + '">&larr; ' + esc(T.volver) + '</a></p>\n'
     + '  <h1>' + esc(T.titulo) + '</h1>\n'
     + (enviado
         ? '  <p class="lead">' + esc(T.hecho) + '</p>\n'
@@ -55483,7 +55483,7 @@ function sharePage(p, lang) {
   const urlEs = ORIGIN + "/f/" + p.id;
   const urlEn = urlEs + "/en";
   const url = en ? urlEn : urlEs;
-  const spa = "/#fundacion/" + p.id;
+  const spa = "/" + (en ? "?lang=en" : "") + "#fundacion/" + p.id;
 
   const chip = (v) => v ? '<span class="eco-chip">' + esc(v) + '</span>' : "";
   const tarjetas = (lista) => (lista || []).map((x) =>
@@ -55517,7 +55517,7 @@ ${HOJA_CSS}
 </head>
 <body>
 <main class="wrap" style="padding-top:34px;padding-bottom:48px">
-  <p><a class="card-link" href="/hub">&larr; ${esc(T.volver)}</a></p>
+  <p><a class="card-link" href="/hub${en ? "?lang=en" : ""}">&larr; ${esc(T.volver)}</a></p>
   ${showLogo ? '<img src="' + esc(p.logo) + '" alt="" width="120" height="120" style="object-fit:contain;margin-bottom:14px">' : ""}
   <h1>${esc(p.name)}</h1>
   ${tx(pr.badge) ? '<p><span class="tag">' + esc(tx(pr.badge)) + '</span></p>' : ""}

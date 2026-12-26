@@ -3446,6 +3446,8 @@ if (window.addEventListener) window.addEventListener("beforeprint", pintarFechaI
 
 function postLang(l){
   applyLang(l);
+  idiomaEnURL();
+  document.querySelectorAll('a[href^="/"]').forEach(enlaceIdioma);
   /* Los cinco renderizadores de la FUNDACION, y solo fuera del subdominio.
      Ninguna de sus pantallas esta en `RUTAS_MMC`, y los cinco piden
      `partners.json`: en Mira Mi Casa repintaban paginas que no existen y de paso
@@ -3717,12 +3719,48 @@ function sinParamAjenos(q, id){
   var p = q.replace(/^\?/, "").split("&").filter(function(x){ var k = x.split("=")[0]; return x && (!PARAM_DE.hasOwnProperty(k) || (" " + PARAM_DE[k] + " ").indexOf(" " + id + " ") > -1); });
   return p.length ? "?" + p.join("&") : "";
 }
+/* EL IDIOMA VIAJA EN LA DIRECCIÓN (26 dic 2026). Desde que cada dirección trae
+   solo su página (16 nov), pasar de una a otra es una carga nueva, y la nueva
+   arrancaba en español: el inglés del botón EN duraba un clic. Ahora el idioma
+   va en `?lang=`: al cambiarlo se escribe en la dirección, y los enlaces del
+   sitio lo llevan —también al abrirlos en otra pestaña o al copiarlos—.
+   El español es el de siempre y no lleva nada. */
+function conIdioma(url, l){
+  var m = String(url).match(/^([^?#]*)(\?[^#]*)?(#[\s\S]*)?$/);
+  if (!m) return url;
+  var q = (m[2] || "").slice(1).split("&").filter(function(x){ return x && !/^lang(=|$)/.test(x); });
+  if (l && l !== "es") q.push("lang=" + l);
+  return m[1] + (q.length ? "?" + q.join("&") : "") + (m[3] || "");
+}
+/* El sueco y el francés solo existen en Regalos: fuera de ahí es inglés. */
+function idiomaPara(id){ return soloRegalos(lang) && id !== "regalos" ? "en" : lang; }
+function idiomaEnURL(){
+  var hay = new URLSearchParams(location.search).get("lang") || "es";
+  if (hay !== lang) history.replaceState(history.state, "", conIdioma(location.pathname + location.search + location.hash, lang));
+}
+/* Las direcciones del sitio, y las dos del Worker que leen `?lang=`. */
+function enlaceIdioma(a){
+  var h = a.getAttribute("href") || "", m = h.match(/^\/([a-z][a-z-]*)?\/?(?=[?#]|$)/);
+  if (!m || MARCA_MMC) return;
+  var id = m[1] || "inicio";
+  if (id !== "inicio" && id !== "socialfest" && id !== "membresia" && id !== "pago" && RUTAS_PATH.indexOf(id) < 0) return;
+  var n = conIdioma(h, idiomaPara(id));
+  if (n !== h) a.setAttribute("href", n);
+}
+/* Los enlaces que se pintan después (tarjetas, fichas) se ajustan al tocarlos
+   o al llegar con el teclado, antes de que el navegador lea la dirección. */
+["pointerdown", "focusin", "contextmenu"].forEach(function(ev){
+  document.addEventListener(ev, function(e){
+    var a = e.target.closest && e.target.closest('a[href^="/"]');
+    if (a) enlaceIdioma(a);
+  }, true);
+});
 /* Los parámetros con los que se va a otra página: los que ya traía (de dónde
    vino: `utm_*`) sin los ajenos, y el idioma en que se está leyendo. */
 function queryPara(id){
   var q = new URLSearchParams(sinParamAjenos(location.search, id));
   q.delete("todo"); q.delete("lang");
-  if (lang === "en") q.set("lang", "en");
+  if (idiomaPara(id) !== "es") q.set("lang", idiomaPara(id));
   return q;
 }
 function paginaEnOtraCarga(id, reemplaza){
@@ -3738,7 +3776,7 @@ function paginaEnOtraCarga(id, reemplaza){
   } else {
     destino = "/" + (id === "inicio" ? "" : id) + q;
   }
-  location[reemplaza ? "replace" : "assign"](destino);
+  location[reemplaza ? "replace" : "assign"](conIdioma(destino, idiomaPara(id)));
   return true;
 }
 /* Despachador de acciones por delegación (CSP fase 2): reemplaza los on* inline.
@@ -6770,7 +6808,7 @@ function init(){
          actualmente sin indexar». El clic se sigue resolviendo aquí, sin
          recargar; con Ctrl/Cmd, la rueda o target=_blank se abre la dirección
          de verdad, que el Worker sirve con su propia sección. */
-      route = (href.match(/^\/([a-z][a-z-]*)\/?$/) || [])[1];
+      route = (conIdioma(href, "es").match(/^\/([a-z][a-z-]*)\/?$/) || [])[1];
       if (!route || (RUTAS_PATH.indexOf(route) < 0 && route !== "socialfest")) return;
       if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || el.target === "_blank") return;
     }
