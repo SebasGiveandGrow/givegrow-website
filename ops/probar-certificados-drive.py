@@ -15,8 +15,11 @@ aporte que ya tenía el suyo. Ahora:
   2. Un aporte con certificado de Drive no queda «por emitir» y no se le emite otro.
   3. El panel emite con tres dígitos, después del último de Drive.
   4. Quitar la marca no devuelve el número.
+
+Y de paso, la misma regla en los egresos: el número lleva el año del pago, no el
+del día en que se anota (24 dic 2026).
 """
-import json, os, re, subprocess, sys, urllib.error, urllib.request
+import datetime, json, os, re, subprocess, sys, urllib.error, urllib.request
 
 BASE = os.environ.get("BASE", "http://localhost:8797")
 PERSIST = os.environ.get("PERSIST", "/tmp/gg-cert-drive")
@@ -156,6 +159,33 @@ c = certs()
 linea(c.get("por_emitir") == 1 and proximo(c) == "CD-2026-019", "vuelve a estar por emitir y el próximo sigue en CD-2026-019 (%s, %s)" % (c.get("por_emitir"), proximo(c)))
 aud = sql("SELECT COUNT(*) AS n FROM consentimientos WHERE tipo = 'auditoria' AND instr(detalle, 'Drive') > 0 AND substr(detalle, 1, 12) = 'certificado '")
 linea(aud[0]["n"] >= 6, "todo queda en la bitácora (%s)" % aud[0]["n"])
+
+# --- 7. el egreso se numera con el año del PAGO. Las fechas salen del reloj, para
+#        que la prueba diga lo mismo en diciembre y en enero.
+hoy = datetime.date.today()
+este, pasado = hoy.year, hoy.year - 1
+st, d = pedir("/api/admin/proveedores", {"nombre": "Proveedor de prueba", "tipo_doc": "NINGUNO"})
+prov = d.get("id")
+linea(st == 200 and prov, "proveedor ficticio creado (%s)" % st)
+
+
+def egreso(fecha):
+    return pedir("/api/admin/egresos", {"proveedor_id": prov, "fecha": fecha, "concepto": "Compra de prueba",
+                 "base_centavos": 100000, "total_centavos": 100000, "neto_centavos": 100000})
+
+
+st, d = egreso("%d-12-20" % pasado)
+linea(st == 200 and d.get("numero") == "EG-%d-000001" % pasado,
+      "un pago del 20 dic %d anotado en %d es EG-%d-000001 (%s %s)" % (pasado, este, pasado, st, d.get("numero")))
+st, d = egreso(hoy.isoformat())
+linea(st == 200 and d.get("numero") == "EG-%d-000001" % este, "uno de hoy abre la serie de %d (%s)" % (este, d.get("numero")))
+st, d = egreso("%d-12-31" % pasado)
+linea(st == 200 and d.get("numero") == "EG-%d-000002" % pasado, "y otro de %d sigue la suya (%s)" % (pasado, d.get("numero")))
+for mala in ("0026-12-20", "2016-12-20", "2024-12-31", "%d-02-30" % pasado, ""):
+    st, d = egreso(mala)
+    linea(st == 400 and d.get("error") == "fecha_invalida", "«%s» no gasta número: 400 (%s)" % (mala, d.get("error")))
+num = sql("SELECT anio, ultimo FROM numerador_egreso ORDER BY anio")
+linea([(x["anio"], x["ultimo"]) for x in num] == [(pasado, 2), (este, 1)], "los dos consecutivos quedan donde deben (%s)" % num)
 
 print("\n%d ok, %d fallas" % (okc, failc))
 sys.exit(1 if failc else 0)
