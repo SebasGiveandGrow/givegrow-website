@@ -54,7 +54,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "a6bbc362";
+const STYLES_V = "5be9e863";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -1140,7 +1140,7 @@ async function enviarCorreo(env, { para, asunto, texto, html, etiqueta, adjuntos
   const desde = env.CORREO_DESDE || CORREO_DESDE_DEF;
   const base = { etiqueta, para, asunto, guia };
   const internos = [env.CORREO_AVISOS, env.CORREO_MMC, env.CORREO_ALIANZAS].filter(Boolean);
-  const responder = internos.includes(para) ? null : (responderA || buzonDeRespuesta(env, etiqueta));
+  const responder = responderA || (internos.includes(para) ? null : buzonDeRespuesta(env, etiqueta));
   /* La direccion de contacto va tambien al PIE del correo: un cliente que no
      respeta Reply-To —o una persona que reenvia el correo— sigue sabiendo a
      donde escribir. `plantillaCorreo` deja la marca y aqui se llena, porque es
@@ -1229,7 +1229,7 @@ async function enviarCorreo(env, { para, asunto, texto, html, etiqueta, adjuntos
    un secreto, lo unico que quedaba era una linea en un log que nadie abre.
 
    Lo que se anota aqui NO lleva datos personales: ver migrations/0032. */
-const TRABAJOS_CRON = ["aviso-septimo-dia", "cobro-mensual", "resumen-diario", "autorizaciones-acudiente", "alerta-operacion"];
+const TRABAJOS_CRON = ["aviso-septimo-dia", "cobro-mensual", "resumen-diario", "autorizaciones-acudiente", "mensajes-contacto", "alerta-operacion"];
 /* 26 y no 24: el cron corre una vez al dia a las 14:00 UTC, y Cloudflare no
    garantiza el minuto. Dos horas de holgura evitan una alarma por un retraso. */
 const LATIDO_TOPE_HORAS = 26;
@@ -1631,7 +1631,12 @@ async function apiPing(env) {
     ).all();
     if (results && results.length) {
       const por = new Map(results.map((r) => [r.trabajo, r.u]));
+      /* Un trabajo que se estrena no ha corrido nunca hasta la mañana siguiente:
+         mientras el despliegue sea de hoy se le espera, y el vigilante no da una
+         alarma falsa. Pasado ese día, no haber corrido sí es un fallo. */
+      const recien = horasDesde(String((vm && vm.timestamp) || "").slice(0, 19).replace("T", " "));
       cronAlDia = TRABAJOS_CRON.every((t) => {
+        if (!por.has(t) && recien != null && recien <= LATIDO_TOPE_HORAS) return true;
         const h = horasDesde(por.get(t));
         return h != null && h <= LATIDO_TOPE_HORAS;
       });
@@ -2349,6 +2354,7 @@ async function apiInscripcion(request, env, url) {
      las doce casillas del de alianza. Ver `apiLeadEmpresa`. */
   if (c.tipo === "empresa")   return c.formato === "evento" ? await apiLeadEmpresa(env, c) : await apiAliado(env, c);
   if (c.tipo === "fundacion") return await apiFundacion(env, c);
+  if (c.tipo === "contacto")  return await apiContacto(env, c);
 
   const tipo = c.tipo === "voluntario" ? "voluntario" : null;
   if (!tipo) return json({ error: "tipo_no_soportado" }, 400);
@@ -4347,6 +4353,25 @@ async function regalosPedidoPagado(env, ref, autor) {
   return resumen;
 }
 
+/* LA ENTREGA DEL FONDO DE LA GUAJIRA (24 dic 2026). Un aporte al fondo no tiene
+   niño ni fecha de entrega propios, así que su seguimiento nunca decía que los
+   regalos ya habían llegado. Se le muestran las actas PUBLICADAS de la campaña
+   en esa zona, de un día posterior al de su pago. Es contribución, no «tu plata
+   compró esto» (ver la 0005): el texto de la página dice justo eso. El sector lo
+   escribe una persona, por eso se busca «Uribia» o «Guajira» en el sector y en
+   el lugar. Solo sale lo que ya es público en /api/entregas. */
+async function regalosActasFondo(env, pagado) {
+  try {
+    const { results } = await env.DB.prepare(
+      "SELECT numero, sector, lugar, fecha, aliada, familias, resumen, recibido_por, fotos FROM entregas " +
+      "WHERE lower(trim(destino_id)) = ? AND publicada_en IS NOT NULL AND anulada_en IS NULL AND fecha > ? " +
+      "AND (lower(sector || ' ' || COALESCE(lugar, '')) LIKE '%uribia%' OR lower(sector || ' ' || COALESCE(lugar, '')) LIKE '%guajira%') " +
+      "ORDER BY fecha DESC, numero DESC LIMIT 10"
+    ).bind(REGALOS_CAMPANA, fechaCO(pagado)).all();
+    return (results || []).map(entregaPublica);
+  } catch (e) { console.error("actas del fondo", e && e.message); return []; }
+}
+
 /* GET /api/regalos/pedido/<RG>?t=<token> — el seguimiento del donante.
    Sin el token correcto responde lo mismo exista o no el pedido. */
 async function apiRegalosSeguimiento(env, ref, token) {
@@ -4415,7 +4440,8 @@ async function apiRegalosSeguimiento(env, ref, token) {
         financiado_en: f(u.financiado_en), comprado_en: f(u.comprado_en), despachado_en: f(u.despachado_en), entregado_en: f(u.entregado_en), acta: u.entrega || null
       }));
     } catch (e) { console.error("usos bolsa", ref, e && e.message); }
-    bolsa = { usado: p.bolsa_usado || 0, usos };
+    bolsa = { usado: p.bolsa_usado || 0, usos,
+      actas: usos.length || p.estado !== "pagado" ? [] : await regalosActasFondo(env, p.pagado_en || p.creado_en) };
   }
   return json({
     ref: p.ref, via: p.via, canal: p.canal || null, moneda: monedaPedido(p), bolsa, estado: p.estado, pago, guia: p.guia, mensaje, mensaje_editable: editable,
@@ -8070,6 +8096,7 @@ const ITEMS_COLA = {
   fundaciones_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(ciudad, '') AS detalle",
   empresas_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(ciudad, '') AS detalle",
   ofrecimientos_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(json_extract(datos, '$.detalle'), json_extract(datos, '$.categoria'), '') AS detalle",
+  mensajes_sin_respuesta: "id AS id, COALESCE(NULLIF(nombre, ''), email) AS titulo, SUBSTR(COALESCE(json_extract(datos, '$.mensaje'), ''), 1, 90) AS detalle",
   apadrinamientos_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(ciudad, '') AS detalle",
   voluntarios_sin_respuesta: "id AS id, nombre AS titulo, COALESCE(json_extract(datos, '$.oficio'), '') AS detalle",
   voluntarios_detenidos: "id AS id, nombre AS titulo, COALESCE(json_extract(datos, '$.oficio'), '') AS detalle, " + CLAVE_CORREO_SQL(""),
@@ -8347,6 +8374,10 @@ async function adminSalud(env, opciones) {
     "Atender › Solicitudes a la red · el acuse le prometió que una persona le escribe", 25, "#sec-entrar", 2);
   await enCola("empresas_sin_respuesta", sinResponder("empresa"),
     "Atender › Solicitudes a la red · espera el Convenio Marco que el acuse le prometió", 26, "#sec-entrar", 2);
+  /* «En revisión» también: a ese estado un mensaje solo llega con «Reabrir», y
+     reabrirlo es decir que sigue sin respuesta. */
+  await enCola("mensajes_sin_respuesta", "SELECT COUNT(*) AS n, MIN(creada_en) AS masViejo FROM inscripciones WHERE tipo = 'contacto' AND estado IN ('nueva','en_revision')",
+    "Atender › Solicitudes a la red › Mensajes · la página le dijo que le respondemos", 27, "#sec-entrar", 2);
   await enCola("ofrecimientos_sin_respuesta", sinResponder("especie"),
     "Bandeja «Ofrecimientos» · el acuse le pidió esperar antes de comprar", 40, "#sec-ofrecimientos", 2);
   await enCola("apadrinamientos_sin_respuesta", sinResponder("apadrinamiento"),
@@ -13110,6 +13141,7 @@ const NOMBRE_COLA_PLAZO = {
   fundaciones_sin_respuesta: "Fundaciones que aplicaron y esperan respuesta",
   empresas_sin_respuesta: "Empresas que pidieron alianza y esperan respuesta",
   ofrecimientos_sin_respuesta: "Ofrecimientos en especie sin responder",
+  mensajes_sin_respuesta: "Mensajes de la página sin responder",
   apadrinamientos_sin_respuesta: "Quieren apadrinar y esperan respuesta",
   voluntarios_sin_respuesta: "Voluntarios sin responder",
   jornadas_sin_cerrar: "Jornadas realizadas sin cerrar (sin certificados ni encuestas)",
@@ -19327,7 +19359,7 @@ ESTAS TRES REGLAS VALEN IGUAL EN CUALQUIER IDIOMA. Al responder en inglés es f�
 · EL RECIBO NO LLEGA AL REPORTAR. El orden es guía → verificación → recibo. In English: "When you report your transfer you get your tracking number instantly. Then a person checks it against the bank statement. Only after that is your receipt sent." Never say the receipt arrives "automatically", "instantly" or "right away" when a transfer is reported.
 · EL 25% ES DEL VALOR DONADO, NUNCA DEL IMPUESTO. In English: "a tax credit of up to 25% of the amount donated". It comes off the tax owed, not off taxable income: donating 4,000,000 COP can mean up to 1,000,000 COP less tax. Never "25% off your income tax", "25% discount on your income tax", "25% of your tax" or "reduce your taxable income".
 
-PARA LLEVAR A ALGUIEN A UNA PÁGINA DEL SITIO, escribe su dirección con almohadilla, sola y separada por espacios: #donar, #membresias, #rastrea, #reportar, #empresas, #fundaciones, #hub, #voluntariado, #gratitud, #transparencia, #medicion, #estandares, #socialfest, #brigada, #origen, #contacto, #faq. El chat la convierte en un botón que lleva ahí. Usa solo direcciones de esta lista; para Mira Mi Casa da miramicasa.org. Una o dos por respuesta, donde de verdad ayuden.
+PARA LLEVAR A ALGUIEN A UNA PÁGINA DEL SITIO, escribe su dirección con almohadilla, sola y separada por espacios: #donar, #membresias, #rastrea, #reportar, #empresas, #fundaciones, #hub, #voluntariado, #gratitud, #transparencia, #medicion, #estandares, #proyectos, #regalos, #brigada, #origen, #contacto, #faq. El chat la convierte en un botón que lleva ahí. Usa solo direcciones de esta lista; para Mira Mi Casa da miramicasa.org. Una o dos por respuesta, donde de verdad ayuden.
 
 GIVE&GROW: Fundación colombiana ESAL (NIT 901.948.930-2, RTE Código 04 DIAN). Constituida por documento privado el 11 de abril de 2025 y registrada en la Cámara de Comercio de Medellín el 19 de mayo de 2025; la calificación en el Régimen Tributario Especial la da la DIAN. 2025 fue el año de constitución, sin operación: la Fundación empezó a operar en 2026. Fundador: Juan Sebastián Navarro Osorio, con casi 4 años de trabajo de campo en La Guajira, la Sierra Nevada y las comunas de Medellín ANTES de constituir la Fundación; ese trabajo es suyo, no de la Fundación, y así hay que decirlo. GOBIERNO: el máximo órgano de dirección es el que definen los estatutos, hoy el fundador; hay Representante Legal y Revisora Fiscal, y NO hay junta directiva. ESTADOS FINANCIEROS 2025: publicados en #transparencia, firmados por el Representante Legal y la Revisora Fiscal (un año de constitución, sin operación). Tagline: "Dar para crecer, crecer para dar más". Web: www.thegiveandgrowproject.org. Contacto: contacto@thegiveandgrowproject.org / +57 315 330 5028.
 
@@ -19337,7 +19369,7 @@ IMPACTOS Y ALMA: ImpactOS es el sistema operativo de Give&Grow (la plataforma di
 
 HUB SOCIAL: Centro operativo en Medellín. 5 rutas: R1 Alianzas con Fundaciones, R2 Gestión de Donaciones, R3 Social Grow, R4 Impact Journey, R5 Conexión Laboral. Proceso operativo: visita de contexto, onboarding, gestión de necesidades y entrega con acta. El donante recibe recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en su rastreo cuando la fundación entrega, no antes.
 
-CÓMO ENTRA UNA FUNDACIÓN, cinco pasos y en este orden: 1 aplica en el sitio, 2 revisamos y verificamos su trabajo, 3 visita de contexto en su territorio, 4 convenio de cooperación, 5 vinculación al HUB SOCIAL. Aplicar NO es entrar, y hay que decirlo así. El cuestionario largo —logo, fotos, unidad de impacto con su costo documentado y las autorizaciones de imagen— llega DESPUÉS de la visita, no antes: pedirlo antes sería pedirle documentación a alguien con quien todavía no se ha hablado. Nada se cobra, nunca, en ninguna dirección.
+CÓMO ENTRA UNA FUNDACIÓN, cinco pasos y en este orden: 1 aplica en el sitio, 2 revisamos la información que envió, 3 visita de contexto en su territorio, donde verificamos su trabajo, 4 convenio de cooperación, 5 vinculación al HUB SOCIAL. Aplicar NO es entrar, y hay que decirlo así. El cuestionario largo —logo, fotos, unidad de impacto con su costo documentado y las autorizaciones de imagen— llega DESPUÉS de la visita, no antes: pedirlo antes sería pedirle documentación a alguien con quien todavía no se ha hablado. Nada se cobra, nunca, en ninguna dirección.
 
 DONACIONES: Transferencia a Bancolombia Cuenta de Ahorros 31000009221 (NIT 901.948.930-2). Mejor aún: que la reporte en el sitio (#reportar). El orden es este, y no se cambia: 1) al reportarla recibe su NÚMERO DE GUÍA AL INSTANTE y sube ahí mismo el comprobante; 2) después una persona la contrasta contra el extracto bancario; 3) solo entonces le llega el RECIBO (y, si lo pidió, se tramita el certificado). NUNCA digas que el número de guía llega después de la verificación, ni que el recibo llega en el acto: el número es inmediato y el recibo no.
 
@@ -19360,7 +19392,9 @@ POBLACIONES OBJETIVO: la misión busca impactar todo tipo de población vulnerab
 
 SISMO DEL 10 DE AGOSTO DE 2026 (la brigada ya terminó). Magnitud 7,4, epicentro cerca de San José del Palmar (Chocó), 103 km de profundidad, según el Servicio Geológico Colombiano. Desastre nacional declarado. NO des cifras de víctimas: en las primeras horas las fuentes iban de 132 a más de 240 y no repetimos números que no podemos verificar. Remite a las fuentes oficiales.
 
-LA BRIGADA YA SALIO Y TERMINO: salio el 24 de agosto de 2026 hacia la zona afectada, con las fundaciones de cada territorio. No des fecha de cierre: no esta documentada. HABLA DE ELLA EN PASADO. NO afirmes cuantas familias recibieron ayuda ni en cuantos territorios se entrego: las actas firmadas se publican en el rastreo cuando esten revisadas, y hasta entonces no hay cifra que dar. Es un error grave decir que esta en terreno o que se necesitan cosas para ella: quien pregunte hoy no puede sumarse a algo que ya paso.
+LA BRIGADA YA SALIO Y TERMINO: del 24 al 27 de agosto de 2026 llevó ayuda a la zona afectada, con las fundaciones de cada territorio, y entregó en cinco lugares: Guática (Risaralda), Armenia (Quindío), Cartago, Ansermanuevo y la vereda Maracaibo de Argelia (Valle del Cauca). HABLA DE ELLA EN PASADO. NO afirmes cuantas familias recibieron ayuda ni que se entrego en cada lugar: las actas firmadas se publican en el rastreo cuando esten revisadas, y hasta entonces no hay cifra que dar. Es un error grave decir que esta en terreno o que se necesitan cosas para ella: quien pregunte hoy no puede sumarse a algo que ya paso.
+
+LO QUE HICIMOS EN 2026, tal como está publicado en la portada y en Transparencia; estas tres cifras las puedes decir así, sin sumarlas ni redondearlas: 80 niñas y niños viajaron al mar el 14 de diciembre (95 personas con mamás y voluntarios), junto a la Fundación Niños del Futuro y Positive Potential; 513 regalos se entregaron en el Amazonas el 8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential; y 12,5 toneladas de ayuda se DESPACHARON tras el sismo, en agosto, según el inventario de carga de la brigada (di despachadas, no entregadas).
 
 SI ALGUIEN QUIERE AYUDAR HOY, lo que esta activo es MIRA MI CASA, no la brigada. Sus tres puertas: una familia reporta su casa, un ingeniero voluntario da un concepto, y alguien apadrina la reparacion (materiales, mano de obra, transporte o dinero). Manda a la puerta que corresponda segun quien te habla.
 
@@ -19385,7 +19419,7 @@ LOS LÍMITES DE MIRA MI CASA, Y ESTOS NO SE NEGOCIAN NI SE SUAVIZAN:
 
 INGENIEROS: quien quiera ser voluntario se postula en la página "Ingenieros voluntarios" con su matrícula del COPNIA. La verificacion la hace una persona contra el registro publico del COPNIA, asi que no es inmediata; pero en cuanto la matricula queda verificada el acceso se abre solo, sin que nadie tenga que habilitarlo a mano. Puede ser correo de universidad, de empresa o particular.
 
-Hoy la red reúne tres fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio. No hables de fundaciones «preaprobadas» ni de una red de espera: no hay respaldo para esa cifra.`;
+Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio. No hables de fundaciones «preaprobadas» ni de una red de espera: no hay respaldo para esa cifra.`;
 
 /* La red viva sale de partners.json, que es un ASSET de este mismo Worker: se
    lee por el binding y no saliendo a internet a buscar nuestro propio archivo.
@@ -19503,6 +19537,38 @@ SOCIAL FEST 2026: Give&Grow participa en el Social Fest 2026, en Ruta N, Medell�
 - Para dejar sus datos a Give&Grow desde el evento, #socialfest tiene tres entradas: empresas (piloto de Impact Journey), fundaciones y profesionales, y financiadores.`;
 }
 
+/* LA CAMPAÑA DE REGALOS (24 dic 2026). A un donante que preguntara «¿ya
+   entregaron mi regalo?» ALMA no podía decirle ni que la campaña cerró ni dónde
+   seguirlo. El estado y las entregas los decide el CÓDIGO con lo que hay en la
+   base, igual que en almaContextoEvento: el día del cierre y el de cada entrega
+   cambia solo. Una fecha de entrega futura no se le pasa, para que no la prometa. */
+async function almaContextoRegalos(env) {
+  try {
+    const c = await regalosCampana(env);
+    if (!c || c.estado === "borrador") return "";
+    const { results } = await env.DB.prepare(
+      "SELECT nombre_es, departamento, fecha_entrega FROM regalo_zonas WHERE campana_id = ? ORDER BY orden"
+    ).bind(REGALOS_CAMPANA).all();
+    const hoy = fechaCO(new Date().toISOString());
+    const estado = regalosRecibe(c)
+      ? "ESTÁ ABIERTA" + (c.cierre ? " hasta el " + fechaDicha(c.cierre) + " inclusive" : "") + ". Se aporta en #regalos."
+      : "YA TERMINÓ" + (c.cierre && c.cierre < hoy ? ": el último día para aportar fue el " + fechaDicha(c.cierre) : "") +
+        ". Ya no recibe aportes: no invites a aportar a ella. Quien quiera ayudar hoy puede hacerlo en #donar.";
+    return ["", "", "=== REGALOS DE DICIEMBRE (campaña de regalos de Navidad, datos en vivo) ===",
+      "ESTADO AHORA MISMO: " + estado,
+      "ENTREGAS POR ZONA:",
+      ...(results || []).map((z) => "- " + z.nombre_es + " (" + z.departamento + "): " + (z.fecha_entrega && z.fecha_entrega <= hoy
+        ? "los regalos se entregaron el " + fechaDicha(z.fecha_entrega) + "."
+        : "todavía no hay una entrega registrada.")),
+      "CÓMO SIGUE CADA QUIEN SU REGALO O SU APORTE: con el enlace de seguimiento que le llegó en el correo de su pedido (número RG-). Si no lo encuentra, que escriba a contacto@thegiveandgrowproject.org. Quien tiene número de guía (GG-) también puede mirar en #rastrea; quien aportó por la fundación aliada de Estados Unidos no tiene guía: lo suyo está en ese enlace.",
+      "Reglas:",
+      "- No des ni insinúes una fecha de entrega que no esté arriba. Si una zona no tiene entrega registrada, dilo así.",
+      "- No puedes ver los pedidos: no afirmes que el regalo de quien pregunta ya se entregó. Mándalo a su enlace.",
+      "- No des nombres, fotos ni datos de ningún niño.",
+      "=== FIN DE REGALOS ==="].join("\n");
+  } catch (e) { console.error("ALMA regalos", e && e.message); return ""; }
+}
+
 /* LO QUE GIVE&GROW HA MEDIDO, con las cifras de la base (17 oct 2026). Antes
    de esto, «¿qué han logrado?» se respondía con lo que el modelo armara del
    prompt general, y nada le impedía decir «cientos de voluntarios» a partir de
@@ -19599,7 +19665,7 @@ async function almaArmarIndicadores(env) {
     ...(hoy.length ? ["CAMBIOS DESPUÉS DEL ÚLTIMO CORTE:", ...hoy] : []),
     "=== FIN DE INDICADORES ===",
     "Reglas para hablar de logros, resultados o cifras de Give&Grow:",
-    "- Responde SOLO con estas cifras. Si lo que preguntan no está aquí, di que todavía no se mide o no hay dato; no lo estimes.",
+    "- Responde SOLO con estas cifras y con las tres de LO QUE HICIMOS EN 2026. Si lo que preguntan no está en ninguna de las dos, di que todavía no se mide o no hay dato; no lo estimes.",
     "- Cita siempre el periodo o la fecha de corte, y de dónde sale el dato con palabras sencillas.",
     "- Si dice REPORTADO, dilo: «según lo reportado por la Fundación». No lo presentes como registro verificado.",
     "- En CUALQUIER idioma: nunca llames a estas cifras «verificadas», «auditadas» ni «verified/audited» (tampoco en un título): son mediciones registradas por la Fundación y la batería está en validación. Di «registradas» o «reportadas» («recorded», «reported»).",
@@ -19730,6 +19796,7 @@ async function apiAlma(request, env, url) {
   const system = ALMA_SYS + (await almaContextoRed(env, url.origin))
                               + (await almaContextoGratitud(env, url.origin))
                               + almaContextoEvento()
+                              + (await almaContextoRegalos(env))
                               + (await almaContextoIndicadores(env));
 
   /* EL WORKSPACE, y por qué es condicional.
@@ -21296,7 +21363,7 @@ function paginaVerificar(o) {
     + '<a class="nlogo" href="/" aria-label="' + esc(T.inicio) + '">Give<em>&amp;</em>Grow</a>'
     + (o.certificado
       ? '<a class="vf-volver" href="/voluntariado"><span aria-hidden="true">&larr;</span> ' + esc(T.cVolver) + '</a>'
-      : '<a class="vf-volver" href="/gratitud"><span aria-hidden="true">&larr;</span> ' + esc(T.volver) + '</a>')
+      : '<a class="vf-volver" href="/gratitud' + (en ? '?lang=en' : '') + '"><span aria-hidden="true">&larr;</span> ' + esc(T.volver) + '</a>')
     + '</div></header>\n';
   /* Tras una consulta por cédula, `entrada` es el código del carnet (nunca la
      cédula), así que este enlace no la lleva. */
@@ -22986,6 +23053,51 @@ async function apiLeadEmpresa(env, c) {
 }
 
 /* ========================================================================
+   Mensaje de la página de Contacto  ·  tipo = "contacto"  (24 dic 2026)
+   ========================================================================
+   Era un `mailto:`: si la persona no tenía un programa de correo, el mensaje no
+   salía y nadie se enteraba. Ahora queda en la bandeja de inscripciones, con un
+   aviso a contacto@. Decisión de Sebas: guardarlos, con una autorización corta.
+   · El nombre es opcional, como siempre lo fue en ese formulario.
+   · SIN acuse por correo a quien escribe: la página ya se lo confirma, y así
+     nadie puede usar el formulario para mandarle un correo nuestro a un tercero.
+   · Se responde desde la fila y se cierra con «Respondido» (estado archivada). */
+async function apiContacto(env, c) {
+  const limpio = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+  const nombre = limpio(c.nombre, 120);
+  const email = limpio(c.email, 200);
+  const mensaje = limpio(c.mensaje, 2000);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "email_invalido" }, 400);
+  if (!mensaje) return json({ error: "mensaje_requerido" }, 400);
+  if (!c.autoriza_datos) return json({ error: "autorizacion_requerida" }, 400);
+  const telefono = limpio(c.telefono, 40);
+  const ins = await env.DB.prepare(
+    "INSERT INTO inscripciones (tipo, estado, nombre, email, telefono, ciudad, datos) " +
+    "VALUES ('contacto', 'nueva', ?, ?, ?, NULL, ?)"
+  ).bind(nombre || null, email, telefono, JSON.stringify({ mensaje, idioma: c.idioma === "en" ? "en" : "es" })).run();
+  const id = ins.meta ? ins.meta.last_row_id : null;
+  await anotarAutorizacion(env, id, "contacto", "cf.datos + rg.f.priv.link");
+  /* El correo no puede tumbar el mensaje: ya está guardado. */
+  try {
+    const para = correoAlianzas(env);
+    const filas = [["Nombre", nombre || "(no lo dejó)"], ["Correo", email], ["Celular", telefono]];
+    if (!para) await avisoSinBuzon(env, "aviso-contacto");
+    else await enviarCorreo(env, {
+      /* El asunto queda en la tabla `correos`, que nadie purga: por eso lleva el
+         número y no quién escribió. */
+      para, asunto: "Mensaje de la página" + (id ? " · n.º " + id : ""),
+      texto: filas.map(([k, x]) => k + ": " + x).join("\n") + "\n\nMensaje:\n" + mensaje,
+      html: plantillaCorreo({ titulo: "Mensaje de la página", parrafos: ("«" + mensaje + "»").split(/\n+/), filas,
+        cierre: "Está en el panel, en Solicitudes a la red › Mensajes. Respóndele desde ahí y márcalo como respondido." }),
+      etiqueta: "aviso-contacto", responderA: email
+    });
+  } catch (e) {
+    console.error("correo contacto", e && e.message);
+  }
+  return json({ ok: true, id });
+}
+
+/* ========================================================================
    Asistencia al taller del Social Fest  ·  tipo = "asistente"
    ========================================================================
    La versión digital de la lista de asistencia de papel (14 oct 2026), para
@@ -23040,17 +23152,20 @@ async function apiAsistente(env, c) {
    individuales, y el piloto es justamente eso, el primero. */
 async function correoLeadEmpresa(env, a) {
   const en = a.idioma === "en";
+  /* Desde el 24 dic 2026 el formulario también se abre desde /empresas, y esa
+     empresa llega sin `origen`: no se le habla de una feria a la que no fue. */
+  const feria = !!a.origen;
   const mapa = ETIQUETA_INTERES[en ? "en" : "es"];
   // Sin «nos vemos en el pasillo»: el evento terminó el 16 oct y el formulario sigue vivo.
   const titulo = en ? "Thank you for your interest in Impact Journey."
                     : "Gracias por tu interés en Impact Journey.";
   const parrafos = en ? [
-    "We got your details from the Social Fest page. Someone from Give&Grow will write to you in the coming days — a person, not an autoresponder — for a short conversation: getting to know your team and which areas of your company could open their doors.",
+    (feria ? "We got your details from the Social Fest page." : "We got your details from our Impact Journey form.") + " Someone from Give&Grow will write to you in the coming days — a person, not an autoresponder — for a short conversation: getting to know your team and which areas of your company could open their doors.",
     "With that we design the pilot together. The outbound leg: your team goes to a HUB SOCIAL foundation and works alongside its community. The return leg, which is the heart of it: the foundation's children, young people and families visit your company to see how people work there, what each area does, what they studied and the path to each role.",
     "There is no participation fee. What your company provides is the team's time and open doors; the logistics (transport, refreshments) we agree on together.",
     "Sending this does not commit you to anything. If it is not the moment, it is fine to tell us."
   ] : [
-    "Recibimos tus datos desde la página de Social Fest. Alguien de Give&Grow te escribe en los próximos días —una persona, no un autorespondedor— para una conversación corta: conocer a tu equipo y qué áreas de tu empresa podrían abrir sus puertas.",
+    (feria ? "Recibimos tus datos desde la página de Social Fest." : "Recibimos tus datos desde nuestro formulario de Impact Journey.") + " Alguien de Give&Grow te escribe en los próximos días —una persona, no un autorespondedor— para una conversación corta: conocer a tu equipo y qué áreas de tu empresa podrían abrir sus puertas.",
     "Con eso diseñamos juntos el piloto. La ida: tu equipo va a una fundación del HUB SOCIAL y trabaja junto a su comunidad. La vuelta, que es el corazón: los niños, niñas, jóvenes y familias de esa fundación visitan tu empresa para ver cómo se trabaja ahí, qué hace cada área, qué estudió cada persona y qué camino lleva a cada cargo.",
     "No hay cuota de participación. Lo que pone tu empresa es el tiempo del equipo y las puertas abiertas; la logística (transporte, refrigerios) la acordamos juntos.",
     "Enviar esto no te compromete a nada. Si no es el momento, también está bien decírnoslo."
@@ -23067,7 +23182,8 @@ async function correoLeadEmpresa(env, a) {
 
   return enviarCorreo(env, {
     para: a.email,
-    asunto: en ? "Impact Journey · Give&Grow at Social Fest" : "Impact Journey · Give&Grow en Social Fest",
+    asunto: !feria ? "Impact Journey · Give&Grow"
+      : en ? "Impact Journey · Give&Grow at Social Fest" : "Impact Journey · Give&Grow en Social Fest",
     texto: [titulo, "", ...parrafos, "", filas.map(([k, v]) => k + ": " + v).join("\n"), "",
             boton.texto + ": " + boton.url].join("\n"),
     html: plantillaCorreo({ titulo, parrafos, filas, boton }),
@@ -23082,24 +23198,25 @@ async function correoLeadEmpresa(env, a) {
 async function correoAvisoLeadEmpresa(env, a) {
   const para = correoAlianzas(env);
   if (!para) return avisoSinBuzon(env, "aviso-aliado");
+  const titulo = (a.origen ? "Empresa desde Social Fest: " : "Empresa interesada en Impact Journey: ") + a.razon;
   const filas = [
     ["Empresa", a.razon],
     ["Contacto", a.contacto + (a.cargo ? " · " + a.cargo : "")],
     ["Correo", a.email],
     ["Teléfono", a.telefono || "(no dejó)"],
     ["Les interesa", (a.interes || []).map(k => ETIQUETA_INTERES.es[k] || k).join(", ") || "(no marcó)"],
-    ["Viene de", (ORIGENES_EVENTO[a.origen] || a.origen || "evento") + " — formulario corto"]
+    ["Viene de", (ORIGENES_EVENTO[a.origen] || a.origen || "El sitio web") + " — formulario corto"]
   ];
   return enviarCorreo(env, {
     para,
-    asunto: "Empresa desde Social Fest: " + a.razon,
+    asunto: titulo,
     texto: filas.map(([k, v]) => k + ": " + v).join("\n"),
     html: plantillaCorreo({
-      titulo: "Empresa desde Social Fest: " + a.razon,
-      parrafos: ["Dejó sus datos en la página del evento. Ya recibió el acuse con la ida y la vuelta explicadas y un enlace a #voluntariado.",
+      titulo,
+      parrafos: [(a.origen ? "Dejó sus datos en la página del evento." : "Dejó sus datos en el formulario corto de Impact Journey.") + " Ya recibió el acuse con la ida y la vuelta explicadas y un enlace a #voluntariado.",
                  "Es un primer contacto: no hay NIT, ni representante, ni modalidades. Eso se pide si la conversación avanza."],
       filas,
-      cierre: "Está en el panel, en Atender › Solicitudes a la red, con la marca «Social Fest»."
+      cierre: "Está en el panel, en Atender › Solicitudes a la red" + (a.origen ? ", con la marca «Social Fest»." : ".")
     }),
     etiqueta: "aviso-aliado"
   });
@@ -23325,12 +23442,14 @@ async function correoFundacionAceptada(env, f) {
   const titulo = en ? "Your foundation passed the review."
                     : "Tu fundación pasó la revisión.";
   const parrafos = en ? [
-    "We read your application and verified your work. That closes step 2 of five. It does not mean you are in the HUB yet — what comes next is the context visit.",
+    "We read your application and the information you sent. That closes step 2 of five. We verify your field work in what comes next: the context visit. It does not mean you are in the HUB yet.",
+    "You can already enter your portal with this same email: https://thegiveandgrowproject.org/portal. There you can see which step you are on.",
     "Someone from Give&Grow writes to you to arrange it: we go to your territory, meet your team and understand what you actually need. We do not put a date on this email because we would rather not promise a week nobody can guarantee.",
     "Please do not send your logo, your photos or your cost figures yet. Those come after the visit, together with the image-rights authorisations — children's images are protected by Law 1098 and we publish nothing without written consent.",
     "Nothing is charged, ever, in either direction."
   ] : [
-    "Leímos tu aplicación y verificamos tu trabajo. Con eso queda cerrado el paso 2 de cinco. Todavía no significa que estés en el HUB: lo que sigue es la visita de contexto.",
+    "Leímos tu aplicación y la información que enviaste. Con eso queda cerrado el paso 2 de cinco. Tu trabajo en campo lo verificamos en lo que sigue: la visita de contexto. Todavía no significa que estés en el HUB.",
+    "Ya puedes entrar a tu portal con este mismo correo: https://thegiveandgrowproject.org/portal. Ahí ves en qué paso vas.",
     "Alguien de Give&Grow te escribe para coordinarla: vamos a tu territorio, conocemos a tu equipo y entendemos qué necesitas de verdad. No ponemos fecha en este correo porque preferimos no prometer una semana que nadie puede garantizar.",
     "Por ahora no nos mandes el logo, las fotos ni las cifras de costos. Eso viene después de la visita, junto con las autorizaciones de derechos de imagen — la imagen de los menores está protegida por la Ley 1098 y no publicamos nada sin consentimiento escrito.",
     "Nada se cobra, nunca, en ninguna dirección."
@@ -23352,8 +23471,8 @@ async function correoFundacionAceptada(env, f) {
     /* La advertencia del certificado solo existe en la versión registrada: la
        de proyectos sin registro no pide certificado. */
     nota: (en
-      ? "Do not send them yet: we ask for them in step 4. We tell you now so they do not catch you by surprise."
-      : "No nos los mandes todavía: te los pedimos en el paso 4. Te lo contamos ahora para que no te tome por sorpresa.") +
+      ? "You do not have to send them now: we ask for them in step 4. If you like, you can start uploading them in your portal."
+      : "No tienes que mandarlos ya: te los pedimos en el paso 4. Si quieres, puedes ir subiéndolos en tu portal.") +
       (variante === "registradas"
         ? (en ? " And do not request the certificate of existence yet — it must be no older than 30 days on the day we sign."
               : " Y el certificado de existencia no lo saques aún: debe tener máximo 30 días el día de la firma.")
@@ -26066,6 +26185,9 @@ async function mezclarUnidadesVerificadas(env, data) {
     if (UIMP_TEMAS[f.tema]) u.tema = f.tema;
     const lista = Array.isArray(p.impactUnits) ? p.impactUnits : (p.impactUnits = []);
     const k = lista.findIndex((x) => x && x.id === id);
+    /* `projectEn` traduce el nombre del archivo: si la fundación lo cambió, ya
+       no es su traducción y en inglés se muestra el nombre nuevo. */
+    if (k > -1 && u.project && u.project !== lista[k].project) u.projectEn = undefined;
     if (k > -1) lista[k] = Object.assign({}, lista[k], u); else lista.push(u);
   }
 }
@@ -30091,10 +30213,10 @@ function diaCO(v) {
 const ETIQUETAS_CONTACTO = Object.freeze({
   donante: "Donante", miembro: "Miembro", honor: "Honor", fundacion: "Fundación", empresa: "Empresa",
   voluntario: "Voluntario", ingeniero: "Ingeniero", padrino: "Padrino", especie: "Ofrece en especie",
-  socialfest: "Social Fest", asistente: "Asistente al taller", sin_pago: "Intento sin pagar"
+  socialfest: "Social Fest", asistente: "Asistente al taller", contacto: "Escribió por la página", sin_pago: "Intento sin pagar"
 });
 const ETIQUETA_DE_TIPO = { fundacion: "fundacion", empresa: "empresa", voluntario: "voluntario",
-  ingeniero: "ingeniero", apadrinamiento: "padrino", especie: "especie", asistente: "asistente" };
+  ingeniero: "ingeniero", apadrinamiento: "padrino", especie: "especie", asistente: "asistente", contacto: "contacto" };
 const TIPOS_SEGUIMIENTO = ["nota", "llamada", "whatsapp", "correo", "reunion", "otro"];
 
 /* ¿Existe la tabla? Para lo que vive en la 0043: si el código llega antes que
@@ -32875,7 +32997,7 @@ const BUSCA_TOPE = 6;
 const BUSCA_GRUPOS = ["Personas", "Organizaciones", "Fundaciones de la red", "Aportes", "Egresos", "Actas de entrega",
   "Carnets", "Certificados de horas", "Casos", "Inscripciones", "Movimientos del banco"];
 const TIPO_INSC_ES = { voluntario: "Voluntario", fundacion: "Fundación", empresa: "Empresa", ingeniero: "Ingeniero",
-  apadrinamiento: "Padrino", especie: "Ofrecimiento en especie", asistente: "Asistente al taller" };
+  apadrinamiento: "Padrino", especie: "Ofrecimiento en especie", asistente: "Asistente al taller", contacto: "Mensaje de contacto" };
 
 async function adminBuscar(env, url) {
   const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
@@ -33619,7 +33741,7 @@ async function adminInspecciones(env, url) {
   return json({ inspecciones: filas, total: (tot && tot.n) || 0, tope: TOPE_INSPECCIONES, desde });
 }
 
-const TIPOS_INSC = ["voluntario", "fundacion", "empresa", "ingeniero", "apadrinamiento"];
+const TIPOS_INSC = ["voluntario", "fundacion", "empresa", "ingeniero", "apadrinamiento", "contacto"];
 
 /* FILTRAR Y PAGINAR, y el motivo no es comodidad.
 
@@ -33655,7 +33777,7 @@ async function adminInscripciones(env, url) {
     cond.push("COALESCE(json_extract(i.datos, '$.matricula_verificada'), 0) <> 1");
   }
   if (soloSinResponder) {
-    cond.push("i.estado = 'nueva'");
+    cond.push("(i.estado = 'nueva' OR (i.tipo = 'contacto' AND i.estado = 'en_revision'))");
     cond.push("i.tipo <> 'ingeniero'");
   }
   /* `?origen=`: lo que llegó desde un evento (la entrada «Social Fest» del
@@ -36730,6 +36852,22 @@ async function adminBorrarInscripcion(request, env, id, quien) {
    no autorizo en 30 dias. Una sola funcion para que las dos supresiones borren
    exactamente lo mismo y dejen la misma linea de auditoria sin datos. Devuelve
    null si la fila no existe. */
+/* EL CRON: los mensajes de Contacto se borran un año después de respondidos. Es
+   lo que promete la sección 6 de la política (Versión 1.5): si cambia uno,
+   cambia el otro. «Respondido» es `archivada`, y su fecha es `actualizada_en`. */
+async function vencerMensajesContacto(env) {
+  if (!env.DB) return { omitido: "sin_base" };
+  const v = await env.DB.prepare("SELECT id FROM inscripciones WHERE tipo = 'contacto' AND estado = 'archivada' " +
+    "AND actualizada_en <= datetime('now', '-1 year') LIMIT 50").all();
+  let suprimidos = 0;
+  for (const f of v.results || []) {
+    try {
+      if (await suprimirInscripcion(env, f.id, "cron", "mensaje de contacto respondido hace un año (política, sección 6)")) suprimidos++;
+    } catch (e) { console.error("suprimir mensaje de contacto", f.id, e && e.message); }
+  }
+  return { suprimidos };
+}
+
 async function suprimirInscripcion(env, id, quien, motivo) {
   /* Se lee ANTES de borrar el tipo —lo unico que la auditoria conserva— y el
      correo, que no se guarda: sirve para encontrar las otras filas donde vive. */
@@ -36782,8 +36920,17 @@ async function suprimirInscripcion(env, id, quien, motivo) {
     env.DB.prepare("DELETE FROM fichas_fundacion WHERE inscripcion = ?").bind(id),
     env.DB.prepare("DELETE FROM consentimientos WHERE sujeto = ?").bind(sujeto)
   ];
-  if (correo) {
-    pasos.push(env.DB.prepare("DELETE FROM consentimientos WHERE LOWER(sujeto) = ?").bind(correo));
+  /* Un mensaje de Contacto se lleva SOLO lo suyo. A quien escribe por ahí el
+     sitio no le manda correos ni le anota nada con su correo como sujeto: lo que
+     haya es de otra relación (un carnet, una matrícula, o la auditoría del propio
+     equipo si alguien probó el formulario) y no vence con el mensaje. */
+  if (correo && f.tipo !== "contacto") {
+    /* Sus autorizaciones y los rastros de ESTA inscripción (la verificación de
+       matrícula se anota con su correo). La auditoría de lo que esa persona haya
+       hecho en el panel es registro de la fundación y no se borra: si alguien del
+       equipo suprimía una prueba suya, desaparecían todos sus movimientos. */
+    pasos.push(env.DB.prepare("DELETE FROM consentimientos WHERE LOWER(sujeto) = ? AND (tipo <> 'auditoria' OR detalle LIKE ?)")
+      .bind(correo, "inscripcion " + id + " %"));
     pasos.push(env.DB.prepare("DELETE FROM correos WHERE LOWER(para) = ? AND guia IS NULL").bind(correo));
   }
   /* El correo del ACUDIENTE de un menor tambien quedo en `correos`: el enlace,
@@ -42503,6 +42650,7 @@ var COLA_ES = {
   fundaciones_sin_respuesta: "Fundaciones que aplicaron y esperan respuesta",
   empresas_sin_respuesta: "Empresas que pidieron alianza y esperan respuesta",
   ofrecimientos_sin_respuesta: "Ofrecimientos en especie sin responder",
+  mensajes_sin_respuesta: "Mensajes de la página sin responder",
   apadrinamientos_sin_respuesta: "Quieren apadrinar y esperan respuesta",
   voluntarios_sin_respuesta: "Voluntarios sin responder",
   fundaciones_detenidas: "Fundaciones detenidas a mitad del proceso",
@@ -42658,7 +42806,7 @@ var VISTAS = {
   "finanzas/paypal": { area: "Cuidar el dinero", titulo: "PayPal",
     linea: "Lo que entró por el botón de donaciones y los avisos de PayPal que no encontraron su registro." },
   "alianzas/red": { area: "Atender", titulo: "Solicitudes a la red",
-    linea: "Fundaciones, empresas, voluntarios y padrinos que quieren entrar a la red." },
+    linea: "Fundaciones, empresas, voluntarios y padrinos que quieren entrar a la red, y los mensajes de la página de Contacto." },
   "alianzas/costos": { area: "Acompañar la red", titulo: "Costos de impacto",
     linea: "Lo que cuesta una unidad de lo que hace cada fundación. Al verificarla, sale en la calculadora." },
   "alianzas/tarjetas": { area: "Acompañar la red", titulo: "Tarjetas del HUB",
@@ -42985,6 +43133,7 @@ var COLA_MOD = {
   fundaciones_sin_respuesta: "alianzas/red",
   empresas_sin_respuesta: "alianzas/red",
   ofrecimientos_sin_respuesta: "alianzas/ofrecimientos",
+  mensajes_sin_respuesta: "alianzas/red",
   apadrinamientos_sin_respuesta: "alianzas/red",
   voluntarios_sin_respuesta: "alianzas/red",
   fundaciones_detenidas: "alianzas/red",
@@ -43054,7 +43203,7 @@ var COLA_MOD = {
 /* El filtro con que abre su «Ver todo»: las que esperan respuesta, de la más
    vieja a la más nueva; las matrículas, solo las que faltan por verificar. */
 var COLA_FILTRO = { fundaciones_sin_respuesta: "respuesta", empresas_sin_respuesta: "respuesta",
-  apadrinamientos_sin_respuesta: "respuesta", voluntarios_sin_respuesta: "respuesta", ingenieros_sin_verificar: "matricula",
+  mensajes_sin_respuesta: "respuesta", apadrinamientos_sin_respuesta: "respuesta", voluntarios_sin_respuesta: "respuesta", ingenieros_sin_verificar: "matricula",
   correos_fallidos: "por_atender", correos_sin_cupo: "por_atender", correos_sin_buzon: "sin_destino", seguimientos_pendientes: "vencidos" ,
   tareas_pendientes: "vencidas", documentos_vencidos: "atencion", documentos_por_vencer: "atencion",
   meal_indicadores_pendientes: "pendientes", portal_por_revisar: "portal", unidades_por_revisar: "unidad",
@@ -43414,6 +43563,7 @@ document.addEventListener("click", function(e){
 /* Los nombres de la operación, dichos para una persona. */
 var TRABAJO_ES = { "aviso-septimo-dia": "Aviso del séptimo día a las familias", "cobro-mensual": "Cobro mensual de membresías",
   "resumen-diario": "Resumen diario al equipo", "autorizaciones-acudiente": "Autorizaciones de acudientes (enlace, recordatorio y supresión)",
+  "mensajes-contacto": "Borrado de los mensajes de Contacto respondidos hace un año",
   "alerta-operacion": "Alerta de operación" };
 var CONFIG_ES = { RESEND_API_KEY: "la llave del servicio de correo", WOMPI_PRIVATE_KEY: "la llave privada de Wompi",
   WOMPI_INTEGRITY_SECRET: "el secreto de integridad de Wompi", WOMPI_EVENTS_SECRET: "el secreto de eventos de Wompi",
@@ -43575,7 +43725,7 @@ function cargarSalud(){
 }
 
 /* ---------------- quién quiere entrar ---------------- */
-var TIPO_ES = { voluntario:"Voluntario", fundacion:"Fundación", empresa:"Empresa", ingeniero:"Ingeniero", apadrinamiento:"Apadrinamiento" };
+var TIPO_ES = { voluntario:"Voluntario", fundacion:"Fundación", empresa:"Empresa", ingeniero:"Ingeniero", apadrinamiento:"Apadrinamiento", contacto:"Mensaje" };
 var POB_ES = { ninos:"niños", adolescentes:"adolescentes", jovenes:"jóvenes",
   madres:"madres cabeza de familia", mayores:"adultos mayores", familias:"familias",
   migrante:"migrantes", discapacidad:"personas con discapacidad", otra:"otra" };
@@ -43942,6 +44092,7 @@ var ESP_ING = { estructural:"Ing. estructural", civil:"Ing. civil", geotecnia:"G
    una fundación, a cuántos llega y cómo lleva la cuenta (decide si su cifra se
    publica exacta o con «≈»); de una empresa, qué modalidad pidió. */
 function resumenInscripcion(tipo, x, i){
+  if (tipo === "contacto") return '<div style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:56ch">' + esc(x.mensaje || "") + "</div>";
   if (tipo === "voluntario"){
     var p = [esc(x.oficio || "?") + " · " + esc(NIVEL_ES[x.nivel] || x.nivel || "?")];
     if (x.protocolo_cuidado) p.push("<strong>protocolo de cuidado</strong>");
@@ -44001,7 +44152,7 @@ function resumenInscripcion(tipo, x, i){
   if (x.formato === "evento"){
     var int = (x.interes || []).map(function(k){ return esc(INTERES_ES[k] || k); }).join(", ");
     return (int ? "Le interesa: " + int : "No marcó interés") +
-      "<br><small>primer contacto en el evento · sin NIT ni modalidades todavía</small>";
+      "<br><small>primer contacto" + (x.origen ? " en el evento" : "") + " · sin NIT ni modalidades todavía</small>";
   }
   var m = (x.modalidades || []).map(function(k){ return esc(MOD_ES[k] || k); }).join(", ");
   var extra = [];
@@ -44037,13 +44188,13 @@ function filaTope(d, columnas, que, consejo){
 }
 
 var ETIQ_INSC = { voluntario:"Voluntarios", fundacion:"Fundaciones", empresa:"Empresas",
-                  ingeniero:"Ingenieros", apadrinamiento:"Apadrinamientos" };
+                  ingeniero:"Ingenieros", apadrinamiento:"Apadrinamientos", contacto:"Mensajes" };
 
 /* Los botones del filtro. El de «matriculas por verificar» va PRIMERO y con su
    contador: es el unico que bloquea que el concepto de un ingeniero llegue a una
    familia, asi que es lo que hay que ver al abrir la bandeja. */
 /* LOS PLAZOS DE LA BANDEJA, los mismos de las colas de «Hoy» (adminSalud). */
-var PLAZO_INSC = { fundacion: 2, empresa: 2, apadrinamiento: 3, voluntario: 5 };
+var PLAZO_INSC = { fundacion: 2, empresa: 2, contacto: 2, apadrinamiento: 3, voluntario: 5 };
 var ESTADO_INSC_ES = { nueva: "Nueva", en_revision: "En revisión", aceptada: "Aceptada",
                        visitada: "Visitada", convenio: "Convenio", vinculada: "Vinculada",
                        archivada: "Archivada" };
@@ -44073,8 +44224,8 @@ function borradorRespuesta(i, x){
        contestarle a otra persona. */
     asunto = "Impact Journey · Give&Grow";
     cuerpo = en
-      ? "Thank you for stopping by Give&Grow at Social Fest. We would like to tell you how the Impact Journey pilot could work with your team: the outbound leg to a HUB SOCIAL foundation and the return leg to your company. Do you have 20 minutes this week for a call?"
-      : "Gracias por acercarte a Give&Grow en Social Fest. Queremos contarte cómo sería el piloto de Impact Journey con tu equipo: la ida a una fundación del HUB SOCIAL y la vuelta a tu empresa. ¿Tienes 20 minutos esta semana para una llamada?";
+      ? (x.origen ? "Thank you for stopping by Give&Grow at Social Fest." : "Thank you for your interest in Impact Journey.") + " We would like to tell you how the Impact Journey pilot could work with your team: the outbound leg to a HUB SOCIAL foundation and the return leg to your company. Do you have 20 minutes this week for a call?"
+      : (x.origen ? "Gracias por acercarte a Give&Grow en Social Fest." : "Gracias por tu interés en Impact Journey.") + " Queremos contarte cómo sería el piloto de Impact Journey con tu equipo: la ida a una fundación del HUB SOCIAL y la vuelta a tu empresa. ¿Tienes 20 minutos esta semana para una llamada?";
   } else if (i.tipo === "empresa"){
     asunto = en ? "Your alliance request · Give&Grow" : "Tu solicitud de alianza · Give&Grow";
     cuerpo = en
@@ -44085,11 +44236,19 @@ function borradorRespuesta(i, x){
     cuerpo = en
       ? "Thank you for offering your time. We would like to get to know you and find where your trade fits best. When could we talk?"
       : "Gracias por ofrecer tu tiempo. Queremos conocerte y ver juntos dónde encaja mejor tu oficio. ¿Cuándo podemos hablar?";
+  } else if (i.tipo === "contacto"){
+    /* Con lo que escribió debajo: quien responde escribe entre las dos partes. */
+    var cita = String(x.mensaje || ""); if (cita.length > 600) cita = cita.slice(0, 600).replace(/[\\uD800-\\uDBFF]$/, "") + "…";
+    asunto = en ? "Your message to Give&Grow" : "Tu mensaje a Give&Grow";
+    cuerpo = (en ? "Thank you for writing to us." : "Gracias por escribirnos.") + "\\n\\n\\n\\n" + (en ? "You wrote: " : "Nos escribiste: ") + "«" + cita + "»";
   } else {
     asunto = en ? "Your message to Give&Grow" : "Tu mensaje a Give&Grow";
     cuerpo = en ? "Thank you for writing to us. When could we talk?" : "Gracias por escribirnos. ¿Cuándo podemos hablar?";
   }
   var texto = saludo + "\\n\\n" + cuerpo + "\\n\\n" + (en ? "Best regards," : "Un abrazo,") + "\\nGive&Grow International";
+  /* Medio emoji suelto hace que encodeURIComponent lance, y con él se caía la
+     tabla entera: lo escribió un desconocido, así que puede venir. */
+  if (texto.toWellFormed) texto = texto.toWellFormed();
   var enlaces = [];
   if (i.email) enlaces.push('<a href="mailto:' + esc(i.email) + "?subject=" + esc(encodeURIComponent(asunto))
     + "&body=" + esc(encodeURIComponent(texto)) + '">Escribirle</a>');
@@ -44220,7 +44379,10 @@ function cargarInscripciones(){
          comprueba lo mismo: esconder el boton no es la cerradura. */
       var conv = i.convenio || {};
       var fichaEnviada = i.ficha_estado === "enviada";
-      var siguiente = i.estado === "nueva" ? ["en_revision","En revisión"]
+      /* Un mensaje no se acepta: se responde y se cierra. */
+      var esMsj = i.tipo === "contacto";
+      var siguiente = esMsj ? (i.estado === "archivada" ? null : ["archivada","Respondido"])
+                    : i.estado === "nueva" ? ["en_revision","En revisión"]
                     : i.estado === "en_revision" ? ["aceptada","Aceptar"]
                     : (i.estado === "aceptada" && esFund) ? ["visitada","Visita hecha"]
                     : (i.estado === "visitada" && esFund && fichaEnviada) ? ["convenio","Iniciar convenio"]
@@ -44268,7 +44430,7 @@ function cargarInscripciones(){
           (enlaces.length ? "<br><small>" + enlaces.join(" · ") + "</small>" : "") +
           (i.tipo === "ingeniero" ? "" : borradorRespuesta(i, x)) + "</td>" +
         "<td>" + esc(enCO(i.creada_en, 10)) + fechaConPlazo(i) + "</td>" +
-        "<td>" + esc(ESTADO_INSC_ES[i.estado] || i.estado) + (i.tipo === "ingeniero" ? "<br>" + selloMatricula(x) : "") + "</td>" +
+        "<td>" + esc(esMsj && i.estado === "archivada" ? "Respondido" : ESTADO_INSC_ES[i.estado] || i.estado) + (i.tipo === "ingeniero" ? "<br>" + selloMatricula(x) : "") + "</td>" +
         "<td>" + (siguiente ? '<button class="btn btn-g" data-ins="' + i.id + '" data-e="' + siguiente[0] + '" data-de="' + esc(i.estado) + '" data-nombre="' + esc(i.nombre || "") + '">' + siguiente[1] + '</button>'
                   : espera ? '<small class="mu">' + espera + "</small>" : "—") +
           (i.tipo === "ingeniero" ? accionesMatricula(i, x) : "") +
@@ -45175,7 +45337,7 @@ document.addEventListener("click", function(e){
     confirmarPeligro({ titulo: "Suprimir los datos de «" + (ib.getAttribute("data-nombre") || "#" + idIns) + "»",
       detalle: "<p>Se borran para siempre la inscripción #" + esc(idIns) + " (" + esc(ib.getAttribute("data-tipo") || "") +
         ") y sus consentimientos: nombre, correo, teléfono y todo lo que escribió. <strong>No se puede deshacer.</strong></p>" +
-        "<p>Es para cuando la persona pide que borremos sus datos (Ley 1581). Para cerrar una solicitud, usa «Archivar».</p>" +
+        "<p>Es para cuando la persona pide que borremos sus datos (Ley 1581). Para cerrar una solicitud, usa «" + (ib.getAttribute("data-tipo") === "contacto" ? "Respondido" : "Archivar") + "».</p>" +
         '<p class="mu">Queda una línea de auditoría con quién, cuándo y el motivo, sin el nombre ni el correo.</p>',
       motivo: true, etiquetaMotivo: "Motivo", boton: "Suprimir para siempre",
       hacer: function(mot){
@@ -45233,9 +45395,12 @@ function moverInscripcion(id, estado, b, op){
           cargarInscripciones();
           return false;
         }
-        var inverso = (estado === "archivada" && op.de === "en_revision") ? "en_revision"
+        /* Un mensaje se cierra con «Respondido» y de un solo clic: si fue un error,
+           «Deshacer» lo reabre y vuelve a contar como pendiente. */
+        var respondido = etiqueta === "Respondido";
+        var inverso = (estado === "archivada" && (respondido || op.de === "en_revision")) ? "en_revision"
                     : (estado === "en_revision" && op.de === "archivada") ? "archivada" : null;
-        var txt = "«" + nombre + "» pasó a «" + (ESTADO_INSC_ES[estado] || estado) + "»." +
+        var txt = "«" + nombre + "» pasó a «" + (respondido ? etiqueta : ESTADO_INSC_ES[estado] || estado) + "»." +
           (res.d && res.d.aviso === "correo_enviado" ? " Correo enviado." : "");
         if (res.d && res.d.aviso === "correo_fallo"){
           avisoError("«" + nombre + "» quedó en «" + (ESTADO_INSC_ES[estado] || estado) + "», pero el correo a la fundación NO salió. Escríbele tú, o mira la cola de correos en Salud.");
@@ -49308,7 +49473,7 @@ var ESTADO_INSC_ES = { nueva: "Nueva, sin responder", en_revision: "En revisión
   convenio: "En convenio", vinculada: "Vinculada", archivada: "Archivada", rechazada: "Rechazada" };
 var CT_ETIQ = { donante: "Donante", miembro: "Miembro", honor: "Honor", fundacion: "Fundación", empresa: "Empresa",
   voluntario: "Voluntario", ingeniero: "Ingeniero", padrino: "Padrino", especie: "Ofrece en especie", socialfest: "Social Fest",
-  sin_pago: "Intento sin pagar" };
+  contacto: "Escribió por la página", sin_pago: "Intento sin pagar" };
 var CT_DATOS = null, CT_FICHA = null;
 
 function chipsEtiquetas(l){
@@ -53012,7 +53177,7 @@ function paginaMetodoPago(cfg) {
 + '<body>\n'
 + '<main class="wrap pm">\n'
 + '  <div class="pm-top">\n'
-+ '    <a class="card-link" href="/membresias">&larr; ' + esc(T.volver) + '</a>\n'
++ '    <a class="card-link" href="/membresias' + (en ? '?lang=en' : '') + '">&larr; ' + esc(T.volver) + '</a>\n'
 + '    <a class="card-link" href="' + esc(otro) + '" hreflang="' + T.otroLang + '" lang="' + T.otroLang + '">' + esc(T.otroIdioma) + '</a>\n'
 + '  </div>\n'
 + '  <h1 class="pm-t">' + esc(T.h1) + '</h1>\n'
@@ -53708,6 +53873,9 @@ async function destinosMembresia(env) {
                programa si lo tiene, o la unidad en su idioma. */
             es: String(u.project || u.es || u.id).slice(0, 120),
             en: String(u.project || u.en || u.es || u.id).slice(0, 120),
+            /* Solo para mostrar, igual que en Donar. `en` se guarda con el
+               aporte y no cambia. */
+            enPantalla: String(u.projectEn || u.project || u.en || u.es || u.id).slice(0, 120),
             fundacion: String(p.name || "").slice(0, 120)
           }));
         }
@@ -53736,7 +53904,7 @@ async function destinoMembresia(env, valor) {
    fundacion va delante porque el credito del programa es suyo. */
 function nombreDestinoMb(d, en) {
   if (!d) return en ? "Where it's needed most (general fund)" : "Donde más se necesite (fondo general)";
-  const prog = en ? d.en : d.es;
+  const prog = en ? (d.enPantalla || d.en) : d.es;
   return d.fundacion ? d.fundacion + " · " + prog : prog;
 }
 
@@ -54356,7 +54524,7 @@ function paginaPagoListo(url, cfg) {
      la seccion del sitio donde vive todo lo de quien ya dono —rastrear la guia,
      recuperar el enlace de la membresia, pedir el certificado— y es a donde
      tiene que poder volver sin buscarla. */
-  const volver = "/#membresias";
+  const volver = "/" + (en ? "?lang=en" : "") + "#membresias";
   const acciones = enlaceBaja
     ? '<a class="btn btn-g" href="' + esc(enlaceBaja) + '">' + esc(T.verMembresia) + '</a>\n'
       + '    <a class="card-link" href="/#mi-aporte">' + esc(T.miAporte) + '</a>\n'
@@ -54546,26 +54714,26 @@ const RUTAS_INDEXABLES = {
   },
   donar: {
     t: "Donar · Give&Grow International",
-    d: "Haz tu donación a Give&Grow con trazabilidad completa y beneficio tributario. Cada aporte transforma una vida.",
+    d: "Elige el destino, calcula tu beneficio tributario y sigue tu aporte con su número de guía.",
     en: {
       t: "Donate · Give&Grow International",
-      d: "Donate to Give&Grow with full traceability and a tax benefit. Every gift transforms a life."
+      d: "Choose the destination, estimate your tax benefit and follow your gift with its tracking number."
     }
   },
   membresias: {
     t: "Membresías · Give&Grow International",
-    d: "Hazte miembro de Give&Grow: dona de forma recurrente, crece de Semilla a Bosque y suma beneficios en cada nivel.",
+    d: "Hazte miembro de Give&Grow: dona de forma recurrente, de Semilla a Bosque. Cada nivel dice qué está disponible hoy y qué está en preparación.",
     en: {
       t: "Memberships · Give&Grow International",
-      d: "Become a Give&Grow member: give monthly, grow from Seed to Forest and add benefits at each tier."
+      d: "Become a Give&Grow member: give monthly, from Seed to Forest. Each tier says what is available today and what is in preparation."
     }
   },
   voluntariado: {
     t: "Voluntariado e Impact Journey · Give&Grow International",
-    d: "Tres maneras de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",
+    d: "Cinco formas de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",
     en: {
       t: "Volunteering & Impact Journey · Give&Grow International",
-      d: "Three ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."
+      d: "Five ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."
     }
   },
   fundaciones: {
@@ -54626,10 +54794,10 @@ const RUTAS_INDEXABLES = {
   },
   regalos: {
     t: "Regalos de diciembre · Give&Grow International",
-    d: "Regalos de Navidad para niñas y niños de Leticia (Amazonas), Uribia (La Guajira) y Medellín (Antioquia). Mira cómo avanza cada zona y sigue cada regalo hasta su entrega con acta.",
+    d: "La campaña de Navidad 2026 terminó. Mira cuántos regalos se financiaron para niñas y niños de Leticia, Uribia y Medellín, y sigue el tuyo con el enlace que te llegó al correo.",
     en: {
       t: "December Gifts · Give&Grow International",
-      d: "Christmas gifts for girls and boys in Leticia (Amazonas), Uribia (La Guajira) and Medellín (Antioquia). See how each area is doing and follow every gift until it is delivered and recorded."
+      d: "The Christmas 2026 campaign has ended. See how many gifts were funded for girls and boys in Leticia, Uribia and Medellín, and follow yours with the link we emailed you."
     }
   },
   apadrinamiento: {
@@ -54769,15 +54937,15 @@ function regalosIncrustable(r) {
 
    Ahora cada una sale con su <main> y sin los de las demás. Se quedan en todas
    los que no tienen dirección propia y se abren desde cualquier parte: la ficha
-   de una fundación, de un comercio o de una empresa, el rastreo, «mi aporte»,
-   reportar, la vuelta del pago, privacidad y el 404. El resto (aliados,
-   apadrinar y las de Mira Mi Casa) se pide con `/?todo=1`, que sirve el archivo
-   entero, como antes, y no se indexa.
+   de una fundación, de un comercio o de una empresa, el formulario de aliados,
+   el rastreo, «mi aporte», reportar, la vuelta del pago, privacidad y el 404.
+   El resto (apadrinar y las de Mira Mi Casa) se pide con `/?todo=1`, que sirve
+   el archivo entero, como antes, y no se indexa.
 
    app.js lo sabe: si la página que se pide no está en el documento, navega a
    su dirección en vez de mostrarla (`paginaEnOtraCarga`). `/gracias`, `/caso/…`
    y el dominio de Mira Mi Casa siguen recibiendo el archivo entero. */
-const PAGINAS_QUE_QUEDAN = new Set(["ficha", "comercio", "empresa", "gracias", "reportar", "rastrea", "mi-aporte", "privacidad", "e404"]);
+const PAGINAS_QUE_QUEDAN = new Set(["ficha", "comercio", "empresa", "gracias", "aliados", "reportar", "rastrea", "mi-aporte", "privacidad", "e404"]);
 function soloEstaPagina(r, id) {
   return r.on("main.page", { element(el) {
     const p = String(el.getAttribute("id") || "").replace(/^page-/, "");
@@ -54888,7 +55056,7 @@ function paginaMembresia(m, lang, estado, tema) {
     + ';text-align:right;font-weight:600">' + esc(v) + '</td></tr>\n');
 
   let cuerpo = ""
-    + '  <p><a class="card-link" href="/membresias">&larr; ' + esc(T.volver) + '</a></p>\n'
+    + '  <p><a class="card-link" href="/membresias' + (en ? '?lang=en' : '') + '">&larr; ' + esc(T.volver) + '</a></p>\n'
     + '  <h1>' + esc(T.titulo) + '</h1>\n';
 
   if (estado === "hecho") {
@@ -54926,7 +55094,7 @@ function paginaMembresia(m, lang, estado, tema) {
     cuerpo += '  <section class="card" style="margin-top:26px;padding:20px">\n'
       + '    <h2 style="margin-top:0">' + esc(T.yaT) + '</h2>\n'
       + '    <p class="mu">' + esc(T.yaP) + '</p>\n'
-      + '    <p style="margin-top:16px"><a class="btn btn-g" href="/membresias">' + esc(T.volverM) + '</a></p>\n'
+      + '    <p style="margin-top:16px"><a class="btn btn-g" href="/membresias' + (en ? '?lang=en' : '') + '">' + esc(T.volverM) + '</a></p>\n'
       + '  </section>\n';
   }
 
@@ -55056,7 +55224,7 @@ function paginaPedirEnlace(lang, enviado, tema) {
   };
 
   const cuerpo = ""
-    + '  <p><a class="card-link" href="/membresias">&larr; ' + esc(T.volver) + '</a></p>\n'
+    + '  <p><a class="card-link" href="/membresias' + (en ? '?lang=en' : '') + '">&larr; ' + esc(T.volver) + '</a></p>\n'
     + '  <h1>' + esc(T.titulo) + '</h1>\n'
     + (enviado
         ? '  <p class="lead">' + esc(T.hecho) + '</p>\n'
@@ -55315,7 +55483,7 @@ function sharePage(p, lang) {
   const urlEs = ORIGIN + "/f/" + p.id;
   const urlEn = urlEs + "/en";
   const url = en ? urlEn : urlEs;
-  const spa = "/#fundacion/" + p.id;
+  const spa = "/" + (en ? "?lang=en" : "") + "#fundacion/" + p.id;
 
   const chip = (v) => v ? '<span class="eco-chip">' + esc(v) + '</span>' : "";
   const tarjetas = (lista) => (lista || []).map((x) =>
@@ -55349,7 +55517,7 @@ ${HOJA_CSS}
 </head>
 <body>
 <main class="wrap" style="padding-top:34px;padding-bottom:48px">
-  <p><a class="card-link" href="/hub">&larr; ${esc(T.volver)}</a></p>
+  <p><a class="card-link" href="/hub${en ? "?lang=en" : ""}">&larr; ${esc(T.volver)}</a></p>
   ${showLogo ? '<img src="' + esc(p.logo) + '" alt="" width="120" height="120" style="object-fit:contain;margin-bottom:14px">' : ""}
   <h1>${esc(p.name)}</h1>
   ${tx(pr.badge) ? '<p><span class="tag">' + esc(tx(pr.badge)) + '</span></p>' : ""}
@@ -55867,6 +56035,7 @@ export default {
          recordatorio del dia 7 y la supresion del dia 30. Antes de la alerta,
          que lee su latido como el de los demas. */
       await correrTrabajo(env, "autorizaciones-acudiente", vencerAutorizacionesAcudiente);
+      await correrTrabajo(env, "mensajes-contacto", vencerMensajesContacto);
       await correrTrabajo(env, "alerta-operacion", alertaOperacion);
     })());
   },
@@ -57316,6 +57485,15 @@ export default {
     }
     if (ruta.startsWith("/caso/")) {
       return env.ASSETS.fetch(new Request(new URL("/", url).toString(), request));
+    }
+
+    /* Las que solo existen con almohadilla, escritas a mano: /rastrea daba 404
+       a quien ya donó (24 dic 2026). Un salto y no una página: siguen fuera de
+       RUTAS_INDEXABLES y del sitemap. En Mira Mi Casa no existen. */
+    const rAlm = ruta.match(/^\/(rastrea|mi-aporte|aliados|reportar)\/?$/);
+    if (rAlm && !HOST_MMC.test(url.hostname)) {
+      /* Con lo que traiga: la guía (`?g=`), el idioma y de dónde vino. */
+      return Response.redirect(url.origin + "/" + url.search + "#" + rAlm[1], 302);
     }
 
     return env.ASSETS.fetch(request);

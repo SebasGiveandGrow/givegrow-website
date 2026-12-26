@@ -59,8 +59,8 @@ var I18N = {
     "impactos.live.p":"El módulo en terreno: recibe, clasifica y redistribuye las donaciones, y produce el acta y la foto de cada entrega. Todo lo que este sitio puede probar sale de ahí.",
     "impactos.live.link":"Conoce el HUB SOCIAL",
     "impactos.u1.t":"El registro de la red",
-    "impactos.u1.p":"El mapa y el muro de aliadas se dibujan desde una sola fuente verificada: quién entró, en qué zona trabaja y con qué consentimiento se publica su material.",
-    "impactos.u1.link":"Ver el mapa de la red",
+    "impactos.u1.p":"El muro de aliadas se dibuja desde una sola fuente verificada: quién entró, en qué zona trabaja y con qué consentimiento se publica su material.",
+    "impactos.u1.link":"Ver las fundaciones de la red",
     "impactos.u2.t":"El cálculo del impacto",
     "impactos.u2.p":"La calculadora no estima al aire: usa unidades documentadas por las propias fundaciones. Un plato de comida en Niños del Futuro cuesta $4.000, y de ahí sale la equivalencia que ves.",
     "impactos.u2.link":"Probar la calculadora",
@@ -251,7 +251,7 @@ var I18N = {
     "nav.miaporte":"Mi aporte",
     "nav.d.miaporte":"Rastrea tu donación y gestiona tu membresía",
     "nav.d.origen":"Cómo y por qué nació la fundación",
-    "nav.d.impacto":"Fotos, mapa e historias verificables",
+    "nav.d.impacto":"Lo que hicimos en 2026, y fotos de terreno",
     "nav.d.impactos":"El sistema que registra cada aporte",
     "nav.medicion":"Cómo medimos",
     "nav.d.medicion":"Hasta dónde podemos afirmar, y con qué respaldo",
@@ -427,13 +427,13 @@ var I18N = {
     "nav.g.proyectos":"Proyectos",
     "pry.ey":"Nuestros proyectos",
     "pry.h1":"Lo que tenemos en marcha, y lo que ya entregamos.",
-    "pry.lead":"Estos son los proyectos propios de la Fundación: campañas con fecha de cierre, programas que no se detienen y lo que ya cerramos, con su evidencia. Los programas de las fundaciones aliadas están en el HUB SOCIAL, con su nombre: el crédito es de ellas.",
+    "pry.lead":"Estos son los proyectos propios de la Fundación: campañas con fecha de cierre, programas que no se detienen y lo que ya cerramos. Los programas de las fundaciones aliadas están en el HUB SOCIAL, con su nombre: el crédito es de ellas.",
     "pry.curso.h":"En curso",
     "pry.perm.h":"Programas permanentes",
     "pry.cerr.h":"Lo que ya cerramos",
     "pry.cargando":"Cargando los proyectos…",
     "pry.error":"No pudimos cargar los proyectos. Revisa tu conexión y vuelve a intentarlo.",
-    "pry.nota":"Evidencia, no promesas: cada cifra sale en vivo de los mismos registros que ves en la página del proyecto. Si una no carga, no la reemplazamos por un número a ojo.",
+    "pry.nota":"Las cifras de la red y de los programas se leen en vivo; las de lo que ya cerramos son datos fijos. Si una no carga, no la reemplazamos por un número a ojo.",
     "pry.vacio.curso":"Ahora mismo no hay una campaña abierta. La próxima aparece aquí.",
     "pry.est.activa":"En curso",
     "pry.est.permanente":"Permanente",
@@ -537,7 +537,8 @@ var I18N = {
     "ally.f.razon":"Razón social o nombre del emprendimiento *",
     "ally.f.nit":"NIT o documento",
     "ally.f.rep":"Representante legal",
-    "ally.f.contacto":"Contacto (nombre y cargo)",
+    "ally.f.contacto":"Contacto (nombre y cargo) *",
+    "ally.mas":"Cuéntanos más de tu empresa (opcional)",
     "ally.f.correo":"Correo *",
     "ally.f.tel":"Celular o WhatsApp *",
     "ally.f.ciudad":"Ciudad",
@@ -600,6 +601,7 @@ var I18N = {
     "ally.err.serv":"Describe el servicio que ofreces a la población vulnerable.",
     "ally.err.send":"No pudimos enviar tu solicitud. Vuelve a intentarlo en un momento, o escríbenos a contacto@thegiveandgrowproject.org.",
     "ally.err.razon":"Nos falta la razón social o el nombre del emprendimiento.",
+    "ally.err.contacto":"Escribe el nombre de la persona a quien le respondemos.",
     "ally.err.email":"Revisa el correo: parece que tiene algo raro.",
     "form.err.muchas":"Ya recibimos varios envíos desde este correo hace un momento. Si ya mandaste el tuyo, no hace falta repetirlo: te escribimos a ese correo. Si no, espera unos minutos y vuelve a intentarlo.",
     "form.lim.lleno":"llegaste al límite. Si pegaste un texto, revisa que no se haya cortado el final.",
@@ -611,8 +613,6 @@ var I18N = {
     "rep.ref":"Número del comprobante (opcional, ayuda mucho)",
     "rep.ref.ph":"El número que aparece en tu comprobante o extracto",
     "rep.dest":"¿A dónde va?",
-    "rep.dest.fondo":"Donde más se necesite (fondo general)",
-    "rep.dest.brigada":"Brigada de atención a emergencia · 5 sectores",
     "rep.nombre":"Nombre o razón social",
     "rep.email":"Correo",
     "rep.cert":"Quiero certificado de donación",
@@ -621,6 +621,8 @@ var I18N = {
     "rep.sending":"Registrando…",
     "rep.err":"No pudimos registrarlo. Intenta de nuevo o escríbenos.",
     "rep.err.monto":"Escribe el monto que transferiste.",
+    "rep.err.min":"Aquí se reportan transferencias desde $5.000. Revisa que no le falten ceros al monto.",
+    "rep.err.max":"Aquí se reportan transferencias de hasta $20.000.000. Si la tuya fue mayor, escríbenos y la registramos contigo.",
     "rep.err.fecha":"Falta la fecha de la transferencia.",
     "rep.err.nombre":"Falta tu nombre.",
     "rep.err.email":"Ese correo no parece válido.",
@@ -935,7 +937,7 @@ var I18N = {
     "ap.err.send":"No pudimos enviar tu ofrecimiento. Revisa los datos e intenta otra vez.",
     "track.ey":"Trazabilidad real",
     "track.t":"Rastrea tu donación",
-    "track.lead":"Cada donación tiene un número de guía único. Escríbelo y sigue su recorrido, de principio a fin.",
+    "track.lead":"Tu recibo trae un número de guía único. Escríbelo y sigue el recorrido de tu aporte, de principio a fin.",
     "track.ph":"GG-2026-000001",
     "track.aria":"Número de guía de tu donación",
     "calc.slider.aria":"Ajusta el monto de tu donación",
@@ -1024,7 +1026,7 @@ var I18N = {
     "hub.intro.p2":"Es nuestro motor operativo en terreno: el puente que conecta la generosidad de donantes y empresas con fundaciones de base verificadas, de forma trazable y sostenible. Recibes recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega.",
     "hub.found.ey":"Fundaciones del HUB SOCIAL",
     "hub.found.t":"Quiénes forman la red hoy",
-    "hub.found.p":"Hoy la red reúne tres fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio — sin nombres ni cifras infladas.",
+    "hub.found.p":"Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio — sin nombres ni cifras infladas.",
     "hub.aporta.ey":"Aliadas que aportan",
     "hub.aporta.t":"Fundaciones que fortalecen el HUB SOCIAL",
     "hub.aporta.p":"No todas las aliadas entran a recibir. Algunas fundaciones suman capacidades, servicios y conocimiento que hacen más fuerte al HUB SOCIAL y a Give&Grow — y así llegan mejor a las comunidades.",
@@ -1061,6 +1063,7 @@ var I18N = {
     "emp.piloto.t":"Te proponemos un piloto, con la ida y la vuelta.",
     "emp.piloto.p":"Tu equipo va a una fundación del HUB SOCIAL, y después esa comunidad visita tu empresa para ver cómo se trabaja ahí. Ya hicimos jornadas con donantes individuales; con un equipo de empresa todavía no, y por eso es un piloto: lo diseñamos juntos.",
     "emp.piloto.btn":"Proponer el piloto",
+    "emp.piloto.href":"/socialfest?desde=empresas#sf-empresa",
     "emp.aliadas.ey":"Red de empresas aliadas",
     "emp.aliadas.t":"Empresas que crecen dando",
     "emp.aliadas.lead":"Aquí verás las empresas que ya suman al impacto, cada una con lo que aporta y con su autorización para aparecer.",
@@ -1296,7 +1299,7 @@ var I18N = {
     "ff.nit.help":"Como aparece en el RUT, con el dígito de verificación después del guion.",
     "ff.zona":"Barrio o sector y ciudad donde trabaja",
     "ff.zona.ph":"Ej. La Honda, Manrique, Medellín",
-    "ff.zona.help":"El sector, no la dirección exacta. En el mapa de la red el pin va a nivel de barrio, nunca a la puerta.",
+    "ff.zona.help":"El sector, no la dirección exacta. En el sitio publicamos el barrio, nunca la puerta.",
     "ff.ciudad":"Ciudad (opcional)",
     "ff.email":"Correo de contacto",
     "ff.tel":"Celular o WhatsApp",
@@ -1358,7 +1361,12 @@ var I18N = {
     "vol.link":"Ver el programa de voluntariado",
     "fund.ey":"Para fundaciones",
     "fund.t":"Aplica al HUB SOCIAL.",
-    "fund.lead":"Hoy la red reúne tres fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio.",
+    "fund.lead":"Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio.",
+    "fund.rec.t":"Qué recibe tu fundación",
+    "fund.rec.p":"Donaciones dirigidas a tus programas, con número de guía. Una ficha pública en este sitio, que se publica cuando la autorizas. Y, desde que aceptamos tu solicitud, un portal propio: ahí sigues el proceso, subes tus documentos y, después de la visita, actualizas tu perfil.",
+    "fund.rec.link":"Ver una ficha publicada →",
+    "fund.cost.t":"Cuánto cuesta",
+    "fund.cost.p":"Nada: ni la vinculación ni el convenio tienen costo.",
     "fund.req.t":"Qué buscamos",
     "fund.req.p":"Fundaciones y proyectos comunitarios de base, con trabajo verificable en campo y disposición a la trazabilidad. Cada una entra con verificación y convenio; algunas son proyectos comunitarios de base, y lo decimos en su ficha.",
     "fund.give.t":"Aliadas que aportan",
@@ -1371,9 +1379,22 @@ var I18N = {
     "grat.lead":"Una red de empresas aliadas que ofrecen beneficios voluntarios a los miembros activos, desde el nivel Retoño, y para los miembros de honor.",
     "imp.ey":"Impacto",
     "imp.t":"Evidencia, no promesas.",
-    "imp.tab.gal":"Galería",
-    "imp.tab.map":"Mapa",
-    "imp.tab.blog":"Historias",
+    "hizo.ey":"Evidencia, no promesas",
+    "hizo.t":"Lo que hicimos en 2026.",
+    "hizo.mar.q":"niñas y niños viajaron al mar",
+    "hizo.mar.c":"14 de diciembre, junto a la Fundación Niños del Futuro y Positive Potential.",
+    "hizo.mar.a":"Ver el proyecto",
+    "hizo.reg.q":"regalos entregados en el Amazonas",
+    "hizo.reg.c":"8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential.",
+    "hizo.reg.a":"Ver las fotos y los videos",
+    "hizo.brig.n":"12,5 t",
+    "hizo.brig.q":"de ayuda despachadas tras el sismo",
+    "hizo.brig.c":"Agosto, según el inventario de carga de la brigada.",
+    "hizo.brig.a":"Ver la brigada",
+    "imp.fotos.t":"Fotos de terreno",
+    "imp.fotos.todas":"Ver las {n} fotos",
+    "track.real.t":"Una entrega que ya puedes ver:",
+    "track.real.p":"el 8 de diciembre de 2026 llegaron 513 regalos al Amazonas.",
     "alma.placeholder":"Escribe tu pregunta...",
     "hero.imgalt":"Padre e hijo juegan con un balón entregado en jornada, en su comunidad wayuu de la Alta Guajira",
     "banner.ey":"La Guajira · enero de 2025 · trabajo de campo del fundador, antes de constituir la Fundación",
@@ -1434,7 +1455,7 @@ var I18N = {
     "pay.now.t":"Tarjeta o Botón Bancolombia",
     "pay.now.p":"Sales a Wompi, la pasarela de pagos de Bancolombia, y vuelves con tu número de guía. Nosotros nunca vemos ni guardamos los datos de tu medio de pago.",
     "pay.now.btn":"Continuar al pago",
-    "pay.via.wompi":"Bancolombia",
+    "pay.via.wompi":"Tarjeta",
     "pay.via.paypal":"PayPal",
     "pay.now.t.pp":"PayPal, en dólares",
     "pay.now.p.pp":"Para quien no está en Colombia. Convertimos tu aporte con la TRM oficial del día y PayPal cobra en dólares. Su comisión internacional se lleva cerca del 10 %.",
@@ -1448,6 +1469,7 @@ var I18N = {
     "pay.now.cerrado":"El pago en línea está cerrado en este momento, así que reintentar no va a servir. Aporta por transferencia con los datos de abajo: recibes tu número de guía al instante y subes ahí mismo el comprobante.",
     "pay.now.monto":"Ese monto está fuera de lo que acepta la pasarela: el mínimo es $5.000 y el máximo $20.000.000. Si quieres aportar más, escríbenos y lo coordinamos.",
     "pay.now.rec.m":"La membresía mensual es un débito automático de verdad: al continuar registras tu tarjeta en la página segura de Wompi, el primer cobro sale hoy y los siguientes cada mes. Va al fondo general y la terminas cuando quieras.",
+    "pay.now.rec.m.dest":"La membresía mensual es un débito automático de verdad: al continuar registras tu tarjeta en la página segura de Wompi, el primer cobro sale hoy y los siguientes cada mes. Va a {destino} y la terminas cuando quieras.",
     "pay.now.rec.a":"Un aporte anual se cobra una sola vez, hoy: no es un débito automático. Si quieres repetirlo el año que viene, vuelves y lo haces de nuevo.",
     "pay.cert":"Quiero certificado de donación",
     "pay.cert.h":"Opcional. Sirve para el descuento tributario en Colombia y lo firman el Representante Legal y la Revisora Fiscal.",
@@ -1462,7 +1484,7 @@ var I18N = {
     "pay.cert.ciudad":"Ciudad de domicilio",
     "pay.cert.err":"Para el certificado necesitamos el número de documento (solo números y letras) y tu ciudad.",
     "pay.other":"Otras formas de aportar",
-    "pay.other.p":"Si prefieres no pagar en línea, o si tu aporte no es dinero.",
+    "pay.other.p":"Si prefieres transferir a nuestra cuenta, si aportas con PayPal desde fuera de Colombia, o si tu aporte no es dinero.",
     "pay.other.money":"Transferencia o PayPal",
     "give.extra.t":"Más allá del dinero",
     "give.extra.p":"Más allá del aporte monetario, puedes sumar de otras formas. Cuéntanos cuál te interesa y te contactamos.",
@@ -1491,6 +1513,7 @@ var I18N = {
     "gracias.slow":"La confirmación está tardando más de lo normal. No cierres esta página con prisa: guarda tu número de guía y consúltalo en «Rastrea tu donación» en unos minutos. Si el cobro se hizo, aparecerá.",
     "gracias.save":"Guarda tu número de guía. Es el mismo con el que puedes rastrear tu aporte de principio a fin.",
     "gracias.track":"Rastrear mi aporte",
+    "gracias.retry":"Intentar de nuevo",
     "gracias.home":"Volver al inicio",
     "gracias.miaporte":"Tu membresía, tu certificado y el rastreo de tus aportes están en Mi aporte →",
     "gracias.sub.t":"Tu membresía quedó registrada.",
@@ -1505,7 +1528,7 @@ var I18N = {
     "gracias.pp.p":"Por este camino tu aporte no lleva número de guía nuestro: el comprobante te lo envía PayPal a tu correo. Si la hiciste mensual, la pausas o la cancelas desde tu propia cuenta de PayPal, sin escribirnos. El certificado de donación aplica a donaciones en pesos colombianos para el impuesto de renta en Colombia, así que un aporte en dólares por PayPal no lo lleva.",
     "gracias.lost.t":"No encontramos esa transacción.",
     "gracias.lost.p":"Puede que el enlace haya perdido su identificador. Si hiciste un aporte, busca tu número de guía en el correo de confirmación y consúltalo en «Rastrea tu donación».",
-    "pay.tab.banco":"Bancolombia",
+    "pay.tab.banco":"Transferencia bancaria",
     "pay.tab.paypal":"PayPal",
     "pay.banco.note":"Transfiere y repórtalo en el sitio: recibes tu número de guía al instante y subes ahí mismo el comprobante. Lo contrastamos contra el extracto y te llega tu recibo; si lo pediste, después el certificado firmado.",
     "pay.bank":"Banco",
@@ -1598,7 +1621,7 @@ var I18N = {
     "std.chs.c8":"8 · Personal competente",
     "std.chs.c8.p":"La matrícula de cada ingeniero se verifica a mano en el registro público del COPNIA. Es el único filtro del proyecto y no lo queremos automático. El código de conducta está redactado y pendiente de adopción por el máximo órgano de dirección que definen los estatutos (hoy, el fundador).",
     "std.chs.c9":"9 · Recursos bien manejados",
-    "std.chs.c9.p":"Ningún voluntario recibe ni custodia dinero: todo aporte entra por pasarela o por cuenta bancaria a nombre de la Fundación, genera número de guía y su entrega se documenta con acta firmada por quien recibe. El certificado de donación lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento.",
+    "std.chs.c9.p":"Ningún voluntario recibe ni custodia dinero: todo aporte entra por pasarela o por cuenta bancaria a nombre de la Fundación, queda registrado y su entrega se documenta con acta firmada por quien recibe. El certificado de donación lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento.",
     "std.chs.nota":"Ningún compromiso aparece aquí como cumplido si no podemos mostrar con qué. Cinco van a medias: decirlo es más útil, para quien nos evalúa y para nosotros, que un cuadro entero en verde que no resistiría diez minutos de comprobación.",
     "nav.quejas":"Quejas y sugerencias",
     "qj.ey":"Quejas y sugerencias",
@@ -1741,6 +1764,13 @@ var I18N = {
     "form.email":"Correo",
     "form.msg":"Mensaje",
     "form.send":"Enviar mensaje",
+    "cf.err.correo":"Escribe tu correo: ahí te respondemos.",
+    "cf.err.msg":"Escribe tu mensaje, por favor.",
+    "cf.datos":"Acepto que Give&Grow use mis datos para responderme, según la",
+    "cf.err.datos":"Marca la casilla para que podamos guardar tu mensaje y responderte.",
+    "cf.enviando":"Enviando…",
+    "cf.ok":"Recibimos tu mensaje. Te respondemos al correo o al celular que dejaste.",
+    "cf.err.envio":"No pudimos enviar tu mensaje. Inténtalo de nuevo, o mándalo desde tu correo:",
     "contacto.email":"Correo",
     "contacto.phone":"WhatsApp",
     "contacto.loc":"Ubicación",
@@ -1796,15 +1826,16 @@ var I18N = {
     "com.cta.p":"Este beneficio es para los miembros de Give&Grow. Hazte miembro y accede a esta y otras alianzas.",
     "com.cta.btn":"Quiero ser miembro",
     "faq.q7":"¿Puedo hacer un aporte único en lugar de mensual?",
-    "faq.a7":"Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. En todos los casos recibes tu recibo con número de guía al confirmarse el pago. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad.",
+    "faq.a7":"Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. Si pagas en línea, o transfieres y lo reportas, recibes tu recibo con número de guía al confirmarse; en un aporte único por PayPal, el comprobante te lo manda PayPal. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad.",
     "faq.q8":"¿Puedo donar desde el exterior?",
     "faq.a8":"Sí. En la pestaña de PayPal del formulario de donación hay un enlace directo, en dólares. Ten en cuenta que su comisión internacional se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia.",
     "faq.q9":"¿Cómo sé a dónde fue mi aporte?",
-    "faq.a9":"Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado.",
+    "faq.a9":"Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago (en un aporte único por PayPal, el comprobante te lo manda PayPal); el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado.",
     "faq.q10":"¿Qué son ImpactOS y ALMA?",
     "faq.a10":"ImpactOS es el sistema con el que damos trazabilidad al impacto del HUB SOCIAL: ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción. ALMA es la asistente que responde tus dudas sobre la fundación aquí en el sitio.",
     "ndf.badge":"Proyecto comunitario de base",
-    "faq.cta.emp":"Explora las alianzas empresariales →",
+    "faq.cta.track":"Rastrea tu donación →",
+    "faq.cta.grat":"Ver el Programa de Gratitud →",
     "faq.cta.fund":"Vincula tu fundación al HUB SOCIAL →",
     "map.visit":"Ver sitio web",
     "map.leg.f":"Fundaciones aliadas",
@@ -1862,7 +1893,7 @@ var I18N = {
     "pay.how.s3.p":"El recibo con tu número de guía te llega apenas se confirma el pago, automático. El certificado de donación (Art. 257 ET) es distinto: lo revisamos y lo firman el Representante Legal y la Revisora Fiscal, así que no es inmediato.",
     "pay.how.sec.t":"Consejos de seguridad",
     "pay.how.sec.p":"Nunca compartas tus claves con nadie y verifica que la página tenga candado (https). Give&Grow no pide contraseñas por WhatsApp ni correo. Si tienes una membresía, puedes terminarla cuando quieras desde el enlace de tu propia membresía.",
-    "faq.a6":"El HUB SOCIAL no es solo un canal para donar: es un centro operativo con cinco rutas que conectan alianzas, donaciones e impacto medible. Tres cosas lo definen. Primero, trazabilidad: tu aporte tiene número de guía y recibo automático; si lo pides, certificado de donación firmado; y cuando la fundación entrega, el acta firmada y sus fotos aparecen en tu rastreo. Segundo, evidencia, no promesas: somos una fundación joven que muestra lo que puede probar, sin cifras infladas, y trabajamos con fundaciones aliadas verificadas en territorio. Tercero, reciprocidad: quien da también crece — los miembros acceden a los beneficios del Programa de Gratitud y las empresas ganan visibilidad como negocios con propósito. Es lo que resume nuestro lema: «Dar para crecer, crecer para dar más».",
+    "faq.a6":"El HUB SOCIAL no es solo un canal para donar: es un centro operativo con cinco rutas que conectan alianzas, donaciones e impacto medible. Tres cosas lo definen. Primero, trazabilidad: tu aporte tiene número de guía y recibo automático (en un aporte único por PayPal, el comprobante lo manda PayPal); si lo pides, certificado de donación firmado; y cuando la fundación entrega, el acta firmada y sus fotos aparecen en tu rastreo. Segundo, evidencia, no promesas: somos una fundación joven que muestra lo que puede probar, sin cifras infladas, y trabajamos con fundaciones aliadas verificadas en territorio. Tercero, reciprocidad: quien da también crece — los miembros acceden a los beneficios del Programa de Gratitud y las empresas ganan visibilidad como negocios con propósito. Es lo que resume nuestro lema: «Dar para crecer, crecer para dar más».",
     "foot.tagline":"Dar para crecer, crecer para dar más.",
     "foot.explore":"Explorar",
     "foot.legal":"Entidad",
@@ -1900,7 +1931,8 @@ var I18N = {
     "nav.membres":"Membresías",
     "membres.ey":"Membresías",
     "membres.t":"Crece con cada aporte.",
-    "membres.lead":"Hacerte miembro es donar de forma recurrente y crecer con la fundación. Cada nivel suma beneficios a los del anterior, con montos sugeridos y la opción de dar otro valor.",
+    "membres.lead":"Hacerte miembro es donar de forma recurrente y crecer con la fundación. Cada nivel dice qué está disponible hoy y qué está en preparación, con montos sugeridos y la opción de dar otro valor.",
+    "membres.elegir":"Elegir este nivel",
     "membres.tiers.ey":"Tu recorrido",
     "membres.tiers.t":"De semilla a bosque.",
     "membres.t1.t":"Semilla",
@@ -1993,8 +2025,6 @@ var I18N = {
     "emp.why.2.p":"Cada aporte con destino, acta y reporte verificable. Evidencia, no promesas.",
     "emp.why.3.t":"Marca con propósito",
     "emp.why.3.p":"Reconocimiento como empresa aliada y visibilidad ante una comunidad que valora el propósito.",
-    "emp.why.4.t":"Impact Journey",
-    "emp.why.4.p":"Un día en campo para tu equipo, con comunidades reales. RSE que se vive.",
     "emp.levels.ey":"Tres formas de aliarte",
     "emp.levels.t":"Elige el nivel de tu alianza.",
     "emp.how.ey":"Cómo funciona",
@@ -2026,8 +2056,9 @@ var I18N = {
     "grat.c5":"Odontología",
     "grat.steps.ey":"Cómo funciona",
     "grat.steps.t":"Tres pasos para empezar a recibir.",
-    "grat.s1.t":"Dona",
-    "grat.s1.p":"Haz tu aporte y conviértete en miembro activo.",
+    "grat.s1.t":"Hazte miembro",
+    "grat.s1.p":"Con una membresía, o con un aporte anual pagado en línea, te llega el carnet. Los beneficios en comercios empiezan en el nivel Retoño, desde $50.000 al mes. Un aporte único no da carnet.",
+    "grat.s1.btn":"Ver las membresías",
     "grat.s2.t":"Recibe tu carnet",
     "grat.s2.p":"Te llega tu carnet digital: una página que dice si tu membresía está vigente en el momento en que se abre, con un QR y un código de verificación.",
     "grat.s3.t":"Presenta y disfruta",
@@ -2039,12 +2070,10 @@ var I18N = {
     "imp.pr1.t":"Fotografías reales",
     "imp.pr1.p":"Cada imagen es real: la de 2026, de la Fundación en terreno; la anterior a abril de 2025, del trabajo de campo del fundador antes de constituirla. Sin bancos de fotos ni montajes.",
     "imp.pr2.t":"Rutas en territorio",
-    "imp.pr2.p":"El fundador trabajó casi cuatro años en La Guajira, la Sierra Nevada y las comunas de Medellín; hoy la red opera en Medellín.",
+    "imp.pr2.p":"El fundador trabajó casi cuatro años en La Guajira, la Sierra Nevada y las comunas de Medellín. Hoy las fundaciones de la red trabajan en Antioquia, Córdoba, Cesar, Magdalena, La Guajira y Amazonas, según la ficha de cada una.",
     "imp.pr3.t":"Acta por entrega",
     "imp.pr3.p":"Recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en el rastreo de quien aportó a ese destino cuando la fundación entrega.",
     "imp.ev.ey":"La evidencia",
-    "imp.soon.t":"Estamos documentando las primeras historias.",
-    "imp.soon.p":"Cada historia se publica cuando está documentada, con su acta y la autorización de quien aparece en ella. Ninguna se inventa para llenar este espacio.",
     "start.ey":"¿Por dónde empiezo?",
     "start.t":"Hay un camino para ti.",
     "start.don.t":"Soy donante",
@@ -2067,7 +2096,7 @@ var I18N = {
     "start.mmc.btn":"Revisar mi casa →",
     "brig.ev.ey":"Evidencia",
     "brig.ev.t":"Cada entrega, con su acta.",
-    "brig.ev.p":"El documento que vale es el acta en papel que firma quien recibe. Aquí publicamos su foto y lo que dice. Si no quedó documentado, para nosotros no ocurrió.",
+    "brig.ev.p":"El documento que vale es el acta en papel que firma quien recibe. Estamos revisando las de estas entregas, y aquí se publica cada una con su foto cuando queda lista.",
     "brig.ev.vacio":"Todavía no hay entregas publicadas con su acta. Cada jornada aparece aquí cuando su acta firmada está revisada, no antes.",
     "brig.ev.familias":"familias",
     "brig.ev.con":"Con",
@@ -2095,7 +2124,7 @@ var I18N = {
        incumplir. Las 12,5 t salen del inventario de carga (lo despachado), NO de la
        suma de actas: no escribir «entregadas con acta». */
     "brig.est.p":"En esos días la brigada entregó ayuda humanitaria en Guática, Armenia, Cartago, Ansermanuevo y la vereda Maracaibo, en Argelia. Cuando las actas firmadas estén revisadas, la cifra pasará a ser la suma de las actas, y explicaremos cualquier diferencia. Las actas se publican aquí y en el rastreo cuando estén revisadas.",
-    "brig.est.sigue":"Desde entonces seguimos entregando y acompañando. Empezó la reconstrucción de tres viviendas: está en curso y todavía no tiene fechas de terminación. Y está arrancando Mira Mi Casa.",
+    "brig.est.sigue":"Desde entonces seguimos entregando y acompañando. Empezó la reconstrucción de tres viviendas: está en curso y todavía no tiene fechas de terminación. Mira Mi Casa, que nació después del sismo, es hoy un programa permanente.",
     "brig.est.mmc":"Conoce Mira Mi Casa",
     "brig.hechos.cap":"El sismo",
     "brig.h1.k":"Magnitud",
@@ -2110,7 +2139,7 @@ var I18N = {
     "brig.h5.v":"Servicio Geológico Colombiano",
     "brig.h6.k":"Estado",
     "brig.h6.v":"Desastre nacional declarado",
-    "brig.hechos.nota":"Las cifras de víctimas y damnificados cambian hora a hora y las publica la UNGRD. No las repetimos aquí: sería publicar un número que mañana es falso.",
+    "brig.hechos.nota":"Las cifras de víctimas y damnificados las publica la UNGRD, la autoridad nacional de gestión del riesgo. No las repetimos aquí: esta página informa lo que hizo la brigada.",
     "brig.mmc.ey":"Qué sigue",
     "brig.mmc.t":"Lo que sigue es Mira Mi Casa. Para que una casa avance hacen falta tres personas distintas.",
     "brig.mmc.p":"La brigada llevó lo que cabe en un camión. Lo que sigue no se carga: es el concepto de un ingeniero sobre una casa concreta, y los materiales para repararla en el orden correcto. Eso pide tres papeles, y cada uno entra por su propia puerta.",
@@ -2125,9 +2154,10 @@ var I18N = {
     "brig.mmc3.cta":"Quiero apadrinar",
     "brig.mmc.cierre":"Ninguna de las tres funciona sola: sin fotos no hay concepto, sin concepto no se sabe qué comprar, y sin materiales el concepto se queda en un papel.",
     "brig.plan.ey":"Cómo se armó",
-    "brig.plan.t":"Siete personas y cinco sectores.",
+    "brig.plan.t":"Siete personas y cinco lugares.",
     "brig.plan.p":"La recolección se hizo en centros de acopio de empresas y amigos en Envigado. De ahí salió la carga con el equipo, por carretera, desde el 24 de agosto de 2026.",
-    "brig.sec.cap":"Los cinco sectores del plan",
+    "brig.sec.cap":"Dónde se entregó",
+    "brig.sec.1":"Guática, Risaralda","brig.sec.2":"Armenia, Quindío","brig.sec.3":"Cartago, Valle del Cauca","brig.sec.4":"Ansermanuevo, Valle del Cauca","brig.sec.5":"Vereda Maracaibo, en Argelia, Valle del Cauca",
     "brig.sec.nota":"Las zonas y los puntos de entrega se acordaron con los Consejos Municipales de Gestión del Riesgo y con las fundaciones de cada territorio. Lo que se entregó en cada lugar, y a cuántas familias, se publica con su acta firmada cuando esté revisada: antes no lo afirmamos.",
     "brig.hub.ey":"Cómo entregamos",
     "brig.hub.t":"No llegamos a repartir por nuestra cuenta.",
@@ -2206,14 +2236,13 @@ var I18N = {
     "of.err.detalle":"Cuéntanos qué ofreces.",
     "of.err.datos":"Necesitamos tu autorización para tratar los datos.",
     "brig.no.ey":"Reglas de la brigada",
-    "brig.no.t":"Lo que no vamos a hacer.",
+    "brig.no.t":"Lo que no hacemos.",
     "brig.no1.t":"No entramos sin coordinación.",
     "brig.no1.d":"Nada se desplegó sin el aval del Consejo Municipal de Gestión del Riesgo y de la fundación del territorio.",
     "brig.no2.t":"La brigada no consume lo de las familias.",
     "brig.no2.d":"Su alimentación, alojamiento y equipo se presupuestaron aparte y se reportan aparte.",
     "brig.no3.t":"No prometemos cifras que no tenemos.",
     "brig.no3.d":"No publicamos costos ni equivalencias en pesos sin un soporte verificado.",
-    "brig.cierre":"Sin acta firmada, para nosotros no ocurrió.",
     "calc.brigada.unico":"Aporte único: la brigada es una operación puntual, no una membresía.",
     "calc.trm":"1 USD = {v} COP · TRM oficial del {f}",
     "calc.trm.no":"No pudimos consultar la TRM en este momento.",
@@ -2221,7 +2250,6 @@ var I18N = {
     "calc.dest.emergencia":"Sismo del 10 de agosto",
     "brigada.opcion":"Brigada de atención a emergencia · 5 sectores",
     "mmc.donar.opcion":"Mira Mi Casa · reparación de viviendas",
-    "rep.dest.mmc":"Mira Mi Casa · reparación de viviendas",
     "mmc.donar.t":"Alguien tiene que poner los materiales",
     "mmc.donar.p":"A la familia no se le cobra nada, ni aquí ni nunca. Lo que cuesta reparar lo pone quien puede: tu aporte va al fondo de reparación de Mira Mi Casa, con guía y acta como cualquier otro.",
     "mmc.donar.btn":"Aportar a las reparaciones",
@@ -2237,6 +2265,7 @@ var I18N = {
     "calc.ver":"Ver:",
     "calc.todos":"Todos",
     "calc.cambiar":"Cambiar destino",
+    "calc.ir":"Ir al pago",
     "calc.p2.t":"Monto",
     "calc.p2.nota":"Los montos sugeridos se ajustan a lo que elegiste. También puedes escribir el tuyo.",
     "calc.freq.aria":"Frecuencia",
@@ -2291,7 +2320,7 @@ var I18N = {
     "calc.para":"para {p}",
     "pay.now.campcerrada":"Esa campaña ya no recibe aportes (o solo recibe aportes únicos). Elige otro destino o el fondo general y vuelve a intentarlo.",
     "calc.d.cerrado":"Ese destino ya no recibe aportes: la campaña cerró o el enlace es viejo. Elige otro; si no eliges, tu aporte va al fondo general.",
-    "pay.pp.sindestino":"Por PayPal tu aporte no queda marcado para «{p}»: PayPal no nos deja pasarle el destino. Para que quede marcado, paga con Bancolombia (Wompi); si prefieres PayPal, escribe «{p}» en la nota del pago y vuelve a tocar el botón.",
+    "pay.pp.sindestino":"Por PayPal tu aporte no queda marcado para «{p}»: PayPal no nos deja pasarle el destino. Para que quede marcado, paga con «Tarjeta», que también acepta el Botón Bancolombia; si prefieres PayPal, escribe «{p}» en la nota del pago y vuelve a tocar el botón.",
     "calc.de":"de la {f}",
     "calc.cada":"Cada {u} cuesta {c}.",
     "calc.costo.verif":"Costo verificado por Give&Grow.",
@@ -2318,6 +2347,7 @@ var I18N = {
     "calc.r.evid":"Evidencia",
     "calc.desc.v":"{v} de descuento posible (25 %); costo neto {n}, si te aplica.",
     "calc.evid":"Acta de entrega y número de guía para rastrear tu aporte.",
+    "calc.evid.pp":"PayPal te envía el comprobante a tu correo. Por este camino tu aporte no lleva número de guía nuestro.",
     "calc.evid.brigada":"Actas de entrega por sector y número de guía para rastrear tu aporte.",
     "calc.guia":"El número de guía se asigna al confirmar el pago; con él consultas el acta.",
     "calc.incluye":"Qué incluye",
@@ -2348,16 +2378,18 @@ var I18N = {
     "origen.ms3.t":"19 mayo 2025 · Registro en Cámara",
     "origen.ms3.p":"Constituida por documento privado el 11 de abril de 2025, queda inscrita ante la Cámara de Comercio de Medellín el 19 de mayo. La calificación en el Régimen Tributario Especial la otorga la DIAN. 2025 es el año de constitución, sin operación: la Fundación empieza a operar en 2026.",
     "origen.ms4.t":"2026 · Primeras aliadas y la brigada",
-    "origen.ms4.p":"Entran al HUB SOCIAL las primeras fundaciones aliadas, cada una con verificación y convenio, y la brigada sale el 24 de agosto tras el sismo. Impact Journey se abre a empresas como piloto. ImpactOS ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción.",
+    "origen.ms4.p":"Entran al HUB SOCIAL las primeras fundaciones aliadas, cada una con verificación y convenio, y la brigada sale el 24 de agosto tras el sismo.",
+    "origen.ms5.t":"Diciembre de 2026 · Las entregas de fin de año",
+    "origen.ms5.p":"Entregamos 513 regalos en el Amazonas, junto con Fundación Ancla Colombia, Entropika y Positive Potential. El 14 de diciembre, 80 niñas y niños fueron al mar con la Fundación Niños del Futuro y Positive Potential.",
     "origen.cta.btn":"Ver el HUB SOCIAL",
     "fund.proc.ey":"El proceso",
     "fund.proc.t":"De la aplicación a la vinculación.",
     "fund.s1.t":"Aplicas",
     "fund.s1.p":"Completas el formulario con la información de tu fundación. Toma 10–15 minutos.",
     "fund.s2.t":"Revisamos",
-    "fund.s2.p":"Estudiamos tu información y verificamos tu trabajo en campo.",
+    "fund.s2.p":"Estudiamos la información que enviaste para saber si encajamos. Tu trabajo en campo lo verificamos después, en la visita del paso 3.",
     "fund.s3.t":"Visita de contexto",
-    "fund.s3.p":"Nos conocemos en territorio para entender tu operación y tus necesidades reales.",
+    "fund.s3.p":"Nos conocemos en territorio para verificar tu trabajo y entender tu operación y tus necesidades reales.",
     "fund.s4.t":"Convenio de cooperación",
     "fund.s4.p":"Formalizamos la alianza con un convenio claro y gratuito, que se firma electrónicamente. Si la fundación está registrada, te pedimos sus documentos básicos —certificado de existencia, RUT, estatutos y cédula del representante legal—. Si es un proyecto social sin registro, hay una versión propia: cédula de quien responde, una descripción del proyecto, el aval de un tercero y evidencia del trabajo. En las dos, unas declaraciones de datos, origen de fondos y conflictos de interés.",
     "fund.s5.t":"Vinculación al HUB SOCIAL",
@@ -2382,9 +2414,6 @@ var I18N = {
     "ficha.share":"Compartir ficha",
     "ficha.share.copied":"Enlace copiado",
     /* Social Fest 2026 (#socialfest): la página del QR. */
-    "evt.sf.k":"Social Fest 2026",
-    "evt.sf.d":"14 y 15 de octubre · Ruta N",
-    "evt.sf.nav":"14 y 15 de octubre · Ruta N, Medellín",
     "sf.ey":"Estuvimos en Social Fest 2026 · Ruta N, Medellín",
     "sf.res.ey":"Social Fest 2026 · Resultados del taller",
     "sf.res.t":"Si no quedó documentado, no ocurrió. Este es el registro.",
@@ -2670,6 +2699,7 @@ var I18N = {
     "rg.lista.h":"Escoge a quién regalar",
     "rg.cerro.t":"La campaña terminó.",
     "rg.cerrada":"Gracias a quienes regalaron. Lo que reunimos para La Guajira va a los regalos de las niñas y los niños wayuu de Uribia. Sigue tu regalo con el enlace que te llegó al correo. Las fichas de los niños, con su nombre y su foto, ya no están en esta página, como lo prometimos a sus familias.",
+    "rg.fallo":"No pudimos cargar los datos de la campaña. Intenta de nuevo en unos minutos. Si buscas tu pedido y no tienes el enlace del correo, escríbenos a",
     "rg.luces.t":"Una luz por cada niño",
     "rg.luces.p":"Cada punto es una niña o un niño de la lista. Se enciende cuando su regalo queda financiado y brilla cuando se entrega.",
     "rg.luz.esp":"Esperando su regalo",
@@ -2745,6 +2775,8 @@ var I18N = {
     "rg.bolsa.uso":"{m} de tu aporte fueron para este regalo.",
     "rg.foco.entregado":"{n} ya recibió su regalo en Leticia. Ahora recogemos para La Guajira.",
     "rg.fondo.espera":"Tu aporte ya es parte de los regalos de Navidad de las niñas y los niños wayuu de Uribia.",
+    "rg.fondo.actas":"Estas entregas en La Guajira son posteriores a tu aporte y ya tienen su acta publicada:",
+    "rg.ev.familias":"familias","rg.ev.con":"Con","rg.ev.recibio":"Recibió",
     "rg.fondo.pp.ok":"PayPal confirmó tu pago. Gracias: tu aporte ya es parte de los regalos de La Guajira.",
     "rg.fondo.banco.p":"Transfiere {cop} a esta cuenta y escribe {ref} en el concepto. Te enviamos estos mismos datos a tu correo. Tu aporte queda registrado cuando confirmamos la transferencia contra el extracto del banco.",
     "rg.fondo.banco.t":"Gracias por tu aporte para La Guajira.",
@@ -2919,8 +2951,8 @@ var I18N = {
     "rg.seg.guia":"Guía del aporte",
     "rg.seg.aliada":"Recibe el pago",
     "rg.seg.acta":"acta {a}",
-    "rg.seg.sust":"Cuando llegó tu pago, el niño que escogiste ya tenía regalo. El tuyo fue para este niño de la misma zona.",
-    "rg.seg.sincupo":"Cuando llegó tu pago este regalo ya lo había tomado otro donante, y no quedaba otro niño libre en la zona. Te vamos a escribir para acordar a dónde va.",
+    "rg.seg.sust":"El regalo que escogiste ya no estaba disponible cuando llegó tu pago. Tu aporte fue para este niño de la misma zona.",
+    "rg.seg.sincupo":"Este regalo ya no estaba disponible cuando llegó tu pago, y no quedaba otro niño libre en la zona. Te vamos a escribir para acordar a dónde va tu aporte.",
     "rg.seg.sindatos":"Ya no mostramos sus datos",
     "rg.pe.pendiente":"Esperando el pago",
     "rg.pe.pagado":"Pagado",
@@ -2949,6 +2981,8 @@ var I18N = {
     "apu.calc.ayuda":"Escribe un monto en pesos y te mostramos para cuántas unidades alcanza.",
     "apu.cargando":"Cargando las unidades…",
     "apu.vacio":"Las fundaciones del HUB están cargando sus unidades y el equipo está verificando sus costos. Déjanos tu correo abajo y te avisamos cuando estén.",
+    "apu.mientras":"Mientras abre, puedes hacer un aporte mensual al programa que elijas.",
+    "apu.mientras.a":"Ir a Donar",
     "apu.error":"No pudimos cargar las unidades. Revisa tu conexión e intenta de nuevo.",
     "apu.nota":"Evidencia, no promesas: solo publicamos unidades cuyo costo verificamos con soportes de la fundación. Si una fundación cambia una unidad, sale de aquí hasta que la revisemos otra vez.",
     "apu.mes":"al mes",
@@ -2994,14 +3028,13 @@ var I18N = {
     "odsr.ey":"La red y los ODS",
     "odsr.t":"Los Objetivos de Desarrollo Sostenible que trabaja la red",
     "odsr.p":"Cada fundación del HUB declara a qué ODS aporta su trabajo, y cada unidad que se puede apadrinar dice los suyos. Es lo que ellas declaran, no una medición: lo que sí medimos, con su fuente, está en la teoría de cambio.",
-    "odsr.nota":"Declarado por las fundaciones de la red desde su portal. Solo aparecen fundaciones ya vinculadas al HUB.",
+    "odsr.nota":"Aparecen los ODS que cada fundación ya marcó en su portal. La lista crece cuando las demás marcan los suyos. Solo se muestran fundaciones ya vinculadas al HUB.",
     "odsr.link":"Ver la teoría de cambio y sus indicadores →",
     "odsr.vacio":"Las fundaciones de la red están marcando sus ODS. Pronto los verás aquí.",
     "odsr.f1":"1 fundación",
     "odsr.fn":"{n} fundaciones",
     "odsr.u1":"1 unidad para apadrinar",
-    "odsr.un":"{n} unidades para apadrinar",
-    "odsr.nadie":"Ninguna todavía"
+    "odsr.un":"{n} unidades para apadrinar"
   }
 };
 
@@ -3025,15 +3058,15 @@ var ROUTE_META = {
   impactos:{t:{es:"ImpactOS · Give&Grow International",en:"ImpactOS · Give&Grow International"},d:{es:"Qué es ImpactOS, la plataforma del ecosistema Give&Grow, y qué módulo está operando hoy: el HUB SOCIAL.",en:"What ImpactOS is, the platform behind the Give&Grow ecosystem, and which module runs today: the HUB SOCIAL."}},
   brigada:{t:{es:"Brigada de atención a emergencia · Give&Grow International",en:"Emergency response brigade · Give&Grow International"},d:{es:"Terremoto del 10 de agosto de 2026. La brigada de Give&Grow salió el 24 de agosto y entregó en Guática, Armenia, Cartago, Ansermanuevo y la vereda Maracaibo (Argelia). El informe de lo que se hizo.",en:"The 10 August 2026 earthquake. Give&Grow's brigade set out on 24 August and delivered in Guática, Armenia, Cartago, Ansermanuevo and the village of Maracaibo (Argelia). The report of what was done."}},
   reportar:{t:{es:"Reportar una transferencia · Give&Grow International",en:"Report a transfer · Give&Grow International"},d:{es:"¿Ya transferiste a la cuenta de la Fundación? Repórtalo y recibe tu número de guía para seguir tu aporte.",en:"Already transferred to the Foundation's account? Report it and get your tracking number to follow your gift."}},
-  donar:{t:{es:"Donar · Give&Grow International",en:"Donate · Give&Grow International"},d:{es:"Haz tu donación a Give&Grow con trazabilidad completa y beneficio tributario. Cada aporte transforma una vida.",en:"Donate to Give&Grow with full traceability and a tax benefit. Every gift transforms a life."}},
+  donar:{t:{es:"Donar · Give&Grow International",en:"Donate · Give&Grow International"},d:{es:"Elige el destino, calcula tu beneficio tributario y sigue tu aporte con su número de guía.",en:"Choose the destination, estimate your tax benefit and follow your gift with its tracking number."}},
   medicion:{t:{es:"Cómo medimos · Give&Grow International",en:"How we measure · Give&Grow International"},d:{es:"Contribución y no atribución, los tres peldaños de la medición, cómo publicamos un número y el reporte de jornada para la empresa aliada.",en:"Contribution rather than attribution, the three rungs of measurement, how we publish a figure, and the journey report for partner companies."}},
   "teoria-de-cambio":{t:{es:"Teoría de cambio · Give&Grow International",en:"Theory of change · Give&Grow International"},d:{es:"La teoría de cambio de Give&Grow: qué hacemos, qué buscamos que cambie, los supuestos y los doce indicadores con los que lo comprobamos, cada uno con su estado real.",en:"Give&Grow's theory of change: what we do, what we aim to change, the assumptions and the twelve indicators we use to check it, each with its real status."}},
   quejas:{t:{es:"Quejas y sugerencias · Give&Grow International",en:"Feedback and complaints · Give&Grow International"},d:{es:"Cuéntale a Give&Grow una queja, una sugerencia o una felicitación, sin identificarte si prefieres, y consulta en qué va con tu código. Con una ruta confidencial aparte para conductas inapropiadas, abuso o corrupción.",en:"Send Give&Grow a complaint, a suggestion or a compliment, anonymously if you prefer, and check its status with your code. With a separate confidential route for misconduct, abuse or corruption."}},
   estandares:{t:{es:"Marco de actuación · Give&Grow International",en:"How we work · Give&Grow International"},d:{es:"Bajo qué normas trabaja Give&Grow: la Norma Humanitaria Esencial compromiso por compromiso, el límite legal de la Ley 1523, la protección de datos y lo que deliberadamente no afirmamos.",en:"The standards Give&Grow works to: the Core Humanitarian Standard commitment by commitment, the legal limit set by Colombia's Law 1523, data protection, and what we deliberately do not claim."}},
   transparencia:{t:{es:"Transparencia · Give&Grow International",en:"Transparency · Give&Grow International"},d:{es:"Registro oficial, gobernanza, estados financieros y documentos públicos de Fundación Give&Grow International.",en:"Official registration, governance, financial statements and public documents of Give&Grow International."}},
   contacto:{t:{es:"Contacto · Give&Grow International",en:"Contact · Give&Grow International"},d:{es:"Escríbenos para donar, aliar tu empresa o sumar tu fundación al HUB SOCIAL. Medellín, Colombia.",en:"Reach out to donate, partner your company or join your foundation to the Social Hub. Medellín, Colombia."}},
-  membresias:{t:{es:"Membresías · Give&Grow International",en:"Memberships · Give&Grow International"},d:{es:"Hazte miembro de Give&Grow: dona de forma recurrente, crece de Semilla a Bosque y suma beneficios en cada nivel.",en:"Become a Give&Grow member: give monthly, grow from Seed to Forest and add benefits at each tier."}},
-  voluntariado:{t:{es:"Voluntariado e Impact Journey · Give&Grow International",en:"Volunteering & Impact Journey · Give&Grow International"},d:{es:"Tres maneras de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",en:"Three ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."}},
+  membresias:{t:{es:"Membresías · Give&Grow International",en:"Memberships · Give&Grow International"},d:{es:"Hazte miembro de Give&Grow: dona de forma recurrente, de Semilla a Bosque. Cada nivel dice qué está disponible hoy y qué está en preparación.",en:"Become a Give&Grow member: give monthly, from Seed to Forest. Each tier says what is available today and what is in preparation."}},
+  voluntariado:{t:{es:"Voluntariado e Impact Journey · Give&Grow International",en:"Volunteering & Impact Journey · Give&Grow International"},d:{es:"Cinco formas de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",en:"Five ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."}},
   faq:{t:{es:"Preguntas frecuentes · Give&Grow International",en:"FAQ · Give&Grow International"},d:{es:"Respuestas a las preguntas más comunes sobre donaciones, beneficios tributarios, alianzas y el modelo de Give&Grow.",en:"Answers to common questions about donations, tax benefits, partnerships and the Give&Grow model."}},
   casas:{t:{es:"Casas revisadas · Give&Grow International",en:"Homes reviewed · Give&Grow International"},d:{es:"Registro público del triaje estructural: las casas revisadas por ingenieros voluntarios, sin nombres ni direcciones. Evidencia, no promesas.",en:"Public record of the structural triage: homes reviewed by volunteer engineers, with no names or addresses. Evidence, not promises."}},
   caso:{t:{es:"Tu caso · Give&Grow International",en:"Your case · Give&Grow International"},d:{es:"Consulta en qué va tu caso de vivienda y agrega las fotos que te pidieron.",en:"Check where your housing case stands and add the photos you were asked for."}},
@@ -3053,7 +3086,7 @@ var ROUTE_META = {
   aliados:{t:{es:"Alía tu empresa · Give&Grow International",en:"Partner your company · Give&Grow International"},d:{es:"Formulario de alianza empresarial: elige tu modalidad de aporte y súmate al HUB SOCIAL. Sin costo y sin exclusividad.",en:"Corporate partnership form: choose how your company contributes and join the Social Hub. No cost, no exclusivity."}},
   apadrinamiento:{t:{es:"Apadrinamiento · Give&Grow International",en:"Sponsorship · Give&Grow International"},d:{es:"Apadrina cada mes una unidad de impacto verificable de una fundación del HUB: un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol.",en:"Sponsor, every month, a verifiable unit of impact from a Hub foundation: a child in a programme, a water filter for a family, a dance or football scholarship."}},
   proyectos:{t:{es:"Nuestros proyectos · Give&Grow International",en:"Our projects · Give&Grow International"},d:{es:"Los proyectos propios de Give&Grow: las campañas en curso, los programas permanentes y lo que ya cerramos, con su evidencia.",en:"Give&Grow's own projects: the campaigns under way, the ongoing programmes and what we have already closed, with its evidence."}},
-  regalos:{t:{es:"Regalos de diciembre · Give&Grow International",en:"December Gifts · Give&Grow International",sv:"Julklappar i december · Give&Grow International"},d:{es:"Regalos de Navidad para niñas y niños de Leticia (Amazonas), Uribia (La Guajira) y Medellín (Antioquia). Mira cómo avanza cada zona y sigue cada regalo hasta su entrega con acta.",en:"Christmas gifts for girls and boys in Leticia (Amazonas), Uribia (La Guajira) and Medellín (Antioquia). See how each area is doing and follow every gift until it is delivered and recorded.",sv:"Julklappar till barn i Leticia (Amazonas), Uribia (La Guajira) och Medellín (Antioquia). Se hur det går för varje område och följ varje julklapp tills den har lämnats över och protokollförts."}},
+  regalos:{t:{es:"Regalos de diciembre · Give&Grow International",en:"December Gifts · Give&Grow International",fr:"Cadeaux de décembre · Give&Grow International",sv:"Julklappar i december · Give&Grow International"},d:{es:"La campaña de Navidad 2026 terminó. Mira cuántos regalos se financiaron para niñas y niños de Leticia, Uribia y Medellín, y sigue el tuyo con el enlace que te llegó al correo.",en:"The Christmas 2026 campaign has ended. See how many gifts were funded for girls and boys in Leticia, Uribia and Medellín, and follow yours with the link we emailed you.",fr:"La campagne de Noël 2026 est terminée. Voyez combien de cadeaux ont été financés pour les enfants de Leticia, Uribia et Medellín, et suivez le vôtre grâce au lien reçu par e-mail.",sv:"Julinsamlingen 2026 är avslutad. Se hur många julklappar som har finansierats till barn i Leticia, Uribia och Medellín och följ din med länken i ditt mejl."}},
   socialfest:{t:{es:"Social Fest 2026 · Give&Grow International",en:"Social Fest 2026 · Give&Grow International"},d:{es:"Impact Journey para empresas —voluntariado en doble vía, piloto sin cuota de participación— y el HUB SOCIAL para fundaciones y profesionales. Give&Grow en Social Fest 2026, Ruta N, Medellín.",en:"Impact Journey for companies —two-way volunteering, a pilot with no participation fee— and the HUB SOCIAL for foundations and professionals. Give&Grow at Social Fest 2026, Ruta N, Medellín."}},
   comercio:{t:{es:"Comercio aliado · Give&Grow International",en:"Partner business · Give&Grow International"},d:{es:"Comercios del Programa de Gratitud: qué beneficio ofrecen y a quiénes reconocen por hacer posible el impacto.",en:"Businesses in the Gratitude Program: the benefit they offer and who they recognise for making impact possible."}}
 };
@@ -3136,7 +3169,7 @@ function applyRouteMeta(id){
   setMetaTag("property","og:locale", lang==="en"?"en_US":lang==="sv"?"sv_SE":lang==="fr"?"fr_FR":"es_CO");
   /* La imagen de la tarjeta, la misma que pone el Worker (`OG_IMG_RUTA` y
      `cabeceraPagina`): si no, al navegar se volvía a la de la portada. */
-  var ogImg = ORIGIN_FUND + "/img/og" + (id==="regalos" ? "-regalos" : "") + (lang!=="es" ? "-en" : "") + ".jpg";
+  var ogImg = ORIGIN_FUND + "/img/og" + (id==="regalos" ? "-regalos-alianza" : "") + (lang!=="es" ? "-en" : "") + ".jpg";
   setMetaTag("property","og:image", ogImg);
   setMetaTag("name","twitter:image", ogImg);
   setMetaTag("name","twitter:title",ti);
@@ -3226,7 +3259,7 @@ function renderFormacion(){
         var g = progs[k]; if (g.formativo !== true) continue;
         var desc = (g.desc && (g.desc[lang]||g.desc.es)) || "";
         html += '<a class="card form-card" href="#fundacion/'+encodeURIComponent(p.id)+'">'
-              + '<h3>'+escapeHtml(g.name)+'</h3>'
+              + '<h3>'+escapeHtml(progFicha(g))+'</h3>'
               + '<span class="form-fund">'+escapeHtml(p.name)+'</span>'
               + '<p>'+escapeHtml(desc)+'</p>'
               + '<span class="card-link">'+escapeHtml(t("hub.form.link"))+' <span aria-hidden="true">&rarr;</span></span></a>';
@@ -3285,6 +3318,8 @@ function mbPinta(cop){
   var cifra = document.getElementById("mb-cifra");
   var dres = document.getElementById("mb-dest-res");
   var ok = cop >= MB_MIN && cop <= MB_MAX;
+  document.querySelectorAll(".mb-monto").forEach(function(b){ b.querySelector("b").textContent = fmtCOP(Number(b.getAttribute("data-m"))); });
+  var libre = document.getElementById("mb-libre"); if (libre) libre.placeholder = cinfMiles(50000);
   if (ir){
     ir.setAttribute("href", ok ? mbUrl(cop) : "/pago/metodo" + (lang === "en" ? "?lang=en" : ""));
     ir.setAttribute("aria-disabled", ok ? "false" : "true");
@@ -3363,14 +3398,16 @@ function mbMonto(cop){
   var libre = document.getElementById("mb-libre");
   if (libre) libre.value = "";
   var bs = document.querySelectorAll(".mb-monto");
-  for (var i=0;i<bs.length;i++) bs[i].classList.toggle("is-on", Number(bs[i].getAttribute("data-m")) === cop);
+  for (var i=0;i<bs.length;i++){ var on = Number(bs[i].getAttribute("data-m")) === cop; bs[i].classList.toggle("is-on", on); bs[i].setAttribute("aria-pressed", on); }
   mbPinta(cop);
 }
+/* «Elegir este nivel», en cada fila: deja el monto puesto y baja a la hoja. */
+function mbElegir(cop){ mbMonto(cop); return irASeccion("mb-elige"); }
 function mbLibre(){
   var libre = document.getElementById("mb-libre");
   var cop = mbNumero(libre && libre.value);
   var bs = document.querySelectorAll(".mb-monto");
-  for (var i=0;i<bs.length;i++) bs[i].classList.remove("is-on");
+  for (var i=0;i<bs.length;i++){ bs[i].classList.remove("is-on"); bs[i].setAttribute("aria-pressed", "false"); }
   mbPinta(cop);
 }
 
@@ -3409,6 +3446,8 @@ if (window.addEventListener) window.addEventListener("beforeprint", pintarFechaI
 
 function postLang(l){
   applyLang(l);
+  idiomaEnURL();
+  document.querySelectorAll('a[href^="/"]').forEach(enlaceIdioma);
   /* Los cinco renderizadores de la FUNDACION, y solo fuera del subdominio.
      Ninguna de sus pantallas esta en `RUTAS_MMC`, y los cinco piden
      `partners.json`: en Mira Mi Casa repintaban paginas que no existen y de paso
@@ -3636,6 +3675,10 @@ function applyLang(l){
      traducir: lo que pinte al llegar ya sale en el idioma vigente. */
   if (moduloListo("mmc") && currentRoute === "caso" && MC.caso) mcPinta();
   if (moduloListo("impacto")){ galeriaIdioma(); mapaIdioma(); }
+  /* Las entregas y el resultado del rastreo se pintan con t() al llegar la
+     respuesta; en inglés podía llegar antes que el diccionario. */
+  if (TRACK_PINTA) TRACK_PINTA();
+  Object.keys(ENT_PINTA || {}).forEach(function(k){ ENT_PINTA[k](); });
   /* Solo si ya hay dato: repintar sin él borraría la fila al cambiar de idioma. */
   if (moduloListo("mmc") && FILA_DATO) filaPinta(FILA_DATO.esperando > 0 ? "hay" : "vacia", FILA_DATO);
 }
@@ -3667,10 +3710,64 @@ var RUTAS_APARTE = ["aliados", "apadrinar", "proyecto", "vivienda", "ingenieros"
 function rutaConocida(id){
   return id === "inicio" || id === "socialfest" || RUTAS_PATH.indexOf(id) > -1 || RUTAS_APARTE.indexOf(id) > -1;
 }
+/* Parámetros que son de UNA página: al irse a otra no viajan. Con `?d=` puesto,
+   el arranque obedecía el destino y devolvía a Donar a quien tocaba otro enlace
+   del menú; con `?g=`, a Rastrea. */
+var PARAM_DE = { d:"donar", f:"donar", m:"donar", ppm:"membresias", ppd:"membresias", g:"rastrea",
+  rg:"regalos gracias", rt:"regalos gracias", pp:"regalos", cancelado:"regalos", id:"gracias", env:"gracias", sobre:"quejas" };
+function sinParamAjenos(q, id){
+  var p = q.replace(/^\?/, "").split("&").filter(function(x){ var k = x.split("=")[0]; return x && (!PARAM_DE.hasOwnProperty(k) || (" " + PARAM_DE[k] + " ").indexOf(" " + id + " ") > -1); });
+  return p.length ? "?" + p.join("&") : "";
+}
+/* EL IDIOMA VIAJA EN LA DIRECCIÓN (26 dic 2026). Desde que cada dirección trae
+   solo su página (16 nov), pasar de una a otra es una carga nueva, y la nueva
+   arrancaba en español: el inglés del botón EN duraba un clic. Ahora el idioma
+   va en `?lang=`: al cambiarlo se escribe en la dirección, y los enlaces del
+   sitio lo llevan —también al abrirlos en otra pestaña o al copiarlos—.
+   El español es el de siempre y no lleva nada. */
+function conIdioma(url, l){
+  var m = String(url).match(/^([^?#]*)(\?[^#]*)?(#[\s\S]*)?$/);
+  if (!m) return url;
+  var q = (m[2] || "").slice(1).split("&").filter(function(x){ return x && !/^lang(=|$)/.test(x); });
+  if (l && l !== "es") q.push("lang=" + l);
+  return m[1] + (q.length ? "?" + q.join("&") : "") + (m[3] || "");
+}
+/* El sueco y el francés solo existen en Regalos: fuera de ahí es inglés. */
+function idiomaPara(id){ return soloRegalos(lang) && id !== "regalos" ? "en" : lang; }
+function idiomaEnURL(){
+  var hay = new URLSearchParams(location.search).get("lang") || "es";
+  if (hay !== lang) history.replaceState(history.state, "", conIdioma(location.pathname + location.search + location.hash, lang));
+}
+/* Las direcciones del sitio, y las dos del Worker que leen `?lang=`. */
+function enlaceIdioma(a){
+  var h = a.getAttribute("href") || "", m = h.match(/^\/([a-z][a-z-]*)?\/?(?=[?#]|$)/);
+  if (!m || MARCA_MMC) return;
+  var id = m[1] || "inicio";
+  if (id !== "inicio" && id !== "socialfest" && id !== "membresia" && id !== "pago" && RUTAS_PATH.indexOf(id) < 0) return;
+  var n = conIdioma(h, idiomaPara(id));
+  if (n !== h) a.setAttribute("href", n);
+}
+/* Los enlaces que se pintan después (tarjetas, fichas) se ajustan al tocarlos
+   o al llegar con el teclado, antes de que el navegador lea la dirección. */
+["pointerdown", "focusin", "contextmenu"].forEach(function(ev){
+  document.addEventListener(ev, function(e){
+    var a = e.target.closest && e.target.closest('a[href^="/"]');
+    if (a) enlaceIdioma(a);
+  }, true);
+});
+/* Los parámetros con los que se va a otra página: los que ya traía (de dónde
+   vino: `utm_*`) sin los ajenos, y el idioma en que se está leyendo. */
+function queryPara(id){
+  var q = new URLSearchParams(sinParamAjenos(location.search, id));
+  q.delete("todo"); q.delete("lang");
+  if (idiomaPara(id) !== "es") q.set("lang", idiomaPara(id));
+  return q;
+}
 function paginaEnOtraCarga(id, reemplaza){
   if (MARCA_MMC || !rutaConocida(id)) return false;
   var todo = /[?&]todo=1(&|$)/.test(location.search);
   var q = location.search.replace(/([?&])todo=1(&|$)/, "$1").replace(/[?&]$/, "");
+  q = sinParamAjenos(q, id);
   var destino;
   if (RUTAS_APARTE.indexOf(id) > -1){
     /* Ya estamos en el archivo entero y aun así falta: no hay a dónde ir. */
@@ -3679,7 +3776,7 @@ function paginaEnOtraCarga(id, reemplaza){
   } else {
     destino = "/" + (id === "inicio" ? "" : id) + q;
   }
-  location[reemplaza ? "replace" : "assign"](destino);
+  location[reemplaza ? "replace" : "assign"](conIdioma(destino, idiomaPara(id)));
   return true;
 }
 /* Despachador de acciones por delegación (CSP fase 2): reemplaza los on* inline.
@@ -4026,7 +4123,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "10f39299", impacto: "59c96b4d", regalos: "28054ed3", apadrinamiento: "808641b5", proyectos: "350ce295" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "215bcbdc", impacto: "6ff18961", regalos: "57fdb458", apadrinamiento: "ee8b6468", proyectos: "74e5a210" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
@@ -4088,7 +4185,9 @@ function conModulo(n, fn){
 }
 /* EL MAPA DE ODS DE LA RED (#hub, ítem 47). Se pide una vez al entrar a la
    ruta y se repinta al cambiar de idioma. Los nombres de las fundaciones
-   vienen de la API: entran con escapeHtml. */
+   vienen de la API: entran con escapeHtml. Solo salen los ODS que alguna
+   fundación marcó: un ODS vacío se leía como que la red no hace ese trabajo,
+   cuando solo significa que nadie lo ha marcado en el portal. */
 var ODSR = null, ODSR_PIDIENDO = false;
 function odsRedCargar(){
   if (ODSR) { odsRedPinta(); return; }
@@ -4103,11 +4202,11 @@ function odsRedPinta(){
   if (!g || !ODSR) return;
   if (!ODSR.fundaciones) { g.innerHTML = '<p class="mu">' + escapeHtml(t("odsr.vacio")) + "</p>"; return; }
   var nom = (ODSR.nombres && ODSR.nombres[lang === "en" ? "en" : "es"]) || [];
-  g.innerHTML = ODSR.ods.map(function(o){
+  g.innerHTML = ODSR.ods.filter(function(o){ return o.fundaciones.length; }).map(function(o){
     var f = o.fundaciones.length;
-    return '<div class="odsr-t' + (f || o.unidades ? "" : " vacio") + '"><span class="odsr-n">' + o.n + '</span><span class="odsr-nom">' + escapeHtml(nom[o.n - 1] || "") + "</span>" +
-      '<span class="odsr-c">' + escapeHtml(f ? (f === 1 ? t("odsr.f1") : t("odsr.fn").replace("{n}", f)) : t("odsr.nadie")) + "</span>" +
-      (f ? '<span class="odsr-f">' + o.fundaciones.map(escapeHtml).join(" · ") + "</span>" : "") +
+    return '<div class="odsr-t"><span class="odsr-n">' + o.n + '</span><span class="odsr-nom">' + escapeHtml(nom[o.n - 1] || "") + "</span>" +
+      '<span class="odsr-c">' + escapeHtml(f === 1 ? t("odsr.f1") : t("odsr.fn").replace("{n}", f)) + "</span>" +
+      '<span class="odsr-f">' + o.fundaciones.map(escapeHtml).join(" · ") + "</span>" +
       (o.unidades ? '<span class="odsr-u">' + escapeHtml(o.unidades === 1 ? t("odsr.u1") : t("odsr.un").replace("{n}", o.unidades)) + "</span>" : "") +
       "</div>";
   }).join("");
@@ -4131,20 +4230,20 @@ function alEntrarRuta(id){
 }
 
 var ACT_FNS = {
-  mbMonto:mbMonto, mbLibre:mbLibre, mbDestino:mbDestino,
+  mbMonto:mbMonto, mbElegir:mbElegir, mbLibre:mbLibre, mbDestino:mbDestino,
   mmcCasoOlvidar:mmcCasoOlvidar,
   irASeccion:irASeccion,
   qjSalir:qjSalir,
   themeCycle:themeCycle, setLang:setLang, setCalcMode:setCalcMode, setCur:setCur, setFreq:setFreq,
-  payMethod:payMethod, accTab:accTab, setQuick:setQuick, toggleFaq:toggleFaq,
+  payMethod:payMethod, galeriaTodas:function(){ conModulo("impacto", function(){ galeriaTodas(); }); }, setQuick:setQuick, toggleFaq:toggleFaq,
   toggleDrop:toggleDrop, almaSend:almaSend, formSend:formSend,
   qjEnviar:qjEnviar, qjContacto:qjContacto, qjConsultar:qjConsultar,
   copyAccount:copyAccount, goComercios:goComercios, toggleDrawer:toggleDrawer, trackSearch:trackSearch,
   trackNoGuide:trackNoGuide, trackNoGuideSend:trackNoGuideSend, skipToContent:skipToContent,
   maRastrear:maRastrear,
-  onSlider:onSlider, onManual:onManual, onNote:onNote, setProject:setProject, donarA:donarA,
+  cinfIr:cinfIr, onSlider:onSlider, onManual:onManual, onNote:onNote, setProject:setProject, donarA:donarA,
   donarBrigada:donarBrigada, allySubmit:allySubmit, allySector:allySector,
-  volSubmit:volSubmit, volNivel:volNivel, ofSubmit:ofSubmit, repSubmit:repSubmit,
+  volSubmit:volSubmit, volNivel:volNivel, ofSubmit:ofSubmit, repSubmit:repSubmit, repMonto:repMonto,
   fundSubmit:fundSubmit, fundOtra:fundOtra, fundPers:fundPers, fundRol:fundRol, irAFormFund:irAFormFund,
   /* `miSubmit` y `miCalcula` (la membresia internacional) estuvieron fuera de
      esta lista y el boton «Continuar a PayPal» no hacia NADA: la delegacion solo
@@ -4296,7 +4395,7 @@ function go(id, fromPop){
   alEntrarRuta(id);
   almaIntroRuta(id);
   if (id==="brigada"){ pintarEntregas("brig-entregas", BRIGADA_DESTINO, true); }
-  if (id==="socialfest"){ marcarOrigenEvento("socialfest-2026"); sfHoy(); }
+  if (id==="socialfest"){ if (!desdeEmpresas()) marcarOrigenEvento("socialfest-2026"); sfHoy(); }
   if (id==="transparencia") pintarFechaImpresion();
   mmcMiCaso();
 
@@ -4549,8 +4648,7 @@ function opcionesDestino(conBrigada){
     html += '<optgroup label="'+escapeHtml(p.name)+'">';
     for (var k=0;k<p.impactUnits.length;k++){
       var u = p.impactUnits[k];
-      var label = u.project ? u.project : (u[lang]||u.es);
-      html += '<option value="'+escapeHtml(u.id)+'" data-partner="'+escapeHtml(p.id)+'">'+escapeHtml(label)+'</option>';
+      html += '<option value="'+escapeHtml(u.id)+'" data-partner="'+escapeHtml(p.id)+'">'+escapeHtml(progNombre(u))+'</option>';
     }
     html += '</optgroup>';
   }
@@ -4566,13 +4664,19 @@ function opcionesDestino(conBrigada){
    partners.json; las unidades sí, con su `tema`. Una unidad sin tema sale en
    «Todos» y no en ningún filtro: se le pone el tema en partners.json. */
 var CALC_TEMAS = ["alimentacion","educacion","agua","emergencias"];
-var CALC_DEST = [], CALC_POR_ID = {};
+var CALC_DEST = [], CALC_POR_ID = Object.create(null);
 var CINF = { filtro:"todos", plegado:false, err:false, aviso:"", sugerido:0, toco:false, ultimaN:"", tAnuncio:0 };
 var CINF_MIN = 5000, CINF_MAX = 20000000, CINF_UMBRAL = 10000000;
 
 function cinfSinParen(s){ return String(s||"").replace(/\s*\([^)]*\)\s*$/,""); }
-function cinfMiles(n){ return Math.floor(n).toLocaleString(lang==="en" ? "en-US" : "es-CO"); }
-function cinfFmt(cop){ return calc.cur === "USD" ? "US$" + cinfMiles(cop / USD_RATE) : "$" + cinfMiles(cop); }
+/* El «+ 0.001»: 12 dólares se guardan como 40.639 pesos, y al volver daban
+   11,99994; sin él se mostraban 11 y se cobraban 12. */
+function cinfMiles(n){ return Math.floor(n + 0.001).toLocaleString(lang==="en" ? "en-US" : "es-CO"); }
+/* `cinfCorto` es para donde la moneda ya está dicha al lado (las columnas y los
+   montos sugeridos); en el resto, en inglés, los pesos llevan «COP». */
+function cinfCorto(cop){ return calc.cur === "USD" ? "US$" + cinfMiles(cop / USD_RATE) : "$" + cinfMiles(cop); }
+function cinfMon(){ return (lang === "en" && calc.cur !== "USD") ? "COP" : ""; }
+function cinfFmt(cop){ return cinfCorto(cop) + (cinfMon() ? " " + cinfMon() : ""); }
 function cinfUnidad(u, n){
   var s = (lang==="en") ? (u.en||u.es) : u.es, p = (lang==="en") ? (u.enPl||u.en||u.es) : (u.esPl||u.es);
   s = cinfSinParen(s); p = cinfSinParen(p);
@@ -4585,6 +4689,14 @@ function cinfUnidad(u, n){
    logo propio si la fundación lo publicó en `profile.programs[].logo`; si no,
    el de la fundación. */
 var CALC_GRUPOS = [];
+/* EL NOMBRE DE UN PROGRAMA, en sus dos usos. `progGuardado` es el que viaja con
+   el aporte (recibo, certificado, actas): siempre el de la fundación.
+   `progNombre` es el de la pantalla: en inglés usa `projectEn` si lo hay, que
+   solo lo llevan los nombres comunes («Becas»); los propios no se traducen. */
+function progGuardado(u){ return u.project || cinfSinParen(u[lang]||u.es); }
+function progNombre(u){ return (lang === "en" && u.projectEn) || progGuardado(u); }
+/* Lo mismo para los programas y las líneas de la ficha, con `nameEn`. */
+function progFicha(g){ return g ? (lang === "en" && g.nameEn) || redTxt(g.name) : ""; }
 function cinfLogoPrograma(p, u){
   var progs = (p.profile && p.profile.programs) || [], nom = String(u.project || "").toLowerCase();
   for (var i=0;i<progs.length;i++){
@@ -4615,7 +4727,7 @@ function cinfDestinos(){
     for (var k=0;k<p.impactUnits.length;k++){
       var u = p.impactUnits[k]; if (!u || !u.id || !(u.cop > 0)) continue;
       d.push({ id:u.id, grupo:p.id, logo:cinfLogoPrograma(p, u), tema:(CALC_TEMAS.indexOf(u.tema)>=0 ? u.tema : null),
-               nombre:u.project || cinfSinParen(u[lang]||u.es), fund:p.name, partner:p.id, u:u, cop:u.cop });
+               nombre:progNombre(u), fund:p.name, partner:p.id, u:u, cop:u.cop });
       n++;
     }
     if (n) CALC_GRUPOS.push({ id:p.id, nombre:p.name, frase:redTxt(pr.tagline) || redTxt(pr.badge), logo:(p.logo && canShowLogo(p)) ? p.logo : "" });
@@ -4719,9 +4831,10 @@ function buildProjectSelect(){
   /* La membresía se repinta en el mismo momento que la calculadora: las dos
      dependen de que `partners.json` haya llegado. */
   try { buildMbDestino(); } catch(e){}
+  try { buildRepDestino(); } catch(e){}
   var led = document.getElementById("calc-ledger");
   if (!led) return;
-  CALC_DEST = cinfDestinos(); CALC_POR_ID = {};
+  CALC_DEST = cinfDestinos(); CALC_POR_ID = Object.create(null);
   CALC_DEST.forEach(function(d){ CALC_POR_ID[d.id] = d; });
   if (!CALC_POR_ID[calc.projectId]) calc.projectId = "general";
   calc.partnerId = CALC_POR_ID[calc.projectId].partner || "";
@@ -4818,6 +4931,16 @@ function setProject(unitId){
    Con `cop` (viene de la ficha), aporte único por ese valor; sin él, el monto
    que ya estaba escrito se respeta. */
 function donarA(unitId, cop){
+  /* Las demás páginas se sirven solas, sin la calculadora: `go` recargaría y se
+     perdían el programa y el monto. Ahí viajan en la dirección, que /donar lee. */
+  if (!MARCA_MMC && !document.getElementById("page-donar")){
+    var q = queryPara("donar");
+    ["d", "f", "m"].forEach(function(k){ q.delete(k); });
+    if (cop > 0){ q.set("f", "u"); q.set("m", String(Math.round(cop))); }
+    if (unitId) q.set("d", unitId);
+    location.assign("/donar?" + q.toString());
+    return;
+  }
   go("donar");
   Promise.all([loadPartners(), loadProyectos()]).then(function(){
     try { buildProjectSelect(); } catch(e){}
@@ -4833,14 +4956,14 @@ function donarA(unitId, cop){
   });
 }
 /* Nombre legible del destino elegido, tal como debe leerse en el recibo y en el
-   certificado: programa y fundación, en el idioma de la página. */
+   certificado. Es el que se GUARDA; en pantalla va `CALC_POR_ID[…].nombre`. */
 function etiquetaDestino(){
   if (!calc.projectId || calc.projectId === "general") return null;
   if (esBrigada(calc.projectId)) return t("brigada.opcion");
   if (CAMP_DEST[calc.projectId]) return CAMP_DEST[calc.projectId].nombre;
   if (esMMC(calc.projectId)) return t("mmc.donar.opcion");
   var d = CALC_POR_ID[calc.projectId];
-  if (d && d.u) return d.nombre;
+  if (d && d.u) return progGuardado(d.u);
   return calc.projectId;
 }
 
@@ -4911,8 +5034,8 @@ function setPagoVia(v){
   PAGO_VIA = (v === "paypal") ? "paypal" : "wompi";
   var w = document.getElementById("via-wompi");
   var pp = document.getElementById("via-paypal");
-  if (w) w.classList.toggle("on", PAGO_VIA === "wompi");
-  if (pp) pp.classList.toggle("on", PAGO_VIA === "paypal");
+  if (w){ w.classList.toggle("on", PAGO_VIA === "wompi"); w.setAttribute("aria-pressed", PAGO_VIA === "wompi"); }
+  if (pp){ pp.classList.toggle("on", PAGO_VIA === "paypal"); pp.setAttribute("aria-pressed", PAGO_VIA === "paypal"); }
   /* El titulo y el parrafo cambian con la eleccion: dejar «Sales a Wompi»
      mientras esta elegido PayPal seria mentirle a quien va a pagar. */
   var tt = document.querySelector(".pay-now-t");
@@ -4945,14 +5068,22 @@ function payRecNote(){
     if (rte) rte.hidden = (PAGO_VIA === "paypal");
     if (gu) gu.hidden = (PAGO_VIA === "paypal" && calc.freq === "u");
   }
+  /* El mensaje solo viaja por /api/checkout. Pedirlo donde no se envía sería
+     hacerle escribir a alguien algo que se pierde. */
+  var nota = document.querySelector("#page-donar .calc-note");
+  if (nota) nota.hidden = (PAGO_VIA === "paypal" || calc.freq === "m");
   var n = document.getElementById("pay-rec-note");
   if (!n) return;
   if (calc.freq === "u" || PAGO_VIA === "paypal"){ n.style.display = "none"; n.textContent = ""; return; }
-  n.textContent = t(calc.freq === "a" ? "pay.now.rec.a" : "pay.now.rec.m");
+  var d = CALC_POR_ID[calc.projectId];
+  n.textContent = calc.freq === "a" ? t("pay.now.rec.a")
+    : (d && d.id !== "general") ? t("pay.now.rec.m.dest").replace("{destino}", d.nombre + (d.fund ? " (" + d.fund + ")" : ""))
+    : t("pay.now.rec.m");
   n.style.display = "";
 }
 
-function fmtCOP(n){ return "$" + Math.round(n).toLocaleString("es-CO"); }
+/* En inglés, con coma y «COP»: «$50.000» se lee allá como cincuenta dólares. */
+function fmtCOP(n){ return "$" + Math.round(n).toLocaleString(lang === "en" ? "en-US" : "es-CO") + (lang === "es" ? "" : " COP"); }
 function fmtUSD(n){ return "$" + Math.round(n).toLocaleString("en-US"); }
 
 function setCur(c){
@@ -4974,7 +5105,7 @@ function setCur(c){
   var lr = document.getElementById("calc-rate");
   if (lr){
     if (c !== "USD") lr.textContent = "";
-    else if (TRM_INFO) lr.textContent = t("calc.trm").replace("{v}", "$" + Math.round(USD_RATE).toLocaleString("es-CO")).replace("{f}", TRM_INFO.desde);
+    else if (TRM_INFO) lr.textContent = t("calc.trm").replace("{v}", "$" + Math.round(USD_RATE).toLocaleString(lang === "en" ? "en-US" : "es-CO")).replace("{f}", TRM_INFO.desde);
     else lr.textContent = t("calc.trm.no");
   }
   CINF.sugDe = null;
@@ -5004,7 +5135,7 @@ function onManual(raw){ var r = cinfLeer(raw, {}); calc.val = r.m; cinfPonerMont
    miles también se entiende; lo ambiguo se pregunta, no se recorta. */
 function cinfCampos(){ return [document.getElementById("calc-top"), document.getElementById("calc-manual")].filter(Boolean); }
 function cinfMostrar(cop){ return cop ? cinfMiles(calc.cur === "USD" ? cop / USD_RATE : cop) : ""; }
-function cinfPonerMonto(){ var v = cinfMostrar(calc.val); cinfCampos().forEach(function(i){ i.value = v; }); cinfMedir(); }
+function cinfPonerMonto(){ var v = cinfMostrar(calc.val); CINF.dec = false; if (!calc.val){ CINF.err = false; CINF.aviso = ""; } cinfCampos().forEach(function(i){ i.value = v; }); cinfMedir(); }
 function cinfMedir(){
   cinfCampos().forEach(function(i){
     var e = i.parentNode.querySelector(".cinf-espejo"); if (!e) return;
@@ -5014,27 +5145,41 @@ function cinfMedir(){
 }
 function cinfDigitos(s){ var d = String(s).replace(/\D/g,"").replace(/^0+/,"").slice(0,12); return d ? parseInt(d,10) : 0; }
 function cinfLeer(raw, o){
-  var s = String(raw).replace(/[\s$]|US/gi,"").toLowerCase(), m;
+  var s = String(raw).replace(/[\s$]|US/gi,"").toLowerCase();
   if (!s) return {m:0};
   var w = s.match(/^(\d[\d.,]*)([a-zñó]+)$/);
   if (w){
     var mult = /^mil$/.test(w[2]) ? 1e3 : /^(millón|millon|millones)$/.test(w[2]) ? 1e6 : 0;
-    var base = parseFloat(w[1].replace(/\./g,"").replace(",",".")) || 0;
-    if (mult) return {m:Math.round(base*mult), fmt:true};
+    /* «1.5 millones»: un punto con una o dos cifras detrás es decimal, no de miles. */
+    var num = /^\d+\.\d{1,2}$/.test(w[1]) ? w[1] : w[1].replace(/\./g,"").replace(",",".");
+    var base = parseFloat(num) || 0;
+    /* Al teclear, «2 mil» y «2 millon» pueden ser el comienzo de «2 millones»: no
+       se reescribe el campo todavía; lo hace el blur. */
+    if (mult) return {m:Math.round(base*mult), fmt:!!o.pegado || w[2] === "millones"};
     if ("millones".indexOf(w[2])===0 || "millón".indexOf(w[2])===0) return {m:cinfDigitos(w[1])};
-    return {m:0, err:true, aviso:t("calc.solonum")};
+    return {m:0, err:true, aviso:"calc.solonum"};
   }
-  if (/[^\d.,]/.test(s)) return {m:0, err:true, aviso:t("calc.solonum")};
+  if (/[^\d.,]/.test(s)) return {m:0, err:true, aviso:"calc.solonum"};
+  /* «1.500.000» y «1,500,000» valen en los dos idiomas, aunque el primer grupo ya
+     se haya reescrito con el otro separador. Con menos de tres cifras al final
+     son centavos, o un grupo a medio escribir: manda la parte entera. */
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) return {m:cinfDigitos(s), fmt:true};
+  if (!(lang === "en" && !o.pegado && s.indexOf(".") < 0) && /^\d{1,3}([.,]\d{3})+[.,]\d{0,2}$/.test(s)) return {m:cinfDigitos(s.replace(/[.,]\d{0,2}$/,"")), dec:true};
+  /* En inglés la coma es de miles: al teclear, «5,0000» es 50000 a medio
+     escribir. Con dos cifras tras la última coma y PEGADO son centavos. */
+  if (lang === "en" && /^[\d,]+$/.test(s) && !(o.pegado && /,\d{1,2}$/.test(s))) return {m:cinfDigitos(s), fmt:true};
+  /* Y el punto es decimal, en inglés y también en dólares: los centavos se dejan
+     fuera, en vez de multiplicar el monto por cien. */
+  if ((lang === "en" || calc.cur === "USD") && /^[\d,]+\.\d{0,2}$/.test(s)) return {m:cinfDigitos(s.split(".")[0]), dec:true};
   if (/^[\d.]+$/.test(s)){
     if (o.pegado && /^\d+\.\d{1,2}$/.test(s)) return {m:cinfDigitos(s.split(".")[0]), fmt:true};
-    if (/\.$/.test(s) && !o.pegado) return {m:cinfDigitos(s)};
+    /* «1.» y «1.5» a medio escribir: puede venir «1.500» o «1.5 millones». */
+    if (!o.pegado && (/\.$/.test(s) || /^\d{1,3}\.\d{1,2}$/.test(s))) return {m:cinfDigitos(s)};
     return {m:cinfDigitos(s), fmt:true};
   }
-  if (/^\d{1,3}(,\d{3})+$/.test(s)) return {m:cinfDigitos(s), fmt:true};
   var dc = s.match(/^([\d.]*),(\d{0,2})$/);
-  if (dc) return {m:cinfDigitos(dc[1])};
-  m = cinfDigitos(s);
-  return {m:0, err:true, aviso:t("calc.solonum")};
+  if (dc) return {m:cinfDigitos(dc[1]), dec:true};
+  return {m:0, err:true, aviso:"calc.solonum"};
 }
 /* Reescribir con separadores sin que el cursor salte: se cuentan los dígitos a su izquierda. */
 function cinfReescribir(inp, n){
@@ -5051,9 +5196,17 @@ function cinfConectar(){
     if (inp.getAttribute("data-cinf")) return;
     inp.setAttribute("data-cinf","1");
     inp.addEventListener("input", function(e){
-      var tp = e.inputType || "", borrando = /^delete/.test(tp), pegado = /paste|drop|Replacement/.test(tp);
-      var r = (borrando && /^[\d.,\s$]*$/.test(inp.value)) ? {m:cinfDigitos(inp.value), fmt:true} : cinfLeer(inp.value, {pegado:pegado});
-      CINF.err = !!r.err; CINF.aviso = r.aviso || ""; CINF.toco = true;
+      var tp = e.inputType || "", borrando = /^delete/.test(tp);
+      /* Lo que llega entero (pegar, soltar, autocompletar, un teclado que inserta
+         varias cifras de una vez) no está a medio escribir. */
+      var pegado = !tp || /paste|drop|replacement/i.test(tp) || (tp === "insertText" && String(e.data || "").length > 1), r, dec;
+      if (borrando && /^[\d.,\s$]*$/.test(inp.value)){
+        /* Si había centavos, borrar uno no los junta con los pesos: «50,000.0» no
+           es quinientos mil. En «100.00», que viene de «100.000», sí se juntan. */
+        dec = CINF.dec && inp.value.match(/^(.*)[.,]\d{0,2}\s*$/);
+        r = dec ? {m:cinfDigitos(dec[1]), dec:true} : {m:cinfDigitos(inp.value), fmt:true};
+      } else r = cinfLeer(inp.value, {pegado:pegado});
+      CINF.err = !!r.err; CINF.aviso = r.aviso || ""; CINF.dec = !!r.dec; CINF.toco = true;
       calc.val = calc.cur === "USD" ? Math.round(r.m * USD_RATE) : r.m;
       if (r.fmt) cinfReescribir(inp, r.m);
       cinfCampos().forEach(function(o){ if (o !== inp) o.value = inp.value; });
@@ -5082,8 +5235,8 @@ function cinfSug(d){
   var clave = calc.projectId + "|" + calc.cur + "|" + lang;
   if (CINF.sugDe !== clave){
     box.innerHTML = cinfPresets(d).map(function(p){
-      return '<button type="button" data-m="'+p.m+'">'+(p.t ? '<span class="cinf-s-t">'+escapeHtml(p.t)+'</span> <span class="cinf-s-m">'+escapeHtml(cinfFmt(p.m))+'</span>'
-               : '<span class="cinf-s-t cinf-num">'+escapeHtml(cinfFmt(p.m))+'</span>') + '</button>';
+      return '<button type="button" data-m="'+p.m+'">'+(p.t ? '<span class="cinf-s-t">'+escapeHtml(p.t)+'</span> <span class="cinf-s-m">'+escapeHtml(cinfCorto(p.m))+'</span>'
+               : '<span class="cinf-s-t cinf-num">'+escapeHtml(cinfCorto(p.m))+'</span>') + '</button>';
     }).join("");
     box.onclick = function(e){ var b = e.target.closest("button[data-m]"); if (b) setQuick(parseInt(b.getAttribute("data-m"),10)); };
     CINF.sugDe = clave;
@@ -5092,9 +5245,9 @@ function cinfSug(d){
 }
 /* La línea del resultado: la cifra grande (elemento firma) o una frase cuando no alcanza. */
 function cinfResultado(d, m, valido){
-  var r = {tipo:"linea", n:"", u:"", linea:"", notas:[], ajustar:0, plano:""};
+  var r = {tipo:"linea", n:"", mon:"", u:"", linea:"", notas:[], ajustar:0, plano:""};
   if (!valido){ r.linea = (m || CINF.err) ? t("calc.rango") : t("calc.escribe"); return r; }
-  if (!d.cop){ r.tipo = "cifra"; r.n = cinfFmt(m); r.u = cinfPara(d) + "."; r.plano = r.n + " " + r.u; return r; }
+  if (!d.cop){ r.tipo = "cifra"; r.n = cinfCorto(m); r.mon = cinfMon(); r.u = cinfPara(d) + "."; r.plano = cinfFmt(m) + " " + r.u; return r; }
   var u = m / d.cop, ent = Math.floor(u + 1e-9);
   var prog = d.nombre, repite = cinfUnidad(d.u,2).toLowerCase().indexOf(String(prog).toLowerCase()) >= 0;
   var cola = (repite ? "" : " " + t("calc.para").replace("{p}", prog)) + ", " + t("calc.de").replace("{f}", d.fund) + ".";
@@ -5118,6 +5271,7 @@ function calcUpdate(animar){
   var m = calc.val, fr = calc.freq, valido = !CINF.err && m >= CINF_MIN && m <= CINF_MAX;
   var sim = document.getElementById("calc-sim"); if (sim) sim.textContent = calc.cur === "USD" ? "US$" : "$";
   document.querySelectorAll(".cinf-monto-b .cinf-sim").forEach(function(s){ s.textContent = calc.cur === "USD" ? "US$" : "$"; });
+  document.querySelectorAll("#page-donar .cinf-monto").forEach(function(c){ c.setAttribute("data-mon", cinfMon()); });
   cinfMedir();
 
   /* La campaña (brigada) es una operación puntual, no una membresía: fuerza
@@ -5133,10 +5287,17 @@ function calcUpdate(animar){
   }
 
   /* Validación: el aviso sale en la franja y en 02; el botón de pagar se apaga. */
-  var txt = CINF.aviso || (m && m < CINF_MIN ? t("calc.minimo") : (m > CINF_MAX ? t("calc.maximo") : ""));
+  var txt = (CINF.aviso ? t(CINF.aviso) : "") || (m && m < CINF_MIN ? t("calc.minimo") : (m > CINF_MAX ? t("calc.maximo") : ""));
   setText("calc-aviso", txt); setText("cinf-b-aviso", txt);
   cinfCampos().forEach(function(i){ if (txt) i.setAttribute("aria-invalid","true"); else i.removeAttribute("aria-invalid"); });
   var pg = document.getElementById("pay-go"); if (pg) pg.disabled = !valido;
+  /* Y el porqué, junto al botón apagado: el campo queda varias pantallas arriba
+     en el celular. Sin `role=status`: #calc-aviso ya lo anuncia, y dos veces
+     estorba. El botón lo nombra con aria-describedby. */
+  var pq = document.getElementById("pay-porque"), porque = valido ? "" : (txt || t("calc.minimo"));
+  if (pq){ pq.textContent = porque; pq.style.display = porque ? "" : "none"; }
+  var pmv = document.getElementById("pay-msg");
+  if (pmv && porque){ pmv.textContent = ""; pmv.style.display = "none"; }
 
   /* La franja: frecuencia y destino en una línea (el monto está en su campo). */
   var bt = document.getElementById("cinf-b-txt");
@@ -5147,11 +5308,11 @@ function calcUpdate(animar){
     var x = CALC_POR_ID[r.getAttribute("data-id")], c = r.querySelector(".cinf-alc"), h;
     if (!x || !c) return;
     if (!valido) h = '<span class="cinf-falta">—</span>';
-    else if (!x.cop) h = '<b>'+escapeHtml(cinfFmt(m))+'</b>';
+    else if (!x.cop) h = '<b>'+escapeHtml(cinfCorto(m))+'</b>';
     else {
       var n = Math.floor(m / x.cop + 1e-9);
       h = n >= 1 ? '<b>'+escapeHtml(cinfMiles(n))+'</b><small>'+escapeHtml(cinfUnidad(x.u, n))+'</small>'
-                 : '<span class="cinf-falta">'+escapeHtml(t("calc.falta").replace("{f}", cinfFmt(x.cop - m)))+'</span>';
+                 : '<span class="cinf-falta">'+escapeHtml(t("calc.falta").replace("{f}", cinfCorto(x.cop - m)))+'</span>';
     }
     if (c.innerHTML !== h){ c.innerHTML = h; var b = c.querySelector("b"); if (animar && b) b.classList.add("cinf-cambia"); }
   });
@@ -5168,11 +5329,11 @@ function calcUpdate(animar){
   if (fi && fn){
     fi.hidden = R.tipo !== "cifra";
     if (R.tipo === "cifra"){
-      if (R.n !== CINF.ultimaN){
-        fn.textContent = R.n;
-        fn.style.setProperty("--len", Math.max(3, R.n.replace(/[.,]/g,"").length + (R.n.match(/[.,]/g)||[]).length*.35));
+      if (R.n + R.mon !== CINF.ultimaN){
+        fn.innerHTML = escapeHtml(R.n) + (R.mon ? ' <small>'+escapeHtml(R.mon)+'</small>' : "");
+        fn.style.setProperty("--len", Math.max(3, R.n.replace(/[.,]/g,"").length + (R.n.match(/[.,]/g)||[]).length*.35 + (R.mon ? 1.6 : 0)));
         if (animar){ fi.classList.remove("cinf-mueve"); void fi.offsetWidth; fi.classList.add("cinf-mueve"); }
-        CINF.ultimaN = R.n;
+        CINF.ultimaN = R.n + R.mon;
       }
       setText("calc-firma-u", R.u);
     } else CINF.ultimaN = "";
@@ -5204,11 +5365,16 @@ function calcUpdate(animar){
   var filas = "";
   if (d.cop) filas += '<div><dt>'+escapeHtml(t("calc.r.costo"))+'</dt><dd><span class="cinf-num">'+escapeHtml(fmtCOP(d.cop))+'</span> · 1 '+escapeHtml(cinfUnidad(d.u,1))
     + '<small>'+escapeHtml(t(d.u.verificada ? "calc.costo.verif" : "calc.costo.rep"))+'</small></dd></div>';
-  filas += '<div><dt>'+escapeHtml(t("calc.r.desc"))+'</dt><dd>'+escapeHtml(t("calc.desc.v").replace("{v}", valido ? cinfFmt(m*0.25) : "—").replace("{n}", valido ? cinfFmt(m*0.75) : "—"))+'</dd></div>';
+  /* Con PayPal no hay certificado ni, por eso, descuento; y el aporte único por
+     su botón no lleva guía nuestra. La membresía por PayPal sí la lleva. */
+  var porPaypal = PAGO_VIA === "paypal";
+  var leg = document.querySelector("#page-donar .cinf-legal"); if (leg) leg.hidden = porPaypal;
+  if (!porPaypal) filas += '<div><dt>'+escapeHtml(t("calc.r.desc"))+'</dt><dd>'+escapeHtml(t("calc.desc.v").replace("{v}", valido ? cinfFmt(m*0.25) : "—").replace("{n}", valido ? cinfFmt(m*0.75) : "—"))+'</dd></div>';
   if (fr === "m" && valido) filas += '<div><dt>'+escapeHtml(t("calc.r.anual"))+'</dt><dd class="cinf-num">'+escapeHtml(cinfFmt(m*12))+'</dd></div>';
   if (fr !== "u" && !campana) filas += '<div><dt>'+escapeHtml(t("calc.r.nivel"))+'</dt><dd><span class="cinf-tier">'+tier.svg+'</span> '+escapeHtml(tier[lang] || tier.es)
     + (TRM_INFO ? '<small>'+escapeHtml("~ " + Math.round(monthlyCop/USD_RATE) + (lang==="en" ? " USD / month" : " USD / mes"))+'</small>' : '')+'</dd></div>';
-  filas += '<div><dt>'+escapeHtml(t("calc.r.evid"))+'</dt><dd>'+escapeHtml(t(campana ? "calc.evid.brigada" : "calc.evid"))+'<small>'+escapeHtml(t("calc.guia"))+'</small></dd></div>';
+  filas += '<div><dt>'+escapeHtml(t("calc.r.evid"))+'</dt><dd>'
+    + (porPaypal && fr === "u" ? escapeHtml(t("calc.evid.pp")) : escapeHtml(t(campana ? "calc.evid.brigada" : "calc.evid"))+'<small>'+escapeHtml(t("calc.guia"))+'</small>')+'</dd></div>';
   var res = document.getElementById("calc-resumen"); if (res) res.innerHTML = filas;
   payRecNote();
 }
@@ -5261,21 +5427,45 @@ function copyAccount(){
   if (lbl){ lbl.textContent = t("copied"); setTimeout(function(){ lbl.textContent = t("copy"); }, 1600); }
 }
 
-function formSend(){
-  var g=function(id){var el=document.getElementById(id);return el?(el.value||"").trim():"";};
+function formSend(ev){
+  ev.preventDefault();
+  var g=function(id){ var el=document.getElementById(id); return el ? (el.value||"").trim() : ""; };
   var n=g("cf-name"), e=g("cf-email"), m=g("cf-msg"), tel=g("cf-tel");
-  var note=document.getElementById("cf-note");
-  var es=(typeof lang!=="undefined" && lang==="es");
-  function show(t,ok){ if(!note)return; note.style.display="block"; note.style.color= ok?"var(--ok)":"var(--err,#c0392b)"; note.textContent=t; }
-  if(!e || !m){ show(es?"Escribe tu correo y un mensaje, por favor.":"Please enter your email and a message.", false); return; }
-  /* El celular también aquí (decisión de Sebas, 28 sep 2026): el mensaje llega
-     por correo, y la respuesta más rápida muchas veces es por WhatsApp. */
-  if(!telOk(tel)){ show(t("form.err.tel"), false); var ct=document.getElementById("cf-tel"); if (ct) ct.focus(); return; }
-  var subject=encodeURIComponent((es?"Contacto web — ":"Web contact — ")+(n||e));
-  var body=encodeURIComponent((es?"Nombre: ":"Name: ")+n+"\n"+(es?"Correo: ":"Email: ")+e+"\n"+(es?"Celular: ":"Mobile: ")+tel+"\n\n"+m);
-  window.location.href="mailto:contacto@thegiveandgrowproject.org?subject="+subject+"&body="+body;
-  show(es?"Abrimos tu app de correo con el mensaje listo para enviar.":"We opened your email app with the message ready to send.", true);
+  var note=document.getElementById("cf-note"), btn=document.getElementById("cf-btn");
+  if (g("cf-web2")){ document.getElementById("cf").reset(); return allyMsg(note, t("cf.ok"), true); }
+  if (!e || !document.getElementById("cf-email").checkValidity()) return allyMal(note, "cf-email", e ? "ally.err.email" : "cf.err.correo");
+  /* El celular también aquí (decisión de Sebas, 28 sep 2026): la respuesta más
+     rápida muchas veces es por WhatsApp. */
+  if (!telOk(tel)) return allyMal(note, "cf-tel", "form.err.tel");
+  if (!m) return allyMal(note, "cf-msg", "cf.err.msg");
+  if (!document.getElementById("cf-datos").checked) return allyMal(note, "cf-datos", "cf.err.datos");
+  /* El mensaje queda en el panel (decisión de Sebas, 24 dic 2026). Antes era un
+     `mailto:`: sin programa de correo no se enviaba nada y nadie se enteraba.
+     Ese camino queda solo de salida si el servidor no lo recibe. */
+  btn.disabled=true;
+  allyMsg(note, t("cf.enviando"), true);
+  fetch("/api/inscripcion", { method:"POST", headers:{ "content-type":"application/json" },
+    body: JSON.stringify({ tipo:"contacto", nombre:n, email:e, telefono:tel, mensaje:m, autoriza_datos:true,
+      web2:"", idioma: lang==="en" ? "en" : "es" })
+  }).then(formRespuesta)
+    .then(function(){ btn.disabled=false; document.getElementById("cf").reset(); allyMsg(note, t("cf.ok"), true); })
+    .catch(function(err){
+      btn.disabled=false;
+      formFallo(note, err, CF_ERRS, "cf.err.envio");
+      if (err && (err.status === 429 || CF_ERRS[err.codigo])) return;
+      var a=document.createElement("a");
+      a.className="cinf-enlace"; a.textContent="contacto@thegiveandgrowproject.org";
+      a.href="mailto:contacto@thegiveandgrowproject.org?subject="+encodeURIComponent((lang==="en"?"Web contact — ":"Contacto web — ")+(n||e))+"&body="+encodeURIComponent(m+"\n\n"+n+"\n"+tel);
+      note.appendChild(document.createTextNode(" ")); note.appendChild(a);
+    });
+  return false;
 }
+var CF_ERRS = {
+  email_invalido: ["#cf-email", "ally.err.email"],
+  telefono_requerido: ["#cf-tel", "form.err.tel"],
+  mensaje_requerido: ["#cf-msg", "cf.err.msg"],
+  autorizacion_requerida: ["#cf-datos", "cf.err.datos"]
+};
 
 /* ---------- gallery + lightbox ---------- */
 var IMG_BASE = "/img/";
@@ -5299,24 +5489,6 @@ function fotoSrcset(ruta){
   var raiz = m[2];
   return IMG_BASE + "jornadas/thumb/" + raiz + ".webp 400w, "
        + IMG_BASE + "jornadas/m/" + raiz + ".webp 800w";
-}
-/* ---------- impacto tabs (lazy) ---------- */
-function accTab(name){
-  ["gal","map","blog"].forEach(function(x){
-    var tab = document.getElementById("acctab-"+x);
-    var pan = document.getElementById("acc-"+x);
-    if (tab) tab.classList.toggle("on", x===name);
-    if (pan) pan.classList.toggle("on", x===name);
-  });
-  /* Galería y mapa viven en js/impacto.js. Se pintan cuando llega el archivo, y
-     solo si su pestaña sigue abierta: un mapa de Leaflet armado dentro de un
-     panel oculto mide cero y se dibuja mal. */
-  if (name==="gal" || name==="map") conModulo("impacto", function(){
-    var pan = document.getElementById("acc-" + name);
-    if (pan && !pan.classList.contains("on")) return;
-    if (name==="gal") initGallery(); else initMap();
-  });
-  if (name==="blog") initBlog();
 }
 /* Red en el mapa: cada fundación/empresa aliada se agrega a PARTNERS.
    type: "foundation" | "company" | "hub". Coordenadas a nivel de zona/barrio (nunca direcciones privadas). */
@@ -5387,15 +5559,17 @@ function loadPartners(){
    doctrina que ya está publicada en #medicion. */
 var BRIGADA_DESTINO = "brigada-emergencia-2026-08";
 
-function entregaHTML(e){
+function entregaHTML(e, pre){
+  /* `l.map(entregaHTML)` pasa el índice como segundo argumento. */
+  pre = typeof pre === "string" ? pre : "brig.ev.";
   var fotos = (e.fotos||[]).map(function(f){
     return '<a class="ev-foto" href="'+escapeHtml(f.url)+'" target="_blank" rel="noopener">' +
            '<img src="'+escapeHtml(f.url)+'" alt="'+escapeHtml(f.alt||"")+'" loading="lazy"></a>';
   }).join("");
   var meta = [];
-  if (e.familias) meta.push("<b>"+e.familias+"</b> "+escapeHtml(t("brig.ev.familias")));
-  if (e.aliada) meta.push(escapeHtml(t("brig.ev.con"))+" "+escapeHtml(e.aliada));
-  if (e.recibido_por) meta.push(escapeHtml(t("brig.ev.recibio"))+": "+escapeHtml(e.recibido_por));
+  if (e.familias) meta.push("<b>"+e.familias+"</b> "+escapeHtml(t(pre + "familias")));
+  if (e.aliada) meta.push(escapeHtml(t(pre + "con"))+" "+escapeHtml(e.aliada));
+  if (e.recibido_por) meta.push(escapeHtml(t(pre + "recibio"))+": "+escapeHtml(e.recibido_por));
   return '<article class="ev-item">' +
     '<div class="ev-cab"><span class="ev-num">'+escapeHtml(e.numero)+'</span>' +
     '<span class="ev-fecha">'+escapeHtml(e.fecha)+'</span></div>' +
@@ -5406,6 +5580,8 @@ function entregaHTML(e){
   '</article>';
 }
 
+/* Lo último pintado en cada caja, para repetirlo en el otro idioma. */
+var ENT_PINTA = {}, TRACK_PINTA = null;
 function pintarEntregas(cajaId, destino, conVacio){
   var caja = document.getElementById(cajaId);
   if (!caja) return;
@@ -5435,9 +5611,14 @@ function pintarEntregas(cajaId, destino, conVacio){
      El fallo se muestra SIEMPRE, aunque el llamador pase `conVacio` en false:
      ese parámetro dice «no metas ruido cuando legítimamente no hay nada», no
      «esconde los errores». */
-  var falla = function(){
-    caja.innerHTML = '<p class="ev-vacio">'+escapeHtml(t("ev.error"))+'</p>';
+  var poner = function(html){
+    ENT_PINTA[cajaId] = function(){ var c = document.getElementById(cajaId); if (c) c.innerHTML = html(); };
+    ENT_PINTA[cajaId]();
   };
+  var falla = function(){
+    poner(function(){ return '<p class="ev-vacio">'+escapeHtml(t("ev.error"))+'</p>'; });
+  };
+  delete ENT_PINTA[cajaId];
 
   fetch("/api/entregas?destino="+encodeURIComponent(destino))
     .then(function(r){
@@ -5452,10 +5633,10 @@ function pintarEntregas(cajaId, destino, conVacio){
            general; en el rastreo el donante pregunta por SU destino, que puede
            ser cualquiera. (El mensaje de la brigada decía «no ha salido» y se
            corrigió: era falso, la brigada salió del 20 al 23 de agosto.) */
-        var vacio = (cajaId === "track-entregas") ? t("track.ev.vacio") : t("brig.ev.vacio");
-        caja.innerHTML = conVacio ? '<p class="ev-vacio">'+escapeHtml(vacio)+'</p>' : ""; return;
+        var vacio = (cajaId === "track-entregas") ? "track.ev.vacio" : "brig.ev.vacio";
+        poner(function(){ return conVacio ? '<p class="ev-vacio">'+escapeHtml(t(vacio))+'</p>' : ""; }); return;
       }
-      caja.innerHTML = l.map(entregaHTML).join("");
+      poner(function(){ return l.map(entregaHTML).join(""); });
     })
     .catch(falla);
 }
@@ -5472,6 +5653,7 @@ function renderHeroImpact(){
     var amount = (lang==="en") ? "$20,000 COP" : "$20.000";
     el.innerHTML = t("hero.impact").replace("{a}","<b>"+amount+"</b>").replace("{x}","<b>"+n+" "+escapeHtml(label)+"</b>");
     el.hidden = false;
+    el.classList.remove("hero-impact-espera");
   });
 }
 /* ALMA SE APARTA DEL HERO EN MÓVIL. El círculo flotante de ALMA va abajo a la
@@ -5504,7 +5686,7 @@ function initFabHero(){
        de abajo es lo único que queda, y el campo suele estar ahí.
    Las páginas ocultas no cruzan la franja (display:none), así que navegar entre
    rutas limpia la marca sola. */
-var FAB_FORMS = "form.ally-form, #page-contacto .field, #page-donar .calc";
+var FAB_FORMS = "form.ally-form, #page-contacto #cf, #page-donar .calc, #page-mi-aporte .card, #mb-elige";
 function initFabForms(){
   var dentro = [];
   if ("IntersectionObserver" in window){
@@ -5595,12 +5777,12 @@ function renderAliadas(){
       if (us.length){
         prog = '<ul class="rinf-mini">' + us.map(function(u, k){
           return '<li data-tema="'+escapeHtml(u.tema||"")+'"'+(k >= 4 ? ' hidden' : '')+'><button type="button" data-dest="'+escapeHtml(u.id)+'">'
-            + '<span class="rinf-m-t"><b>'+escapeHtml(u.project || cinfUnidad(u,1))+'</b> <span>'+escapeHtml(cinfUnidad(u,1))+(u.verificada ? ", "+escapeHtml(t("red.verificado")) : "")+'</span></span>'
+            + '<span class="rinf-m-t"><b>'+escapeHtml(u.project ? progNombre(u) : cinfUnidad(u,1))+'</b> <span>'+escapeHtml(cinfUnidad(u,1))+(u.verificada ? ", "+escapeHtml(t("red.verificado")) : "")+'</span></span>'
             + '<span class="rinf-m-c">'+escapeHtml(fmtCOP(u.cop))+'<i aria-hidden="true">→</i></span><span class="sr-only"> '+escapeHtml(t("red.llevar"))+'</span></button></li>';
         }).join("") + '</ul>'
           + (us.length > 4 ? '<p class="rinf-mas"><button type="button" class="cinf-enlace" data-mas>'+escapeHtml(t("red.vermas").replace("{n}", us.length))+'</button></p>' : '');
       } else {
-        var progs = (pr.programs||[]).map(function(x){ return redTxt(x && x.name); }).filter(Boolean);
+        var progs = (pr.programs||[]).map(progFicha).filter(Boolean);
         prog = '<p class="rinf-sincosto">' + (fundAporta(p) ? '<b>'+escapeHtml(t("red.aporta.t"))+'</b> '+escapeHtml(t("red.aporta.p")) : escapeHtml(t("red.sincosto"))) + '</p>'
           + (progs.length ? '<p class="rinf-todos">'+escapeHtml(t("red.programas") + progs.join(", "))+'.</p>' : '');
       }
@@ -5878,14 +6060,14 @@ function renderFicha(fid){
     if (about) main += '<p class="ficha-about">'+about+'</p>';
     if (quote) main += '<blockquote class="ficha-quote">'+quote+'</blockquote>';
     main += fichaBloques(t("ficha.prog.t"), (pr.programs||[]).map(function(g){
-      var gLogo = g.logo ? '<div class="prog-logo"><img src="'+esc(g.logo)+'" alt="'+esc(g.name)+'" loading="lazy"></div>' : '';
-      return '<div class="fprog">'+gLogo+'<h3>'+esc(g.name)+'</h3><p>'+esc((g.desc && (g.desc[lang]||g.desc.es))||"")+'</p></div>';
+      var gLogo = g.logo ? '<div class="prog-logo"><img src="'+esc(g.logo)+'" alt="'+esc(progFicha(g))+'" loading="lazy"></div>' : '';
+      return '<div class="fprog">'+gLogo+'<h3>'+esc(progFicha(g))+'</h3><p>'+esc((g.desc && (g.desc[lang]||g.desc.es))||"")+'</p></div>';
     }));
     /* LAS LÍNEAS DE TRABAJO, que no son lo mismo que los programas: un programa
        es algo que está corriendo y se puede contar; una línea es el marco que
        explica por qué existe. Primero lo que hay, después el marco. Opcional. */
     main += fichaBloques(t("ficha.lineas.t"), (pr.lineas||[]).map(function(ln){
-      return '<div class="fprog"><h3>'+esc(ln.name)+'</h3><p>'+esc((ln.desc && (ln.desc[lang]||ln.desc.es))||"")+'</p></div>';
+      return '<div class="fprog"><h3>'+esc(progFicha(ln))+'</h3><p>'+esc((ln.desc && (ln.desc[lang]||ln.desc.es))||"")+'</p></div>';
     }));
     main += fichaBloques(t("sello.red.t"), respaldadas(p).map(function(hh){
       return '<a class="fprog fprog-link" href="#fundacion/'+encodeURIComponent(hh.id)+'">'
@@ -5932,7 +6114,7 @@ function renderFicha(fid){
       var us = p.impactUnits;
       if (us.length > 1){
         lat += '<p class="fimp-cap">'+t("ficha.imp.prog")+'</p><div class="fimp-units" role="group" aria-label="'+esc(t("ficha.imp.prog"))+'">' + us.map(function(x,xi){
-          return '<button type="button" class="fimp-u'+(xi===0?' on':'')+'" aria-pressed="'+(xi===0)+'" data-act="fichaImpUnidad(this,\''+esc(p.id)+'\','+xi+')">'+esc(x.project || x[lang] || x.es)+'</button>';
+          return '<button type="button" class="fimp-u'+(xi===0?' on':'')+'" aria-pressed="'+(xi===0)+'" data-act="fichaImpUnidad(this,\''+esc(p.id)+'\','+xi+')">'+esc(progNombre(x))+'</button>';
         }).join('') + '</div>';
       }
       lat += '<div class="fimp-row" id="fimp-row">' + fimpMontos(p.id, u) + '</div><p id="fimp-out" data-fid="'+esc(p.id)+'" data-ui="0"></p><div id="fimp-inc" class="fimp-inc" hidden></div>';
@@ -6046,20 +6228,6 @@ function stepLightbox(d){
 function closeGalLb(){
   var d = document.getElementById("gal-lb");
   if (d && d.open) d.close();
-}
-/* Historias: estado honesto hasta tener contenido real */
-function initBlog(){
-  var grid = document.getElementById("blog-grid");
-  if (!grid || grid.dataset.done) return;
-  grid.dataset.done = "1";
-  var card = document.createElement("div");
-  card.className = "card rv";
-  card.style.textAlign = "center";
-  var h = document.createElement("h3"); h.textContent = t("imp.soon.t");
-  var p = document.createElement("p"); p.className = "mu"; p.style.marginTop = "8px"; p.textContent = t("imp.soon.p");
-  card.appendChild(h); card.appendChild(p);
-  grid.appendChild(card);
-  initReveal();
 }
 
 /* ---------- FAQ ---------- */
@@ -6186,7 +6354,7 @@ var ALMA_INTRO_DECISION = { donar:1, reportar:1, membresias:1, apadrinar:1 };
 var ALMA_INTRO_TIEMPO = 20000;
 /* Lo que la invitación no puede tapar. El chequeo es geométrico: se mide
    dónde caería y se mira si pisa alguno de estos de la página activa. */
-var ALMA_INTRO_EVITA = "form, .calc, .field, .ally-form, input:not([type=hidden]), select, textarea";
+var ALMA_INTRO_EVITA = "form, .calc, #mb-elige, .field, .ally-form, input:not([type=hidden]), select, textarea";
 var almaInv = { ruta:null, desde:0, reloj:null, visible:false };
 function almaIntroMemoria(){
   try { var m = JSON.parse(localStorage.getItem(ALMA_INTRO_KEY) || "{}"); return (m && typeof m === "object") ? m : {}; }
@@ -6506,6 +6674,9 @@ function caducarEvento(){
 }
 function init(){
   caducarEvento();
+  /* El año del pie: el HTML trae 2026 de respaldo, y un reloj atrasado no lo baja. */
+  var anio = document.getElementById("foot-anio");
+  if (anio) anio.textContent = Math.max(2026, new Date().getFullYear());
   montarFranjas();
   // language
   /* `?lang=en` abre el sitio en inglés (auditoría para inversionistas, 12 oct
@@ -6569,8 +6740,24 @@ function init(){
      puede llevar cualquier enlace que quiera traer a alguien con su causa ya
      elegida. Solo se acepta un destino que EXISTA en el selector: así un `?d=`
      inventado no deja la calculadora en un estado que no se puede pintar. */
+  /* `?f=m|a|u` — la frecuencia ya elegida, sola o junto a `?d=`. Una campaña de
+     aporte único la vuelve a poner en «Único» (ver `setProject`). */
+  var qFrec = new URLSearchParams(location.search).get("f") || "";
+  if (/^[mau]$/.test(qFrec)) setTimeout(function(){ setFreq(qFrec); }, 0);
+  /* `?m=<pesos>` — el monto elegido en la ficha de una fundación. */
+  var qMonto = Math.round(Number(new URLSearchParams(location.search).get("m")) || 0);
+  if (qMonto >= CINF_MIN && qMonto <= CINF_MAX && document.getElementById("page-donar"))
+    setTimeout(function(){ calc.val = qMonto; cinfPonerMonto(); calcUpdate(); }, 0);
+  /* `?ppm=<dólares>&ppd=<destino>` — el mensual por PayPal que se armó en Donar.
+     No se llama `pp`: con `pp=1` devuelve PayPal a quien pagó un regalo. */
+  var qPP = Number(new URLSearchParams(location.search).get("ppm")) || 0;
+  if (qPP >= 5 && qPP <= 2000 && hash === "membresias" && document.getElementById("mif-monto"))
+    Promise.all([cargarModulo("pago"), loadPartners(), loadProyectos()]).then(function(){
+      miAbrir(qPP, new URLSearchParams(location.search).get("ppd") || "general");
+    }, avisoModulo);
   var qDest = (new URLSearchParams(location.search).get("d") || "").trim();
-  if (qDest){
+  /* Con otra página en la almohadilla (/donar?d=…#rastrea) manda la almohadilla. */
+  if (qDest && (!location.hash || hash === "donar")){
     setTimeout(function(){
       /* Y proyectos.json: un destino de campaña (Sonrisas al Mar 2) sale de ahí. */
       Promise.all([loadPartners(), loadProyectos()]).then(function(){
@@ -6585,7 +6772,7 @@ function init(){
   }
 
   var qGuia = (new URLSearchParams(location.search).get("g") || "").toUpperCase();
-  if (/^GG-\d{4}-\d{6}$/.test(qGuia)){
+  if (/^GG-\d{4}-\d{6}$/.test(qGuia) && (!location.hash || hash === "rastrea")){
     hash = "rastrea";
     setTimeout(function(){
       var inp = document.getElementById("track-input");
@@ -6621,7 +6808,7 @@ function init(){
          actualmente sin indexar». El clic se sigue resolviendo aquí, sin
          recargar; con Ctrl/Cmd, la rueda o target=_blank se abre la dirección
          de verdad, que el Worker sirve con su propia sección. */
-      route = (href.match(/^\/([a-z][a-z-]*)\/?$/) || [])[1];
+      route = (conIdioma(href, "es").match(/^\/([a-z][a-z-]*)\/?$/) || [])[1];
       if (!route || (RUTAS_PATH.indexOf(route) < 0 && route !== "socialfest")) return;
       if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || el.target === "_blank") return;
     }
@@ -6868,7 +7055,7 @@ function fimpMontos(fid, u){
   var grande = u && u.cop > 25000;
   var qs = grande ? [u.cop, u.cop*2, u.cop*4] : [10000, 20000, 50000, 100000];
   return qs.map(function(q,qi){
-    return '<button type="button" class="fimp-q'+(qi===(grande?0:1)?' on':'')+'" data-cop="'+q+'" data-act="fichaImpCalc(this,\''+escapeHtml(fid)+'\')">$'+q.toLocaleString(lang==="en"?"en-US":"es-CO")+'</button>';
+    return '<button type="button" class="fimp-q'+(qi===(grande?0:1)?' on':'')+'" aria-pressed="'+(qi===(grande?0:1))+'" data-cop="'+q+'" data-act="fichaImpCalc(this,\''+escapeHtml(fid)+'\')">'+fmtCOP(q)+'</button>';
   }).join('');
 }
 function fichaImpUnidad(btn, fid, ui){
@@ -6899,7 +7086,7 @@ function donarDesdeFicha(fid){
 function fichaImpCalc(btn, fid){
   var out = document.getElementById("fimp-out"); if (!out) return;
   var cop = parseInt(btn && btn.dataset ? btn.dataset.cop : 20000, 10) || 20000;
-  document.querySelectorAll(".fimp-q").forEach(function(b){ b.classList.toggle("on", b===btn); });
+  document.querySelectorAll(".fimp-q").forEach(function(b){ b.classList.toggle("on", b===btn); b.setAttribute("aria-pressed", b===btn); });
   loadPartners().then(function(list){
     var p=null; for (var i=0;i<list.length;i++){ if(list[i].id===fid){ p=list[i]; break; } }
     if (!p || !p.impactUnits || !p.impactUnits.length){ out.textContent=""; return; }
@@ -6911,7 +7098,7 @@ function fichaImpCalc(btn, fid){
       var label = (n===1) ? (u[lang]||u.es) : (u[lang+"Pl"]||u.esPl||u.es);
       parts.push("<b>"+n+" "+escapeHtml(label)+"</b>");
     }
-    var amount = "$"+cop.toLocaleString(lang==="en"?"en-US":"es-CO");
+    var amount = fmtCOP(cop);
     out.innerHTML = parts.length
       ? t("ficha.imp.calc").replace("{a}","<b>"+amount+"</b>").replace("{x}",parts.join(" · "))
       : t("ficha.imp.min");
@@ -6973,7 +7160,9 @@ function trackSearch(){
   var guide = normalizeGuide(inp && inp.value);
   if (!guide){ if(inp) inp.focus(); return; }
   box.style.display = "";
-  box.innerHTML = '<p class="track-loading">'+t("track.loading")+'</p>';
+  var poner = function(html){ TRACK_PINTA = function(){ box.innerHTML = html(); }; TRACK_PINTA(); };
+  delete ENT_PINTA["track-entregas"];
+  poner(function(){ return '<p class="track-loading">'+t("track.loading")+'</p>'; });
   /* Con un resultado real delante, el recorrido de ejemplo sobra y puede
      confundirse con el propio aporte: se oculta. Y el resultado vive debajo del
      hero, así que si quedó fuera de la vista (la guía llegó por el QR, o la
@@ -7006,7 +7195,7 @@ function trackSearch(){
          se pisaban. */
       var publico = a && a.guia && PUBLICOS.indexOf(a.estado) >= 0;
       if (publico){
-        box.innerHTML = trackRender(deAporte(a), "sitio");
+        poner(function(){ return trackRender(deAporte(a), "sitio"); });
         pintarEntregas("track-entregas", a.destino || "", true);
         return;
       }
@@ -7015,13 +7204,13 @@ function trackSearch(){
         if (inv && inv.donaciones){
           for (var i=0;i<inv.donaciones.length;i++){ if (normalizeGuide(inv.donaciones[i].guia)===guide){ d = inv.donaciones[i]; break; } }
         }
-        if (d){ box.innerHTML = trackRender(d, "libro"); return; }
+        if (d){ poner(function(){ return trackRender(d, "libro"); }); return; }
         /* Ni pública en D1 ni en el libro. Si D1 la conoce sin confirmar, se lo
            decimos: a alguien cuyo pago falló le sirve más saberlo que ver un
            «no existe». */
-        if (a && a.guia){ box.innerHTML = trackSinConfirmar(a); return; }
-        if (!inv || !inv.donaciones || apiFallo){ box.innerHTML = '<p class="track-error">'+t("track.err.load")+'</p>'; return; }
-        box.innerHTML = trackNotFound(guide);
+        if (a && a.guia){ poner(function(){ return trackSinConfirmar(a); }); return; }
+        if (!inv || !inv.donaciones || apiFallo){ poner(function(){ return '<p class="track-error">'+t("track.err.load")+'</p>'; }); return; }
+        poner(function(){ return trackNotFound(guide); });
       });
     });
 }
@@ -7225,6 +7414,8 @@ function allySubmit(ev){
     document.getElementById("ally-form").reset(); allyToggleGrat(); allyToggleServ(); allySector();
     return allyMsg(note, t("ally.ok"), true);
   }
+  if (!val("ally-razon")) return allyMal(note, "ally-razon", "ally.err.razon");
+  if (!val("ally-contacto")) return allyMal(note, "ally-contacto", "ally.err.contacto");
   if (!telOk(val("ally-tel"))) return allyMal(note, "ally-tel", "form.err.tel");
   // Al menos una forma de apoyar
   var anyMod = chk("mod-donacion")||chk("mod-rse")||chk("mod-gratitud")||chk("mod-servicios")||chk("mod-voluntariado")||chk("mod-difusion");
@@ -7517,7 +7708,7 @@ function formFallo(note, err, tabla, claveEnvio){
    por eso al llegar al tope el aviso lo dice, también al lector de pantalla. */
 function contarCaracteres(e){
   var c = e.target;
-  if (!c || !c.closest || !c.closest(".ally-form")) return;
+  if (!c || !c.closest || !c.closest(".ally-form, #cf")) return;
   var max = parseInt(c.getAttribute("maxlength"), 10);
   if (!(max >= 40)) return;
   var n = c.value.length;
@@ -7563,6 +7754,55 @@ function volNivel(){
    eso el mensaje de éxito dice «todavía no está confirmado» sin rodeos. */
 var REP_TOKEN = null, REP_GUIA = null;
 
+/* A DÓNDE VA UNA TRANSFERENCIA: los mismos destinos de Donar. La campaña que ya
+   cerró no sale de `opcionesDestino`, y se conserva mientras siga en el marcado:
+   quien transfirió para ella todavía puede reportarlo. */
+function buildRepDestino(){
+  var sel = document.getElementById("rep-dest");
+  if (!sel) return;
+  var previo = sel.value, campana = sel.querySelector("option[data-evento-hasta]");
+  sel.innerHTML = opcionesDestino(false);
+  if (campana) sel.insertBefore(campana, sel.options[0].nextSibling);
+  sel.value = previo;
+  if (sel.value !== previo) sel.value = "general";
+}
+/* Lo que viaja al servidor, con la misma forma que manda la calculadora: el id
+   de quien ejecuta y el nombre del programa, no el id de la unidad. */
+function repDestino(){
+  var sel = document.getElementById("rep-dest"), v = sel ? sel.value : "general";
+  if (v === MMC_DESTINO.id) return { destino: MMC_DESTINO.destino, proyecto: t("mmc.donar.opcion") };
+  if (v === "sonrisas-al-mar-2") return { destino: v, proyecto: t("rep.dest.sonrisas") };
+  var u = IMPACT_UNITS.filter(function(x){ return x.id === v; })[0];
+  var opt = sel && sel.options[sel.selectedIndex], quien = opt ? opt.getAttribute("data-partner") : "";
+  return (u && quien) ? { destino: quien, proyecto: progGuardado(u) } : null;
+}
+/* El monto se escribe como se escribe un monto: «100.000», «100 mil». Al salir
+   del campo queda con sus separadores, para ver qué se entendió antes de enviar.
+   `pegado`: «100000.00», copiado del extracto, son cien mil y no diez millones. */
+function repMonto(enviando){
+  var e = document.getElementById("rep-monto"), av = document.getElementById("rep-monto-err");
+  if (!e) return 0;
+  var r = cinfLeer(e.value, { pegado:true });
+  /* Con el foco puesto (Enter, enviar) van las cifras solas: ver abajo. */
+  if (!r.err && r.m) e.value = document.activeElement === e ? String(r.m) : cinfMiles(r.m);
+  var mal = (r.aviso ? t(r.aviso) : "") || (!r.m ? (enviando || e.value.trim() ? t("rep.err.monto") : "")
+          : r.m < CINF_MIN ? t("rep.err.min") : r.m > CINF_MAX ? t("rep.err.max") : "");
+  if (av) av.textContent = mal;
+  if (mal) e.setAttribute("aria-invalid", "true"); else e.removeAttribute("aria-invalid");
+  return mal ? 0 : r.m;
+}
+/* Al volver al campo se quitan los separadores que puso el sitio: borrar un cero
+   de «100.000» dejaba «100.00», que repMonto lee como cien pesos con centavos.
+   Al salir se vuelve a pintar aunque nadie haya escrito nada. */
+document.addEventListener("focusin", function(ev){
+  var e = ev.target;
+  if (e && e.id === "rep-monto" && /^\d{1,3}([.,]\d{3})+$/.test(e.value)) e.value = e.value.replace(/[.,]/g, "");
+});
+document.addEventListener("focusout", function(ev){
+  var e = ev.target;
+  if (e && e.id === "rep-monto" && e.value.trim()) repMonto();
+});
+
 function repSubmit(ev){
   ev.preventDefault();
   var note = document.getElementById("rep-note");
@@ -7572,19 +7812,15 @@ function repSubmit(ev){
 
   if (val("rep-web2")){ document.getElementById("rep").reset(); return allyMsg(note, t("rep.ok.t"), true); }
 
-  var monto = Math.round(Number(val("rep-monto")) || 0);
-  if (!(monto >= 5000 && monto <= 20000000)) return allyMal(note, "rep-monto", "rep.err.monto");
+  var monto = repMonto(true);
+  if (!monto){ note.textContent = ""; document.getElementById("rep-monto").focus(); return false; }
   if (!val("rep-fecha")) return allyMal(note, "rep-fecha", "rep.err.fecha");
   if (!val("rep-nombre")) return allyMal(note, "rep-nombre", "rep.err.nombre");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val("rep-email"))) return allyMal(note, "rep-email", "rep.err.email");
   if (!telOk(val("rep-tel"))) return allyMal(note, "rep-tel", "form.err.tel");
   if (!chk("rep-datos")) return allyMal(note, "rep-datos", "rep.err.datos");
 
-  var brigada = false;   // la brigada ya no recibe aportes (1 dic 2026); su opción salió del formulario
-  /* Mira Mi Casa por el mismo camino que la brigada: es un destino real que no
-     es una fundación aliada. `etiquetaDestino()` NO sirve aquí —lee el selector
-     de la calculadora, que es otro— así que la etiqueta se toma de su clave. */
-  var repDestino = val("rep-dest") === "miramicasa" ? MMC_DESTINO.destino : val("rep-dest") === "sonrisas" ? "sonrisas-al-mar-2" : null;
+  var dest = repDestino();
   btn.disabled = true;
   allyMsg(note, t("rep.sending"), true);
 
@@ -7594,9 +7830,9 @@ function repSubmit(ev){
       monto: monto,
       fecha: val("rep-fecha"),
       referencia: val("rep-ref"),
-      modo: (brigada || repDestino) ? "dirigida" : "fondo",
-      destino: repDestino || (brigada ? BRIGADA.destino : null),
-      proyecto: repDestino === "sonrisas-al-mar-2" ? t("rep.dest.sonrisas") : repDestino ? t("mmc.donar.opcion") : (brigada ? t("brigada.opcion") : null),
+      modo: dest ? "dirigida" : "fondo",
+      destino: dest ? dest.destino : null,
+      proyecto: dest ? dest.proyecto : null,
       nombre: val("rep-nombre"),
       email: val("rep-email"),
       telefono: val("rep-tel"),
@@ -7779,6 +8015,11 @@ function origenEvento(){
   try { return sessionStorage.getItem("gg-origen") || ORIGEN_EVENTO || ""; }
   catch (e) { return ORIGEN_EVENTO || ""; }
 }
+/* «Proponer el piloto», en /empresas, llega con `?desde=empresas`: el formulario
+   corto vive aquí, pero esa empresa no viene de la feria y no se marca así. */
+function desdeEmpresas(){
+  return new URLSearchParams(location.search).get("desde") === "empresas";
+}
 /* Las dos puertas bajan a su bloque. No son anclas `#sf-empresa`: el hash se
    resolvería como ruta y daría 404 (la misma razón de irAFormFund). */
 /* `salto`: al llegar desde un enlace (el QR, un correo) se salta directo, sin
@@ -7856,8 +8097,8 @@ var SF_ERRS = {
 };
 /* El formulario CORTO de empresa: cinco datos y el interés. Entra por
    /api/inscripcion como `empresa` con `formato: "evento"` — ver apiLeadEmpresa
-   en worker.js. El origen va siempre: este formulario solo existe en la
-   página del evento. */
+   en worker.js. El origen va siempre, salvo que venga de /empresas: ver
+   `desdeEmpresas`. */
 function sfSubmit(ev){
   ev.preventDefault();
   var note = document.getElementById("sf-note");
@@ -7881,7 +8122,7 @@ function sfSubmit(ev){
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       tipo: "empresa", formato: "evento",
-      origen: origenEvento() || "socialfest-2026",
+      origen: origenEvento() || (desdeEmpresas() ? "" : "socialfest-2026"),
       razon: val("sf-razon"), contacto: val("sf-nombre"), cargo: val("sf-cargo"),
       correo: val("sf-correo"), telefono: val("sf-tel"),
       interes: interes, autDatos: true,
@@ -8223,7 +8464,7 @@ function renderGratitudComercios(){
         + '<span class="grat-cat">'+escapeHtml(catLabel)+(c.ciudad?' · '+escapeHtml(c.ciudad):'')+'</span></div></div>'
         + (ben ? '<p class="grat-benefit">'+escapeHtml(ben)+'</p>' : '')
         + '<dl class="grat-meta">'
-        + (c.nivelDesde ? '<div><dt>'+t("grat.card.nivel")+'</dt><dd>'+escapeHtml(c.nivelDesde)+'</dd></div>' : '')
+        + (c.nivelDesde ? '<div><dt>'+t("grat.card.nivel")+'</dt><dd>'+escapeHtml((lang === "en" && c.nivelDesdeEn) || c.nivelDesde)+'</dd></div>' : '')
         + (redime ? '<div><dt>'+t("grat.card.redime")+'</dt><dd>'+escapeHtml(redime)+'</dd></div>' : '')
         + '</dl>'
         + '<span class="grat-card-more">'+t("grat.card.more")+' &rarr;</span>'
@@ -8290,7 +8531,7 @@ function renderComercio(cid){
     var lat = '<div class="benefit-coupon"><div class="bc-main">'
       + '<span class="bc-eyebrow">'+t("com.benefit.t")+'</span>'
       + (ben ? '<p class="bc-benefit">'+esc(ben)+'</p>' : '')
-      + (c.nivelDesde ? '<span class="bc-level">'+t("grat.card.nivel")+' · '+esc(c.nivelDesde)+'</span>' : '')
+      + (c.nivelDesde ? '<span class="bc-level">'+t("grat.card.nivel")+' · '+esc((lang === "en" && c.nivelDesdeEn) || c.nivelDesde)+'</span>' : '')
       + '</div>';
     if (redime || cond){
       lat += '<div class="bc-perf" aria-hidden="true"></div><dl class="bc-terms">'

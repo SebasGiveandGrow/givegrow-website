@@ -53,6 +53,19 @@ todo.append(linea("mayor de edad con documento y escolaridad se guarda", st == 2
 st, d = post(base)
 todo.append(linea("inscripción válida se guarda", st == 200 and d.get("ok") and d.get("id"), f"http={st} id={d.get('id')}"))
 
+# La página de Contacto (24 dic 2026): se guarda en la misma bandeja.
+msj = {"tipo":"contacto","nombre":"Eva Prueba","email":"eva-contacto@example.com","telefono":"3001234567",
+       "mensaje":"Hola, quiero saber cómo ayudar.","autoriza_datos":True}
+for quita, err in [("mensaje","mensaje_requerido"), ("email","email_invalido"), ("telefono","telefono_requerido"), ("autoriza_datos","autorizacion_requerida")]:
+    c = dict(msj); c.pop(quita)
+    st, d = post(c)
+    todo.append(linea(f"contacto sin {quita} rechazado", st == 400 and d.get("error") == err, f"http={st} {d.get('error')}"))
+st, d = post(msj)
+todo.append(linea("mensaje de contacto se guarda", st == 200 and d.get("ok") and d.get("id"), f"http={st} id={d.get('id')}"))
+c = dict(msj, email="sin-nombre-contacto@example.com"); c.pop("nombre")
+st, d = post(c)
+todo.append(linea("contacto sin nombre también se guarda", st == 200 and d.get("ok") and d.get("id"), f"http={st}"))
+
 # Cada validación debe rechazar ANTES de escribir.
 for campo, valor, err in [("nombre","", "nombre_requerido"), ("email","no-es-correo","email_invalido"),
                           ("nivel","","nivel_requerido"), ("oficio","","oficio_requerido")]:

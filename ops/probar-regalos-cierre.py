@@ -10,6 +10,9 @@ dejaba de recibir pero seguía mostrando a los niños y sirviendo sus fotos.
 Ahora, para el público, una campaña abierta con el cierre vencido se comporta
 como cerrada: /api/regalos no trae niños y la foto responde 404. En la base
 sigue «abierta» (de eso depende el borrado de datos en /admin, que no cambia).
+
+Y que el HTML de /regalos nace con los textos del cierre (24 dic 2026): es lo
+que lee un buscador y lo que ve quien llega cuando la base no responde.
 """
 import json, os, re, subprocess, sys, tempfile, urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
@@ -99,6 +102,26 @@ st, d = lista()
 linea((d.get("campana") or {}).get("estado") == "cerrada" and (d.get("regalos") or []) == [], "cerrada en /admin: sin fichas, como antes")
 st, _ = get("/api/regalos/foto/LET-9801")
 linea(st == 404, "cerrada en /admin: sin foto, como antes")
+
+# --- 5. el HTML servido, sin ejecutar nada: no pide aportes y su cabecera lo dice
+def etiqueta(html, patron):
+    m = re.search(patron, html, re.S)
+    return m.group(1) if m else ""
+
+
+for ruta, termino in [("/regalos", "terminó"), ("/regalos?lang=en", "has ended")]:
+    st, b = get(ruta)
+    html = b.decode("utf-8")
+    pag = etiqueta(html, r'(<main id="page-regalos".*?</main>)')
+    linea(st == 200 and 'data-i18n="rg.cerro.t"' in pag and 'data-i18n="rg.cerrada"' in pag and 'data-i18n="rg.lead"' not in pag,
+          "%s: titular y entrada del cierre" % ruta)
+    linea(all(re.search(r'id="%s"[^>]*\bhidden' % i, pag) for i in ("rg-como", "rg-arboles", "rg-fallo", "rg-catalogo", "rg-guajira")),
+          "%s: «Cómo funciona», los árboles, el fondo y el aviso de fallo nacen ocultos" % ruta)
+    desc = etiqueta(html, r'<meta name="description" content="([^"]*)"')
+    linea(termino in desc and desc == etiqueta(html, r'<meta property="og:description" content="([^"]*)"'),
+          "%s: la descripción para buscadores dice que terminó (%s)" % (ruta, desc[:60]))
+    linea("og-regalos-alianza" in etiqueta(html, r'<meta property="og:image" content="([^"]*)"'), "%s: la imagen para compartir es la que existe" % ruta)
+    linea("nlink-navidad" not in html and "2026-10-16" not in html, "%s: el menú no lleva Navidad ni Social Fest" % ruta)
 
 print("\n%d ok, %d fallas" % (okc, failc))
 sys.exit(1 if failc else 0)

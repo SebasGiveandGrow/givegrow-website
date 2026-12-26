@@ -9,6 +9,10 @@ Ahora GET /api/admin/regalos trae `bolsa.aportes`, uno por aporte PAGADO, del
 más viejo al más nuevo (el orden en que la bolsa los gasta), con lo usado, lo
 disponible y los niños a los que llegó su dinero. Lo pendiente no cuenta, y un
 pedido que compró un regalo directo no es un aporte a la bolsa.
+
+Y EL SEGUIMIENTO DE QUIEN APORTÓ AL FONDO (24 dic 2026). Un aporte sin niño ve
+las actas publicadas de la campaña en Uribia o La Guajira, de un día posterior
+al de su pago, y ninguna otra.
 """
 import json, os, re, subprocess, sys, urllib.error, urllib.request
 
@@ -120,6 +124,47 @@ cab = re.search(r'<tbody id="tb-bolsa">', html) and re.findall(r"<th>([^<]*)</th
 linea(cab == ["Aporte", "Aportante", "Aportó", "Usado", "Disponible", "Llegó a", "Pagado"], "columnas: %s" % cab)
 st, js = pagina("/admin/regalos.js")
 linea(st == 200 and "esc(a.nombre)" in js and "a.ninos.map(esc)" in js, "el nombre y los códigos se escapan al pintar (/admin/regalos.js)")
+
+# --- el seguimiento de un aporte al fondo, sin niño: qué actas ve
+T6, T7 = "a" * 32, "b" * 32
+# RG-990006 pagó el 20 de diciembre a las 11:30 p. m. en Colombia (ya 21 en UTC), por la aliada: no tiene guía
+sql("INSERT INTO regalo_pedidos (ref, campana_id, token, via, moneda, estado, total_usd, nombre, email, creado_en, pagado_en, bolsa) VALUES "
+    "('RG-2026-990006', 'navidad-2026', '%s', 'usd', 'USD', 'pagado', 20, 'Aportante Fondo', 'b6@example.com', '2026-12-21 04:00:00', '2026-12-21 04:30:00', 1), "
+    "('RG-2026-990007', 'navidad-2026', '%s', 'usd', 'USD', 'pendiente', 20, 'Sin Pagar', 'b7@example.com', '2026-12-21 04:00:00', NULL, 1)" % (T6, T7))
+
+
+def seg(ref, token):
+    st, d = pedir("/api/regalos/pedido/%s?t=%s" % (ref, token))
+    return st, (d.get("bolsa") or {})
+
+
+st, b = seg("RG-2026-990006", T6)
+linea(st == 200 and b.get("usos") == [] and b.get("actas") == [], "aporte al fondo sin actas: listas vacías (%s %s)" % (st, b))
+FOTO = '[{"k":"1-abcd1234.jpg","alt":"Acta firmada"}]'
+sql("INSERT INTO entregas (numero, destino_id, sector, lugar, fecha, resumen, fotos, creada_por, publicada_en, anulada_en) VALUES " + ", ".join(
+    "('%s', '%s', '%s', %s, '%s', 'Regalos ficticios', '%s', 'prueba', %s, %s)" % (n, d, s, l, f, FOTO, p, a) for n, d, s, l, f, p, a in [
+        ("AE-2027-009901", "Navidad-2026", "URIBIA", "NULL", "2027-01-18", "datetime('now')", "NULL"),
+        ("AE-2026-009902", "navidad-2026", "Alta Guajira", "'Escuela ficticia'", "2026-12-21", "datetime('now')", "NULL"),
+        ("AE-2027-009903", "navidad-2026", "Rancherías", "'Zona rural de Uribia'", "2027-01-19", "datetime('now')", "NULL"),
+        ("AE-2026-009904", "navidad-2026", "Uribia", "NULL", "2026-12-20", "datetime('now')", "NULL"),          # el mismo día del pago
+        ("AE-2027-009905", "navidad-2026", "Uribia", "NULL", "2027-01-20", "NULL", "NULL"),                     # borrador
+        ("AE-2027-009906", "navidad-2026", "Uribia", "NULL", "2027-01-20", "datetime('now')", "datetime('now')"),  # anulada
+        ("AE-2027-009907", "navidad-2026", "Leticia", "NULL", "2027-01-20", "datetime('now')", "NULL"),         # otra zona
+        ("AE-2027-009908", "brigada-prueba", "Uribia", "NULL", "2027-01-20", "datetime('now')", "NULL"),        # otro destino
+    ]))
+st, b = seg("RG-2026-990006", T6)
+nums = [a.get("numero") for a in b.get("actas") or []]
+linea(nums == ["AE-2027-009903", "AE-2027-009901", "AE-2026-009902"],
+      "ve las tres publicadas de La Guajira posteriores a su pago, y ninguna otra: %s" % nums)
+a0 = (b.get("actas") or [{}])[0]
+linea(a0.get("fecha") == "2027-01-19" and a0.get("fotos") == [{"url": "/evidencia/AE-2027-009903/1-abcd1234.jpg", "alt": "Acta firmada"}],
+      "cada acta trae su fecha y el enlace a su foto (%s)" % a0)
+linea("creada_por" not in a0, "el acta no lleva quién la registró")
+st, b = seg("RG-2026-990007", T7)
+linea(st == 200 and b.get("actas") == [], "un aporte sin pagar no ve ninguna (%s)" % b)
+sql("UPDATE regalo_pedidos SET token = '%s' WHERE ref = 'RG-2026-990001'" % ("c" * 32))
+st, b = seg("RG-2026-990001", "c" * 32)
+linea(len(b.get("usos") or []) == 1 and b.get("actas") == [], "quien ya tiene un niño asignado sigue viendo a ese niño, sin actas sueltas (%s)" % b)
 
 print("\n%d ok, %d fallas" % (okc, failc))
 sys.exit(1 if failc else 0)

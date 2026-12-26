@@ -11,16 +11,16 @@
 <link rel="alternate" hreflang="x-default" href="https://www.thegiveandgrowproject.org/">
 <title>Give&Grow International - Dar para crecer, crecer para dar más</title>
 <meta name="robots" content="index, follow">
-<meta name="description" content="Fundación Give&Grow International - NIT 901.948.930-2 - ESAL - Régimen Tributario Especial - Colombia. Conectamos generosidad con necesidad, con trazabilidad completa.">
+<meta name="description" content="Conectamos generosidad con necesidad en Colombia, con trazabilidad completa. Fundación sin ánimo de lucro en Medellín.">
 <meta property="og:title" content="Give&Grow International">
-<meta property="og:description" content="Dar para crecer, crecer para dar más. Colombia.">
+<meta property="og:description" content="Conectamos generosidad con necesidad en Colombia, con trazabilidad completa. Fundación sin ánimo de lucro en Medellín.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.thegiveandgrowproject.org">
 <meta property="og:site_name" content="Give&Grow International">
 <meta property="og:locale" content="es_CO">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Give&Grow International">
-<meta name="twitter:description" content="Dar para crecer, crecer para dar más. Colombia.">
+<meta name="twitter:description" content="Conectamos generosidad con necesidad en Colombia, con trazabilidad completa. Fundación sin ánimo de lucro en Medellín.">
 <meta property="og:image" content="https://www.thegiveandgrowproject.org/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=a6bbc362">
+<link rel="stylesheet" href="/styles.css?v=5be9e863">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=8e7c4e59" defer></script>
+<script src="/app.js?v=4e472c1d" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -69,18 +69,13 @@
   <div class="nav-in">
     <a class="nlogo" href="#inicio">Give<em>&</em>Grow</a>
     <div class="nlinks">
-      <!-- NAVIDAD (12 nov 2026, pedido de Sebas). Ocupa el lugar de «Emergencia»:
-           Mira Mi Casa sigue abierta en su propio dominio (miramicasa.org) y la
-           brigada vive en «Nosotros». Un regalo envuelto con su moño (la
-           estrella dorada sobre rojo se leía como una bandera, 12 nov 2026).
-           Después de la campaña se quita (o vuelve a lo que haga falta). -->
-      <a class="nlink nlink-navidad" href="/regalos" data-evento-hasta="2026-12-24"><svg class="nn-regalo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12"/><path class="nn-mono" d="M12 8.5c-1.6-3.6-5.5-4-5.5-1.6 0 1.6 3.2 1.6 5.5 1.6zM12 8.5c1.6-3.6 5.5-4 5.5-1.6 0 1.6-3.2 1.6-5.5 1.6z"/></svg><span data-i18n="nav.regalos">Regalos</span></a>
+      <!-- El botón de Navidad iba aquí hasta el 24 dic 2026. Para la próxima campaña,
+           ver «Cuando la campaña cierra» en ops/regalos.md. -->
       <!-- NUESTROS PROYECTOS (1 dic 2026): la puerta estable a las campañas y los
-           programas propios. Las campañas pasan; esta entrada se queda. Mientras
-           está el botón de Navidad, la barra no alcanza para el nombre entero
-           (medido: 33 a 105 px de más entre 1100 y 1440): dice «Proyectos», y
-           cuando Navidad sale sola el 8 dic (data-evento-hasta), vuelve el
-           nombre completo. Ver `.nlinks:has(.nlink-navidad)` en styles.css. -->
+           programas propios. Las campañas pasan; esta entrada se queda. Con un
+           botón de campaña en la barra no alcanza para el nombre entero (medido:
+           33 a 105 px de más entre 1100 y 1440): ahí dice «Proyectos». Ver
+           `.nlinks:has(>[data-evento-hasta])` en styles.css. -->
       <a class="nlink" href="/proyectos"><span class="np-largo" data-i18n="nav.proyectos">Nuestros proyectos</span><span class="np-corto" data-i18n="nav.proyectos.c">Proyectos</span></a>
       <!-- Nav propia de Mira Mi Casa. Oculta salvo cuando el Worker marca el
            <html> con data-marca="mmc" — ver la piel al final de styles.css. -->
@@ -94,7 +89,6 @@
       <div class="ndrop">
         <button class="nlink ndrop-t" type="button" data-i18n="nav.empresas" aria-haspopup="menu" aria-expanded="false" data-act="toggleDrop(this)">Empresas</button>
         <div class="ndrop-menu ndrop-menu-desc">
-          <a href="/socialfest" data-evento-hasta="2026-10-16"><span class="nd-t" data-i18n="evt.sf.k">Social Fest 2026</span><span class="nd-d" data-i18n="evt.sf.nav">14 y 15 de octubre · Ruta N, Medellín</span></a>
           <a href="/empresas"><span class="nd-t" data-i18n="nav.empresas">Empresas</span><span class="nd-d" data-i18n="nav.d.empresas">RSE, alianzas y empresas aliadas</span></a>
           <a href="/gratitud"><span class="nd-t" data-i18n="nav.gratitud">Programa de Gratitud</span><span class="nd-d" data-i18n="nav.d.gratitud">Beneficios de comercios para los miembros</span></a>
           <a href="/voluntariado"><span class="nd-t" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</span><span class="nd-d" data-i18n="nav.d.voluntariado">Cinco formas de participar</span></a>
@@ -116,7 +110,7 @@
         <button class="nlink ndrop-t" type="button" data-i18n="nav.g.nosotros" aria-haspopup="menu" aria-expanded="false" data-act="toggleDrop(this)">Nosotros</button>
         <div class="ndrop-menu ndrop-menu-desc">
           <a href="/origen"><span class="nd-t" data-i18n="nav.origen">Origen</span><span class="nd-d" data-i18n="nav.d.origen">Cómo y por qué nació la fundación</span></a>
-          <a href="/impacto"><span class="nd-t" data-i18n="nav.impacto">Evidencia</span><span class="nd-d" data-i18n="nav.d.impacto">Fotos, mapa e historias verificables</span></a>
+          <a href="/impacto"><span class="nd-t" data-i18n="nav.impacto">Evidencia</span><span class="nd-d" data-i18n="nav.d.impacto">Lo que hicimos en 2026, y fotos de terreno</span></a>
           <a href="/brigada"><span class="nd-t" data-i18n="nav.brigada">Brigada del sismo, agosto 2026</span><span class="nd-d" data-i18n="nav.d.brigada">El informe: qué se llevó y cómo se entregó</span></a>
           <a href="/impactos"><span class="nd-t" data-i18n="nav.impactos">ImpactOS</span><span class="nd-d" data-i18n="nav.d.impactos">El sistema que registra cada aporte</span></a>
           <a href="/medicion"><span class="nd-t" data-i18n="nav.medicion">Cómo medimos</span><span class="nd-d" data-i18n="nav.d.medicion">Hasta dónde podemos afirmar, y con qué respaldo</span></a>
@@ -169,21 +163,18 @@
   <a class="mmc-nav" href="#casas" data-i18n="mmc.nav.casas">Casas revisadas</a>
   <a class="mmc-nav" href="#ingenieros" data-i18n="mmc.nav.ing">Ingenieros</a>
   <a class="mmc-nav" href="#apadrinar" data-i18n="mmc.nav.apad">Apadrinar</a>
-  <!-- Navidad: el mismo enlace de la barra, con su regalo. -->
-  <span class="mnav-g" data-i18n="nav.g.navidad" data-evento-hasta="2026-12-24">Navidad</span>
-  <a class="mnav-navidad" href="/regalos" data-evento-hasta="2026-12-24"><svg class="nn-regalo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12"/><path class="nn-mono" d="M12 8.5c-1.6-3.6-5.5-4-5.5-1.6 0 1.6 3.2 1.6 5.5 1.6zM12 8.5c1.6-3.6 5.5-4 5.5-1.6 0 1.6-3.2 1.6-5.5 1.6z"/></svg><span data-i18n="nav.regalos.m">Mil regalos de Navidad</span></a>
   <span class="mnav-g" data-i18n="nav.g.proyectos">Proyectos</span>
   <a href="/proyectos" data-i18n="nav.proyectos">Nuestros proyectos</a>
+  <a href="/impacto" data-i18n="nav.impacto">Evidencia</a>
+  <a href="/voluntariado" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</a>
   <!-- Grupo propio: sin esta etiqueta, HUB SOCIAL y Fundaciones se leían como
        parte del grupo de arriba. En la barra de escritorio son enlaces sueltos. -->
   <span class="mnav-g" data-i18n="nav.g.red">Red</span>
   <a href="/hub" data-i18n="nav.hub">HUB SOCIAL</a>
   <a href="/fundaciones" data-i18n="nav.fundaciones">Fundaciones</a>
   <span class="mnav-g" data-i18n="nav.empresas">Empresas</span>
-  <a href="/socialfest" data-evento-hasta="2026-10-16" data-i18n="evt.sf.k">Social Fest 2026</a>
   <a href="/empresas" data-i18n="nav.empresas">Empresas</a>
   <a href="/gratitud" data-i18n="nav.gratitud">Programa de Gratitud</a>
-  <a href="/voluntariado" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</a>
   <a href="#aliados" data-i18n="ally.t">Quiero ser aliado</a>
   <span class="mnav-g" data-i18n="nav.membres">Membresías</span>
   <a href="/membresias" data-i18n="nav.membres">Membresías</a>
@@ -191,7 +182,6 @@
   <a href="#mi-aporte" data-i18n="nav.miaporte">Mi aporte</a>
   <span class="mnav-g" data-i18n="nav.g.nosotros">Nosotros</span>
   <a href="/origen" data-i18n="nav.origen">Origen</a>
-  <a href="/impacto" data-i18n="nav.impacto">Evidencia</a>
   <a href="/brigada" data-i18n="nav.brigada">Brigada del sismo, agosto 2026</a>
   <a href="/impactos" data-i18n="nav.impactos">ImpactOS</a>
   <a href="/medicion" data-i18n="nav.medicion">Cómo medimos</a>
@@ -209,11 +199,10 @@
       <img src="/img/jornadas/hero_futbol_1400.webp" alt="Padre e hijo juegan con un balón entregado en jornada, en su comunidad wayuu de la Alta Guajira" fetchpriority="high" decoding="async" data-i18n="hero.imgalt" data-i18n-attr="alt">
     </picture></div>
     <div class="wrap">
-      <a class="evento-pill" href="/socialfest" data-evento-hasta="2026-10-16"><span class="evento-pill-k" data-i18n="evt.sf.k">Social Fest 2026</span> <span data-i18n="evt.sf.d">14 y 15 de octubre · Ruta N</span> <span aria-hidden="true">→</span></a>
       <p class="hero-eyebrow" data-i18n="hero.eyebrow">Colombia · ESAL · NIT 901.948.930-2</p>
       <h1 data-i18n="hero.title">Una alianza, muchas realidades.</h1>
       <p class="hero-lead" data-i18n="hero.lead">Llevamos tu aporte a fundaciones de base verificadas en Colombia y te mostramos a dónde llegó. No las reemplazamos: las amplificamos. Y aquí, quien da también crece.</p>
-      <p class="hero-impact entra d1" id="hero-impact" hidden></p>
+      <p class="hero-impact hero-impact-espera entra d1" id="hero-impact"></p>
       <div class="hero-cta entra d2">
         <a class="btn btn-g" href="/donar" data-i18n="hero.cta.donar">Donar</a>
         <a class="btn btn-w" href="/hub" data-i18n="hero.cta.hub">Conocer el HUB SOCIAL</a>
@@ -228,6 +217,22 @@
         </dl>
         <a href="/transparencia" data-i18n="hero.cred.link">Ver registro y gobernanza →</a>
       </aside>
+    </div>
+  </section>
+
+  <!-- LO QUE YA PASÓ, antes de explicar cómo funciona (24 dic 2026). Las mismas
+       tres filas salen en Impacto, Empresas y Transparencia: las cifras son las
+       publicadas en /proyectos, /regalos y /brigada. Sin «con acta»: esas actas
+       todavía no están publicadas. -->
+  <section>
+    <div class="wrap">
+      <span class="ey" data-i18n="hizo.ey">Evidencia, no promesas</span>
+      <h2 class="h-sec" data-i18n="hizo.t">Lo que hicimos en 2026.</h2>
+      <ul class="hizo">
+        <li><b class="hizo-n">80</b><p class="hizo-q" data-i18n="hizo.mar.q">niñas y niños viajaron al mar</p><p class="hizo-c" data-i18n="hizo.mar.c">14 de diciembre, junto a la Fundación Niños del Futuro y Positive Potential.</p><a class="card-link" href="/proyectos"><span data-i18n="hizo.mar.a">Ver el proyecto</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n">513</b><p class="hizo-q" data-i18n="hizo.reg.q">regalos entregados en el Amazonas</p><p class="hizo-c" data-i18n="hizo.reg.c">8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential.</p><a class="card-link" href="/regalos"><span data-i18n="hizo.reg.a">Ver las fotos y los videos</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n" data-i18n="hizo.brig.n">12,5 t</b><p class="hizo-q" data-i18n="hizo.brig.q">de ayuda despachadas tras el sismo</p><p class="hizo-c" data-i18n="hizo.brig.c">Agosto, según el inventario de carga de la brigada.</p><a class="card-link" href="/brigada"><span data-i18n="hizo.brig.a">Ver la brigada</span> <span aria-hidden="true">&rarr;</span></a></li>
+      </ul>
     </div>
   </section>
 
@@ -265,7 +270,7 @@
           <h3 data-i18n="home.hub.s3t">La fundación entrega</h3>
           <p data-i18n="home.hub.s3p">El apoyo llega a la comunidad, con acta y registro.</p>
         </div>
-        <div class="hf-arrow hf-back" aria-hidden="true">&larr;</div>
+        <div class="hf-arrow" aria-hidden="true">&rarr;</div>
         <div class="hf-step rv d3">
           <div class="hf-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
           <h3 data-i18n="home.hub.s4t">Recibes la evidencia</h3>
@@ -307,7 +312,7 @@
       <h2 class="h-sec rv" data-i18n="home.funds.t">Conoce las fundaciones</h2>
       <p class="lead rv d1" data-i18n="home.funds.p">Cada una entra con verificación y convenio; algunas son proyectos comunitarios de base, y lo decimos en su ficha. Su costo por unidad de impacto está contrastado contra su propio soporte, no estimado por nosotros.</p>
       <div id="home-funds-grid" class="home-funds rv d2"></div>
-      <a class="btn btn-w rv d3" href="/hub" data-i18n="home.funds.btn">Ver todas en el HUB SOCIAL</a>
+      <a class="btn btn-w home-funds-btn rv d3" href="/hub" data-i18n="home.funds.btn">Ver todas en el HUB SOCIAL</a>
     </div>
   </section>
 
@@ -385,7 +390,8 @@
         <div class="step"><div class="step-n">1</div><div><h3 data-i18n="origen.ms1.t">Años en terreno</h3><p data-i18n="origen.ms1.p">Casi cuatro años de trabajo de campo en La Guajira, la Sierra Nevada y las comunas de Medellín, donde la confianza se gana caminando.</p></div></div>
         <div class="step"><div class="step-n">2</div><div><h3 data-i18n="origen.ms2.t">Abril 2025 · Nace Give&amp;Grow</h3><p data-i18n="origen.ms2.p">La experiencia se formaliza: se constituye como Entidad Sin Ánimo de Lucro en Medellín.</p></div></div>
         <div class="step"><div class="step-n">3</div><div><h3 data-i18n="origen.ms3.t">19 mayo 2025 · Registro en Cámara</h3><p data-i18n="origen.ms3.p">Constituida por documento privado el 11 de abril de 2025, queda inscrita ante la Cámara de Comercio de Medellín el 19 de mayo. La calificación en el Régimen Tributario Especial la otorga la DIAN. 2025 es el año de constitución, sin operación: la Fundación empieza a operar en 2026.</p></div></div>
-        <div class="step"><div class="step-n">4</div><div><h3 data-i18n="origen.ms4.t">2026 · Primeras aliadas y la brigada</h3><p data-i18n="origen.ms4.p">Entran al HUB SOCIAL las primeras fundaciones aliadas, cada una con verificación y convenio, y la brigada sale el 24 de agosto tras el sismo. Impact Journey se abre a empresas como piloto. ImpactOS ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción.</p></div></div>
+        <div class="step"><div class="step-n">4</div><div><h3 data-i18n="origen.ms4.t">2026 · Primeras aliadas y la brigada</h3><p data-i18n="origen.ms4.p">Entran al HUB SOCIAL las primeras fundaciones aliadas, cada una con verificación y convenio, y la brigada sale el 24 de agosto tras el sismo.</p></div></div>
+        <div class="step"><div class="step-n">5</div><div><h3 data-i18n="origen.ms5.t">Diciembre de 2026 · Las entregas de fin de año</h3><p data-i18n="origen.ms5.p">Entregamos 513 regalos en el Amazonas, junto con Fundación Ancla Colombia, Entropika y Positive Potential. El 14 de diciembre, 80 niñas y niños fueron al mar con la Fundación Niños del Futuro y Positive Potential.</p></div></div>
       </div>
       <div class="rv d2" style="margin-top:26px"><a class="btn btn-g" href="/hub" data-i18n="origen.cta.btn">Ver el HUB SOCIAL</a></div>
     </div>
@@ -428,7 +434,7 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="hub.found.ey">Fundaciones del HUB SOCIAL</span>
       <h2 class="h-sec rv" data-i18n="hub.found.t">Quiénes forman la red hoy</h2>
-      <p class="lead rv d1" data-i18n="hub.found.p">Hoy la red reúne tres fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio — sin nombres ni cifras infladas.</p>
+      <p class="lead rv d1" data-i18n="hub.found.p">Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio — sin nombres ni cifras infladas.</p>
       <!-- LA RED COMO ÍNDICE (20 nov 2026): una entrada por fundación, en orden
            alfabético —nombre y logo, dónde, con quién y sus programas con el costo
            de una unidad—. Cada programa lleva a la calculadora con ese destino
@@ -460,7 +466,7 @@
       <h2 class="h-sec rv" data-i18n="odsr.t">Los Objetivos de Desarrollo Sostenible que trabaja la red</h2>
       <p class="lead rv d1" data-i18n="odsr.p">Cada fundación del HUB declara a qué ODS aporta su trabajo, y cada unidad que se puede apadrinar dice los suyos. Es lo que ellas declaran, no una medición: lo que sí medimos, con su fuente, está en la teoría de cambio.</p>
       <div class="odsr-grid" id="odsr-grid" aria-live="polite"></div>
-      <p class="mu odsr-nota" data-i18n="odsr.nota">Declarado por las fundaciones de la red desde su portal. Solo aparecen fundaciones ya vinculadas al HUB.</p>
+      <p class="mu odsr-nota" data-i18n="odsr.nota">Aparecen los ODS que cada fundación ya marcó en su portal. La lista crece cuando las demás marcan los suyos. Solo se muestran fundaciones ya vinculadas al HUB.</p>
       <p><a class="card-link" href="/teoria-de-cambio" data-i18n="odsr.link">Ver la teoría de cambio y sus indicadores →</a></p>
     </div>
   </section>
@@ -541,6 +547,17 @@
       </figure>
     </div>
   </section>
+  <section>
+    <div class="wrap">
+      <span class="ey" data-i18n="hizo.ey">Evidencia, no promesas</span>
+      <h2 class="h-sec" data-i18n="hizo.t">Lo que hicimos en 2026.</h2>
+      <ul class="hizo">
+        <li><b class="hizo-n">80</b><p class="hizo-q" data-i18n="hizo.mar.q">niñas y niños viajaron al mar</p><p class="hizo-c" data-i18n="hizo.mar.c">14 de diciembre, junto a la Fundación Niños del Futuro y Positive Potential.</p><a class="card-link" href="/proyectos"><span data-i18n="hizo.mar.a">Ver el proyecto</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n">513</b><p class="hizo-q" data-i18n="hizo.reg.q">regalos entregados en el Amazonas</p><p class="hizo-c" data-i18n="hizo.reg.c">8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential.</p><a class="card-link" href="/regalos"><span data-i18n="hizo.reg.a">Ver las fotos y los videos</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n" data-i18n="hizo.brig.n">12,5 t</b><p class="hizo-q" data-i18n="hizo.brig.q">de ayuda despachadas tras el sismo</p><p class="hizo-c" data-i18n="hizo.brig.c">Agosto, según el inventario de carga de la brigada.</p><a class="card-link" href="/brigada"><span data-i18n="hizo.brig.a">Ver la brigada</span> <span aria-hidden="true">&rarr;</span></a></li>
+      </ul>
+    </div>
+  </section>
   <!-- El piloto va justo después del encabezado (Social Fest, 7 oct 2026): antes
        el segundo bloque era el estado vacío de «empresas aliadas», y lo primero que
        leía una empresa era que todavía no hay ninguna. Honesto, sin decir que ya
@@ -551,7 +568,7 @@
       <h2 class="h-sec rv" data-i18n="emp.piloto.t">Te proponemos un piloto, con la ida y la vuelta.</h2>
       <p class="lead rv d1" data-i18n="emp.piloto.p">Tu equipo va a una fundación del HUB SOCIAL, y después esa comunidad visita tu empresa para ver cómo se trabaja ahí. Ya hicimos jornadas con donantes individuales; con un equipo de empresa todavía no, y por eso es un piloto: lo diseñamos juntos.</p>
       <div class="rv d2" style="margin-top:22px;display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center">
-        <a class="btn btn-g" href="/socialfest" data-i18n="emp.piloto.btn">Proponer el piloto</a>
+        <a class="btn btn-g" href="/socialfest?desde=empresas#sf-empresa" data-i18n="emp.piloto.href" data-i18n-attr="href"><span data-i18n="emp.piloto.btn">Proponer el piloto</span></a>
         <a class="card-link" href="/voluntariado" style="margin-top:0"><span data-i18n="vol.link">Ver el programa de voluntariado</span> <span aria-hidden="true">&rarr;</span></a>
       </div>
     </div>
@@ -560,14 +577,13 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="emp.why.ey">Por qué aliarte</span>
       <h2 class="h-sec rv" data-i18n="emp.why.t">RSE que se ve, se mide y se siente.</h2>
-      <!-- Cuatro razones, no cuatro productos: van en reglas finas (8 oct 2026),
-           como los caminos de la portada. Los tres niveles de abajo siguen en
-           tarjetas porque esos sí se eligen. -->
+      <!-- Razones, no productos: van en reglas finas (8 oct 2026), como los
+           caminos de la portada. Los tres niveles de abajo siguen en tarjetas
+           porque esos sí se eligen. -->
       <div class="caminos rv d1">
         <div class="camino camino-sin"><h3 class="camino-t" data-i18n="emp.why.1.t">Beneficio tributario</h3><p data-i18n="emp.why.1.p">Tu donación puede darte derecho a un descuento en renta equivalente al 25% del valor donado (Art. 257 ET), con el límite del Art. 258. Aplica a contribuyentes de renta en Colombia, depende de tu situación tributaria y requiere el certificado de donación.</p></div>
         <div class="camino camino-sin"><h3 class="camino-t" data-i18n="emp.why.2.t">Trazabilidad real</h3><p data-i18n="emp.why.2.p">Cada aporte con destino, acta y reporte verificable. Evidencia, no promesas.</p></div>
         <div class="camino camino-sin"><h3 class="camino-t" data-i18n="emp.why.3.t">Marca con propósito</h3><p data-i18n="emp.why.3.p">Reconocimiento como empresa aliada y visibilidad ante una comunidad que valora el propósito.</p></div>
-        <div class="camino camino-sin"><h3 class="camino-t" data-i18n="emp.why.4.t">Impact Journey</h3><p data-i18n="emp.why.4.p">Un día en campo para tu equipo, con comunidades reales. RSE que se vive.</p></div>
       </div>
     </div>
   </section>
@@ -575,10 +591,10 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="emp.levels.ey">Tres formas de aliarte</span>
       <h2 class="h-sec rv" data-i18n="emp.levels.t">Elige el nivel de tu alianza.</h2>
-      <div class="grid g3 rv d1" style="margin-top:28px">
-        <div class="card"><div class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.5 4.04 3 5.5l7 7Z"/></svg></div><h3 data-i18n="emp.p1.t">Padrinazgo de Impacto</h3><p data-i18n="emp.p1.p">Defines un presupuesto y, con la Calculadora de Impacto, lo traduces en unidades reales y verificables. Recibes certificado de donación y reporte de impacto con evidencia.</p></div>
-        <div class="card"><div class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><h3 data-i18n="emp.p2.t">Impact Journey</h3><p data-i18n="emp.p2.p">Voluntariado corporativo en doble vía: tu equipo va a conocer la realidad de una comunidad del HUB SOCIAL, y esa comunidad viene a tu empresa a conocer la vida de quienes trabajan en ella y cómo se llega hasta ahí. Ya hicimos las primeras jornadas con donantes individuales; ahora estamos abriendo el formato a equipos de empresa — escríbenos para diseñar la primera.</p><p style="margin-top:10px"><a class="card-link" href="/voluntariado"><span data-i18n="vol.link">Ver el programa de voluntariado</span> <span aria-hidden="true">&rarr;</span></a></p></div>
-        <div class="card"><div class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M8 6h8M7.6 7.8 10.8 16M16.4 7.8 13.2 16"/></svg></div><h3 data-i18n="emp.p3.t">Alianza a medida</h3><p data-i18n="emp.p3.p">Un canal abierto para co-crear juntos programas, campañas o formas de cooperación ajustadas a la realidad de tu empresa.</p></div>
+      <div class="grid g3 emp-niv rv d1" style="margin-top:28px">
+        <div class="card"><div class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.5 4.04 3 5.5l7 7Z"/></svg></div><h3 data-i18n="emp.p1.t">Padrinazgo de Impacto</h3><p data-i18n="emp.p1.p">Defines un presupuesto y, con la Calculadora de Impacto, lo traduces en unidades reales y verificables. Recibes certificado de donación y reporte de impacto con evidencia.</p><p class="emp-niv-a"><a class="card-link" href="/donar"><span data-i18n="nav.calc">Calcular mi aporte</span> <span aria-hidden="true">&rarr;</span></a></p></div>
+        <div class="card"><div class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><h3 data-i18n="emp.p2.t">Impact Journey</h3><p data-i18n="emp.p2.p">Voluntariado corporativo en doble vía: tu equipo va a conocer la realidad de una comunidad del HUB SOCIAL, y esa comunidad viene a tu empresa a conocer la vida de quienes trabajan en ella y cómo se llega hasta ahí. Ya hicimos las primeras jornadas con donantes individuales; ahora estamos abriendo el formato a equipos de empresa — escríbenos para diseñar la primera.</p><p class="emp-niv-a"><a class="card-link" href="/voluntariado"><span data-i18n="vol.link">Ver el programa de voluntariado</span> <span aria-hidden="true">&rarr;</span></a></p></div>
+        <div class="card"><div class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M8 6h8M7.6 7.8 10.8 16M16.4 7.8 13.2 16"/></svg></div><h3 data-i18n="emp.p3.t">Alianza a medida</h3><p data-i18n="emp.p3.p">Un canal abierto para co-crear juntos programas, campañas o formas de cooperación ajustadas a la realidad de tu empresa.</p><p class="emp-niv-a"><a class="card-link" href="#aliados"><span data-i18n="emp.aliadas.cta">Quiero aliar mi empresa</span> <span aria-hidden="true">&rarr;</span></a></p></div>
       </div>
     </div>
   </section>
@@ -613,8 +629,10 @@
       <div class="cta-box rv">
         <h2 data-i18n="emp.grat.t" class="h-comp3">Tu marca, en la red del Programa de Gratitud.</h2>
         <p data-i18n="emp.grat.p">Como empresa aliada puedes sumarte al Programa de Gratitud y llegar a nuestra comunidad de miembros con beneficios — ganando clientes mientras aportas.</p>
-        <a class="btn btn-o" href="/gratitud" data-i18n="emp.grat.btn">Ver Programa de Gratitud</a>
-        <a class="btn btn-g" href="/gratitud" data-act="goComercios()" data-i18n="emp.grat.btn2" style="margin-left:12px">Ver comercios aliados</a>
+        <div class="cta-actions">
+          <a class="btn btn-o" href="/gratitud" data-i18n="emp.grat.btn">Ver Programa de Gratitud</a>
+          <a class="btn btn-g" href="/gratitud" data-act="goComercios()" data-i18n="emp.grat.btn2">Ver comercios aliados</a>
+        </div>
       </div>
     </div>
   </section>
@@ -622,7 +640,7 @@
     <div class="wrap center">
       <h2 class="h-comp3 rv" data-i18n="emp.cta.t" style="margin-bottom:14px">Hablemos de tu alianza</h2>
       <p class="lead rv d1" data-i18n="emp.cta.p" style="margin-left:auto;margin-right:auto">Diseñamos el aporte a la medida de tu empresa, con beneficio tributario y reportes verificables. Cuéntanos tu objetivo y construimos la ruta juntos.</p>
-      <div class="rv d2" style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap"><a class="btn btn-w" href="#aliados" data-i18n="ally.t">Quiero ser aliado</a><a class="btn btn-o" href="/contacto" data-i18n="emp.cta.btn">Quiero conversar</a></div>
+      <div class="cta-actions rv d2" style="margin-top:24px"><a class="btn btn-w" href="#aliados" data-i18n="ally.t">Quiero ser aliado</a><a class="btn btn-o" href="/contacto" data-i18n="emp.cta.btn">Quiero conversar</a></div>
     </div>
   </section>
 </main>
@@ -638,9 +656,11 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="fund.ey">Para fundaciones</span>
       <h1 class="h-sec rv" data-i18n="fund.t">Aplica al HUB SOCIAL.</h1>
-      <p class="lead rv d1" data-i18n="fund.lead">Hoy la red reúne tres fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio.</p>
+      <p class="lead rv d1" data-i18n="fund.lead">Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio.</p>
       <div class="rv d2" style="margin-top:22px"><a class="btn btn-g" href="/fundaciones" data-act="irAFormFund()" data-i18n="fund.btn">Quiero aplicar</a></div>
       <div class="caminos rv d2">
+        <div class="camino camino-sin"><h2 class="camino-t" data-i18n="fund.rec.t">Qué recibe tu fundación</h2><div><p data-i18n="fund.rec.p">Donaciones dirigidas a tus programas, con número de guía. Una ficha pública en este sitio, que se publica cuando la autorizas. Y, desde que aceptamos tu solicitud, un portal propio: ahí sigues el proceso, subes tus documentos y, después de la visita, actualizas tu perfil.</p><a class="card-link" href="#fundacion/ndf" data-i18n="fund.rec.link">Ver una ficha publicada →</a></div></div>
+        <div class="camino camino-sin"><h2 class="camino-t" data-i18n="fund.cost.t">Cuánto cuesta</h2><p data-i18n="fund.cost.p">Nada: ni la vinculación ni el convenio tienen costo.</p></div>
         <div class="camino camino-sin"><h2 class="camino-t" data-i18n="fund.req.t">Qué buscamos</h2><p data-i18n="fund.req.p">Fundaciones y proyectos comunitarios de base, con trabajo verificable en campo y disposición a la trazabilidad. Cada una entra con verificación y convenio; algunas son proyectos comunitarios de base, y lo decimos en su ficha.</p></div>
         <div class="camino camino-sin"><h2 class="camino-t" data-i18n="fund.give.t">Aliadas que aportan</h2><p data-i18n="fund.give.p">Algunas fundaciones aportan servicios al HUB SOCIAL, además de recibir apoyo.</p></div>
         <div class="camino camino-sin"><h2 class="camino-t" data-i18n="fund.proto.t">Protocolo de cumplimiento</h2><p data-i18n="fund.proto.p">Faltas leves van a revisión con Give&amp;Grow, con tres oportunidades; las faltas graves, como el mal uso de recursos, terminan la alianza.</p></div>
@@ -653,8 +673,8 @@
       <h2 class="h-sec rv" data-i18n="fund.proc.t">De la aplicación a la vinculación.</h2>
       <div class="steps rv d1" style="margin-top:24px">
         <div class="step"><div class="step-n">1</div><div><h3 data-i18n="fund.s1.t">Aplicas</h3><p data-i18n="fund.s1.p">Completas el formulario con la información de tu fundación. Toma 10–15 minutos.</p></div></div>
-        <div class="step"><div class="step-n">2</div><div><h3 data-i18n="fund.s2.t">Revisamos</h3><p data-i18n="fund.s2.p">Estudiamos tu información y verificamos tu trabajo en campo.</p></div></div>
-        <div class="step"><div class="step-n">3</div><div><h3 data-i18n="fund.s3.t">Visita de contexto</h3><p data-i18n="fund.s3.p">Nos conocemos en territorio para entender tu operación y tus necesidades reales.</p></div></div>
+        <div class="step"><div class="step-n">2</div><div><h3 data-i18n="fund.s2.t">Revisamos</h3><p data-i18n="fund.s2.p">Estudiamos la información que enviaste para saber si encajamos. Tu trabajo en campo lo verificamos después, en la visita del paso 3.</p></div></div>
+        <div class="step"><div class="step-n">3</div><div><h3 data-i18n="fund.s3.t">Visita de contexto</h3><p data-i18n="fund.s3.p">Nos conocemos en territorio para verificar tu trabajo y entender tu operación y tus necesidades reales.</p></div></div>
         <div class="step"><div class="step-n">4</div><div><h3 data-i18n="fund.s4.t">Convenio de cooperación</h3><p data-i18n="fund.s4.p">Formalizamos la alianza con un convenio claro y gratuito, que se firma electrónicamente. Si la fundación está registrada, te pedimos sus documentos básicos —certificado de existencia, RUT, estatutos y cédula del representante legal—. Si es un proyecto social sin registro, hay una versión propia: cédula de quien responde, una descripción del proyecto, el aval de un tercero y evidencia del trabajo. En las dos, unas declaraciones de datos, origen de fondos y conflictos de interés.</p></div></div>
         <div class="step"><div class="step-n">5</div><div><h3 data-i18n="fund.s5.t">Vinculación al HUB SOCIAL</h3><p data-i18n="fund.s5.p">Tu fundación entra a la red y puede empezar a recibir donaciones, herramientas y acompañamiento. Su perfil se publica cuando lo autorizas. A cambio, cada entrega se documenta con su acta y cada semestre nos mandas un informe.</p></div></div>
       </div>
@@ -705,7 +725,7 @@
             <small class="vf-help" data-i18n="ff.tel.help">Los datos de contacto son para coordinar entre nosotros. No se publican en el sitio.</small></div>
           <div class="field ally-wide"><label for="ff-zona" data-i18n="ff.zona">Barrio o sector y ciudad donde trabaja</label>
             <input type="text" id="ff-zona" maxlength="160" data-i18n="ff.zona.ph" data-i18n-attr="placeholder" placeholder="Ej. La Honda, Manrique, Medellín" required>
-            <small class="vf-help" data-i18n="ff.zona.help">El sector, no la dirección exacta. En el mapa de la red el pin va a nivel de barrio, nunca a la puerta.</small></div>
+            <small class="vf-help" data-i18n="ff.zona.help">El sector, no la dirección exacta. En el sitio publicamos el barrio, nunca la puerta.</small></div>
           <div class="field"><label for="ff-ciudad" data-i18n="ff.ciudad">Ciudad (opcional)</label>
             <input type="text" id="ff-ciudad" maxlength="80" autocomplete="address-level2"></div>
         </div>
@@ -838,7 +858,7 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="grat.cats.ey">Categorías</span>
       <h2 class="h-sec rv" data-i18n="grat.cats.t">Beneficios en lo que vives cada día.</h2>
-      <div class="eco-row rv d1" style="margin-top:24px">
+      <div class="eco-row rv d1" style="justify-content:flex-start;margin-top:24px">
         <span class="eco-chip"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v7a2 2 0 0 0 2 2 2 2 0 0 0 2-2V2M6 11v11M19 2c-1.7 0-3 2-3 5s1.3 4 3 4v11"/></svg><span data-i18n="grat.c1">Gastronomía</span></span>
         <span class="eco-chip"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3 12 6 8 3 3.5 6 6 9.2 8 8v11h8V8l2 1.2L20.5 6z"/></svg><span data-i18n="grat.c2">Moda</span></span>
         <span class="eco-chip"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18 9l-4.2 1.3L12 15l-1.8-4.7L6 9l4.2-1.3z"/><path d="M19 14l.8 1.9L22 17l-2.2.7L19 20l-.8-2.3L16 17l2.2-1.1z"/></svg><span data-i18n="grat.c3">Belleza</span></span>
@@ -854,14 +874,12 @@
       <h2 class="h-sec rv" data-i18n="grat.biz.t">Los comercios que van entrando</h2>
       <p class="lead rv d1" data-i18n="grat.biz.lead">El programa se arma comercio a comercio. Cada ficha dice qué ofrece ese negocio y bajo qué condiciones, y los beneficios se publican a medida que cada comercio los confirma.</p>
       <div id="grat-grid" class="grat-grid rv d2"></div>
-      <!-- SIN COMERCIOS TODAVÍA (8 oct 2026). Era una caja punteada con una sola
-           frase —«todavía no hay…»— como protagonista de la sección. Ahora el
-           hecho sigue dicho, en una línea, y lo que ocupa el espacio es lo útil
-           para quien llega: cómo entra un comercio y qué le pedimos. Con el
-           primer comercio en `status: "activa"` este bloque se oculta y se
-           pinta la rejilla (renderGratitudComercios). -->
-      <div id="grat-empty" class="grat-alta rv d2" style="display:none">
-        <p class="grat-alta-nota" data-i18n="grat.biz.empty">Todavía no hay comercios con convenio firmado. El primero aparecerá aquí, con su beneficio y sus condiciones, el día que firme.</p>
+      <!-- CÓMO ENTRA UN COMERCIO, SIEMPRE A LA VISTA (24 dic 2026). Vivía dentro
+           de #grat-empty y desapareció con el primer comercio publicado, justo
+           cuando otro negocio llega a preguntar cómo se entra. #grat-empty es
+           solo el aviso de que todavía no hay ninguno (renderGratitudComercios). -->
+      <div class="grat-alta rv d2">
+        <p id="grat-empty" class="grat-alta-nota" style="display:none" data-i18n="grat.biz.empty">Todavía no hay comercios con convenio firmado. El primero aparecerá aquí, con su beneficio y sus condiciones, el día que firme.</p>
         <div class="grat-alta-cols">
           <div>
             <h3 class="grat-alta-h" data-i18n="grat.alta.t">Cómo entra un comercio</h3>
@@ -889,7 +907,7 @@
       <span class="ey rv" data-i18n="grat.steps.ey">Cómo funciona</span>
       <h2 class="h-sec rv" data-i18n="grat.steps.t">Tres pasos para empezar a recibir.</h2>
       <div class="steps rv d1" style="margin-top:24px">
-        <div class="step"><div class="step-n">1</div><div><h3 data-i18n="grat.s1.t">Dona</h3><p data-i18n="grat.s1.p">Haz tu aporte y conviértete en miembro activo.</p></div></div>
+        <div class="step"><div class="step-n">1</div><div><h3 data-i18n="grat.s1.t">Hazte miembro</h3><p data-i18n="grat.s1.p">Con una membresía, o con un aporte anual pagado en línea, te llega el carnet. Los beneficios en comercios empiezan en el nivel Retoño, desde $50.000 al mes. Un aporte único no da carnet.</p><p style="margin-top:14px"><a class="btn btn-o" href="/membresias" data-i18n="grat.s1.btn">Ver las membresías</a></p></div></div>
         <div class="step"><div class="step-n">2</div><div><h3 data-i18n="grat.s2.t">Recibe tu carnet</h3><p data-i18n="grat.s2.p">Te llega tu carnet digital: una página que dice si tu membresía está vigente en el momento en que se abre, con un QR y un código de verificación.</p></div></div>
         <div class="step"><div class="step-n">3</div><div><h3 data-i18n="grat.s3.t">Presenta y disfruta</h3><p data-i18n="grat.s3.p">Muéstralo en los comercios aliados. El comercio no tiene que creerle a tu pantalla: escanea el QR con su propio celular, o escribe el código o tu número de cédula en thegiveandgrowproject.org/verificar, y le pide un documento para comparar el nombre.</p></div></div>
       </div>
@@ -901,7 +919,7 @@
       <h2 class="h-comp3 rv" data-i18n="grat.cta.t" style="margin-bottom:18px">Empieza a recibir.</h2>
       <div class="rv d1" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
         <a class="btn btn-w" href="/membresias" data-i18n="grat.cta.mem">Quiero ser miembro</a>
-        <a class="btn btn-w" href="#aliados" data-i18n="grat.cta.biz">Quiero ser comercio aliado</a>
+        <a class="btn btn-w" href="#aliados" data-act="irAAliadosGratitud()" data-i18n="grat.cta.biz">Quiero ser comercio aliado</a>
       </div>
     </div>
   </section>
@@ -914,14 +932,20 @@
       <span class="ey rv" data-i18n="imp.ey">Impacto</span>
       <h1 class="h-sec rv" data-i18n="imp.t">Evidencia, no promesas.</h1>
       <p class="lead rv d1" data-i18n="imp.lead">Somos una fundación joven y transparente: en lugar de cifras infladas, te mostramos lo que sí podemos probar — el trabajo en campo, las rutas donde operamos y cómo documentamos cada entrega.</p>
-      <div class="acc-tabs imp-tabs rv d2">
-        <button id="acctab-gal" class="acc-tab on" data-act="accTab('gal')" data-i18n="imp.tab.gal">Galería</button>
-        <button id="acctab-map" class="acc-tab" data-act="accTab('map')" data-i18n="imp.tab.map">Mapa</button>
-        <button id="acctab-blog" class="acc-tab" data-act="accTab('blog')" data-i18n="imp.tab.blog">Historias</button>
-      </div>
-      <div id="acc-gal" class="acc-panel on"><div id="gallery" class="gallery"></div></div>
-      <div id="acc-map" class="acc-panel"><div id="map-filters" class="map-filters"></div><div id="map-box"></div><p id="map-summary" class="map-summary"></p></div>
-      <div id="acc-blog" class="acc-panel"><div id="blog-grid"></div></div>
+      <h2 class="h-comp3 hizo-t" data-i18n="hizo.t">Lo que hicimos en 2026.</h2>
+      <ul class="hizo">
+        <li><b class="hizo-n">80</b><p class="hizo-q" data-i18n="hizo.mar.q">niñas y niños viajaron al mar</p><p class="hizo-c" data-i18n="hizo.mar.c">14 de diciembre, junto a la Fundación Niños del Futuro y Positive Potential.</p><a class="card-link" href="/proyectos"><span data-i18n="hizo.mar.a">Ver el proyecto</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n">513</b><p class="hizo-q" data-i18n="hizo.reg.q">regalos entregados en el Amazonas</p><p class="hizo-c" data-i18n="hizo.reg.c">8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential.</p><a class="card-link" href="/regalos"><span data-i18n="hizo.reg.a">Ver las fotos y los videos</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n" data-i18n="hizo.brig.n">12,5 t</b><p class="hizo-q" data-i18n="hizo.brig.q">de ayuda despachadas tras el sismo</p><p class="hizo-c" data-i18n="hizo.brig.c">Agosto, según el inventario de carga de la brigada.</p><a class="card-link" href="/brigada"><span data-i18n="hizo.brig.a">Ver la brigada</span> <span aria-hidden="true">&rarr;</span></a></li>
+      </ul>
+      <h2 class="h-comp3 hizo-t" data-i18n="imp.fotos.t">Fotos de terreno</h2>
+      <div id="gallery" class="gallery"></div>
+      <p class="gal-mas"><button type="button" class="btn btn-o" id="gal-mas" data-act="galeriaTodas()" data-i18n="imp.fotos.todas" hidden>Ver las {n} fotos</button></p>
+      <!-- OCULTO: el mapa de la red. Desde diciembre de 2026 CARTO exige una clave y
+           tapa el mapa con «API KEY REQUIRED». Vuelve cuando Sebas decida entre
+           pedir esa clave o dibujar un mapa propio; el código sigue en js/impacto.js.
+      <div id="map-filters" class="map-filters"></div><div id="map-box"></div><p id="map-summary" class="map-summary"></p>
+      -->
     </div>
   </section>
   <!-- #IMPACTO ABRE CON LA EVIDENCIA (8 oct 2026). Antes: titular, tres
@@ -934,7 +958,7 @@
       <span class="ey rv" data-i18n="imp.ev.ey">La evidencia</span>
       <div class="caminos rv d1">
         <div class="camino camino-sin"><h2 class="camino-t h-comp3" data-i18n="imp.pr1.t">Fotografías reales</h2><p data-i18n="imp.pr1.p">Cada imagen es real: la de 2026, de la Fundación en terreno; la anterior a abril de 2025, del trabajo de campo del fundador antes de constituirla. Sin bancos de fotos ni montajes.</p></div>
-        <div class="camino camino-sin"><h2 class="camino-t h-comp3" data-i18n="imp.pr2.t">Rutas en territorio</h2><p data-i18n="imp.pr2.p">El fundador trabajó casi cuatro años en La Guajira, la Sierra Nevada y las comunas de Medellín; hoy la red opera en Medellín.</p></div>
+        <div class="camino camino-sin"><h2 class="camino-t h-comp3" data-i18n="imp.pr2.t">Rutas en territorio</h2><p data-i18n="imp.pr2.p">El fundador trabajó casi cuatro años en La Guajira, la Sierra Nevada y las comunas de Medellín. Hoy las fundaciones de la red trabajan en Antioquia, Córdoba, Cesar, Magdalena, La Guajira y Amazonas, según la ficha de cada una.</p></div>
         <div class="camino camino-sin"><h2 class="camino-t h-comp3" data-i18n="imp.pr3.t">Acta por entrega</h2><p data-i18n="imp.pr3.p">Recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en el rastreo de quien aportó a ese destino cuando la fundación entrega.</p></div>
       </div>
       <p class="rv"><a class="card-link" href="/hub"><span data-i18n="net.hub">Conoce una por una a las fundaciones que forman la red</span> <span aria-hidden="true">&rarr;</span></a></p>
@@ -997,8 +1021,8 @@
             </div>
             <div class="os-use">
               <b data-i18n="impactos.u1.t">El registro de la red</b>
-              <p data-i18n="impactos.u1.p">El mapa y el muro de aliadas se dibujan desde una sola fuente verificada: quién entró, en qué zona trabaja y con qué consentimiento se publica su material.</p>
-              <a class="card-link" href="/impacto"><span data-i18n="impactos.u1.link">Ver el mapa de la red</span> <span aria-hidden="true">&rarr;</span></a>
+              <p data-i18n="impactos.u1.p">El muro de aliadas se dibuja desde una sola fuente verificada: quién entró, en qué zona trabaja y con qué consentimiento se publica su material.</p>
+              <a class="card-link" href="/hub"><span data-i18n="impactos.u1.link">Ver las fundaciones de la red</span> <span aria-hidden="true">&rarr;</span></a>
             </div>
             <div class="os-use">
               <b data-i18n="impactos.u2.t">El cálculo del impacto</b>
@@ -1089,7 +1113,7 @@
           <div class="rec-item"><dt data-i18n="gracias.monto">Monto</dt><dd id="gr-monto">—</dd></div>
           <div class="rec-item"><dt data-i18n="gracias.destino">Destino</dt><dd id="gr-destino">—</dd></div>
         </dl>
-        <p class="rec-note mu" data-i18n="gracias.save">Guarda tu número de guía. Es el mismo con el que puedes rastrear tu aporte de principio a fin.</p>
+        <p class="rec-note mu" id="gracias-save" data-i18n="gracias.save">Guarda tu número de guía. Es el mismo con el que puedes rastrear tu aporte de principio a fin.</p>
       </div>
       <!-- LA MEMBRESIA DE PAYPAL que vuelve por `?sub=`: el programa que eligio
            y el estado de la suscripcion, leidos de la base por el servidor
@@ -1103,6 +1127,7 @@
       </div>
       <p class="mu rv d2" id="gracias-nota" style="display:none;margin-top:16px;max-width:70ch"></p>
       <div class="cta-actions rv d2" style="justify-content:flex-start;margin-top:24px">
+        <a class="btn btn-g" href="/donar?f=u" id="gracias-retry" hidden data-i18n="gracias.retry">Intentar de nuevo</a>
         <a class="btn btn-g" href="#rastrea" id="gracias-track" data-i18n="gracias.track">Rastrear mi aporte</a>
         <a class="btn btn-o" href="/regalos" id="gracias-regalos" hidden data-i18n="gracias.regalos">Seguir mis regalos</a>
         <a class="btn btn-o" href="#inicio" data-i18n="gracias.home">Volver al inicio</a>
@@ -1232,45 +1257,45 @@
       <h2 class="h-sec rv" data-i18n="med.map.t">Cómo se traduce a los marcos que ya usa tu empresa</h2>
       <p class="lead rv d1" data-i18n="med.map.p">Ninguna empresa va a adoptar un marco nuevo: ya reporta en ODS, GRI o ESG. Por eso nuestro núcleo de indicadores viene con una capa de traducción.</p>
       <div class="med-tw rv d2">
-        <table class="med-tbl">
-          <thead>
-            <tr>
-              <th scope="col" data-i18n="med.map.h1">Nuestro indicador</th>
-              <th scope="col" data-i18n="med.map.h2">ODS</th>
-              <th scope="col" data-i18n="med.map.h3">GRI (referencia)</th>
-              <th scope="col" data-i18n="med.map.h4">ESG</th>
+        <table class="med-tbl med-apila" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader" data-i18n="med.map.h1">Nuestro indicador</th>
+              <th scope="col" role="columnheader" data-i18n="med.map.h2">ODS</th>
+              <th scope="col" role="columnheader" data-i18n="med.map.h3">GRI (referencia)</th>
+              <th scope="col" role="columnheader" data-i18n="med.map.h4">ESG</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td data-i18n="med.map.r1a">Unidades de alimentación entregadas</td>
-              <td data-i18n="med.map.r1b">2 · Hambre cero</td>
-              <td data-i18n="med.map.r1c">413 Comunidades locales</td>
-              <td data-i18n="med.map.r1d">Social</td>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <td role="cell" data-i18n="med.map.r1a">Unidades de alimentación entregadas</td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h2">ODS</span><span data-i18n="med.map.r1b">2 · Hambre cero</span></td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h3">GRI (referencia)</span><span data-i18n="med.map.r1c">413 Comunidades locales</span></td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h4">ESG</span><span data-i18n="med.map.r1d">Social</span></td>
             </tr>
-            <tr>
-              <td data-i18n="med.map.r2a">Formación y capacidades</td>
-              <td data-i18n="med.map.r2b">4 · Educación de calidad</td>
-              <td data-i18n="med.map.r2c">404 Formación</td>
-              <td data-i18n="med.map.r2d">Social</td>
+            <tr role="row">
+              <td role="cell" data-i18n="med.map.r2a">Formación y capacidades</td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h2">ODS</span><span data-i18n="med.map.r2b">4 · Educación de calidad</span></td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h3">GRI (referencia)</span><span data-i18n="med.map.r2c">404 Formación</span></td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h4">ESG</span><span data-i18n="med.map.r2d">Social</span></td>
             </tr>
-            <tr>
-              <td data-i18n="med.map.r3a">Horas de voluntariado corporativo</td>
-              <td data-i18n="med.map.r3b">17 · Alianzas</td>
-              <td data-i18n="med.map.r3c">413 Comunidades locales</td>
-              <td data-i18n="med.map.r3d">Social</td>
+            <tr role="row">
+              <td role="cell" data-i18n="med.map.r3a">Horas de voluntariado corporativo</td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h2">ODS</span><span data-i18n="med.map.r3b">17 · Alianzas</span></td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h3">GRI (referencia)</span><span data-i18n="med.map.r3c">413 Comunidades locales</span></td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h4">ESG</span><span data-i18n="med.map.r3d">Social</span></td>
             </tr>
-            <tr>
-              <td data-i18n="med.map.r4a">Trazabilidad y certificación</td>
-              <td data-i18n="med.map.r4b">16 · Instituciones sólidas</td>
-              <td data-i18n="med.map.r4c">2 Gobernanza</td>
-              <td data-i18n="med.map.r4d">Gobernanza</td>
+            <tr role="row">
+              <td role="cell" data-i18n="med.map.r4a">Trazabilidad y certificación</td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h2">ODS</span><span data-i18n="med.map.r4b">16 · Instituciones sólidas</span></td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h3">GRI (referencia)</span><span data-i18n="med.map.r4c">2 Gobernanza</span></td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h4">ESG</span><span data-i18n="med.map.r4d">Gobernanza</span></td>
             </tr>
-            <tr>
-              <td data-i18n="med.map.r5a">Alianzas con fundaciones verificadas</td>
-              <td data-i18n="med.map.r5b">17 · Alianzas</td>
-              <td data-i18n="med.map.r5c">2-6 Cadena de valor</td>
-              <td data-i18n="med.map.r5d">Social y gobernanza</td>
+            <tr role="row">
+              <td role="cell" data-i18n="med.map.r5a">Alianzas con fundaciones verificadas</td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h2">ODS</span><span data-i18n="med.map.r5b">17 · Alianzas</span></td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h3">GRI (referencia)</span><span data-i18n="med.map.r5c">2-6 Cadena de valor</span></td>
+              <td role="cell"><span class="med-et" aria-hidden="true" data-i18n="med.map.h4">ESG</span><span data-i18n="med.map.r5d">Social y gobernanza</span></td>
             </tr>
           </tbody>
         </table>
@@ -1549,8 +1574,12 @@
         </div>
       </div>
       <span class="ey rv" data-i18n="rg.ey">Navidad 2026</span>
-      <h1 class="h-sec rg-h1 rv" id="rg-tit" data-i18n="rg.h1">Leticia ya tiene sus regalos. Ahora, La Guajira.</h1>
-      <p class="lead rv d1" id="rg-ent" data-i18n="rg.lead">Entregamos 513 regalos en el Amazonas. Ahora vamos por las niñas y los niños wayuu de Uribia, en La Guajira, que todavía no tienen regalo de Navidad. Aporta lo que puedas y sigue tu aporte con el enlace que te llega al correo.</p>
+      <!-- NACE CERRADA (24 dic 2026): el titular y la entrada del HTML son los del
+           cierre, que es lo que lee un buscador o quien llega con la API caída. Si
+           la campaña está abierta, `rgPortada` (js/regalos.js) los cambia. -->
+      <h1 class="h-sec rg-h1 rv" id="rg-tit" data-i18n="rg.cerro.t">La campaña terminó.</h1>
+      <p class="lead rv d1" id="rg-ent" data-i18n="rg.cerrada">Gracias a quienes regalaron. Lo que reunimos para La Guajira va a los regalos de las niñas y los niños wayuu de Uribia. Sigue tu regalo con el enlace que te llegó al correo. Las fichas de los niños, con su nombre y su foto, ya no están en esta página, como lo prometimos a sus familias.</p>
+      <p class="ev-vacio" id="rg-fallo" role="status" hidden><span data-i18n="rg.fallo">No pudimos cargar los datos de la campaña. Intenta de nuevo en unos minutos. Si buscas tu pedido y no tienes el enlace del correo, escríbenos a</span> <a href="mailto:contacto@thegiveandgrowproject.org">contacto@thegiveandgrowproject.org</a></p>
       <p class="rg-plazo" id="rg-plazo" aria-live="polite" hidden></p>
       <!-- EL REGALO RÁPIDO (27 nov 2026, pedido de Sebas): para quien no se maneja
            con la tecnología. Un botón, tres pasos y directo al pago: la página
@@ -1575,6 +1604,7 @@
         <p class="mu rg-rapido-nota" data-i18n="rg.rapido.carta">Después podrás escribirles una carta desde el enlace que te llega al correo.</p>
         <p class="rg-rapido-otras"><button type="button" class="rg-quitar" data-act="rgRapidoOtras()" data-i18n="rg.rapido.otras">Prefiero escoger yo o pagar de otra forma</button></p>
       </div>
+      <div id="rg-arboles" hidden>
       <h2 class="rg-luces-t rv d2" data-i18n="rg.luces.t">Una luz por cada niño</h2>
       <p class="rg-luces-p rv d2" data-i18n="rg.luces.p">Cada punto es una niña o un niño de la lista. Se enciende cuando su regalo queda financiado y brilla cuando se entrega.</p>
       <div class="rg-zonas rv d2" id="rg-zonas" aria-live="polite"></div>
@@ -1583,6 +1613,7 @@
         <li><span class="rg-l is-f" aria-hidden="true"></span><span data-i18n="rg.luz.fin">Regalo financiado</span></li>
         <li><span class="rg-l is-e" aria-hidden="true"></span><span data-i18n="rg.luz.ent">Entregado</span></li>
       </ul>
+      </div>
       <p class="rg-comp-camp" id="rg-comp-camp" hidden><button type="button" class="btn btn-w" data-act="rgCompartir()"><span data-i18n="rg.comp.campana">Compartir la campaña</span></button></p>
     </div>
   </section>
@@ -1668,7 +1699,7 @@
 
   <!-- «Cómo funciona» va DESPUÉS de los niños (27 nov 2026, pedido de Sebas):
        primero se ve a quién regalar, y la explicación queda para quien la busca. -->
-  <section class="cream" id="rg-como">
+  <section class="cream" id="rg-como" hidden>
     <div class="wrap">
       <h2 class="h-comp3" data-i18n="rg.como.h">Cómo funciona</h2>
       <div class="steps rg-pasos">
@@ -1799,7 +1830,7 @@
   <section>
     <div class="wrap">
       <h2 class="h-sec" data-i18n="apu.cat.h">Lo que puedes apadrinar</h2>
-      <div class="apu-calc">
+      <div class="apu-calc" data-apu-con hidden>
         <label for="apu-monto" data-i18n="apu.calc.l">¿Cuánto quieres aportar al mes?</label>
         <p class="mu" data-i18n="apu.calc.ayuda">Escribe un monto en pesos y te mostramos para cuántas unidades alcanza.</p>
         <input type="text" id="apu-monto" inputmode="numeric" autocomplete="off" data-input="apuCalcula()" placeholder="100.000">
@@ -1826,8 +1857,8 @@
       <form id="apu-form" class="ally-form apu-form" data-submit="apuInteres(event)" novalidate>
         <div class="field"><label for="apu-nombre" data-i18n="apu.f.nombre">Tu nombre</label><input id="apu-nombre" autocomplete="name" maxlength="120"></div>
         <div class="field"><label for="apu-email" data-i18n="apu.f.email">Tu correo</label><input id="apu-email" type="email" autocomplete="email" maxlength="160"></div>
-        <div class="field"><label for="apu-unidad" data-i18n="apu.f.unidad">Qué quieres apadrinar</label><select id="apu-unidad"><option value="" data-i18n="apu.f.unidad.cual">Todavía no sé</option></select></div>
-        <div class="field"><label for="apu-cant" data-i18n="apu.f.cant">Cuántas</label><input id="apu-cant" type="number" min="1" max="50" value="1"></div>
+        <div class="field" data-apu-con hidden><label for="apu-unidad" data-i18n="apu.f.unidad">Qué quieres apadrinar</label><select id="apu-unidad"><option value="" data-i18n="apu.f.unidad.cual">Todavía no sé</option></select></div>
+        <div class="field" data-apu-con hidden><label for="apu-cant" data-i18n="apu.f.cant">Cuántas</label><input id="apu-cant" type="number" min="1" max="50" value="1"></div>
         <label class="ally-check"><input type="checkbox" id="apu-priv"> <span><span data-i18n="apu.f.priv">Acepto que Give&amp;Grow use mis datos para avisarme cuando abra el aporte mensual, según la</span> <a href="#privacidad" data-i18n="apu.f.priv.link">Política de Privacidad</a></span></label>
         <input type="text" id="apu-web2" tabindex="-1" autocomplete="off" aria-hidden="true" class="apu-trampa">
         <button type="submit" class="btn btn-g" id="apu-enviar" data-i18n="apu.f.enviar">Avísame</button>
@@ -1855,7 +1886,7 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="pry.ey">Nuestros proyectos</span>
       <h1 class="h-sec rv" data-i18n="pry.h1">Lo que tenemos en marcha, y lo que ya entregamos.</h1>
-      <p class="lead rv d1" data-i18n="pry.lead">Estos son los proyectos propios de la Fundación: campañas con fecha de cierre, programas que no se detienen y lo que ya cerramos, con su evidencia. Los programas de las fundaciones aliadas están en el HUB SOCIAL, con su nombre: el crédito es de ellas.</p>
+      <p class="lead rv d1" data-i18n="pry.lead">Estos son los proyectos propios de la Fundación: campañas con fecha de cierre, programas que no se detienen y lo que ya cerramos. Los programas de las fundaciones aliadas están en el HUB SOCIAL, con su nombre: el crédito es de ellas.</p>
       <figure class="pry-banda rv d2"><picture>
         <source media="(max-width:640px)" type="image/webp" srcset="/img/jornadas/guajira_territorio_banda_800.webp">
         <img src="/img/jornadas/guajira_territorio_banda_1400.webp" alt="Territorio wayuu en la Alta Guajira, con burros de carga bajo los árboles" data-i18n="pry.banda.alt" data-i18n-attr="alt" loading="lazy" decoding="async">
@@ -1881,7 +1912,7 @@
     <div class="wrap">
       <h2 class="h-comp3" data-i18n="pry.cerr.h">Lo que ya cerramos</h2>
       <div class="pry-lista" id="pry-cerr"></div>
-      <p class="mu pry-nota" data-i18n="pry.nota">Evidencia, no promesas: cada cifra sale en vivo de los mismos registros que ves en la página del proyecto. Si una no carga, no la reemplazamos por un número a ojo.</p>
+      <p class="mu pry-nota" data-i18n="pry.nota">Las cifras de la red y de los programas se leen en vivo; las de lo que ya cerramos son datos fijos. Si una no carga, no la reemplazamos por un número a ojo.</p>
     </div>
   </section>
 </main>
@@ -2170,26 +2201,26 @@
         <p class="rec-cap" data-i18n="brig.est.rango">Del 24 al 27 de agosto de 2026</p>
         <p class="brig-cifra" data-i18n="brig.est.despues">12,5 toneladas despachadas, según el inventario de carga.</p>
         <p class="brig-est-p" data-i18n="brig.est.p">En esos días la brigada entregó ayuda humanitaria en Guática, Armenia, Cartago, Ansermanuevo y la vereda Maracaibo, en Argelia. Cuando las actas firmadas estén revisadas, la cifra pasará a ser la suma de las actas, y explicaremos cualquier diferencia. Las actas se publican aquí y en el rastreo cuando estén revisadas.</p>
-        <p class="brig-est-p" data-i18n="brig.est.sigue">Desde entonces seguimos entregando y acompañando. Empezó la reconstrucción de tres viviendas: está en curso y todavía no tiene fechas de terminación. Y está arrancando Mira Mi Casa.</p>
+        <p class="brig-est-p" data-i18n="brig.est.sigue">Desde entonces seguimos entregando y acompañando. Empezó la reconstrucción de tres viviendas: está en curso y todavía no tiene fechas de terminación. Mira Mi Casa, que nació después del sismo, es hoy un programa permanente.</p>
         <p style="margin:12px 0 0"><a class="card-link" href="https://miramicasa.org/"><span data-i18n="brig.est.mmc">Conoce Mira Mi Casa</span> <span aria-hidden="true">&rarr;</span></a></p>
       </div>
       <div class="rec-ledger rv d2">
         <p class="rec-cap" data-i18n="brig.hechos.cap">El sismo</p>
         <dl class="rec-list"><div class="rec-item"><dt data-i18n="brig.h1.k">Magnitud</dt><dd data-i18n="brig.h1.v">7,4</dd></div><div class="rec-item"><dt data-i18n="brig.h2.k">Fecha y hora</dt><dd data-i18n="brig.h2.v">10 de agosto de 2026, 7:34 a. m.</dd></div><div class="rec-item"><dt data-i18n="brig.h3.k">Epicentro</dt><dd data-i18n="brig.h3.v">San José del Palmar, Chocó</dd></div><div class="rec-item"><dt data-i18n="brig.h4.k">Profundidad</dt><dd data-i18n="brig.h4.v">103 km</dd></div><div class="rec-item"><dt data-i18n="brig.h5.k">Fuente</dt><dd data-i18n="brig.h5.v">Servicio Geológico Colombiano</dd></div><div class="rec-item"><dt data-i18n="brig.h6.k">Estado</dt><dd data-i18n="brig.h6.v">Desastre nacional declarado</dd></div></dl>
       </div>
-      <p class="mu rv d2 brig-nota" data-i18n="brig.hechos.nota">Las cifras de víctimas y damnificados cambian hora a hora y las publica la UNGRD. No las repetimos aquí: sería publicar un número que mañana es falso.</p>
+      <p class="mu rv d2 brig-nota" data-i18n="brig.hechos.nota">Las cifras de víctimas y damnificados las publica la UNGRD, la autoridad nacional de gestión del riesgo. No las repetimos aquí: esta página informa lo que hizo la brigada.</p>
     </div>
   </section>
 
   <section class="cream">
     <div class="wrap prose">
       <span class="ey rv" data-i18n="brig.plan.ey">Cómo se armó</span>
-      <h2 class="h-sec rv" data-i18n="brig.plan.t">Siete personas y cinco sectores.</h2>
+      <h2 class="h-sec rv" data-i18n="brig.plan.t">Siete personas y cinco lugares.</h2>
       <p class="lead rv d1" data-i18n="brig.plan.p">La recolección se hizo en centros de acopio de empresas y amigos en Envigado. De ahí salió la carga con el equipo, por carretera, desde el 24 de agosto de 2026.</p>
 
       <div class="brig-sec rv d2">
-        <p class="rec-cap" data-i18n="brig.sec.cap">Los cinco sectores del plan</p>
-        <div class="sec-fila"><span class="sec-ciudad">Cali</span></div><div class="sec-fila"><span class="sec-ciudad">Pereira</span></div><div class="sec-fila"><span class="sec-ciudad">Manizales</span></div><div class="sec-fila"><span class="sec-ciudad">Armenia</span></div><div class="sec-fila"><span class="sec-ciudad">Chocó</span></div>
+        <p class="rec-cap" data-i18n="brig.sec.cap">Dónde se entregó</p>
+        <div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.1">Guática, Risaralda</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.2">Armenia, Quindío</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.3">Cartago, Valle del Cauca</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.4">Ansermanuevo, Valle del Cauca</span></div><div class="sec-fila"><span class="sec-ciudad" data-i18n="brig.sec.5">Vereda Maracaibo, en Argelia, Valle del Cauca</span></div>
       </div>
       <p class="mu rv d2 brig-nota" data-i18n="brig.sec.nota">Las zonas y los puntos de entrega se acordaron con los Consejos Municipales de Gestión del Riesgo y con las fundaciones de cada territorio. Lo que se entregó en cada lugar, y a cuántas familias, se publica con su acta firmada cuando esté revisada: antes no lo afirmamos.</p>
     </div>
@@ -2318,7 +2349,7 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="brig.ev.ey">Evidencia</span>
       <h2 class="h-sec rv" data-i18n="brig.ev.t">Cada entrega, con su acta.</h2>
-      <p class="lead rv d1" data-i18n="brig.ev.p">El documento que vale es el acta en papel que firma quien recibe. Aquí publicamos su foto y lo que dice. Si no quedó documentado, para nosotros no ocurrió.</p>
+      <p class="lead rv d1" data-i18n="brig.ev.p">El documento que vale es el acta en papel que firma quien recibe. Estamos revisando las de estas entregas, y aquí se publica cada una con su foto cuando queda lista.</p>
       <!-- Lo llena pintarEntregas() desde /api/entregas. Vacío hasta que salga
            la brigada, y el estado vacío lo dice con todas las letras. -->
       <div class="ev-lista rv d2" id="brig-entregas"></div>
@@ -2328,13 +2359,12 @@
   <section class="cream">
     <div class="wrap prose">
       <span class="ey rv" data-i18n="brig.no.ey">Reglas de la brigada</span>
-      <h2 class="h-sec rv" data-i18n="brig.no.t">Lo que no vamos a hacer.</h2>
+      <h2 class="h-sec rv" data-i18n="brig.no.t">Lo que no hacemos.</h2>
       <div class="brig-nos rv d1">
         <div class="brig-no"><p class="brig-no-t" data-i18n="brig.no1.t">No entramos sin coordinación.</p><p class="brig-no-d" data-i18n="brig.no1.d">Nada se desplegó sin el aval del Consejo Municipal de Gestión del Riesgo y de la fundación del territorio.</p></div>
         <div class="brig-no"><p class="brig-no-t" data-i18n="brig.no2.t">La brigada no consume lo de las familias.</p><p class="brig-no-d" data-i18n="brig.no2.d">Su alimentación, alojamiento y equipo se presupuestaron aparte y se reportan aparte.</p></div>
         <div class="brig-no"><p class="brig-no-t" data-i18n="brig.no3.t">No prometemos cifras que no tenemos.</p><p class="brig-no-d" data-i18n="brig.no3.d">No publicamos costos ni equivalencias en pesos sin un soporte verificado.</p></div>
       </div>
-      <p class="brig-cierre rv d2" data-i18n="brig.cierre">Sin acta firmada, para nosotros no ocurrió.</p>
     </div>
   </section>
 </main>
@@ -2353,16 +2383,17 @@
 
       <form id="rep" class="ally-form rv d2" data-submit="repSubmit(event)">
         <div class="field"><label for="rep-monto" data-i18n="rep.monto">Monto transferido (COP)</label>
-          <input type="number" id="rep-monto" inputmode="numeric" min="5000" max="20000000" step="1000" required></div>
+          <input type="text" id="rep-monto" inputmode="numeric" autocomplete="off" data-change="repMonto()" aria-describedby="rep-monto-err" required>
+          <p class="campo-err" id="rep-monto-err" role="status"></p></div>
         <div class="field"><label for="rep-fecha" data-i18n="rep.fecha">Fecha de la transferencia</label>
           <input type="date" id="rep-fecha" required></div>
         <div class="field"><label for="rep-ref" data-i18n="rep.ref">Número del comprobante (opcional, ayuda mucho)</label>
           <input type="text" id="rep-ref" data-i18n="rep.ref.ph" data-i18n-attr="placeholder" placeholder="El número que aparece en tu comprobante o extracto"></div>
         <div class="field"><label for="rep-dest" data-i18n="rep.dest">¿A dónde va?</label>
           <select id="rep-dest">
-            <option value="fondo" data-i18n="rep.dest.fondo">Donde más se necesite (fondo general)</option>
-            <option value="sonrisas" data-evento-hasta="2026-12-31" data-i18n="rep.dest.sonrisas">Sonrisas al Mar 2 · 80 niños al mar</option>
-            <option value="miramicasa" data-i18n="rep.dest.mmc">Mira Mi Casa · reparación de viviendas</option>
+            <option value="general" data-partner="" data-i18n="membres.cta.dest.general">Donde más se necesite (fondo general)</option>
+            <option value="sonrisas-al-mar-2" data-evento-hasta="2026-12-31" data-i18n="rep.dest.sonrisas">Sonrisas al Mar 2 · 80 niños al mar</option>
+            <option value="miramicasa-reparacion" data-partner="" data-i18n="mmc.donar.opcion">Mira Mi Casa · reparación de viviendas</option>
           </select></div>
         <div class="field"><label for="rep-nombre" data-i18n="rep.nombre">Nombre o razón social</label>
           <input type="text" id="rep-nombre" autocomplete="name" required></div>
@@ -2435,6 +2466,7 @@
                 <span class="cinf-espejo" aria-hidden="true"></span>
                 <input id="calc-top" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-describedby="cinf-b-aviso">
               </div>
+              <button type="button" class="btn btn-g cinf-b-ir" data-act="irASeccion('calc-paso-pagar')" data-i18n="calc.ir">Ir al pago</button>
               <p class="cinf-b-txt" id="cinf-b-txt"></p>
               <p class="cinf-b-aviso" id="cinf-b-aviso"></p>
             </div>
@@ -2531,8 +2563,8 @@
                    oscuro en los dos temas y cuyo CSS no puede depender de
                    --surface ni --ink (lo advierte el comentario de arriba). -->
               <div class="cur-toggle" id="pay-via" role="group" aria-label="Con qué pasarela pagar" data-i18n="donar.via.aria" data-i18n-attr="aria-label">
-                <button type="button" id="via-wompi" class="on" data-act="setPagoVia('wompi')" data-i18n="pay.via.wompi">Bancolombia</button>
-                <button type="button" id="via-paypal" data-act="setPagoVia('paypal')" data-i18n="pay.via.paypal">PayPal</button>
+                <button type="button" id="via-wompi" class="on" aria-pressed="true" data-act="setPagoVia('wompi')" data-i18n="pay.via.wompi">Tarjeta</button>
+                <button type="button" id="via-paypal" aria-pressed="false" data-act="setPagoVia('paypal')" data-i18n="pay.via.paypal">PayPal</button>
               </div>
           <h2 class="h-comp4 pay-now-t" data-i18n="pay.now.t">Tarjeta o Botón Bancolombia</h2>
           <p class="pay-now-p" data-i18n="pay.now.p">Sales a Wompi, la pasarela de pagos de Bancolombia, y vuelves con tu número de guía. Nosotros nunca vemos ni guardamos los datos de tu medio de pago.</p>
@@ -2565,7 +2597,8 @@
             </div>
           </div>
           <p class="pay-now-rec" id="pay-rec-note" style="display:none"></p>
-          <button type="button" class="btn btn-g pay-now-btn" id="pay-go" data-act="irAPagar()" data-i18n="pay.now.btn">Continuar al pago</button>
+          <button type="button" class="btn btn-g pay-now-btn" id="pay-go" aria-describedby="pay-porque" data-act="irAPagar()" data-i18n="pay.now.btn">Continuar al pago</button>
+          <p class="pay-now-msg err" id="pay-porque" style="display:none"></p>
           <p class="pay-now-msg" id="pay-msg" role="status" aria-live="polite" style="display:none"></p>
           <!-- La franja de confianza: su marcado vive UNA vez, en <template id="tpl-franja">. -->
           <div class="franja" data-franja></div>
@@ -2582,11 +2615,11 @@
       <!-- El camino principal (pago en línea) ya cerró la calculadora arriba. Aquí
            queda TODO lo demás: el dinero por otro canal y el aporte que no es dinero. -->
       <h2 id="pay-heading" class="h-sec rv" data-i18n="pay.other" style="margin-bottom:12px">Otras formas de aportar</h2>
-      <p class="lead rv d1" data-i18n="pay.other.p" style="margin-left:auto;margin-right:auto">Si prefieres no pagar en línea, o si tu aporte no es dinero.</p>
+      <p class="lead rv d1" data-i18n="pay.other.p" style="margin-left:auto;margin-right:auto">Si prefieres transferir a nuestra cuenta, si aportas con PayPal desde fuera de Colombia, o si tu aporte no es dinero.</p>
 
       <p id="pay-money-cap" class="rec-cap pay-other-cap rv d2" data-i18n="pay.other.money">Transferencia o PayPal</p>
       <div class="pay-tabs rv d2" role="tablist" aria-labelledby="pay-money-cap">
-        <button type="button" id="paytab-banco" class="pay-tab on" role="tab" aria-selected="true" aria-controls="pay-banco" tabindex="0" data-act="payMethod('banco')" data-i18n="pay.tab.banco">Bancolombia</button>
+        <button type="button" id="paytab-banco" class="pay-tab on" role="tab" aria-selected="true" aria-controls="pay-banco" tabindex="0" data-act="payMethod('banco')" data-i18n="pay.tab.banco">Transferencia bancaria</button>
         <button type="button" id="paytab-paypal" class="pay-tab" role="tab" aria-selected="false" aria-controls="pay-paypal" tabindex="-1" data-act="payMethod('paypal')" data-i18n="pay.tab.paypal">PayPal</button>
       </div>
       <div id="pay-banco" class="pay-panel on rv d2" role="tabpanel" aria-labelledby="paytab-banco" tabindex="0">
@@ -2691,59 +2724,59 @@
       <p class="lead rv d1" data-i18n="std.chs.p">La Norma Humanitaria Esencial en materia de calidad y rendición de cuentas es el marco con el que se mide a una organización que responde a una emergencia. Lo que sigue es dónde estamos en cada compromiso, con lo que se puede comprobar y sin redondear hacia arriba.</p>
 
       <div class="med-tw rv d2">
-        <table class="med-tbl">
-          <thead>
-            <tr>
-              <th scope="col" data-i18n="std.chs.h1">Compromiso</th>
-              <th scope="col" data-i18n="std.chs.h2">Qué existe hoy</th>
-              <th scope="col" data-i18n="std.chs.h3">Estado</th>
+        <table class="med-tbl med-apila" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader" data-i18n="std.chs.h1">Compromiso</th>
+              <th scope="col" role="columnheader" data-i18n="std.chs.h2">Qué existe hoy</th>
+              <th scope="col" role="columnheader" data-i18n="std.chs.h3">Estado</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td data-i18n="std.chs.c1">1 · Respuesta pertinente</td>
-              <td data-i18n="std.chs.c1.p">El triaje ordena por gravedad y no por orden de llegada, y cada clasificación la firma un ingeniero con matrícula verificada. Qué se entrega en territorio lo define la fundación aliada que está allí, no nosotros desde Medellín.</td>
-              <td><span class="tag" data-i18n="std.est.op">Operando</span></td>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <td role="cell" data-i18n="std.chs.c1">1 · Respuesta pertinente</td>
+              <td role="cell" class="med-cel-p"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h2">Qué existe hoy</span><span data-i18n="std.chs.c1.p">El triaje ordena por gravedad y no por orden de llegada, y cada clasificación la firma un ingeniero con matrícula verificada. Qué se entrega en territorio lo define la fundación aliada que está allí, no nosotros desde Medellín.</span></td>
+              <td role="cell" class="med-cel-e"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h3">Estado</span><span class="tag" data-i18n="std.est.op">Operando</span></td>
             </tr>
-            <tr>
-              <td data-i18n="std.chs.c2">2 · Respuesta oportuna</td>
-              <td data-i18n="std.chs.c2.p">No prometemos fechas porque no las tenemos: los ingenieros son voluntarios y son menos que las casas. Lo que sí damos es el dato comprobable en la pantalla de cada familia — los días que lleva esperando y cuántos casos siguen sin abrir.</td>
-              <td><span class="tag new" data-i18n="std.est.par">Parcial</span></td>
+            <tr role="row">
+              <td role="cell" data-i18n="std.chs.c2">2 · Respuesta oportuna</td>
+              <td role="cell" class="med-cel-p"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h2">Qué existe hoy</span><span data-i18n="std.chs.c2.p">No prometemos fechas porque no las tenemos: los ingenieros son voluntarios y son menos que las casas. Lo que sí damos es el dato comprobable en la pantalla de cada familia — los días que lleva esperando y cuántos casos siguen sin abrir.</span></td>
+              <td role="cell" class="med-cel-e"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h3">Estado</span><span class="tag new" data-i18n="std.est.par">Parcial</span></td>
             </tr>
-            <tr>
-              <td data-i18n="std.chs.c3">3 · No causar daño</td>
-              <td data-i18n="std.chs.c3.p">No declaramos si una vivienda es habitable: esa competencia es de la autoridad municipal por la Ley 1523 de 2012, y extralimitarnos sería el daño. Los programas los ejecutan las fundaciones del territorio y el crédito es suyo, con su nombre.</td>
-              <td><span class="tag" data-i18n="std.est.op">Operando</span></td>
+            <tr role="row">
+              <td role="cell" data-i18n="std.chs.c3">3 · No causar daño</td>
+              <td role="cell" class="med-cel-p"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h2">Qué existe hoy</span><span data-i18n="std.chs.c3.p">No declaramos si una vivienda es habitable: esa competencia es de la autoridad municipal por la Ley 1523 de 2012, y extralimitarnos sería el daño. Los programas los ejecutan las fundaciones del territorio y el crédito es suyo, con su nombre.</span></td>
+              <td role="cell" class="med-cel-e"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h3">Estado</span><span class="tag" data-i18n="std.est.op">Operando</span></td>
             </tr>
-            <tr>
-              <td data-i18n="std.chs.c4">4 · Comunicación y participación</td>
-              <td data-i18n="std.chs.c4.p">Cada familia recibe un enlace privado donde ve en qué va su caso y puede sumar material si se lo piden. Y publicamos lo que NO va a recibir con el mismo énfasis que lo que sí: no hay letra chica al final.</td>
-              <td><span class="tag" data-i18n="std.est.op">Operando</span></td>
+            <tr role="row">
+              <td role="cell" data-i18n="std.chs.c4">4 · Comunicación y participación</td>
+              <td role="cell" class="med-cel-p"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h2">Qué existe hoy</span><span data-i18n="std.chs.c4.p">Cada familia recibe un enlace privado donde ve en qué va su caso y puede sumar material si se lo piden. Y publicamos lo que NO va a recibir con el mismo énfasis que lo que sí: no hay letra chica al final.</span></td>
+              <td role="cell" class="med-cel-e"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h3">Estado</span><span class="tag" data-i18n="std.est.op">Operando</span></td>
             </tr>
-            <tr>
-              <td data-i18n="std.chs.c5">5 · Quejas atendidas</td>
-              <td data-i18n="std.chs.c5.p">Ya existe el canal para recibir quejas, sugerencias y reportes, con una ruta confidencial separada de la ordinaria y la opción de no identificarse. Los plazos de respuesta ya están fijados internamente. Lo que sigue pendiente es la política que lo gobierna —con el punto focal de salvaguarda y esos plazos—, que debe adoptar el máximo órgano de dirección que definen los estatutos, que hoy es el fundador: la Fundación todavía no tiene junta directiva.</td>
-              <td><span class="tag new" data-i18n="std.est.par">Parcial</span></td>
+            <tr role="row">
+              <td role="cell" data-i18n="std.chs.c5">5 · Quejas atendidas</td>
+              <td role="cell" class="med-cel-p"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h2">Qué existe hoy</span><span data-i18n="std.chs.c5.p">Ya existe el canal para recibir quejas, sugerencias y reportes, con una ruta confidencial separada de la ordinaria y la opción de no identificarse. Los plazos de respuesta ya están fijados internamente. Lo que sigue pendiente es la política que lo gobierna —con el punto focal de salvaguarda y esos plazos—, que debe adoptar el máximo órgano de dirección que definen los estatutos, que hoy es el fundador: la Fundación todavía no tiene junta directiva.</span></td>
+              <td role="cell" class="med-cel-e"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h3">Estado</span><span class="tag new" data-i18n="std.est.par">Parcial</span></td>
             </tr>
-            <tr>
-              <td data-i18n="std.chs.c6">6 · Respuesta coordinada</td>
-              <td data-i18n="std.chs.c6.p">Trabajamos con fundaciones aliadas verificadas y remitimos a la autoridad municipal lo que le corresponde. Todavía no participamos en mecanismos formales de coordinación humanitaria.</td>
-              <td><span class="tag new" data-i18n="std.est.par">Parcial</span></td>
+            <tr role="row">
+              <td role="cell" data-i18n="std.chs.c6">6 · Respuesta coordinada</td>
+              <td role="cell" class="med-cel-p"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h2">Qué existe hoy</span><span data-i18n="std.chs.c6.p">Trabajamos con fundaciones aliadas verificadas y remitimos a la autoridad municipal lo que le corresponde. Todavía no participamos en mecanismos formales de coordinación humanitaria.</span></td>
+              <td role="cell" class="med-cel-e"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h3">Estado</span><span class="tag new" data-i18n="std.est.par">Parcial</span></td>
             </tr>
-            <tr>
-              <td data-i18n="std.chs.c7">7 · Aprendizaje continuo</td>
-              <td data-i18n="std.chs.c7.p">El sistema registra los casos que un ingeniero no pudo evaluar y qué material faltaba, y eso realimenta lo que se le pide a la siguiente familia. No hay todavía un ciclo de evaluación externa.</td>
-              <td><span class="tag new" data-i18n="std.est.par">Parcial</span></td>
+            <tr role="row">
+              <td role="cell" data-i18n="std.chs.c7">7 · Aprendizaje continuo</td>
+              <td role="cell" class="med-cel-p"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h2">Qué existe hoy</span><span data-i18n="std.chs.c7.p">El sistema registra los casos que un ingeniero no pudo evaluar y qué material faltaba, y eso realimenta lo que se le pide a la siguiente familia. No hay todavía un ciclo de evaluación externa.</span></td>
+              <td role="cell" class="med-cel-e"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h3">Estado</span><span class="tag new" data-i18n="std.est.par">Parcial</span></td>
             </tr>
-            <tr>
-              <td data-i18n="std.chs.c8">8 · Personal competente</td>
-              <td data-i18n="std.chs.c8.p">La matrícula de cada ingeniero se verifica a mano en el registro público del COPNIA. Es el único filtro del proyecto y no lo queremos automático. El código de conducta está redactado y pendiente de adopción por el máximo órgano de dirección que definen los estatutos (hoy, el fundador).</td>
-              <td><span class="tag new" data-i18n="std.est.par">Parcial</span></td>
+            <tr role="row">
+              <td role="cell" data-i18n="std.chs.c8">8 · Personal competente</td>
+              <td role="cell" class="med-cel-p"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h2">Qué existe hoy</span><span data-i18n="std.chs.c8.p">La matrícula de cada ingeniero se verifica a mano en el registro público del COPNIA. Es el único filtro del proyecto y no lo queremos automático. El código de conducta está redactado y pendiente de adopción por el máximo órgano de dirección que definen los estatutos (hoy, el fundador).</span></td>
+              <td role="cell" class="med-cel-e"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h3">Estado</span><span class="tag new" data-i18n="std.est.par">Parcial</span></td>
             </tr>
-            <tr>
-              <td data-i18n="std.chs.c9">9 · Recursos bien manejados</td>
-              <td data-i18n="std.chs.c9.p">Ningún voluntario recibe ni custodia dinero: todo aporte entra por pasarela o por cuenta bancaria a nombre de la Fundación, genera número de guía y su entrega se documenta con acta firmada por quien recibe. El certificado de donación lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento.</td>
-              <td><span class="tag" data-i18n="std.est.op">Operando</span></td>
+            <tr role="row">
+              <td role="cell" data-i18n="std.chs.c9">9 · Recursos bien manejados</td>
+              <td role="cell" class="med-cel-p"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h2">Qué existe hoy</span><span data-i18n="std.chs.c9.p">Ningún voluntario recibe ni custodia dinero: todo aporte entra por pasarela o por cuenta bancaria a nombre de la Fundación, queda registrado y su entrega se documenta con acta firmada por quien recibe. El certificado de donación lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento.</span></td>
+              <td role="cell" class="med-cel-e"><span class="med-et" aria-hidden="true" data-i18n="std.chs.h3">Estado</span><span class="tag" data-i18n="std.est.op">Operando</span></td>
             </tr>
           </tbody>
         </table>
@@ -2910,6 +2943,17 @@
       </div>
     </section>
 
+    <section class="inf-sec" aria-labelledby="inf-hizo-t">
+      <div class="inf-lado"><h2 id="inf-hizo-t" class="inf-h2" data-i18n="hizo.t">Lo que hicimos en 2026.</h2></div>
+      <div class="inf-cuerpo">
+      <ul class="hizo">
+        <li><b class="hizo-n">80</b><p class="hizo-q" data-i18n="hizo.mar.q">niñas y niños viajaron al mar</p><p class="hizo-c" data-i18n="hizo.mar.c">14 de diciembre, junto a la Fundación Niños del Futuro y Positive Potential.</p><a class="card-link" href="/proyectos"><span data-i18n="hizo.mar.a">Ver el proyecto</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n">513</b><p class="hizo-q" data-i18n="hizo.reg.q">regalos entregados en el Amazonas</p><p class="hizo-c" data-i18n="hizo.reg.c">8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential.</p><a class="card-link" href="/regalos"><span data-i18n="hizo.reg.a">Ver las fotos y los videos</span> <span aria-hidden="true">&rarr;</span></a></li>
+        <li><b class="hizo-n" data-i18n="hizo.brig.n">12,5 t</b><p class="hizo-q" data-i18n="hizo.brig.q">de ayuda despachadas tras el sismo</p><p class="hizo-c" data-i18n="hizo.brig.c">Agosto, según el inventario de carga de la brigada.</p><a class="card-link" href="/brigada"><span data-i18n="hizo.brig.a">Ver la brigada</span> <span aria-hidden="true">&rarr;</span></a></li>
+      </ul>
+      </div>
+    </section>
+
     <section class="inf-sec" aria-labelledby="inf-docs-t">
       <div class="inf-lado">
         <h2 id="inf-docs-t" class="inf-h2" data-i18n="transp.docs.t">Documentos públicos</h2>
@@ -2946,17 +2990,19 @@
       <span class="ey rv" data-i18n="contacto.ey">Contacto</span>
       <h1 class="h-sec rv" data-i18n="contacto.t">Hablemos.</h1>
       <div class="grid g2 rv d1" style="margin-top:26px">
-        <div>
-          <div class="field"><label for="cf-name" data-i18n="form.name">Nombre</label><input type="text" id="cf-name"></div>
-          <div class="field"><label for="cf-email" data-i18n="form.email">Correo</label><input type="email" id="cf-email"></div>
+        <form id="cf" data-submit="formSend(event)" novalidate>
+          <div class="field"><label for="cf-name" data-i18n="form.name">Nombre</label><input type="text" id="cf-name" maxlength="120" autocomplete="name"></div>
+          <div class="field"><label for="cf-email" data-i18n="form.email">Correo</label><input type="email" id="cf-email" maxlength="200" autocomplete="email" required></div>
           <div class="field"><label for="cf-tel" data-i18n="form.tel">Celular o WhatsApp</label><input type="tel" id="cf-tel" maxlength="40" autocomplete="tel" required></div>
-          <div class="field"><label for="cf-msg" data-i18n="form.msg">Mensaje</label><textarea rows="4" id="cf-msg"></textarea></div>
-          <button type="button" class="btn btn-g" data-act="formSend()" data-i18n="form.send">Enviar mensaje</button>
+          <div class="field"><label for="cf-msg" data-i18n="form.msg">Mensaje</label><textarea rows="4" id="cf-msg" maxlength="2000" required></textarea></div>
+          <input type="text" id="cf-web2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+          <label class="ally-check cf-datos"><input type="checkbox" id="cf-datos" required> <span><span data-i18n="cf.datos">Acepto que Give&amp;Grow use mis datos para responderme, según la</span> <a href="#privacidad" data-i18n="rg.f.priv.link">Política de Privacidad</a></span></label>
+          <button type="submit" class="btn btn-g" id="cf-btn" data-i18n="form.send">Enviar mensaje</button>
           <p id="cf-note" role="status" aria-live="polite" style="margin-top:12px;font-size:14px;display:none"></p>
-        </div>
+        </form>
         <div class="card">
-          <p><strong data-i18n="contacto.email">Correo</strong><br>contacto@thegiveandgrowproject.org</p>
-          <p style="margin-top:14px"><strong data-i18n="contacto.phone">WhatsApp</strong><br>+57 315 330 5028</p>
+          <p><strong data-i18n="contacto.email">Correo</strong><br><a class="cinf-enlace" href="mailto:contacto@thegiveandgrowproject.org">contacto@<wbr>thegiveandgrowproject.org</a></p>
+          <p style="margin-top:14px"><strong data-i18n="contacto.phone">WhatsApp</strong><br><a class="cinf-enlace" href="https://wa.me/573153305028">+57 315 330 5028</a></p>
           <p style="margin-top:14px"><strong data-i18n="contacto.loc">Ubicación</strong><br>Medellín, Colombia</p>
         </div>
       </div>
@@ -3141,7 +3187,7 @@
       <div class="rastro-panel vidrio">
       <span class="ey rv" data-i18n="track.ey">Trazabilidad real</span>
       <h1 class="h-sec rv" data-i18n="track.t">Rastrea tu donación</h1>
-      <p class="lead rv d1" data-i18n="track.lead">Cada donación tiene un número de guía único. Escríbelo y sigue su recorrido, de principio a fin.</p>
+      <p class="lead rv d1" data-i18n="track.lead">Tu recibo trae un número de guía único. Escríbelo y sigue el recorrido de tu aporte, de principio a fin.</p>
       <div class="track-box rv d2">
         <div class="track-search">
           <label for="track-input" class="sr-only" data-i18n="track.aria">Número de guía de tu donación</label>
@@ -3165,8 +3211,8 @@
         <p id="track-ng-note" role="status" aria-live="polite" style="margin-top:12px;font-size:14px;display:none"></p>
       </div>
       <!-- EL EJEMPLO, EN PAPEL. Explica qué va a ver alguien antes de que busque. No
-           lleva cifras, fechas ni números de acta: describe el recorrido, no un
-           aporte. Se oculta cuando hay un resultado real, para que nadie confunda
+           lleva números de acta ni guías: describe el recorrido, no un aporte. La
+           línea de Leticia es una entrega real y enlaza a sus fotos. Se oculta cuando hay un resultado real, para que nadie confunda
            el ejemplo con lo suyo. -->
       <div class="rastro-ejemplo">
         <span class="ey" data-i18n="track.ej.ey">Antes de buscar</span>
@@ -3176,6 +3222,7 @@
           <li><b data-i18n="track.ej.2.t">En distribución</b><span data-i18n="track.ej.2.p">Tu aporte pasa a la fundación aliada o al destino que elegiste.</span></li>
           <li><b data-i18n="track.ej.3.t">Entregada</b><span data-i18n="track.ej.3.p">Cuando la aliada entrega, el acta firmada y las fotos de las entregas de tu destino aparecen en tu rastreo.</span></li>
         </ol>
+        <p class="rastro-real"><b data-i18n="track.real.t">Una entrega que ya puedes ver:</b> <span data-i18n="track.real.p">el 8 de diciembre de 2026 llegaron 513 regalos al Amazonas.</span> <a class="card-link" href="/regalos"><span data-i18n="hizo.reg.a">Ver las fotos y los videos</span> <span aria-hidden="true">&rarr;</span></a></p>
         <p class="rastro-nota" data-i18n="track.ej.cert">Si pediste certificado de donación, se emite aparte: lo firman el Representante Legal y la Revisora Fiscal, y te lo enviamos cuando esté firmado.</p>
       </div>
       <div class="verif-door"><div class="verif-door-txt"><h3 data-i18n="verif.door.t">¿Atiendes un comercio aliado?</h3><p data-i18n="verif.door.p">Comprueba que el carnet de un miembro esté vigente: escribe su código o su número de cédula, o escanea su QR con tu propio celular.</p></div><a class="btn btn-o verif-door-btn" href="/verificar" data-i18n="verif.door.href" data-i18n-attr="href"><span data-i18n="verif.door.a">Verificar un carnet de membresía</span></a></div>
@@ -3247,7 +3294,7 @@
       <h1 class="h-sec rv" data-i18n="ally.t">Quiero ser aliado</h1>
       <p class="lead rv d1" data-i18n="ally.lead">Tu empresa puede apoyar el impacto de la forma que elija — sin costo, sin exclusividad, y con reconocimiento. Cuéntanos y te enviaremos el Convenio Marco de Alianza para revisar y firmar.</p>
 
-      <form id="ally-form" class="ally-form rv d2" data-submit="allySubmit(event)">
+      <form id="ally-form" class="ally-form rv d2" style="scroll-margin-top:96px" data-submit="allySubmit(event)">
         <!-- honeypot anti-spam: invisible para humanos; si un bot lo llena, descartamos el envío -->
         <div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden">
           <label for="ally-website2">No completar</label>
@@ -3256,11 +3303,17 @@
         <h2 class="h-comp3 ally-sec" data-i18n="ally.s.empresa">Datos de la empresa</h2>
         <div class="ally-grid">
           <div class="field"><label for="ally-razon" data-i18n="ally.f.razon">Razón social o nombre del emprendimiento *</label><input type="text" id="ally-razon" maxlength="160" required></div>
-          <div class="field"><label for="ally-nit" data-i18n="ally.f.nit">NIT o documento</label><input type="text" id="ally-nit" maxlength="40"></div>
-          <div class="field"><label for="ally-rep" data-i18n="ally.f.rep">Representante legal</label><input type="text" id="ally-rep" maxlength="120"></div>
-          <div class="field"><label for="ally-contacto" data-i18n="ally.f.contacto">Contacto (nombre y cargo)</label><input type="text" id="ally-contacto" maxlength="160"></div>
+          <div class="field"><label for="ally-contacto" data-i18n="ally.f.contacto">Contacto (nombre y cargo) *</label><input type="text" id="ally-contacto" maxlength="160" required></div>
           <div class="field"><label for="ally-correo" data-i18n="ally.f.correo">Correo *</label><input type="email" id="ally-correo" maxlength="200" required autocomplete="email"></div>
           <div class="field"><label for="ally-tel" data-i18n="ally.f.tel">Celular o WhatsApp *</label><input type="tel" id="ally-tel" maxlength="40" autocomplete="tel" required></div>
+        </div>
+        <!-- Nada obligatorio aquí dentro: con el <details> cerrado, el error y el
+             foco de allyMal caerían en un campo que no se ve. -->
+        <details class="ally-mas">
+          <summary data-i18n="ally.mas">Cuéntanos más de tu empresa (opcional)</summary>
+          <div class="ally-grid">
+          <div class="field"><label for="ally-nit" data-i18n="ally.f.nit">NIT o documento</label><input type="text" id="ally-nit" maxlength="40"></div>
+          <div class="field"><label for="ally-rep" data-i18n="ally.f.rep">Representante legal</label><input type="text" id="ally-rep" maxlength="120"></div>
           <div class="field"><label for="ally-ciudad" data-i18n="ally.f.ciudad">Ciudad</label><input type="text" id="ally-ciudad" maxlength="80"></div>
           <div class="field"><label for="ally-sector" data-i18n="ally.f.sector">Sector o industria</label><select id="ally-sector" data-change="allySector()">
             <option value="" data-i18n="ally.sector.ph">Selecciona…</option>
@@ -3286,7 +3339,8 @@
           <div class="field ally-wide"><label for="ally-aporta" data-i18n="ally.f.aporta">En una frase, ¿qué aporta tu empresa?</label><input type="text" id="ally-aporta" maxlength="90" data-i18n="ally.f.aporta.ph" data-i18n-attr="placeholder" placeholder="Ej. Padrinazgo de 200 platos al mes"></div>
           <div class="field ally-wide"><label for="ally-porque" data-i18n="ally.f.porque">¿Por qué quiere aliarse tu empresa? (opcional)</label><textarea id="ally-porque" rows="3" maxlength="800" data-i18n="ally.porque.ph" data-i18n-attr="placeholder" placeholder="Qué mueve a tu empresa a apoyar, y si hay una causa o un territorio que le importe en particular."></textarea>
             <small class="vf-help" data-i18n="ally.porque.help">Si la alianza se firma, esto es lo que cuenta la ficha de tu empresa en el sitio. Con tus palabras es mejor que con las nuestras.</small></div>
-        </div>
+          </div>
+        </details>
 
         <h2 class="h-comp3 ally-sec" data-i18n="ally.s.mods">¿Cómo quieres apoyar? (elige una o varias)</h2>
         <div class="ally-mods">
@@ -3336,20 +3390,20 @@
       <div class="center"><span class="ey rv" data-i18n="faq.ey">Preguntas frecuentes</span>
       <h1 class="h-sec rv" data-i18n="faq.t" style="margin-left:auto;margin-right:auto">Lo que más nos preguntan.</h1></div>
       <div class="faq rv d1">
+        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q6">¿Qué hace único al HUB SOCIAL?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a6">El HUB SOCIAL no es solo un canal para donar: es un centro operativo con cinco rutas que conectan alianzas, donaciones e impacto medible. Tres cosas lo definen. Primero, trazabilidad: tu aporte tiene número de guía y recibo automático (en un aporte único por PayPal, el comprobante lo manda PayPal); si lo pides, certificado de donación firmado; y cuando la fundación entrega, el acta firmada y sus fotos aparecen en tu rastreo. Segundo, evidencia, no promesas: somos una fundación joven que muestra lo que puede probar, sin cifras infladas, y trabajamos con fundaciones aliadas verificadas en territorio. Tercero, reciprocidad: quien da también crece — los miembros acceden a los beneficios del Programa de Gratitud y las empresas ganan visibilidad como negocios con propósito. Es lo que resume nuestro lema: «Dar para crecer, crecer para dar más».</div><a class="faq-cta" href="/fundaciones" data-i18n="faq.cta.fund">Vincula tu fundación al HUB SOCIAL →</a></div></div>
+        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q1">¿Cómo hago una donación?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a1">En la calculadora eliges tu monto y continúas al pago: pagas con tarjeta o con el Botón Bancolombia a través de Wompi, la pasarela de Bancolombia, y vuelves con tu número de guía para seguir tu aporte. Si prefieres transferir, la cuenta de ahorros Bancolombia es la 31000009221 a nombre de Fundación Give&amp;Grow International (NIT 901.948.930-2); repórtala después en el sitio: recibes tu número de guía al instante y subes ahí mismo el comprobante. Es mejor que mandarlo por correo, porque así tu aporte queda registrado y rastreable desde el primer minuto.</div></div></div>
+        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q2">¿Qué es el Programa de Gratitud?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a2">Es un programa de beneficios: comercios aliados dan descuentos a los miembros activos, desde el nivel Retoño, y a los miembros de honor, y ganan visibilidad como negocios con propósito. La red está empezando, así que preferimos decirlo: los comercios que ya dan beneficio son los que aparecen en la página del programa, y son los únicos. Está construido para cinco categorías —gastronomía, moda, belleza, bienestar y odontología— y se van sumando de a uno. Para recibir el beneficio muestras tu carnet digital, y el comercio comprueba que esté vigente escaneando su QR con su propio celular o escribiendo el código o tu número de cédula en thegiveandgrowproject.org/verificar.</div><a class="faq-cta" href="/gratitud" data-i18n="faq.cta.grat">Ver el Programa de Gratitud →</a></div></div>
+        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q3">¿Cómo funciona el beneficio tributario?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a3">Tu donación puede darte derecho a un descuento en renta equivalente al 25% del valor donado (Art. 257 ET), con el límite del Art. 258. Aplica a contribuyentes de renta en Colombia, depende de tu situación tributaria y requiere el certificado de donación. Si donas en dinero, el aporte debe pasar por el sistema financiero. Por ejemplo, $4.000.000 COP donados pueden significar hasta $1.000.000 COP menos en tu impuesto. No somos asesores tributarios: confírmalo con tu contador.</div></div></div>
+        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q4">¿Puedo ser voluntario?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a4">Sí. Puedes aportar desde tu oficio —salud, derecho, contabilidad, comunicación, desarrollo, docencia y más— en terreno junto a una fundación aliada, en la estructura del HUB SOCIAL, o combinando las dos. Cuéntanos tu área y tu disponibilidad.</div><p style="margin-top:10px"><a class="card-link" href="/voluntariado"><span data-i18n="vol.link">Ver el programa de voluntariado</span> <span aria-hidden="true">&rarr;</span></a></p></div></div>
+        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q5">¿Mi fundación puede aplicar al HUB SOCIAL?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a5">Sí. Buscamos fundaciones y proyectos comunitarios de base, con trabajo verificable en campo y disposición a la trazabilidad. Cada una entra con verificación y convenio; si es un proyecto comunitario de base, lo decimos en su ficha. Algunas aliadas aportan servicios al HUB SOCIAL, además de recibir.</div><a class="faq-cta" href="/fundaciones" data-i18n="faq.cta.fund">Vincula tu fundación al HUB SOCIAL →</a></div></div>
+        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q7">¿Puedo hacer un aporte único en lugar de mensual?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a7">Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. Si pagas en línea, o transfieres y lo reportas, recibes tu recibo con número de guía al confirmarse; en un aporte único por PayPal, el comprobante te lo manda PayPal. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad.</div></div></div>
+        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q8">¿Puedo donar desde el exterior?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a8">Sí. En la pestaña de PayPal del formulario de donación hay un enlace directo, en dólares. Ten en cuenta que su comisión internacional se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia.</div></div></div>
+        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q9">¿Cómo sé a dónde fue mi aporte?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a9">Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago (en un aporte único por PayPal, el comprobante te lo manda PayPal); el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado.</div><a class="faq-cta" href="#rastrea" data-i18n="faq.cta.track">Rastrea tu donación →</a></div></div>
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q11">Mi casa se afectó por el sismo. ¿Qué hacen ustedes?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a11">Si el peligro es AHORA —un muro a punto de caer, olor a gas, alguien atrapado— llama al 123 y a tu alcaldía: eso no espera. Para lo demás existe Mira Mi Casa: subes fotos de tu casa y un ingeniero voluntario con matrícula te da un concepto a distancia, sin costo. Te dice si hay señales para no permanecer en la casa o en alguna parte de ella, qué precauciones tomar mientras tanto, y con qué materiales y en qué orden conviene repararla.</div></div></div>
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q12">¿Me van a decir si mi casa es habitable?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a12">No, y conviene que sepas por qué. Por fotos no se ve la cimentación, ni el suelo, ni si esa grieta está en un muro que carga. Y la declaratoria con efectos —evacuar, demoler— es de la autoridad de tu municipio y no de un privado: lo fija la Ley 1523 de 2012. Lo que sí te damos es un concepto sobre lo que las fotos permiten ver. Y si te recomendamos no usar una parte de la casa mientras la revisan, eso es una precaución, no una declaratoria de inhabitabilidad.</div></div></div>
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q13">¿Me van a reparar la casa o darme los materiales?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a13">No podemos comprometerlo casa por casa, y preferimos decírtelo antes que prometerte algo que no depende solo de nosotros. Como fundación vamos a buscar gestionar ayuda para todas las casas que podamos. Lo que sí recibes con seguridad es el concepto: con qué materiales y en qué orden conviene reparar, para que sepas por dónde empezar incluso si los consigues por tu cuenta.</div></div></div>
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q14">¿Cuánto tarda?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a14">No hay fecha, y prometerte una sería peor. Los ingenieros son voluntarios y los casos más graves se miran primero. Lo que sí te damos son dos datos verificables en tu enlace: los días que llevas esperando y cuántos casos siguen sin abrir. Guarda ese enlace: es donde ves en qué va tu caso y donde subes más fotos si te las piden.</div></div></div>
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q15">Soy ingeniero. ¿Cómo ayudo?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a15">Te postulas en «Ingenieros voluntarios» con tu matrícula del COPNIA. La verificamos a mano en el registro público del COPNIA —lo hace una persona, así que no es inmediato—, y en cuanto queda verificada el acceso se abre solo. Lo que vas a hacer es dar un concepto a distancia sobre fotos —permanencia, precauciones, materiales y prioridad de visita—, nunca un dictamen de habitabilidad. No ves el contacto ni la dirección de la familia: para dar el concepto no hacen falta.</div></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q6">¿Qué hace único al HUB SOCIAL?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a6">El HUB SOCIAL no es solo un canal para donar: es un centro operativo con cinco rutas que conectan alianzas, donaciones e impacto medible. Tres cosas lo definen. Primero, trazabilidad: tu aporte tiene número de guía y recibo automático; si lo pides, certificado de donación firmado; y cuando la fundación entrega, el acta firmada y sus fotos aparecen en tu rastreo. Segundo, evidencia, no promesas: somos una fundación joven que muestra lo que puede probar, sin cifras infladas, y trabajamos con fundaciones aliadas verificadas en territorio. Tercero, reciprocidad: quien da también crece — los miembros acceden a los beneficios del Programa de Gratitud y las empresas ganan visibilidad como negocios con propósito. Es lo que resume nuestro lema: «Dar para crecer, crecer para dar más».</div><a class="faq-cta" href="/fundaciones" data-i18n="faq.cta.fund">Vincula tu fundación al HUB SOCIAL →</a></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q1">¿Cómo hago una donación?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a1">En la calculadora eliges tu monto y continúas al pago: pagas con tarjeta o con el Botón Bancolombia a través de Wompi, la pasarela de Bancolombia, y vuelves con tu número de guía para seguir tu aporte. Si prefieres transferir, la cuenta de ahorros Bancolombia es la 31000009221 a nombre de Fundación Give&amp;Grow International (NIT 901.948.930-2); repórtala después en el sitio: recibes tu número de guía al instante y subes ahí mismo el comprobante. Es mejor que mandarlo por correo, porque así tu aporte queda registrado y rastreable desde el primer minuto.</div></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q2">¿Qué es el Programa de Gratitud?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a2">Es un programa de beneficios: comercios aliados dan descuentos a los miembros activos, desde el nivel Retoño, y a los miembros de honor, y ganan visibilidad como negocios con propósito. La red está empezando, así que preferimos decirlo: los comercios que ya dan beneficio son los que aparecen en la página del programa, y son los únicos. Está construido para cinco categorías —gastronomía, moda, belleza, bienestar y odontología— y se van sumando de a uno. Para recibir el beneficio muestras tu carnet digital, y el comercio comprueba que esté vigente escaneando su QR con su propio celular o escribiendo el código o tu número de cédula en thegiveandgrowproject.org/verificar.</div><a class="faq-cta" href="/empresas" data-i18n="faq.cta.emp">Explora las alianzas empresariales →</a></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q3">¿Cómo funciona el beneficio tributario?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a3">Tu donación puede darte derecho a un descuento en renta equivalente al 25% del valor donado (Art. 257 ET), con el límite del Art. 258. Aplica a contribuyentes de renta en Colombia, depende de tu situación tributaria y requiere el certificado de donación. Si donas en dinero, el aporte debe pasar por el sistema financiero. Por ejemplo, $4.000.000 COP donados pueden significar hasta $1.000.000 COP menos en tu impuesto. No somos asesores tributarios: confírmalo con tu contador.</div></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q4">¿Puedo ser voluntario?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a4">Sí. Puedes aportar desde tu oficio —salud, derecho, contabilidad, comunicación, desarrollo, docencia y más— en terreno junto a una fundación aliada, en la estructura del HUB SOCIAL, o combinando las dos. Cuéntanos tu área y tu disponibilidad.</div><p style="margin-top:10px"><a class="card-link" href="/voluntariado"><span data-i18n="vol.link">Ver el programa de voluntariado</span> <span aria-hidden="true">&rarr;</span></a></p></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q5">¿Mi fundación puede aplicar al HUB SOCIAL?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a5">Sí. Buscamos fundaciones y proyectos comunitarios de base, con trabajo verificable en campo y disposición a la trazabilidad. Cada una entra con verificación y convenio; si es un proyecto comunitario de base, lo decimos en su ficha. Algunas aliadas aportan servicios al HUB SOCIAL, además de recibir.</div><a class="faq-cta" href="/fundaciones" data-i18n="faq.cta.fund">Vincula tu fundación al HUB SOCIAL →</a></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q7">¿Puedo hacer un aporte único en lugar de mensual?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a7">Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. En todos los casos recibes tu recibo con número de guía al confirmarse el pago. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad.</div></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q8">¿Puedo donar desde el exterior?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a8">Sí. En la pestaña de PayPal del formulario de donación hay un enlace directo, en dólares. Ten en cuenta que su comisión internacional se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia.</div></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q9">¿Cómo sé a dónde fue mi aporte?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a9">Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado.</div><a class="faq-cta" href="/empresas" data-i18n="faq.cta.emp">Explora las alianzas empresariales →</a></div></div>
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q10">¿Qué son ImpactOS y ALMA?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a10">ImpactOS es el sistema con el que damos trazabilidad al impacto del HUB SOCIAL: ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción. ALMA es la asistente que responde tus dudas sobre la fundación aquí en el sitio.</div></div></div>
       </div>
       <div class="cta-box rv">
@@ -3379,7 +3433,7 @@
         <div class="inf-lado"><span class="ey" data-i18n="membres.ey">Membresías</span></div>
         <div class="inf-cuerpo">
           <h1 class="inf-h1" data-i18n="membres.t">Crece con cada aporte.</h1>
-          <p class="inf-lead" data-i18n="membres.lead">Hacerte miembro es donar de forma recurrente y crecer con la fundación. Cada nivel suma beneficios a los del anterior, con montos sugeridos y la opción de dar otro valor.</p>
+          <p class="inf-lead" data-i18n="membres.lead">Hacerte miembro es donar de forma recurrente y crecer con la fundación. Cada nivel dice qué está disponible hoy y qué está en preparación, con montos sugeridos y la opción de dar otro valor.</p>
           <p class="inf-mas"><a class="btn btn-g" href="/membresias" data-act="irASeccion('hazte-miembro')" data-i18n="membres.cta.t">Hazte miembro.</a></p>
         </div>
       </div>
@@ -3396,23 +3450,23 @@
         </div>
         <div class="inf-cuerpo inf-niveles">
         <div class="inf-nivel">
-          <div class="inf-nivel-nom"><h3 class="inf-h3" data-i18n="membres.t1.t">Semilla</h3><p class="inf-precio"><b data-i18n="membres.t1.price">$20.000</b><span data-i18n="membres.t1.priceu">/ mes · o US$5 por PayPal</span></p></div>
-          <div class="inf-nivel-que"><p data-i18n="membres.t1.p">El primer paso: empiezas a sembrar impacto cada mes.</p><ul class="inf-lista"><li data-i18n="membres.t1.b0">Recibo y número de guía con cada aporte, y carnet digital</li><li data-i18n="membres.t1.b2">Certificado de donación si lo pides (Art. 257 ET, solo Colombia)</li></ul></div>
+          <div class="inf-nivel-nom"><h3 class="inf-h3" id="mb-n1" data-i18n="membres.t1.t">Semilla</h3><p class="inf-precio"><b data-i18n="membres.t1.price">$20.000</b><span data-i18n="membres.t1.priceu">/ mes · o US$5 por PayPal</span></p></div>
+          <div class="inf-nivel-que"><p data-i18n="membres.t1.p">El primer paso: empiezas a sembrar impacto cada mes.</p><ul class="inf-lista"><li data-i18n="membres.t1.b0">Recibo y número de guía con cada aporte, y carnet digital</li><li data-i18n="membres.t1.b2">Certificado de donación si lo pides (Art. 257 ET, solo Colombia)</li></ul><button type="button" class="btn btn-o" style="margin-top:16px" data-act="mbElegir(20000)" aria-describedby="mb-n1" data-i18n="membres.elegir">Elegir este nivel</button></div>
           <div class="inf-nivel-prep"><span class="inf-pend" data-i18n="membres.prep">En preparación</span> <span class="inf-pend-p" data-i18n="membres.t1.soon">Boletín de impacto con historias reales y reconocimiento en web y redes.</span></div>
         </div>
         <div class="inf-nivel">
-          <div class="inf-nivel-nom"><h3 class="inf-h3" data-i18n="membres.t2.t">Retoño</h3><p class="inf-precio"><b data-i18n="membres.t2.price">$50.000</b><span data-i18n="membres.t2.priceu">/ mes · o US$15 por PayPal</span></p></div>
-          <div class="inf-nivel-que"><p data-i18n="membres.t2.p">Tu aporte crece y sostiene programas con más alcance.</p><p class="tier-more" data-i18n="membres.t2.more">Todo lo de Semilla, y además:</p><ul class="inf-lista"><li data-i18n="membres.t2.b1">Acceso al Programa de Gratitud</li></ul></div>
+          <div class="inf-nivel-nom"><h3 class="inf-h3" id="mb-n2" data-i18n="membres.t2.t">Retoño</h3><p class="inf-precio"><b data-i18n="membres.t2.price">$50.000</b><span data-i18n="membres.t2.priceu">/ mes · o US$15 por PayPal</span></p></div>
+          <div class="inf-nivel-que"><p data-i18n="membres.t2.p">Tu aporte crece y sostiene programas con más alcance.</p><p class="tier-more" data-i18n="membres.t2.more">Todo lo de Semilla, y además:</p><ul class="inf-lista"><li data-i18n="membres.t2.b1">Acceso al Programa de Gratitud</li></ul><button type="button" class="btn btn-o" style="margin-top:16px" data-act="mbElegir(50000)" aria-describedby="mb-n2" data-i18n="membres.elegir">Elegir este nivel</button></div>
           <div class="inf-nivel-prep"><span class="inf-pend" data-i18n="membres.prep">En preparación</span> <span class="inf-pend-p" data-i18n="membres.t2.soon">Certificado de agradecimiento personalizado y contenido especial de voluntariado e impacto.</span></div>
         </div>
         <div class="inf-nivel">
-          <div class="inf-nivel-nom"><h3 class="inf-h3" data-i18n="membres.t3.t">Árbol</h3><p class="inf-precio"><b data-i18n="membres.t3.price">$120.000</b><span data-i18n="membres.t3.priceu">/ mes · o US$35 por PayPal</span></p></div>
-          <div class="inf-nivel-que"><p data-i18n="membres.t3.p">Un compromiso firme. Con aportes de este tamaño la red puede planear el trabajo con las fundaciones, no solo responder a la urgencia.</p><p class="tier-more" data-i18n="membres.t3.more">Todo lo de Retoño.</p></div>
+          <div class="inf-nivel-nom"><h3 class="inf-h3" id="mb-n3" data-i18n="membres.t3.t">Árbol</h3><p class="inf-precio"><b data-i18n="membres.t3.price">$120.000</b><span data-i18n="membres.t3.priceu">/ mes · o US$35 por PayPal</span></p></div>
+          <div class="inf-nivel-que"><p data-i18n="membres.t3.p">Un compromiso firme. Con aportes de este tamaño la red puede planear el trabajo con las fundaciones, no solo responder a la urgencia.</p><p class="tier-more" data-i18n="membres.t3.more">Todo lo de Retoño.</p><button type="button" class="btn btn-o" style="margin-top:16px" data-act="mbElegir(120000)" aria-describedby="mb-n3" data-i18n="membres.elegir">Elegir este nivel</button></div>
           <div class="inf-nivel-prep"><span class="inf-pend" data-i18n="membres.prep">En preparación</span> <span class="inf-pend-p" data-i18n="membres.t3.soon">Invitación a eventos y sesiones en vivo, acceso prioritario a Impact Journey y certificado de impacto personalizado.</span></div>
         </div>
         <div class="inf-nivel">
-          <div class="inf-nivel-nom"><h3 class="inf-h3" data-i18n="membres.t4.t">Bosque</h3><p class="inf-precio"><b data-i18n="membres.t4.price">$250.000+</b><span data-i18n="membres.t4.priceu">/ mes · o US$75+ por PayPal</span></p></div>
-          <div class="inf-nivel-que"><p data-i18n="membres.t4.p">El nivel más alto: sostienes la red completa, la base estable sobre la que crecen las demás formas de aportar.</p><p class="tier-more" data-i18n="membres.t4.more">Todo lo de Árbol.</p></div>
+          <div class="inf-nivel-nom"><h3 class="inf-h3" id="mb-n4" data-i18n="membres.t4.t">Bosque</h3><p class="inf-precio"><b data-i18n="membres.t4.price">$250.000+</b><span data-i18n="membres.t4.priceu">/ mes · o US$75+ por PayPal</span></p></div>
+          <div class="inf-nivel-que"><p data-i18n="membres.t4.p">El nivel más alto: sostienes la red completa, la base estable sobre la que crecen las demás formas de aportar.</p><p class="tier-more" data-i18n="membres.t4.more">Todo lo de Árbol.</p><button type="button" class="btn btn-o" style="margin-top:16px" data-act="mbElegir(250000)" aria-describedby="mb-n4" data-i18n="membres.elegir">Elegir este nivel</button></div>
           <div class="inf-nivel-prep"><span class="inf-pend" data-i18n="membres.prep">En preparación</span> <span class="inf-pend-p" data-i18n="membres.t4.soon">Reportes de impacto detallados y reunión con el fundador.</span></div>
         </div>
         </div>
@@ -3468,14 +3522,14 @@
           </ul>
           <p class="cta-note" data-i18n="membres.cancel">Puedes terminar tu membresía cuando quieras desde tu propia membresía: al activarla te llega por correo un enlace propio, y desde ahí la cancelas y retiramos tu método de pago en un clic. No hay que escribirle a nadie ni hay penalidades; el certificado tributario cubre lo donado hasta la fecha. Si perdiste el enlace, lo recuperas con tu correo.</p>
         </div>
-        <div class="mb-elige">
+        <div class="mb-elige" id="mb-elige" style="scroll-margin-top:96px">
           <fieldset class="mb-grupo">
             <legend class="mb-leg" data-i18n="membres.cta.monto">Cuánto al mes</legend>
             <div class="mb-montos">
-              <button type="button" class="mb-monto" data-act="mbMonto(20000)" data-m="20000"><b>$20.000</b><span data-i18n="membres.t1.t">Semilla</span></button>
-              <button type="button" class="mb-monto is-on" data-act="mbMonto(50000)" data-m="50000"><b>$50.000</b><span data-i18n="membres.t2.t">Retoño</span></button>
-              <button type="button" class="mb-monto" data-act="mbMonto(120000)" data-m="120000"><b>$120.000</b><span data-i18n="membres.t3.t">Árbol</span></button>
-              <button type="button" class="mb-monto" data-act="mbMonto(250000)" data-m="250000"><b>$250.000</b><span data-i18n="membres.t4.t">Bosque</span></button>
+              <button type="button" class="mb-monto" aria-pressed="false" data-act="mbMonto(20000)" data-m="20000"><b>$20.000</b><span data-i18n="membres.t1.t">Semilla</span></button>
+              <button type="button" class="mb-monto is-on" aria-pressed="true" data-act="mbMonto(50000)" data-m="50000"><b>$50.000</b><span data-i18n="membres.t2.t">Retoño</span></button>
+              <button type="button" class="mb-monto" aria-pressed="false" data-act="mbMonto(120000)" data-m="120000"><b>$120.000</b><span data-i18n="membres.t3.t">Árbol</span></button>
+              <button type="button" class="mb-monto" aria-pressed="false" data-act="mbMonto(250000)" data-m="250000"><b>$250.000</b><span data-i18n="membres.t4.t">Bosque</span></button>
             </div>
             <div class="mb-otro ally-form">
               <div class="field">
@@ -3533,7 +3587,7 @@
         <!-- VA DESMARCADA, y no es un detalle: pedirle a alguien que pague mas
              tiene que ser una decision suya. Precargada seria cobrarle un
              sobrecosto que no eligio. -->
-        <label class="ally-check"><input type="checkbox" id="mif-cubre" data-change="miCalcula()"><span><b data-i18n="mi.cubre">Súmale la comisión de PayPal, para que a la fundación le llegue completo</b><small data-i18n="mi.cubre.h">Opcional. Te cobran un poco más cada mes y tu aporte llega íntegro.</small></span></label>
+        <label class="ally-check" style="margin-bottom:16px"><input type="checkbox" id="mif-cubre" data-change="miCalcula()"><span><b data-i18n="mi.cubre">Súmale la comisión de PayPal, para que a la fundación le llegue completo</b><small data-i18n="mi.cubre.h">Opcional. Te cobran un poco más cada mes y tu aporte llega íntegro.</small></span></label>
 
         <!-- EL PROGRAMA, el mismo selector de la membresia en pesos: lo arma
              `opcionesDestino(false)` —mismos valores, fondo general por
@@ -3555,7 +3609,7 @@
         <div class="field"><label for="mif-tel" data-i18n="mi.tel">Celular o WhatsApp, con el código de tu país</label>
           <input type="tel" id="mif-tel" maxlength="40" autocomplete="tel" placeholder="+1 555 123 4567" required></div>
 
-        <label class="ally-check"><input type="checkbox" id="mif-datos"><span><b data-i18n="mi.datos">Autorizo el tratamiento de mis datos para gestionar mi membresía y enviarme el recibo de cada aporte, conforme a la Ley 1581 de 2012.</b><small data-i18n="mi.datos.h">Puedes pedir que los borremos escribiendo a privacidad@thegiveandgrowproject.org.</small></span></label>
+        <label class="ally-check" style="margin-bottom:16px"><input type="checkbox" id="mif-datos"><span><b data-i18n="mi.datos">Autorizo el tratamiento de mis datos para gestionar mi membresía y enviarme el recibo de cada aporte, conforme a la Ley 1581 de 2012.</b><small data-i18n="mi.datos.h">Puedes pedir que los borremos escribiendo a privacidad@thegiveandgrowproject.org.</small></span></label>
 
         <!-- Trampa para bots, igual que en los otros siete formularios. -->
         <input type="text" id="mif-web2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
@@ -3766,7 +3820,7 @@
       <span class="ey rv" data-i18n="vol.port.ey">Dónde puedes estar</span>
       <h2 class="h-sec rv" data-i18n="vol.port.t">Una red, muchas realidades</h2>
       <p class="lead rv d1" data-i18n="vol.port.p">Un solo acuerdo con Give&amp;Grow abre varias experiencias distintas. Ninguna fundación sola puede ofrecer eso.</p>
-      <div id="vol-pob" class="eco-row rv d2" style="margin-top:22px"></div>
+      <div id="vol-pob" class="eco-row rv d2" style="justify-content:flex-start;margin-top:22px"></div>
       <p class="mu rv d2" style="margin-top:16px;font-size:14px;max-width:62ch" data-i18n="vol.port.note">Así está diseñado el modelo. Cada experiencia se abre cuando hay una fundación aliada verificada para esa población — y la red crece una alianza a la vez.</p>
       <p class="rv d2" style="margin-top:10px"><a class="card-link" href="/medicion"><span data-i18n="med.link">Cómo medimos lo que pasa en una jornada</span> <span aria-hidden="true">&rarr;</span></a></p>
     </div>
@@ -3866,12 +3920,12 @@
         <div class="field"><label for="vf-disp" data-i18n="vf.disp">Disponibilidad (opcional)</label>
           <input type="text" id="vf-disp" data-i18n="vf.disp.ph" data-i18n-attr="placeholder" placeholder="Un sábado al mes, dos horas a la semana, por proyecto…"></div>
 
-        <label class="ally-check"><input type="checkbox" id="vf-captura"><span><b data-i18n="vf.captura">Voy a fotografiar o grabar</b><small data-i18n="vf.captura.help">Marcarlo no es un problema, es lo que activa el protocolo de imagen. El consentimiento va primero que la cámara, y lo deciden la fundación y las familias — nunca quien visita.</small></span></label>
+        <label class="ally-check" style="margin-bottom:16px"><input type="checkbox" id="vf-captura"><span><b data-i18n="vf.captura">Voy a fotografiar o grabar</b><small data-i18n="vf.captura.help">Marcarlo no es un problema, es lo que activa el protocolo de imagen. El consentimiento va primero que la cámara, y lo deciden la fundación y las familias — nunca quien visita.</small></span></label>
 
         <div class="field"><label for="vf-msg" data-i18n="vf.msg">¿Algo que quieras contarnos? (opcional)</label>
           <textarea id="vf-msg" rows="3" maxlength="600" data-i18n="vf.msg.ph" data-i18n-attr="placeholder" placeholder="Qué te mueve, qué te gustaría hacer, qué dudas tienes."></textarea></div>
 
-        <label class="ally-check"><input type="checkbox" id="vf-datos"><span data-i18n="vf.datos">Autorizo el tratamiento de mis datos para que Give&amp;Grow me contacte sobre voluntariado, conforme a la Ley 1581 de 2012 y a su Política de Privacidad.</span></label>
+        <label class="ally-check" style="margin-bottom:16px"><input type="checkbox" id="vf-datos"><span data-i18n="vf.datos">Autorizo el tratamiento de mis datos para que Give&amp;Grow me contacte sobre voluntariado, conforme a la Ley 1581 de 2012 y a su Política de Privacidad.</span></label>
 
         <!-- Trampa para bots: invisible y sin etiqueta. Si llega llena, no se guarda. -->
         <input type="text" id="vf-web2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
@@ -4749,13 +4803,17 @@
       </div>
       <div class="foot-gg">
         <h2 data-i18n="foot.explore">Explorar</h2>
+        <a href="/impacto" data-i18n="nav.impacto">Evidencia</a>
         <a href="/hub" data-i18n="nav.hub">HUB SOCIAL</a>
         <a href="/donar" data-i18n="nav.donar">Donar</a>
         <a href="#mi-aporte" data-i18n="nav.miaporte">Mi aporte</a>
         <a href="/verificar" data-i18n="verif.door.href" data-i18n-attr="href"><span data-i18n="foot.verificar">Verificar un carnet</span></a>
         <a href="#aliados" data-i18n="ally.t">Quiero ser aliado</a>
         <a href="/fundaciones" data-i18n="nav.fundaciones">Fundaciones</a>
+        <a href="/voluntariado" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</a>
+        <a href="/origen" data-i18n="nav.origen">Origen</a>
         <a href="/faq" data-i18n="nav.faq">FAQ</a>
+        <a href="/contacto" data-i18n="nav.contacto">Contacto</a>
       </div>
       <div class="foot-gg">
         <h2 data-i18n="foot.legal">Entidad</h2>
@@ -4813,7 +4871,7 @@
     </div>
     <div class="foot-bottom">
       <span>NIT 901.948.930-2 - ESAL - Medellín, Colombia</span>
-      <span>&copy; 2026 Give&Grow International. <span data-i18n="foot.rights">Todos los derechos reservados.</span></span>
+      <span>&copy; <span id="foot-anio">2026</span> Give&Grow International. <span data-i18n="foot.rights">Todos los derechos reservados.</span></span>
     </div>
   </div>
 </footer>
@@ -4873,6 +4931,6 @@
      nada. Google lo lee igual en cualquier parte del documento. No es un script
      ejecutable (application/ld+json), así que no necesita hash en la CSP. Su texto lo
      escribe `hydrate-i18n.mjs` desde el diccionario y el gate lo compara. -->
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Mi casa se afectó por el sismo. ¿Qué hacen ustedes?","acceptedAnswer":{"@type":"Answer","text":"Si el peligro es AHORA —un muro a punto de caer, olor a gas, alguien atrapado— llama al 123 y a tu alcaldía: eso no espera. Para lo demás existe Mira Mi Casa: subes fotos de tu casa y un ingeniero voluntario con matrícula te da un concepto a distancia, sin costo. Te dice si hay señales para no permanecer en la casa o en alguna parte de ella, qué precauciones tomar mientras tanto, y con qué materiales y en qué orden conviene repararla."}},{"@type":"Question","name":"¿Me van a decir si mi casa es habitable?","acceptedAnswer":{"@type":"Answer","text":"No, y conviene que sepas por qué. Por fotos no se ve la cimentación, ni el suelo, ni si esa grieta está en un muro que carga. Y la declaratoria con efectos —evacuar, demoler— es de la autoridad de tu municipio y no de un privado: lo fija la Ley 1523 de 2012. Lo que sí te damos es un concepto sobre lo que las fotos permiten ver. Y si te recomendamos no usar una parte de la casa mientras la revisan, eso es una precaución, no una declaratoria de inhabitabilidad."}},{"@type":"Question","name":"¿Me van a reparar la casa o darme los materiales?","acceptedAnswer":{"@type":"Answer","text":"No podemos comprometerlo casa por casa, y preferimos decírtelo antes que prometerte algo que no depende solo de nosotros. Como fundación vamos a buscar gestionar ayuda para todas las casas que podamos. Lo que sí recibes con seguridad es el concepto: con qué materiales y en qué orden conviene reparar, para que sepas por dónde empezar incluso si los consigues por tu cuenta."}},{"@type":"Question","name":"¿Cuánto tarda?","acceptedAnswer":{"@type":"Answer","text":"No hay fecha, y prometerte una sería peor. Los ingenieros son voluntarios y los casos más graves se miran primero. Lo que sí te damos son dos datos verificables en tu enlace: los días que llevas esperando y cuántos casos siguen sin abrir. Guarda ese enlace: es donde ves en qué va tu caso y donde subes más fotos si te las piden."}},{"@type":"Question","name":"Soy ingeniero. ¿Cómo ayudo?","acceptedAnswer":{"@type":"Answer","text":"Te postulas en «Ingenieros voluntarios» con tu matrícula del COPNIA. La verificamos a mano en el registro público del COPNIA —lo hace una persona, así que no es inmediato—, y en cuanto queda verificada el acceso se abre solo. Lo que vas a hacer es dar un concepto a distancia sobre fotos —permanencia, precauciones, materiales y prioridad de visita—, nunca un dictamen de habitabilidad. No ves el contacto ni la dirección de la familia: para dar el concepto no hacen falta."}},{"@type":"Question","name":"¿Qué hace único al HUB SOCIAL?","acceptedAnswer":{"@type":"Answer","text":"El HUB SOCIAL no es solo un canal para donar: es un centro operativo con cinco rutas que conectan alianzas, donaciones e impacto medible. Tres cosas lo definen. Primero, trazabilidad: tu aporte tiene número de guía y recibo automático; si lo pides, certificado de donación firmado; y cuando la fundación entrega, el acta firmada y sus fotos aparecen en tu rastreo. Segundo, evidencia, no promesas: somos una fundación joven que muestra lo que puede probar, sin cifras infladas, y trabajamos con fundaciones aliadas verificadas en territorio. Tercero, reciprocidad: quien da también crece — los miembros acceden a los beneficios del Programa de Gratitud y las empresas ganan visibilidad como negocios con propósito. Es lo que resume nuestro lema: «Dar para crecer, crecer para dar más»."}},{"@type":"Question","name":"¿Cómo hago una donación?","acceptedAnswer":{"@type":"Answer","text":"En la calculadora eliges tu monto y continúas al pago: pagas con tarjeta o con el Botón Bancolombia a través de Wompi, la pasarela de Bancolombia, y vuelves con tu número de guía para seguir tu aporte. Si prefieres transferir, la cuenta de ahorros Bancolombia es la 31000009221 a nombre de Fundación Give&Grow International (NIT 901.948.930-2); repórtala después en el sitio: recibes tu número de guía al instante y subes ahí mismo el comprobante. Es mejor que mandarlo por correo, porque así tu aporte queda registrado y rastreable desde el primer minuto."}},{"@type":"Question","name":"¿Qué es el Programa de Gratitud?","acceptedAnswer":{"@type":"Answer","text":"Es un programa de beneficios: comercios aliados dan descuentos a los miembros activos, desde el nivel Retoño, y a los miembros de honor, y ganan visibilidad como negocios con propósito. La red está empezando, así que preferimos decirlo: los comercios que ya dan beneficio son los que aparecen en la página del programa, y son los únicos. Está construido para cinco categorías —gastronomía, moda, belleza, bienestar y odontología— y se van sumando de a uno. Para recibir el beneficio muestras tu carnet digital, y el comercio comprueba que esté vigente escaneando su QR con su propio celular o escribiendo el código o tu número de cédula en thegiveandgrowproject.org/verificar."}},{"@type":"Question","name":"¿Cómo funciona el beneficio tributario?","acceptedAnswer":{"@type":"Answer","text":"Tu donación puede darte derecho a un descuento en renta equivalente al 25% del valor donado (Art. 257 ET), con el límite del Art. 258. Aplica a contribuyentes de renta en Colombia, depende de tu situación tributaria y requiere el certificado de donación. Si donas en dinero, el aporte debe pasar por el sistema financiero. Por ejemplo, $4.000.000 COP donados pueden significar hasta $1.000.000 COP menos en tu impuesto. No somos asesores tributarios: confírmalo con tu contador."}},{"@type":"Question","name":"¿Puedo ser voluntario?","acceptedAnswer":{"@type":"Answer","text":"Sí. Puedes aportar desde tu oficio —salud, derecho, contabilidad, comunicación, desarrollo, docencia y más— en terreno junto a una fundación aliada, en la estructura del HUB SOCIAL, o combinando las dos. Cuéntanos tu área y tu disponibilidad."}},{"@type":"Question","name":"¿Mi fundación puede aplicar al HUB SOCIAL?","acceptedAnswer":{"@type":"Answer","text":"Sí. Buscamos fundaciones y proyectos comunitarios de base, con trabajo verificable en campo y disposición a la trazabilidad. Cada una entra con verificación y convenio; si es un proyecto comunitario de base, lo decimos en su ficha. Algunas aliadas aportan servicios al HUB SOCIAL, además de recibir."}},{"@type":"Question","name":"¿Puedo hacer un aporte único en lugar de mensual?","acceptedAnswer":{"@type":"Answer","text":"Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. En todos los casos recibes tu recibo con número de guía al confirmarse el pago. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad."}},{"@type":"Question","name":"¿Puedo donar desde el exterior?","acceptedAnswer":{"@type":"Answer","text":"Sí. En la pestaña de PayPal del formulario de donación hay un enlace directo, en dólares. Ten en cuenta que su comisión internacional se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia."}},{"@type":"Question","name":"¿Cómo sé a dónde fue mi aporte?","acceptedAnswer":{"@type":"Answer","text":"Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado."}},{"@type":"Question","name":"¿Qué son ImpactOS y ALMA?","acceptedAnswer":{"@type":"Answer","text":"ImpactOS es el sistema con el que damos trazabilidad al impacto del HUB SOCIAL: ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción. ALMA es la asistente que responde tus dudas sobre la fundación aquí en el sitio."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Mi casa se afectó por el sismo. ¿Qué hacen ustedes?","acceptedAnswer":{"@type":"Answer","text":"Si el peligro es AHORA —un muro a punto de caer, olor a gas, alguien atrapado— llama al 123 y a tu alcaldía: eso no espera. Para lo demás existe Mira Mi Casa: subes fotos de tu casa y un ingeniero voluntario con matrícula te da un concepto a distancia, sin costo. Te dice si hay señales para no permanecer en la casa o en alguna parte de ella, qué precauciones tomar mientras tanto, y con qué materiales y en qué orden conviene repararla."}},{"@type":"Question","name":"¿Me van a decir si mi casa es habitable?","acceptedAnswer":{"@type":"Answer","text":"No, y conviene que sepas por qué. Por fotos no se ve la cimentación, ni el suelo, ni si esa grieta está en un muro que carga. Y la declaratoria con efectos —evacuar, demoler— es de la autoridad de tu municipio y no de un privado: lo fija la Ley 1523 de 2012. Lo que sí te damos es un concepto sobre lo que las fotos permiten ver. Y si te recomendamos no usar una parte de la casa mientras la revisan, eso es una precaución, no una declaratoria de inhabitabilidad."}},{"@type":"Question","name":"¿Me van a reparar la casa o darme los materiales?","acceptedAnswer":{"@type":"Answer","text":"No podemos comprometerlo casa por casa, y preferimos decírtelo antes que prometerte algo que no depende solo de nosotros. Como fundación vamos a buscar gestionar ayuda para todas las casas que podamos. Lo que sí recibes con seguridad es el concepto: con qué materiales y en qué orden conviene reparar, para que sepas por dónde empezar incluso si los consigues por tu cuenta."}},{"@type":"Question","name":"¿Cuánto tarda?","acceptedAnswer":{"@type":"Answer","text":"No hay fecha, y prometerte una sería peor. Los ingenieros son voluntarios y los casos más graves se miran primero. Lo que sí te damos son dos datos verificables en tu enlace: los días que llevas esperando y cuántos casos siguen sin abrir. Guarda ese enlace: es donde ves en qué va tu caso y donde subes más fotos si te las piden."}},{"@type":"Question","name":"Soy ingeniero. ¿Cómo ayudo?","acceptedAnswer":{"@type":"Answer","text":"Te postulas en «Ingenieros voluntarios» con tu matrícula del COPNIA. La verificamos a mano en el registro público del COPNIA —lo hace una persona, así que no es inmediato—, y en cuanto queda verificada el acceso se abre solo. Lo que vas a hacer es dar un concepto a distancia sobre fotos —permanencia, precauciones, materiales y prioridad de visita—, nunca un dictamen de habitabilidad. No ves el contacto ni la dirección de la familia: para dar el concepto no hacen falta."}},{"@type":"Question","name":"¿Qué hace único al HUB SOCIAL?","acceptedAnswer":{"@type":"Answer","text":"El HUB SOCIAL no es solo un canal para donar: es un centro operativo con cinco rutas que conectan alianzas, donaciones e impacto medible. Tres cosas lo definen. Primero, trazabilidad: tu aporte tiene número de guía y recibo automático (en un aporte único por PayPal, el comprobante lo manda PayPal); si lo pides, certificado de donación firmado; y cuando la fundación entrega, el acta firmada y sus fotos aparecen en tu rastreo. Segundo, evidencia, no promesas: somos una fundación joven que muestra lo que puede probar, sin cifras infladas, y trabajamos con fundaciones aliadas verificadas en territorio. Tercero, reciprocidad: quien da también crece — los miembros acceden a los beneficios del Programa de Gratitud y las empresas ganan visibilidad como negocios con propósito. Es lo que resume nuestro lema: «Dar para crecer, crecer para dar más»."}},{"@type":"Question","name":"¿Cómo hago una donación?","acceptedAnswer":{"@type":"Answer","text":"En la calculadora eliges tu monto y continúas al pago: pagas con tarjeta o con el Botón Bancolombia a través de Wompi, la pasarela de Bancolombia, y vuelves con tu número de guía para seguir tu aporte. Si prefieres transferir, la cuenta de ahorros Bancolombia es la 31000009221 a nombre de Fundación Give&Grow International (NIT 901.948.930-2); repórtala después en el sitio: recibes tu número de guía al instante y subes ahí mismo el comprobante. Es mejor que mandarlo por correo, porque así tu aporte queda registrado y rastreable desde el primer minuto."}},{"@type":"Question","name":"¿Qué es el Programa de Gratitud?","acceptedAnswer":{"@type":"Answer","text":"Es un programa de beneficios: comercios aliados dan descuentos a los miembros activos, desde el nivel Retoño, y a los miembros de honor, y ganan visibilidad como negocios con propósito. La red está empezando, así que preferimos decirlo: los comercios que ya dan beneficio son los que aparecen en la página del programa, y son los únicos. Está construido para cinco categorías —gastronomía, moda, belleza, bienestar y odontología— y se van sumando de a uno. Para recibir el beneficio muestras tu carnet digital, y el comercio comprueba que esté vigente escaneando su QR con su propio celular o escribiendo el código o tu número de cédula en thegiveandgrowproject.org/verificar."}},{"@type":"Question","name":"¿Cómo funciona el beneficio tributario?","acceptedAnswer":{"@type":"Answer","text":"Tu donación puede darte derecho a un descuento en renta equivalente al 25% del valor donado (Art. 257 ET), con el límite del Art. 258. Aplica a contribuyentes de renta en Colombia, depende de tu situación tributaria y requiere el certificado de donación. Si donas en dinero, el aporte debe pasar por el sistema financiero. Por ejemplo, $4.000.000 COP donados pueden significar hasta $1.000.000 COP menos en tu impuesto. No somos asesores tributarios: confírmalo con tu contador."}},{"@type":"Question","name":"¿Puedo ser voluntario?","acceptedAnswer":{"@type":"Answer","text":"Sí. Puedes aportar desde tu oficio —salud, derecho, contabilidad, comunicación, desarrollo, docencia y más— en terreno junto a una fundación aliada, en la estructura del HUB SOCIAL, o combinando las dos. Cuéntanos tu área y tu disponibilidad."}},{"@type":"Question","name":"¿Mi fundación puede aplicar al HUB SOCIAL?","acceptedAnswer":{"@type":"Answer","text":"Sí. Buscamos fundaciones y proyectos comunitarios de base, con trabajo verificable en campo y disposición a la trazabilidad. Cada una entra con verificación y convenio; si es un proyecto comunitario de base, lo decimos en su ficha. Algunas aliadas aportan servicios al HUB SOCIAL, además de recibir."}},{"@type":"Question","name":"¿Puedo hacer un aporte único en lugar de mensual?","acceptedAnswer":{"@type":"Answer","text":"Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. Si pagas en línea, o transfieres y lo reportas, recibes tu recibo con número de guía al confirmarse; en un aporte único por PayPal, el comprobante te lo manda PayPal. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad."}},{"@type":"Question","name":"¿Puedo donar desde el exterior?","acceptedAnswer":{"@type":"Answer","text":"Sí. En la pestaña de PayPal del formulario de donación hay un enlace directo, en dólares. Ten en cuenta que su comisión internacional se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia."}},{"@type":"Question","name":"¿Cómo sé a dónde fue mi aporte?","acceptedAnswer":{"@type":"Answer","text":"Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago (en un aporte único por PayPal, el comprobante te lo manda PayPal); el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado."}},{"@type":"Question","name":"¿Qué son ImpactOS y ALMA?","acceptedAnswer":{"@type":"Answer","text":"ImpactOS es el sistema con el que damos trazabilidad al impacto del HUB SOCIAL: ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción. ALMA es la asistente que responde tus dudas sobre la fundación aquí en el sitio."}}]}</script>
 </body>
 </html>
