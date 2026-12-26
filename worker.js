@@ -4558,6 +4558,15 @@ async function regalosPorAvisar(env, paso) {
   });
 }
 
+/* Los correos de `paso` que otra llamada tiene reservados hace menos de 30
+   minutos: todavía no salen y regalosPorAvisar no los trae. */
+async function regalosEnCurso(env, paso) {
+  const r = await env.DB.prepare(
+    "SELECT COUNT(DISTINCT lower(trim(para))) AS n FROM correos WHERE resultado = 'reservado' AND etiqueta = ? AND intento_en > datetime('now', '-30 minutes')"
+  ).bind("regalos-" + paso).first();
+  return (r && r.n) || 0;
+}
+
 /* Los pedidos listos, juntos por donante, y cuántos pedidos esperan. Primero
    van los que nunca se han intentado: una dirección que Resend rechaza no
    puede quitarles el turno a las demás en cada llamada. */
@@ -5191,10 +5200,11 @@ async function adminRegalos(env) {
   const bolsaDe = {};
   try {
     const bu = (await env.DB.prepare(
-      "SELECT r.codigo, p.ref, p.nombre, p.email FROM regalo_bolsa_usos u JOIN regalos r ON r.id = u.regalo_id " +
+      /* `dia` es cuándo se asignó ese dinero a este niño, no cuándo entró. */
+      "SELECT r.codigo, p.ref, p.nombre, p.email, date(u.creado_en, '-5 hours') AS dia FROM regalo_bolsa_usos u JOIN regalos r ON r.id = u.regalo_id " +
       "JOIN regalo_pedidos p ON p.ref = u.pedido_ref WHERE r.campana_id = ? ORDER BY u.id"
     ).bind(REGALOS_CAMPANA).all()).results || [];
-    for (const x of bu) (bolsaDe[x.codigo] = bolsaDe[x.codigo] || []).push({ ref: x.ref, nombre: x.nombre, email: x.email });
+    for (const x of bu) (bolsaDe[x.codigo] = bolsaDe[x.codigo] || []).push({ ref: x.ref, nombre: x.nombre, email: x.email, dia: x.dia });
   } catch { /* sin la tabla de la bolsa */ }
   const pedidos = await env.DB.prepare(
     "SELECT p.ref, p.via, p.canal, p.moneda, p.bolsa, p.bolsa_usado, p.estado, p.total_cop, p.total_usd, p.total_eur, p.nombre, p.email, p.idioma, p.guia, p.creado_en, p.pagado_en, " +
@@ -5241,10 +5251,7 @@ async function adminRegalos(env) {
   for (const paso of ["despachado", "entregado"]) {
     try {
       const { grupos, esperan } = regalosGrupos(await regalosPorAvisar(env, paso));
-      const r = await env.DB.prepare(
-        "SELECT COUNT(DISTINCT lower(trim(para))) AS n FROM correos WHERE resultado = 'reservado' AND etiqueta = ? AND intento_en > datetime('now', '-30 minutes')"
-      ).bind("regalos-" + paso).first();
-      avisos[paso] = { listos: grupos.length, pedidos: grupos.flatMap((g) => g.refs), esperan, en_curso: (r && r.n) || 0 };
+      avisos[paso] = { listos: grupos.length, pedidos: grupos.flatMap((g) => g.refs), esperan, en_curso: await regalosEnCurso(env, paso) };
     } catch (e) { avisos[paso] = null; }
   }
   try {
@@ -5655,13 +5662,17 @@ async function adminRegalosEliminarDatos(env, c, quien) {
   /* Y los donantes a los que les falta el correo de «llegaron» (23 dic 2026):
      lleva el nombre y el deseo de cada niño, y después del borrado no sale. */
   const donantes = regalosGrupos(await regalosPorAvisar(env, "entregado")).grupos.length;
+  /* Y los que están saliendo ahora, o quedaron reservados por un envío que se
+     cortó: arriba no cuentan hasta que pasen 30 minutos (24 dic 2026). */
+  const enCurso = await regalosEnCurso(env, "entregado");
   const faltan = [
     pend && pend.regalos ? pend.regalos + " regalo(s) financiados por entregar" : "",
     pend && pend.pedidos ? pend.pedidos + " pedido(s) por confirmar o anular" : "",
-    donantes ? donantes + " donante(s) sin su correo de «Tus regalos llegaron»" : ""
+    donantes ? donantes + " donante(s) sin su correo de «Tus regalos llegaron»" : "",
+    enCurso ? enCurso + " correo(s) de «Tus regalos llegaron» a medio enviar (espera 30 minutos y vuelve a intentarlo)" : ""
   ].filter(Boolean);
   if (faltan.length && c.con_pendientes !== true) {
-    return json({ error: "entregas_pendientes", regalos: pend ? pend.regalos : 0, pedidos: pend ? pend.pedidos : 0, donantes,
+    return json({ error: "entregas_pendientes", regalos: pend ? pend.regalos : 0, pedidos: pend ? pend.pedidos : 0, donantes, en_curso: enCurso,
       ayuda: "Falta: " + faltan.join("; ") + ". Borra después de resolverlo: la lista de compras, la planilla de entrega y ese correo necesitan los nombres." }, 409);
   }
   const claves = [];
@@ -5770,7 +5781,7 @@ async function adminRegalosMover(env, c, quien) {
   if (paso === "despachado") { extra = ", evidencia = COALESCE(?, evidencia)"; extraVals = [evidencia]; }
   /* La fecha de cada paso es la del clic, salvo «entregado» (abajo). */
   let fechaSet = def.fecha ? ", " + def.fecha + " = datetime('now')" : "", fechaVals = [];
-  let condPedido = "", pedidoVals = [];
+  let condPedido = "", pedidoVals = [], conBolsa = false;
   const avisos = [];
   if (paso === "entregado") {
     /* «Entregado» sin acta es una promesa. El acta AE- es la evidencia. */
@@ -5806,10 +5817,20 @@ async function adminRegalosMover(env, c, quien) {
        su entrega, y hubo pedidos de esos días. Con el acta del 8 no pasan —el
        donante leería «entregado» de un regalo que pagó después—; con el acta de
        una segunda entrega, sí. Se compara el día colombiano del pedido, y no
-       hay forma de saltárselo: qué se hace con cada uno lo decide el equipo
-       con el donante. */
+       hay forma de saltárselo: qué se hace con cada uno lo decide el equipo. */
     condPedido = " AND NOT EXISTS (SELECT 1 FROM regalo_pedidos dp WHERE dp.ref = r.pedido_ref AND date(dp.creado_en, '-5 hours') > ?)";
     pedidoVals = [a.fecha];
+    /* Lo que pagó la bolsa común no tiene pedido propio: cuenta el día en que
+       ese dinero se asignó a ese niño (24 dic 2026). El del aporte no sirve:
+       uno del 5 asignado el 14 decía «financiado 14, entregado 8». */
+    conBolsa = await regalosConBolsa(async (si) => {
+      if (si) await env.DB.prepare("SELECT 1 FROM regalo_bolsa_usos LIMIT 1").all();
+      return si;
+    });
+    if (conBolsa) {
+      condPedido += " AND NOT EXISTS (SELECT 1 FROM regalo_bolsa_usos u WHERE u.regalo_id = r.id AND date(u.creado_en, '-5 hours') > ?)";
+      pedidoVals.push(a.fecha);
+    }
   }
 
   /* Publicar exige lo que la página va a mostrar: autorización, valor y deseo. */
@@ -5866,7 +5887,8 @@ async function adminRegalosMover(env, c, quien) {
         const trozo = rechazados.slice(i, i + 90);
         results = results.concat((await env.DB.prepare(
           "SELECT r.codigo, r.estado, n.autoriza_datos, n.asentimiento, k.valor_cop, k.valor_usd, k.con_talla, r.talla, r.pedido_ref, " +
-          "date(dp.creado_en, '-5 hours') AS pedido_dia, CASE WHEN r.reservado_hasta >= datetime('now') THEN 1 ELSE 0 END AS apartado " +
+          "date(dp.creado_en, '-5 hours') AS pedido_dia, CASE WHEN r.reservado_hasta >= datetime('now') THEN 1 ELSE 0 END AS apartado" +
+          (conBolsa ? ", (SELECT MAX(date(u.creado_en, '-5 hours')) FROM regalo_bolsa_usos u WHERE u.regalo_id = r.id) AS bolsa_dia " : " ") +
           "FROM regalos r JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_categorias k ON k.id = r.categoria_id " +
           "LEFT JOIN regalo_pedidos dp ON dp.ref = r.pedido_ref " +
           "WHERE r.codigo IN (" + trozo.map(() => "?").join(",") + ")"
@@ -5879,8 +5901,10 @@ async function adminRegalosMover(env, c, quien) {
       if (r) {
         if (!def.desde.includes(r.estado)) m = "está en «" + r.estado + "»; este paso sale de «" + def.desde.join("» o «") + "»";
         else if (r.apartado && condLibre) m = "un donante lo tiene apartado mientras paga";
-        else if (condPedido && r.pedido_dia > pedidoVals[0]) m = "su pedido " + r.pedido_ref + " es del " + fechaLargaISO(r.pedido_dia) +
-          ", posterior a la entrega del " + fechaLargaISO(pedidoVals[0]) + ": antes hay que hablar con el donante";
+        else if (condPedido && (r.pedido_dia > pedidoVals[0] || r.bolsa_dia > pedidoVals[0])) m = (r.pedido_dia > pedidoVals[0]
+          ? "su pedido " + r.pedido_ref + " es del " + fechaLargaISO(r.pedido_dia) : "su pago desde la bolsa común es del " + fechaLargaISO(r.bolsa_dia)) +
+          ", posterior a la entrega del " + fechaLargaISO(pedidoVals[0]) + ". Si la entrega fue OTRO día, después del pedido, registra el acta de ese día y escógela. " +
+          "Si fue en la misma entrega de los demás, no registres un acta con otra fecha: pregunta antes de seguir";
         else if (paso === "publicar" && !r.autoriza_datos) m = "falta la autorización de datos del acudiente";
         else if (paso === "publicar" && r.asentimiento === 0) m = "el niño no dio su asentimiento";
         else if (paso === "publicar" && (r.valor_cop == null || r.valor_usd == null)) m = "su tipo de regalo no tiene valor en pesos y en dólares";
@@ -5890,7 +5914,8 @@ async function adminRegalosMover(env, c, quien) {
       motivos[k] = m;
     }
   }
-  return json({ ok: true, movidos: movidos.length, rechazados: motivos, avisos, ...correos });
+  /* Si no se movió nada, no se pide publicar un acta que quizá no era (24 dic 2026). */
+  return json({ ok: true, movidos: movidos.length, rechazados: motivos, avisos: movidos.length ? avisos : [], ...correos });
 }
 
 /* POST /api/admin/regalos/correos { paso, saltar } — UNA tanda de avisos de
@@ -6125,7 +6150,7 @@ function paginaRegalosAdmin() {
   .rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px;margin:8px 0}
   label{display:flex;flex-direction:column;gap:3px;font-size:.82rem;color:var(--mu)}
   label.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
-  input,select{font:inherit;font-size:.92rem;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;background:var(--blanco);color:var(--ink);min-height:38px}
+  input,select{font:inherit;font-size:.92rem;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;background:var(--blanco);color:var(--ink);min-height:38px;max-width:100%}
   input[type=checkbox]{min-height:0}
   table{width:100%;border-collapse:collapse;font-size:.86rem}
   th{text-align:left;font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);padding:8px 6px;border-bottom:1px solid var(--bd)}
@@ -6171,6 +6196,8 @@ function paginaRegalosAdmin() {
   .filtros{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
   .lote{position:sticky;bottom:0;background:var(--surface);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-top:12px;
         display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  /* La lista de donantes y la de actas son más anchas que un celular. */
+  .filtros label,.lote label,.lote>span{min-width:0;max-width:100%}
   .errs{margin:4px 0 10px 18px;font-size:.84rem;color:var(--err)}
   .errs.aviso{color:var(--amber)}
   .tabla{overflow-x:auto}
@@ -6190,6 +6217,8 @@ function paginaRegalosAdmin() {
   .res-lote{margin-top:8px;font-size:.86rem}
   .res-lote ul{margin:4px 0 0 18px;color:var(--err)}
   .res-lote:empty{display:none}
+  /* Con 47 rechazados, la barra pegada abajo tapaba toda la pantalla. */
+  .lote .res-lote{max-height:30vh;overflow:auto}
   .lote-msg{flex-basis:100%}
   .lote-msg .msg{margin-top:0}
   .solo-imprimir{display:none}
@@ -6477,6 +6506,13 @@ var GENERO = { nina: "Niña", nino: "Niño", otro: "Otro" };
    curso: ver enviarAvisos. */
 var CON_CORREO = ["despachado", "entregado"];
 var ENVIANDO = false;
+/* Desde que se acepta un lote hasta que llega su respuesta y se vuelve a leer
+   todo, «Aplicar» está apagado en todos los pasos (24 dic 2026): con la red
+   lenta, un segundo clic terminaba en rojo diciendo «0 movido(s)». */
+var APLICANDO = false;
+/* ¿Alguien tocó a mano la casilla de los correos en esta tanda? Entonces ya
+   no se marca sola. */
+var DESPUES_A_MANO = false;
 
 function $(id){ return document.getElementById(id); }
 function esc(s){
@@ -6577,14 +6613,30 @@ function zonaEntregada(id){ return !!entregaPasada(id); }
    no prueba nada de lo que se pidió después: el servidor no lo deja marcar
    entregado con ella. Aquí esos regalos quedan aparte de «Lo que sigue» y de
    «Seleccionar los filtrados», y se dice cuántos son; a mano sí se pueden
-   marcar. Qué se hace con cada uno se decide con el donante. */
+   marcar. Qué se hace con cada uno lo decide el equipo. */
 function posterior(n){
   var f = entregaPasada(n.zona_id);
-  return !!(f && n.pedido_ref && n.pedido_dia > f) && ["financiado", "comprado", "despachado"].indexOf(n.estado) >= 0;
+  return !!(f && diaPedido(n) > f) && ["financiado", "comprado", "despachado"].indexOf(n.estado) >= 0;
+}
+/* El día del pedido o, si lo pagó la bolsa común, el día en que se le asignó
+   ese dinero (24 dic 2026). Sin ninguno de los dos, "". */
+function diaPedido(n){
+  var d = n.pedido_ref ? n.pedido_dia || "" : "";
+  (n.bolsa_donantes || []).forEach(function(b){ if (b.dia > d) d = b.dia; });
+  return d;
+}
+/* Lo que se hace con un regalo que su acta no cubre: el mismo texto con que lo
+   rechaza el servidor. Un acta con una fecha inventada sería un documento falso,
+   y su número le llega al donante. */
+var QUE_HACER = "Si la entrega fue OTRO día, después del pedido, registra el acta de ese día y escógela. " +
+  "Si fue en la misma entrega de los demás, no registres un acta con otra fecha: pregunta antes de seguir.";
+/* «Su pedido es posterior», o la bolsa si a alguno lo pagó ella. */
+function suPedido(L){
+  return "su pedido" + (L.some(function(n){ return !n.pedido_ref; }) ? " (o su pago desde la bolsa común)" : "") + " es posterior a ";
 }
 function textoAparte(L){
   var fechas = nombresDe(L, function(n){ return entregaPasada(n.zona_id); });
-  return (L.length === 1 ? "1 queda aparte" : L.length + " quedan aparte") + ": su pedido es posterior a la entrega " +
+  return (L.length === 1 ? "1 queda aparte" : L.length + " quedan aparte") + ": " + suPedido(L) + "la entrega " +
     (fechas.length === 1 ? "del " + diaMes(fechas[0]) : "de su zona") + ".";
 }
 /* Marca lo que muestra la lista menos esos, y devuelve lo que hay que decir.
@@ -6626,11 +6678,28 @@ function ponerFiltros(){
    quedan pendientes y salen todos juntos con el último lote, un correo cada
    uno. Se marca sola cuando en la zona quedan regalos aparte (los de pedidos
    posteriores, todavía sin entregar), porque escribir después se puede y
-   retirar un correo no. */
-function correosAlFinal(zona){
-  var n = D.ninos.filter(function(x){ return !SEL[x.codigo] && (!zona || x.zona_id === zona) && posterior(x); }).length;
-  $("l-despues").checked = n > 0;
-  return n ? " Quedó marcado «Dejar los correos para el final», porque " + cuantos(n, "regalo queda", "regalos quedan") + " aparte: así salen todos juntos con el último lote." : "";
+   retirar un correo no.
+   Con soloMarcar (24 dic 2026: «Seleccionar los filtrados» y escoger el paso
+   en la lista, que no pasan por «Lo que sigue») nunca la desmarca, ni la toca
+   si alguien ya la puso o la quitó a mano. Al marcar casillas una por una no se
+   llama: a mitad de la selección siempre falta alguno. */
+function correosAlFinal(zona, soloMarcar){
+  if (soloMarcar && (DESPUES_A_MANO || !Object.keys(SEL).length)) return "";
+  var n = quedanAparte(zona ? [zona] : []);
+  if (n || !soloMarcar) $("l-despues").checked = n > 0;
+  return n ? " " + textoAlFinal(n) : "";
+}
+/* Los posteriores de esas zonas (de todas, si no viene ninguna) que no van en
+   la selección. */
+function quedanAparte(zonas){
+  return D.ninos.filter(function(n){ return !SEL[n.codigo] && (!zonas.length || zonas.indexOf(n.zona_id) >= 0) && posterior(n); }).length;
+}
+function textoAlFinal(n){
+  return "Quedó marcado «Dejar los correos para el final», porque " + cuantos(n, "regalo queda", "regalos quedan") + " aparte: así salen todos juntos con el último lote.";
+}
+/* Lo que hay que leer antes de escribirles si todavía quedan regalos aparte. */
+function ojoAparte(n){
+  return "OJO: " + (n === 1 ? "queda 1 regalo" : "quedan " + n + " regalos") + " aparte sin entregar. Si escribes ahora, quien tenga pedidos en los dos grupos recibirá dos correos.";
 }
 function irASigue(id, zona){
   var x = SIGUE.filter(function(s){ return s.id === id; })[0]; if (!x) return;
@@ -6726,7 +6795,7 @@ function limpiarDocumentos(){
   $("l-acta-sel").value = ""; $("l-acta").value = "";
   $("l-egreso-sel").value = ""; $("l-egreso").value = "";
   $("l-evid").value = ""; $("l-por").value = "";
-  $("l-despues").checked = false;
+  $("l-despues").checked = false; DESPUES_A_MANO = false;
   pintarExtrasPaso();
 }
 /* ¿El sector o el lugar del acta nombran este sitio? */
@@ -6752,7 +6821,7 @@ function comunidadComun(){
 function sugerirActa(zona){
   if (!zona || $("l-acta-sel").value) return;
   var desde = "", dia = entregaPasada(zona);
-  D.ninos.forEach(function(n){ if (SEL[n.codigo] && n.pedido_ref && n.pedido_dia > desde) desde = n.pedido_dia; });
+  D.ninos.forEach(function(n){ if (SEL[n.codigo] && diaPedido(n) > desde) desde = diaPedido(n); });
   var com = comunidadComun(), sitios = [];
   if (com) sitios.push(com);
   sitios.push(nombreZona(zona));
@@ -7175,7 +7244,7 @@ function pintarNinos(){
       "<td><span class='pill p-" + esc(n.estado) + "'>" + esc(ESTADOS[n.estado] || n.estado || "—") + "</span>" +
         (n.reserva ? "<br><span class='mu'>apartado por " + esc(n.reserva) + "</span>" : "") +
         (n.pedido_ref ? "<br><span class='mu'>" + esc(n.pedido_ref) + "</span>" : "") +
-        (posterior(n) ? "<br><span class='avisos'>pedido del " + esc(diaMes(n.pedido_dia)) + ", posterior a la entrega</span>" : "") +
+        (posterior(n) ? "<br><span class='avisos'>" + (n.pedido_ref ? "pedido del " : "pago de la bolsa del ") + esc(diaMes(diaPedido(n))) + ", posterior a la entrega</span>" : "") +
         (n.financiado_por ? "<br><span class='mu'>" + esc(n.via) + ": " + esc(n.financiado_por) + "</span>" : "") +
         (n.pedido_ref || (n.bolsa_donantes && n.bolsa_donantes.length) ? "<br><span class='mu'>donó " +
           esc(donantesDe(n).map(function(d){ return d.nombre + (d.bolsa ? " (bolsa)" : ""); }).join(", ")) + "</span>" : "") +
@@ -7399,8 +7468,9 @@ function pintarExtrasPaso(){
   $("x-evid").hidden = p !== "despachado";
   $("x-acta").hidden = p !== "entregado";
   $("x-acta-otro").hidden = p !== "entregado" || $("l-acta-sel").value !== "otro";
-  $("b-paso").disabled = ENVIANDO && CON_CORREO.indexOf(p) >= 0;
+  $("b-paso").disabled = APLICANDO || (ENVIANDO && CON_CORREO.indexOf(p) >= 0);
 }
+function ponerAplicando(si){ APLICANDO = si; pintarExtrasPaso(); }
 function nombresDe(L, f){
   var v = {}, out = [];
   L.forEach(function(n){ var x = f(n); if (!v[x]) { v[x] = 1; out.push(x); } });
@@ -7410,10 +7480,10 @@ function nombresDe(L, f){
    qué zona (y comunidad, si es una entrega), el acta o el egreso con su fecha
    y su sector, y los códigos. «Entregado» no se deshace y le escribe a cada
    donante: por eso el acta va con todo lo que la identifica. */
-function aplicarPaso(){
+function aplicarPaso(leida){
   var cods = Object.keys(SEL), p = $("l-paso").value, conCorreo = CON_CORREO.indexOf(p) >= 0;
   var despues = p === "entregado" && $("l-despues").checked;
-  if (conCorreo && ENVIANDO) return;
+  if (APLICANDO || (conCorreo && ENVIANDO)) return;
   if (!cods.length) { aviso("m-lote", "Selecciona al menos un niño.", true); return; }
   var L = D.ninos.filter(function(n){ return SEL[n.codigo]; });
   var acta = actaElegida(), egreso = egresoElegido();
@@ -7425,6 +7495,15 @@ function aplicarPaso(){
   if (p === "entregado") {
     lineas.push("Comunidad: " + nombresDe(L, function(n){ return comunidadDe(n) || "sin comunidad registrada"; }).join(", "));
     var a = (D.actas || []).filter(function(x){ return x.numero === acta; })[0];
+    /* Un número escrito a mano que la lista no trae: casi siempre, un acta que
+       se acaba de registrar. Sin su fecha no se sabe a cuáles cubre, así que se
+       vuelven a leer las actas, una vez, antes de preguntar (24 dic 2026). */
+    if (!a && leida !== acta) {
+      ponerAplicando(true); aviso("m-lote", "Buscando el acta " + acta + "…");
+      releerActas().then(function(){ ponerAplicando(false); aviso("m-lote", ""); aplicarPaso(acta); })
+        .catch(function(e){ ponerAplicando(false); aviso("m-lote", motivo(e), true); });
+      return;
+    }
     lineas.push("Acta: " + (a ? textoActa(a) : acta + " (escrita a mano)"));
     if (a) {
       /* Un acta que nombra la comunidad o la ZONA sirve (23 dic 2026: un acta
@@ -7436,13 +7515,41 @@ function aplicarPaso(){
         "), y estos regalos son de " + fuera.join(", ") + "." + NL);
     }
     if (a) lineas.push("Fecha de entrega que verá el donante: la del acta, " + diaCorto(a.fecha) + ".");
-    /* Los marcados a mano cuyo pedido es posterior al acta: el servidor los
-       rechaza, y sus donantes no cuentan en el correo. */
-    var tarde = a ? L.filter(function(n){ return n.pedido_ref && n.pedido_dia > a.fecha; }) : [];
-    if (tarde.length) lineas.unshift("OJO: no van a pasar " + tarde.map(function(n){ return n.codigo; }).sort().join(", ") +
-      ", porque su pedido es posterior a esta acta. Antes hay que hablar con el donante." + NL);
-    lineas.push(despues ? "Correo: NINGUNO por ahora. Salen todos juntos con el último lote, o con " + BOTON_AVISOS + "."
-      : avisoDonantes(L.filter(function(n){ return tarde.indexOf(n) < 0; }), "entregado"));
+    /* Sin «OJO»: en una zona que se entregó por comunidades en días distintos
+       saldría siempre, y se dejaría de leer. */
+    if (a) nombresDe(L.filter(function(n){ return !posterior(n); }), function(n){ return n.zona_id; }).forEach(function(z){
+      var f = entregaPasada(z);
+      if (f && f !== a.fecha) lineas.push("La entrega de " + nombreZona(z) + " figura el " + diaMes(f) + " y esta acta es del " + diaMes(a.fecha) + ".");
+    });
+    /* Lo que el servidor va a rechazar: los marcados a mano cuyo pedido es
+       posterior al acta, y los que todavía no se han comprado. Sus donantes no
+       cuentan en el correo. Si son todos, no hay nada que preguntar (24 dic
+       2026: prometía «Correo: a 16 donantes» y movía cero). */
+    var tarde = a ? L.filter(function(n){ return diaPedido(n) > a.fecha; }) : [];
+    var otroEstado = L.filter(function(n){ return tarde.indexOf(n) < 0 && DESDE.entregado.indexOf(n.estado) < 0; });
+    var pasan = L.filter(function(n){ return tarde.indexOf(n) < 0 && otroEstado.indexOf(n) < 0; });
+    var cuales = function(X){ return X.slice(0, 40).map(function(n){ return n.codigo; }).sort().join(", ") + (X.length > 40 ? " y " + (X.length - 40) + " más" : ""); };
+    var porTarde = tarde.length ? cuales(tarde) + ", porque " + suPedido(tarde) + "esta acta, del " + diaCorto(a.fecha) + ". " + QUE_HACER : "";
+    var porEstado = otroEstado.length ? cuales(otroEstado) + ", porque «Entregado» solo sale de «Comprado» o «Despachado»." : "";
+    if (!pasan.length) {
+      aviso("m-lote", "No se aplicó nada: no van a pasar " + [porTarde, porEstado].filter(Boolean).join(" Tampoco "), true);
+      $("r-lote").innerHTML = ""; $("l-acta-sel").focus(); return;
+    }
+    if (porEstado) lineas.unshift("OJO: no van a pasar " + porEstado + NL);
+    if (porTarde) lineas.unshift("OJO: no van a pasar " + porTarde + NL);
+    /* Los pagados que siguen sin entregar en estas zonas. Si algunos iban en la
+       selección y no pasan, o no se sabe la fecha del acta, los correos esperan,
+       salvo que alguien haya quitado la casilla a mano: entonces la pregunta
+       empieza por decirlo. Es solo de este clic y la casilla no se toca: al
+       cancelar y escoger otra acta se vuelve a contar. */
+    var noPasan = tarde.concat(otroEstado).filter(function(n){ return ANTES.entregado.indexOf(n.estado) >= 0; }).length;
+    var aparte = noPasan + quedanAparte(nombresDe(L, function(n){ return n.zona_id; }));
+    var porque = despues || DESPUES_A_MANO ? "" : noPasan ? ", porque " + cuantos(aparte, "regalo queda", "regalos quedan") + " aparte"
+      : a ? "" : ", porque no se conoce la fecha de esa acta";
+    if (porque) despues = true;
+    if (aparte && !despues) lineas.unshift(ojoAparte(aparte) + " Para esperar, Cancelar y marcar «Dejar los correos para el final»." + NL);
+    lineas.push(despues ? "Correo: NINGUNO por ahora" + porque + ". Salen todos juntos con el último lote, o con " + BOTON_AVISOS + "."
+      : avisoDonantes(pasan, "entregado"));
     lineas.push("No se puede deshacer.");
   }
   if (p === "financiar") {
@@ -7465,6 +7572,7 @@ function aplicarPaso(){
   lineas.push("Regalos: " + muestra.slice(0, 40).join(", ") + (muestra.length > 40 ? " y " + (muestra.length - 40) + " más" : ""));
   if (!confirm(lineas.join(NL) + NL + NL + "¿Seguir?")) return;
   aviso("m-lote", "Aplicando…"); $("r-lote").innerHTML = "";
+  ponerAplicando(true);
   if (!ENVIANDO) aviso("m-envio", "");
   /* Desde ya, y no al empezar los correos: entre lo uno y lo otro se vuelve a
      leer todo, y el botón de pendientes quedaba a la vista varios segundos. */
@@ -7479,20 +7587,23 @@ function aplicarPaso(){
   if (p === "entregado") cuerpo.entrega = acta;
   enviar("/api/admin/regalos/estado", cuerpo).then(function(d){
     resultadoLote(cods, d, "m-lote", "r-lote");
+    /* «Falta: 3 regalo(s)…» del borrado ya no es cierto después de un lote. */
+    aviso("m-eliminar", "");
     SEL = {};
     limpiarDocumentos();
     return cargar().then(function(){
+      ponerAplicando(false);
       if (!conCorreo) return;
       if (despues) {
         if (d.correos_pendientes) aviso("m-envio", "No salió ningún correo: " + cuantos(d.correos_pendientes, "donante queda pendiente", "donantes quedan pendientes") +
-          ". Salen todos juntos con el próximo lote de «Entregado» sin esa casilla, o arriba con " + BOTON_AVISOS + ".");
+          ". Salen todos juntos con el próximo lote de «Entregado» sin marcar «Dejar los correos para el final», o arriba con " + BOTON_AVISOS + ".");
         return;
       }
       if (d.correos_pendientes || d.correos_error) return enviarAvisos(p, d.correos_pendientes || 0);
       ponerEnviando(false);
       if (d.correos_esperan) aviso("m-envio", textoCorreos({ enviados: 0, mal: [], faltan: 0, esperan: d.correos_esperan }));
     });
-  }).catch(function(e){ if (conCorreo) ponerEnviando(false); aviso("m-lote", motivo(e), true); });
+  }).catch(function(e){ ponerAplicando(false); if (conCorreo) ponerEnviando(false); aviso("m-lote", motivo(e), true); });
 }
 /* A QUIÉN LE LLEGA CORREO (23 dic 2026). El servidor le escribe una vez a cada
    donante —mismo correo, mismo idioma— con todos sus pedidos completos; un
@@ -7561,6 +7672,7 @@ function enviarAvisos(paso, faltan){
     D.avisos = null;
     ponerEnviando(false);
     aviso("m-envio", textoCorreos(T, porque), !!porque || T.mal.length > 0);
+    aviso("m-eliminar", "");
     return cargar();
   }
   function otra(){
@@ -7687,7 +7799,8 @@ document.addEventListener("click", function(ev){
   if ((b = t.closest("[data-sigue]"))) { irASigue(b.getAttribute("data-sigue"), b.getAttribute("data-z")); return; }
   if ((b = t.closest("[data-avisos]"))) {
     var pa = b.getAttribute("data-avisos"), xa = (D.avisos || {})[pa] || {};
-    if (ENVIANDO || !confirm("Enviar el correo de «" + ESTADOS[pa] + "» a " + cuantos(xa.listos || 0, "donante que todavía no lo tiene", "donantes que todavía no lo tienen") +
+    var na = pa === "entregado" ? D.ninos.filter(posterior).length : 0;
+    if (ENVIANDO || !confirm((na ? ojoAparte(na) + " Para que sea uno solo, Cancelar y entregar primero los que quedan aparte." + NL + NL : "") + "Enviar el correo de «" + ESTADOS[pa] + "» a " + cuantos(xa.listos || 0, "donante que todavía no lo tiene", "donantes que todavía no lo tienen") +
       ". Uno por persona, con todos sus pedidos completos." + NL + NL + "¿Seguir?")) return;
     enviarAvisos(pa, xa.listos || 0);
     return;
@@ -7697,7 +7810,7 @@ document.addEventListener("click", function(ev){
     F.zona = ""; F.estado = "posterior"; F.q = ""; F.donante = ""; F.comunidad = "";
     ponerFiltros(); limpiarDocumentos(); pintarNinos();
     $("r-lote").innerHTML = "";
-    aviso("m-lote", "La lista muestra los regalos cuyo pedido es posterior a la entrega de su zona. Antes de moverlos, habla con cada donante.");
+    aviso("m-lote", "La lista muestra los regalos cuyo pedido es posterior a la entrega de su zona. Si ya se decidió qué hacer con ellos, selecciónalos y sigue. " + QUE_HACER);
     return;
   }
   if ((b = t.closest("[data-publicar-listos]"))) {
@@ -7815,6 +7928,7 @@ document.addEventListener("click", function(ev){
   if (t.id === "b-paso") { aplicarPaso(); return; }
   if (t.id === "b-todos") {
     var fuera = marcarFiltrados(), dicho = pasoComun();
+    if ($("l-paso").value === "entregado") fuera += correosAlFinal(zonaComun(), true);
     pintarNinos();
     if (fuera) aviso("m-lote", (dicho + fuera).trim());
     return;
@@ -7847,8 +7961,19 @@ document.addEventListener("change", function(ev){
   if (t.id === "f-soltar" && t.files && t.files.length) { prepararLote(t.files, "m-soltar"); t.value = ""; return; }
   if (t.id === "l-paso" || t.id === "l-acta-sel" || t.id === "l-egreso-sel") {
     pintarExtrasPaso();
-    if (t.id === "l-paso" && t.value === "entregado") sugerirActa(zonaComun());
+    if (t.id === "l-paso" && t.value === "entregado") {
+      sugerirActa(zonaComun());
+      var alFinal = correosAlFinal(zonaComun(), true);
+      if (alFinal) aviso("m-lote", alFinal.trim());
+    }
     if (t.value === "otro") $(t.id === "l-acta-sel" ? "l-acta" : "l-egreso").focus();
+    return;
+  }
+  /* Puesta o quitada a mano: se respeta, y el letrero dice lo que quedó. */
+  if (t.id === "l-despues") {
+    DESPUES_A_MANO = true;
+    var zd = zonaComun(), nd = quedanAparte(zd ? [zd] : []);
+    if (nd) aviso("m-lote", t.checked ? textoAlFinal(nd) : ojoAparte(nd), !t.checked);
     return;
   }
   /* En «Por entregar», escoger la comunidad selecciona a sus niños y deja el
@@ -7900,14 +8025,17 @@ window.addEventListener("hashchange", function(){ abrirTab(location.hash.slice(1
    aquí se traen otra vez las actas, los egresos y los avisos, sin repintar la
    lista ni perder la selección ni el paso. Si en el medio se leyó todo de nuevo
    o hay un envío en curso, esta respuesta ya está vieja y no se usa. */
-document.addEventListener("visibilitychange", function(){
-  if (document.visibilityState !== "visible" || !D || ENVIANDO) return;
+function releerActas(){
   var antes = D;
-  pedir("/api/admin/regalos").then(function(d){
+  return pedir("/api/admin/regalos").then(function(d){
     if (D !== antes || ENVIANDO) return;
     D.actas = d.actas; D.egresos = d.egresos; D.avisos = d.avisos;
     pintarActasEgresos(); pintarAvisosPend();
-  }).catch(function(){});
+  });
+}
+document.addEventListener("visibilitychange", function(){
+  if (document.visibilityState !== "visible" || !D || ENVIANDO) return;
+  releerActas().catch(function(){});
 });
 abrirTab(location.hash.slice(1));
 pintarExtrasPaso();
@@ -41222,14 +41350,14 @@ function pedirPrevia(cuerpo){
     });
 }
 function hayCorreos(r){ return ((r && r.correos) || []).some(function(m){ return !m.sin_buzon; }); }
-function htmlCorreos(r){
+function htmlCorreos(r, verbo){
   var l = (r && r.correos) || [];
   var h = "";
   if (r && r.nota) h += '<p class="pn-nota">' + esc(r.nota) + "</p>";
   if (!l.length){ return h + (r && r.nota ? "" : '<p class="pn-bien">No se envía ningún correo.</p>'); }
   return h + l.map(function(m){
     if (m.sin_buzon) return '<p class="pn-nota">Un aviso interno al equipo no tiene buzón configurado: no saldrá.</p>';
-    return '<div class="pn-correo"><div class="pn-correo-cab">Se enviará este correo a <strong>' + esc(m.para) + "</strong>" +
+    return '<div class="pn-correo"><div class="pn-correo-cab">' + esc(verbo || "Se enviará este correo a") + " <strong>" + esc(m.para) + "</strong>" +
       (m.interno ? " (aviso interno del equipo)" : "") +
       "<small>Asunto: «" + esc(m.asunto) + "»" + (m.adjuntos && m.adjuntos.length ? " · adjunto: " + esc(m.adjuntos.join(", ")) : "") +
       "</small></div><pre>" + esc(m.texto) + "</pre></div>";
@@ -49847,7 +49975,10 @@ function abrirCorreo(id, op){
     ]);
     if (c.resultado === "simulado") h += '<p class="pn-nota">«Simulado» quiere decir que no salió: falta la llave del servicio de correo y el sistema solo lo anotó.</p>';
     h += '<p class="pn-h3">' + (d.previa ? "Cómo saldría hoy" : "El contenido") + "</p>";
-    if (d.previa) h += '<p class="ct-ayuda">El original no se guardó (Ley 1581). Esto es el mismo correo vuelto a armar con su plantilla y los datos de hoy.</p>' + htmlCorreos({ correos: d.previa });
+    if (d.previa) h += '<p class="ct-ayuda">El original no se guardó (Ley 1581). Esto es el mismo correo vuelto a armar con su plantilla y los datos de hoy.</p>' +
+      /* Uno que ya salió no «se enviará»; y si la dirección cambió después, no salió a la de hoy. */
+      htmlCorreos({ correos: d.previa }, c.resultado === "enviado" && d.previa.every(function(m){ return String(m.para).trim().toLowerCase() === String(c.para).trim().toLowerCase(); })
+        ? "Se envió a" : "Se enviaría a");
     else h += '<p class="pn-nota">' + esc(d.no || "No se puede volver a armar.") + "</p>";
     cajonCuerpo(h);
     var pie = "";

@@ -103,7 +103,8 @@ pestaña «Campaña y valores», salvo donde se dice otra cosa):
    o `/admin › Transferencias` si fue al banco). Si queda algo, el botón frena
    con `409 entregas_pendientes` y dice qué: «Falta: N regalo(s) financiados por
    entregar; M pedido(s) por confirmar o anular; D donante(s) sin su correo de
-   «Tus regalos llegaron»». Ahí cuentan los pedidos posteriores a la entrega (ver
+   «Tus regalos llegaron»». Si hay un correo a medio enviar, también lo dice:
+   se esperan 30 minutos. Ahí cuentan los pedidos posteriores a la entrega (ver
    su sección). La lista de compras, la planilla de entrega y ese correo
    necesitan los nombres: después del borrado, el correo ya no se ofrece ni
    sale. Solo si lo que falta ya no se va a hacer (un regalo perdido) se acepta
@@ -183,11 +184,16 @@ lo que el donante espera saber.
   «Dejar los correos para el final (falta otro lote)», «Entregado» mueve los
   regalos y no escribe a nadie; sus donantes quedan pendientes. El último lote
   se aplica SIN la casilla y ahí salen todos, un correo por donante, cada regalo
-  con el acta de su entrega. Se marca sola si en la zona quedan regalos aparte.
+  con el acta de su entrega. Se marca sola si en la zona quedan regalos aparte:
+  con el botón de «Lo que sigue», con «Seleccionar los filtrados» y al escoger el
+  paso en la lista. Quitada o puesta a mano, se respeta. Marcando casillas una
+  por una no se marca sola; por ese camino, o si alguien la quitó, la pregunta
+  empieza por «OJO: quedan N regalos aparte sin entregar…» (24 dic 2026).
   Si no hay otro lote, salen con «Enviar los avisos pendientes de «Entregado»».
 - **Mientras diga «Enviando…», no se cierra la pestaña ni se aplica otro lote.**
   «Aplicar» queda apagado para Despachado y Entregado, y el navegador pregunta
-  antes de cerrar. Si de todos modos se cierra, no se pierde ni se repite nada:
+  antes de cerrar. (Mientras dice «Aplicando…» está apagado en todos los pasos.)
+  Si de todos modos se cierra, no se pierde ni se repite nada:
   «Hoy» lo recuerda («Regalos: donantes sin su correo de entrega») y, al volver,
   «Lo que sigue» dice a cuántos donantes les falta su correo y trae
   el botón «Enviar los avisos pendientes de «Entregado»». Uno que estaba
@@ -209,7 +215,8 @@ el despacho quedaron registrados después de esa fecha, los corre a la misma.
 
 **Un acta no prueba la entrega de algo que se pidió después.** Si el pedido se
 hizo después de la fecha del acta (día colombiano), «Entregado» lo rechaza y
-dice por qué, y el resto del lote sigue. Ver «Pedidos posteriores a la entrega».
+dice por qué, y el resto del lote sigue. Si lo pagó la bolsa común, cuenta el día
+en que se le asignó ese dinero. Ver «Pedidos posteriores a la entrega».
 
 **Un acta con regalos entregados ya no se anula** (`409 acta_con_regalos`, y dice
 cuántos): los donantes tienen ese número y un regalo entregado no cambia de acta.
@@ -265,7 +272,9 @@ dato de un niño va en la dirección ni en `localStorage`.
   «Otra: escribir el número» y «Crear el acta en Entregas».
   El acta sugerida es la más reciente que nombra la comunidad de los
   seleccionados, o si no, la zona. Si el acta no nombra ni la comunidad ni la
-  zona, el confirm empieza por «OJO: el acta es de otro lugar». El confirm de
+  zona, el confirm empieza por «OJO: el acta es de otro lugar». Si su fecha no es
+  la de la entrega de la zona, lo dice sin «OJO» («La entrega de Leticia figura
+  el 8 dic y esta acta es del 18 dic.»): puede ser correcto. El confirm de
   «Entregado» dice la fecha que verá el donante y a cuántos donantes se les
   escribe («Correo: a N donantes, uno por persona y una sola vez.», y cuántos
   pedidos esperan a su último regalo). El acta, el egreso, la guía y
@@ -491,15 +500,22 @@ después.
   filtro puesto, sí.
 - **Qué deja hacer el sistema.** Marcados a mano, «Comprado» y «Despachado» los
   aceptan («Despachado» le escribe al donante). «Entregado» no los acepta con
-  un acta anterior al pedido: los rechaza uno por uno, el resto del lote sigue,
-  y el motivo dice el pedido, su fecha y la del acta. Con el acta de una
-  entrega posterior al pedido sí pasan. Se compara el día en que se hizo el
-  pedido, no el del pago, y no hay forma de saltárselo. Un pedido ya pagado
-  tampoco se puede anular desde el panel.
+  un acta anterior al pedido: si no pasa ninguno, la pantalla lo dice y no
+  pregunta nada; si pasa una parte, la pregunta empieza por «OJO: no van a
+  pasar…» y los correos esperan. El motivo dice el pedido, su fecha y la del
+  acta. Con el acta de una entrega posterior al pedido sí pasan. Se compara el
+  día en que se hizo el pedido, no el del pago, y no hay forma de saltárselo. Un
+  pedido ya pagado tampoco se puede anular desde el panel.
+- **Lo que decide es qué día llegó ese regalo al niño.** Si fue otro día, después
+  del pedido, se registra el acta de ese día. Si fue en la misma entrega de los
+  demás (el donante lo escogió cuando el niño ya lo tenía), **no se registra un
+  acta con otra fecha**: sería un documento falso, y su número le llega al
+  donante. Se pregunta antes de seguir.
 - **Qué se hace con cada uno lo decide Sebas.** Los tres de Leticia se
-  entregaron (Sebas, 23 dic 2026) y se avisan en la misma ronda que los demás:
-  ver el paso 3 de abajo. Mientras no se decida, se dejan en «Financiado». Si ese donante tiene otros pedidos que sí
-  se entregaron, su correo sale con esos y no menciona el que falta.
+  entregaron (Sebas, 23 dic 2026) y se avisan en la misma ronda que los demás;
+  falta confirmar qué día: ver «El segundo lote», abajo. Mientras no se decida, se
+  dejan en «Financiado». Si ese donante tiene otros pedidos que sí se entregaron, su
+  correo sale con esos y no menciona el que falta.
 - **Frenan el borrado de los datos.** Mientras sigan sin resolverse, «Eliminar
   los datos personales de la campaña» responde «Falta: N regalo(s) financiados
   por entregar…» (`409 entregas_pendientes`). Conviene resolverlos antes del
@@ -513,14 +529,18 @@ le escribe a cada donante y no se deshace.** `ops/probar-regalos-entrega.py`
 prueba el servidor con datos ficticios y un Resend de mentira: el lote, a quién
 se le escribe, que no se repita aunque se pida dos veces a la vez, los pedidos
 posteriores, y qué pasa si un correo se rechaza, se acaba el cupo o el registro
-no se puede escribir. De la pantalla solo prueba el envío por tandas, no los
-clics ni cómo se ve.
+no se puede escribir. De la pantalla prueba qué queda marcado, qué pregunta y
+cuándo escribe, pero no cómo se ve.
 
 **0. Antes de empezar.**
 - Que esta versión esté en producción (`node ops/en-produccion.mjs`).
 - Tener a mano el acta en papel del 8 dic, ya firmada, escaneada o fotografiada
   (solo el acta: nada de fotos de niños ni de la planilla de acudientes).
 - Unos minutos seguidos: el paso 3 no se deja a medias.
+- En el computador. En el celular cabe, pero la barra de abajo ocupa media
+  pantalla y del acta escogida solo se lee el comienzo.
+- Preguntar **qué día se entregaron los tres regalos de los pedidos posteriores**.
+  Los demás no dependen de esa respuesta; los tres, sí (ver el segundo lote).
 
 **1. Crear el acta.** En `/admin/regalos`, pestaña «Niños y regalos», el
 enlace «Crear el acta en Entregas» (aparece al escoger «Marcar entregado (con
@@ -550,10 +570,10 @@ entrega`:
 
 **2. «Comprado» en lote.** Volver a `/admin/regalos` (la lista de actas se
 actualiza sola al volver a la pestaña). En «Lo que sigue», fila «Por comprar»,
-botón **«Leticia · N»**. Si al lado dice que unos quedan aparte, son los pedidos
-posteriores a la entrega: se dejan así. Abajo queda «Marcar comprado» con los de
-Leticia seleccionados; el egreso es opcional («Sin egreso por ahora»).
-**Aplicar** pregunta, una línea por dato:
+botón **«Leticia · N»**: ese botón, no los filtros. Si al lado dice que unos
+quedan aparte, son los pedidos posteriores a la entrega: se dejan así. Abajo queda
+«Marcar comprado» con los de Leticia seleccionados; el egreso es opcional («Sin
+egreso por ahora»). **Aplicar**, un solo clic, pregunta, una línea por dato:
 
 ```
 Marcar comprado: N regalos
@@ -566,10 +586,12 @@ Regalos: LET-…
 Aceptar. Queda «N movido(s).» y no sale ningún correo.
 
 **3. «Entregado» en lote, con el acta.** En «Lo que sigue», fila «Por entregar»,
-botón **«Leticia · N»** (ya no sale «Por despachar» para Leticia). Quedan
-seleccionados los del paso 2, el paso **«Marcar entregado (con acta)»** y el
-acta sugerida (la de sector «Leticia»). Si no se sugiere, escogerla en «Acta de
-entrega». **Aplicar** y leer la pregunta entera:
+botón **«Leticia · N»** (otra vez el botón, no los filtros; ya no sale «Por
+despachar» para Leticia). Quedan seleccionados los del paso 2, el paso **«Marcar
+entregado (con acta)»**, el acta sugerida (la de sector «Leticia») y, como hay
+regalos aparte, la casilla «Dejar los correos para el final (falta otro lote)»
+marcada. Si no se sugiere el acta, escogerla en «Acta de entrega». **Aplicar**, un
+solo clic, y leer la pregunta entera:
 
 ```
 Marcar entregado (con acta): N regalos
@@ -577,37 +599,64 @@ Zona: Leticia
 Comunidad: …
 Acta: AE-2026-… · 8 dic 2026 · Leticia · … · sin regalos todavía
 Fecha de entrega que verá el donante: la del acta, 8 dic 2026.
-Correo: a N donantes, uno por persona y una sola vez.
+Correo: NINGUNO por ahora. Salen todos juntos con el último lote, o con «Enviar los avisos pendientes».
 No se puede deshacer.
 Regalos: LET-…
 
 ¿Seguir?
 ```
 
-- El acta y su fecha tienen que ser las del paso 1.
-- **Si quedan regalos aparte, los correos esperan.** La casilla «Dejar los
-  correos para el final» ya viene marcada y la pregunta dice «Correo: NINGUNO por
-  ahora…». Se acepta así, y al terminar dice «No salió ningún correo: N donantes
-  quedan pendientes…». **No tocar todavía «Enviar los avisos pendientes».**
-  Después, el segundo lote:
-  1. Registrar otra acta como en el paso 1, con la fecha real de esa segunda
-     entrega (del día del último pedido o posterior).
-  2. «Verlos», «Seleccionar los filtrados», «Marcar comprado», **Aplicar**.
-  3. Otra vez «Seleccionar los filtrados»: queda «Marcar entregado (con acta)»
-     con la segunda acta. La casilla de los correos va SIN marcar. **Aplicar**:
-     ahora la pregunta dice a cuántos donantes se les escribe, los de los dos
-     lotes, y salen todos.
-- **Si empieza por «OJO», Cancelar.** «OJO: el acta es de otro lugar…» es que se
-  escogió la que no era. «OJO: no van a pasar LET-…, porque su pedido es
-  posterior a esta acta…» es que se marcó a mano alguno de los que quedan aparte.
+- El acta y su fecha tienen que ser las del paso 1. Si no se publicó, el acta dice
+  además «en borrador»: también sirve. Si sale «La entrega de Leticia figura el 8
+  dic y esta acta es del …», se escogió otra acta: Cancelar y escoger la del 8.
+- **Si empieza por «OJO», Cancelar.**
+  - «OJO: quedan 3 regalos aparte sin entregar. Si escribes ahora, quien tenga
+    pedidos en los dos grupos recibirá dos correos…»: la casilla está sin marcar.
+    Marcarla y volver a Aplicar.
+  - «OJO: el acta es de otro lugar…»: se escogió la que no era.
+  - «OJO: no van a pasar LET-…, porque su pedido es posterior a esta acta…»: se
+    marcó a mano alguno de los que quedan aparte. Volver al botón «Leticia · N».
+
+Aceptar. Mientras dice «Aplicando…», «Aplicar» está apagado: no hay que repetir el
+clic. Al terminar dice «N movido(s).» (y, si el acta no se ha publicado, que sigue
+en borrador) y «No salió ningún correo: N donantes quedan pendientes…». Si sale
+«No se movieron…», recargar la página y mirar «Lo que sigue» antes de repetir
+nada. **No tocar todavía «Enviar los avisos pendientes de «Entregado»»**, aunque
+«Hoy» lo recuerde: por eso su pregunta también empieza por «OJO: quedan…».
+
+**El segundo lote: los tres que quedaron aparte.** Depende de qué día los
+recibieron los niños:
+
+- **Otro día, después del pedido.** Se registra otra acta como en el paso 1, con la
+  fecha real de esa segunda entrega, y se sigue abajo. Si fue el 17, el donante verá
+  «Financiado» el 18 (el día en que se confirmó el pago) y «Entregado» el 17: es
+  correcto, pero conviene saberlo antes.
+- **El 8 de diciembre, con los demás.** No registrar una segunda acta con otra
+  fecha. El acta del 8 no los deja pasar y la pantalla no tiene cómo saltárselo:
+  parar aquí y pedir la excepción, que es un cambio en el sistema. Los tres siguen
+  como están y los correos del primer lote esperan. Si la respuesta tarda, se
+  pueden mandar con «Enviar los avisos pendientes de «Entregado»», a sabiendas de
+  que quien tenga pedidos en los dos grupos recibirá dos correos.
+
+Con la segunda acta registrada:
+1. «Verlos» y «Seleccionar los filtrados». Queda «Marcar comprado». **Aplicar**.
+2. Otra vez «Seleccionar los filtrados»: queda «Marcar entregado (con acta)» con la
+   segunda acta. La casilla de los correos va SIN marcar. **Aplicar**. Ahora la
+   pregunta dice «Correo: a N donantes, uno por persona y una sola vez.», que son
+   los de los dos lotes, y al aceptar salen todos.
+
+- Si dice «No se aplicó nada: no van a pasar LET-…, porque su pedido es posterior a
+  esta acta…», la fecha del acta escogida es anterior a esos pedidos. No se registra
+  otra solo para que pasen: se confirma qué día fue la entrega.
+- Si los tres se entregaron en días distintos, cada día lleva su acta y su lote: la
+  casilla va marcada en todos menos en el último.
 - Después de «una sola vez.» puede decir «N pedidos esperan: les faltan regalos
   por entregar, y su correo sale cuando llegue el último.»: son de quienes
   también tienen un regalo en otra zona. Es lo correcto.
 
-Aceptar. Primero sale el resultado del lote («N movido(s).», cuáles pasaron, y
-si el acta sigue en borrador). Debajo empieza «Enviando los correos…»: **no
-cerrar la pestaña ni aplicar otro lote hasta que diga «N correos enviados, uno
-por donante.»**.
+Primero sale el resultado del lote («N movido(s).» y cuáles pasaron). Debajo
+empieza «Enviando los correos…»: **no cerrar la pestaña ni aplicar otro lote hasta
+que diga «N correos enviados, uno por donante.»**.
 
 Si se detiene, lo dice en ese mismo renglón, y siempre se sigue igual: con el
 botón «Enviar los avisos pendientes de «Entregado»», que queda en «Lo que
@@ -624,8 +673,15 @@ sigue». A quien ya le llegó no se le repite.
   `RESEND_API_KEY` en Cloudflare. Con la llave puesta, el botón vuelve con todos.
 
 **4. Comprobar.** En `/admin › Sistema › Correos`, abrir uno de los que acaban
-de salir: el panel lo vuelve a armar igual, con el enlace de seguimiento del
-donante. En ese seguimiento debe decir «Comprado» 8 de diciembre, «En camino»
-sin fecha (no se marcó «Despachado») y «Entregado» 8 de diciembre, con el acta
-AE-2026-…. En `/admin/regalos` no debe quedar el botón «Enviar los avisos
-pendientes de «Entregado»», y en «Por comprar» solo los que quedan aparte.
+de salir. Dice «Se envió a …»: el panel lo vuelve a armar para verlo, con el
+enlace de seguimiento del donante, y abrirlo no lo manda otra vez. En ese
+seguimiento:
+- El primero de la lista suele ser el de un pedido posterior: «Comprado» y
+  «Entregado» llevan la fecha de la segunda acta, con su número.
+- Los del primer lote dicen «Comprado» y «Entregado» 8 de diciembre, con la primera
+  acta. «En camino» va sin fecha, porque no se marcó «Despachado».
+- Quien tiene pedidos en los dos grupos recibió un solo correo, con las dos actas, y
+  cada pedido muestra la suya.
+
+En `/admin/regalos`, «Lo que sigue» no debe dejar nada de Leticia en «Por comprar»
+ni en «Por entregar», ni el botón «Enviar los avisos pendientes de «Entregado»».
