@@ -302,6 +302,40 @@ todo.append(linea("reintento de la reversa: no vuelve a marcar ni a avisar",
 
 d1(f"DELETE FROM certificados WHERE numero='{num16}';")
 
+# ---- 18. un pago devuelto siempre avisa, haya o no certificado (24 dic 2026) ---
+# Antes, sin certificado de por medio, el aporte bajaba a «rechazada» en
+# silencio. Si pagaba un pedido de Regalos, el regalo se compraba igual.
+def avisos_de(guia):
+    s = d1(f"SELECT asunto FROM correos WHERE etiqueta='reversa-wompi' AND guia='{guia}';")
+    return re.findall(r'"asunto":\s*"([^"]*)"', s)
+
+g18, rg18 = crear(70000), "RG-TEST-" + RUN[-6:]
+enviar(evento("tx-devuelto-" + RUN, "APPROVED", 7000000, g18))
+d1(f"INSERT INTO regalo_pedidos (ref, campana_id, token, via, estado, total_cop, guia, nombre, email) "
+   f"VALUES ('{rg18}', 'navidad-2026', 't{RUN[-6:]}', 'cop', 'pagado', 70000, '{g18}', 'Donante Prueba', 'prueba@example.com');")
+sanos = avisos_de(g18)
+enviar(evento("tx-devuelto-" + RUN, "VOIDED", 7000000, g18))
+av = avisos_de(g18)
+todo.append(linea("pago devuelto sin certificado: el equipo se entera, con el pedido de Regalos",
+                  not sanos and len(av) == 1 and g18 in av[0] and rg18 in av[0], str(av)))
+todo.append(linea("y el aporte queda rechazado", aporte(g18).get("estado") == "rechazada", aporte(g18).get("estado")))
+enviar(evento("tx-devuelto-" + RUN, "REFUNDED", 7000000, g18))
+todo.append(linea("otro evento de la misma devolución no repite el aviso", len(avisos_de(g18)) == 1))
+
+# Uno que ya salió a terreno no cambia de estado, así que ese no es el candado.
+g19 = crear(75000)
+enviar(evento("tx-terreno-" + RUN, "APPROVED", 7500000, g19))
+d1(f"UPDATE aportes SET estado='entregada' WHERE guia='{g19}';")
+enviar(evento("tx-terreno-" + RUN, "VOIDED", 7500000, g19))
+enviar(evento("tx-terreno-" + RUN, "REFUNDED", 7500000, g19))
+todo.append(linea("un aporte ya entregado avisa una sola vez y no cambia de estado",
+                  len(avisos_de(g19)) == 1 and aporte(g19).get("estado") == "entregada",
+                  f"avisos={len(avisos_de(g19))} estado={aporte(g19).get('estado')}"))
+g20 = crear(60000)
+enviar(evento("tx-rechazo-" + RUN, "DECLINED", 6000000, g20))
+todo.append(linea("un pago que nunca se aprobó no avisa de devolución", avisos_de(g20) == []))
+d1(f"DELETE FROM regalo_pedidos WHERE ref='{rg18}';")
+
 # ---- el correo escrito en Donar llega lleno a Wompi (23 nov 2026) ------------
 def checkout_crudo(payload):
     global _N_CHECKOUT

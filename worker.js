@@ -1881,6 +1881,11 @@ async function aplicarEstado(env, guia, tx, estado) {
   if (["rechazada", "error"].includes(nuevo) && fila.aprobada_en) {
     try { await revisarCertificadoPorReversa(env, guia, estado); }
     catch (e) { console.error("guardián de reversa", guia, e && e.message); }
+    /* Y se avisa aunque no haya certificado (24 dic 2026): sin él, un pago
+       anulado en Wompi bajaba el aporte a «rechazada» sin que nadie lo supiera,
+       y si era de Regalos, el regalo se seguía comprando. */
+    try { await avisarReversaWompi(env, fila, estado); }
+    catch (e) { console.error("aviso de reversa", guia, e && e.message); }
   }
 
   /* Un aporte ya entregado no vuelve atrás por un webhook tardío. */
@@ -1981,6 +1986,48 @@ async function aplicarEstado(env, guia, tx, estado) {
     try { await membresiaTrasCobro(env, fila, nuevo); }
     catch (e) { console.error("membresia tras cobro", guia, e && e.message); }
   }
+}
+
+/* Una vez por aporte: Wompi reintenta cada evento hasta cuatro veces, y un
+   aporte ya entregado no cambia de estado, así que ese estado no sirve de
+   candado. Sirve el registro de correos; si el envío falló, se reintenta. */
+async function avisarReversaWompi(env, fila, evento) {
+  const ya = await env.DB.prepare(
+    "SELECT 1 FROM correos WHERE etiqueta = 'reversa-wompi' AND guia = ? AND resultado <> 'fallo' LIMIT 1"
+  ).bind(fila.guia).first();
+  if (ya) return;
+  await anotarIncidente(env, "pago-devuelto", fila.guia, "Wompi pasó a " + evento + " un pago que ya estaba aprobado");
+  const para = env.CORREO_AVISOS;
+  if (!para) return avisoSinBuzon(env, "reversa-wompi");
+  const rg = await regalosDeReversa(env, fila.guia);
+  const titulo = "Le devolvieron la plata a un aporte: " + fila.guia + (rg ? " · regalos " + rg.ref : "");
+  const filas = [["Guía", fila.guia], ["Monto", fmtPesos(fila.monto_centavos) + " COP"], ["Estado en Wompi", evento]];
+  if (rg) filas.push(["Pedido de regalos", rg.ref], ["Regalos", rg.lista || (rg.bolsa ? "aporte a la bolsa" : "ninguno")]);
+  /* El que ya salió a terreno no cambia de estado (ver aplicarEstado). */
+  const parrafos = [["en_distribucion", "entregada"].includes(fila.estado)
+    ? "El dinero ya no está, pero el aporte ya había salido a terreno y no se cambió de estado. Revísalo en /admin › Aportes."
+    : "El aporte quedó como rechazado: el dinero ya no está."];
+  if (rg) parrafos.push("Ese aporte pagó un pedido de Regalos. El pedido sigue «pagado» y sus regalos siguen su recorrido: el sistema no los devuelve solo. " +
+    "Antes de comprarlos o de marcarlos entregados, decidan qué hacer: al marcar «Entregado», a esa persona le sale su correo.");
+  parrafos.push("Si ese aporte tenía certificado, quedó marcado EN REVISIÓN y su PDF sale sellado. Anularlo es una decisión tuya, en /admin.");
+  await enviarCorreo(env, {
+    para,
+    asunto: "ATENCIÓN · " + titulo,
+    texto: [titulo, "", parrafos.join("\n\n"), "", filas.map(([k, v]) => k + ": " + v).join("\n")].join("\n"),
+    html: plantillaCorreo({ titulo, parrafos, filas }),
+    etiqueta: "reversa-wompi", guia: fila.guia
+  });
+}
+
+/* Si el aporte devuelto pagó regalos, qué pedido es y en qué va cada regalo.
+   Sin nombres: el pedido y los códigos bastan para encontrarlos en el panel. */
+async function regalosDeReversa(env, guia) {
+  try {
+    const p = await env.DB.prepare("SELECT ref, bolsa FROM regalo_pedidos WHERE guia = ? AND estado = 'pagado'").bind(guia).first();
+    if (!p) return null;
+    const r = (await env.DB.prepare("SELECT codigo, estado FROM regalos WHERE pedido_ref = ? ORDER BY codigo").bind(p.ref).all()).results || [];
+    return { ref: p.ref, bolsa: !!p.bolsa, lista: r.map((x) => x.codigo + " (" + x.estado + ")").join(", ") };
+  } catch (e) { return null; }
 }
 
 /* Marca en revisión el certificado de un aporte cuyo pago se cayó después de
