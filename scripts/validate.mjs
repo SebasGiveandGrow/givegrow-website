@@ -2591,4 +2591,15 @@ try {
   else ok("data/links-wompi.json: " + L.length + " link(s) de Wompi con su proyecto");
 } catch (e) { err("check #31 · no se pudo leer data/links-wompi.json: " + e.message); }
 
+/* CHECK #32 · marcas de conflicto olvidadas (26 dic 2026). Al mezclar una rama
+   quedaron «<<<<<<<» en index.html y el gate salió en verde: se habrían visto en
+   la página. Mira lo que git conoce, con o sin commit. */
+try {
+  const r = spawnSync("git", ["grep", "-nIE", "^(<{7}|>{7}|[|]{7})( |$)"], { encoding: "utf8" });
+  if (r.status > 1 || r.error) throw new Error(r.error ? r.error.message : r.stderr.trim());
+  const hallados = r.stdout.trim().split("\n").filter(Boolean).map((l) => l.split(":").slice(0, 2).join(":"));
+  if (hallados.length) err("check #32 · marcas de conflicto de git sin resolver: " + hallados.slice(0, 6).join(", ") + (hallados.length > 6 ? "…" : ""));
+  else ok("sin marcas de conflicto de git");
+} catch (e) { err("check #32 · no se pudieron buscar marcas de conflicto: " + e.message); }
+
 process.exit(fail);
