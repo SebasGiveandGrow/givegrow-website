@@ -24,6 +24,10 @@ mano», anular el acta que respalda la entrega, y la pantalla mientras envía.
 Las secciones 19 a 21 miran que, si la familia retira la autorización con el
 regalo ya pagado, el donante deje de ver los datos del niño y siga viendo su
 regalo: en el seguimiento, en cada correo y en la bolsa común.
+Las secciones 22 a 24 (24 dic 2026) miran los otros caminos al mismo lote: que
+la pantalla avise antes de escribir si quedan regalos aparte, que no pregunte
+por un lote que se va a rechazar entero, que un segundo clic no lo repita, que
+el borrado vea los correos a medio enviar, y qué dice un correo que ya salió.
 
 El Worker tiene llave de correo y le habla a un Resend DE MENTIRA que atiende
 esta misma batería: `BUZON` es lo que de verdad salió, y se le puede decir a
@@ -128,16 +132,18 @@ const els = {}, v = { apagado: {} };
 const mudo = () => new Proxy(function () {}, { set: (t, k, x) => (t[k] = x, true), apply: () => mudo(),
   get: (t, k) => k in t ? t[k] : k === Symbol.toPrimitive ? () => "" : mudo() });
 const el = (id) => els[id] || (els[id] = mudo());
-const document = mudo(); document.getElementById = el;
-let guion;
+const document = mudo(), oye = {}; document.getElementById = el;
+document.addEventListener = (t, f) => (oye[t] = oye[t] || []).push(f);
+let guion, frena = null, acepta = true, frescas = null;
 const fetch = (url, o) => {
-  if (url === "/api/admin/regalos/estado") return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ movidos: 1, correos_pendientes: 11 })) });
+  if (url === "/api/admin/regalos/estado") { v.lotes = (v.lotes || 0) + 1; return Promise.resolve(frena).then(() => ({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ movidos: 1, correos_pendientes: 11 })) })); }
+  if (url === "/api/admin/regalos" && frescas) return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ actas: frescas, egresos: [], avisos: {} })) });
   if (url !== "/api/admin/regalos/correos") return new Promise(() => {});
   v.durante.push(el("b-paso").disabled); v.saltar.push(JSON.parse(o.body).saltar);
   const d = JSON.stringify(guion.shift());
   return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(d) });
 };
-const c = require("vm").createContext({ document, fetch, window: mudo(), history: mudo(), location: { hash: "" }, confirm: (t) => (v.pregunta = t, true) });
+const c = require("vm").createContext({ document, fetch, window: mudo(), history: mudo(), location: { hash: "" }, confirm: (t) => (v.pregunta = t, v.preguntas = (v.preguntas || 0) + 1, acepta) });
 require("vm").runInContext(require("fs").readFileSync(0, "utf8"), c);
 c.D = { avisos: {} };
 const ronda = async (...tandas) => {
@@ -168,6 +174,54 @@ const ronda = async (...tandas) => {
   v.lote1 = await lote(() => c.irASigue("por_entregar", "leticia"));
   c.D.ninos[0].estado = "entregado"; c.D.ninos[1].estado = "comprado";
   v.lote2 = await lote(() => { c.F.estado = "posterior"; c.marcarFiltrados(); c.pasoComun(); });
+  /* Los otros caminos al mismo lote (sección 22). */
+  const espera = async () => { for (let i = 0; i < 20; i++) await new Promise((s) => setTimeout(s, 5)); };
+  const clic = (id, dato, valor) => oye.click.forEach((f) => f({ target: { id, closest: (s) => s === "[" + dato + "]" ? { getAttribute: () => valor } : null } }));
+  const escoge = (id, x) => { const k = typeof x === "boolean" ? "checked" : "value"; el(id)[k] = x;
+    oye.change.forEach((f) => f({ target: { id, [k]: x, hasAttribute: () => false } })); };
+  const mira = () => ({ marcada: el("l-despues").checked, paso: el("l-paso").value, dice: el("m-lote").textContent });
+  /* Como al cargar: esos niños, esa selección, ese acta. Sin selección, por el filtro «Comprado». */
+  const poner = (ninos, sel, acta) => {
+    c.D.ninos = ninos; c.D.avisos = {}; c.SEL = {}; (sel || []).forEach((k) => { c.SEL[k] = true; });
+    c.F.zona = ""; c.F.estado = "comprado"; el("l-paso").value = sel ? "entregado" : "comprado"; c.limpiarDocumentos(); el("m-lote").textContent = "";
+    if (acta) el("l-acta-sel").value = acta;
+    v.preguntas = v.lotes = 0; v.pregunta = ""; v.durante = []; v.saltar = []; guion = [{ correos: 11, correos_pendientes: 0 }];
+  };
+  const aplica = async () => { c.aplicarPaso(); await espera(); return { pregunta: v.pregunta, preguntas: v.preguntas, lotes: v.lotes, tandas: v.saltar.length, ...mira() }; };
+  const A = nino("LET-0001", "comprado", "RG-2026-000001", "2026-11-20"), T1 = nino("LET-0002", "comprado", "RG-2026-000002", "2026-12-14"),
+    T2 = nino("LET-0003", "financiado", "RG-2026-000003", "2026-12-17"), T3 = nino("LET-0004", "comprado", "RG-2026-000004", "2026-12-17"), AE8 = "AE-2026-000001", AE20 = "AE-2026-000002";
+  acepta = false; v.otros = {}; const o = v.otros;
+  poner([A, T2]); clic("b-todos"); o.filtro = mira();
+  escoge("l-despues", false); o.quitada = mira(); clic("b-todos"); escoge("l-paso", "comprado"); escoge("l-paso", "entregado"); o.respeta = mira();
+  o.ojo = await aplica();
+  poner([A]); clic("b-todos"); o.nada = mira(); escoge("l-despues", true); clic("b-todos"); o.puesta = mira();
+  poner([A, T2], ["LET-0001"]); el("l-paso").value = "comprado"; escoge("l-paso", "entregado"); o.paso = mira();
+  poner([A, T2]); c.D.avisos = { entregado: { listos: 5, pedidos: [] } }; clic("", "data-avisos", "entregado"); o.pendientes = v.pregunta;
+  poner([A]); c.D.avisos = { entregado: { listos: 5, pedidos: [] } }; clic("", "data-avisos", "entregado"); o.pendientes_sin = v.pregunta;
+  poner([A], ["LET-0001"], AE20); o.otra_fecha = (await aplica()).pregunta;
+  poner([A], ["LET-0001"], AE8); o.su_fecha = (await aplica()).pregunta;
+  acepta = true;
+  poner([A, T1, T3], ["LET-0002", "LET-0004"], AE8); o.ninguno = await aplica();
+  poner([A, T2], ["LET-0003"], AE20); o.sin_comprar = await aplica();
+  c.D.actas.push({ numero: "AE-2026-000003", fecha: "2026-12-15", sector: "Leticia", lugar: "", regalos: 0 });
+  poner([T1, T3], ["LET-0002", "LET-0004"], "AE-2026-000003"); o.parte = await aplica();
+  acepta = false; poner([T1, T3], ["LET-0002", "LET-0004"], "AE-2026-000003"); o.cancela = await aplica(); escoge("l-acta-sel", AE20); o.la_buena = await aplica(); acepta = true;
+  /* Escrita a mano: una recién registrada, que la lista todavía no trae, y una que no existe. */
+  frescas = c.D.actas.concat({ numero: "AE-2026-000004", fecha: "2026-12-15", sector: "Leticia", lugar: "", regalos: 0 });
+  for (const [k, numero] of [["a_mano", "ae-2026-000004"], ["no_esta", "AE-2026-000099"]]) {
+    poner([T1, T3], ["LET-0002", "LET-0004"], "otro"); el("l-acta").value = numero; o[k] = await aplica();
+  }
+  frescas = null;
+  const B = Object.assign(nino("LET-0005", "comprado", null, null), { bolsa_donantes: [{ ref: "RG-2026-000005", dia: "2026-12-14" }] });
+  poner([A, B]); clic("b-todos"); o.bolsa = { ...mira(), sel: Object.keys(c.SEL) };
+  o.doble = {};
+  for (const paso of ["comprado", "entregado"]) {
+    poner([paso === "comprado" ? T2 : A], [paso === "comprado" ? "LET-0003" : "LET-0001"], AE8); el("l-paso").value = paso; el("l-despues").checked = true; el("m-eliminar").textContent = "Falta: 3";
+    let suelta; frena = new Promise((s) => { suelta = s; });
+    c.aplicarPaso(); c.aplicarPaso(); el("l-paso").value = "publicar"; c.pintarExtrasPaso(); const apagado = el("b-paso").disabled; el("l-paso").value = paso;
+    suelta(); await espera(); frena = null;
+    o.doble[paso] = [apagado, v.preguntas, v.lotes, el("b-paso").disabled, el("m-eliminar").textContent];
+  }
   Object.assign(v, { durante, saltar });
   console.log(JSON.stringify(v));
 })();
@@ -273,7 +327,7 @@ sql("UPDATE regalo_categorias SET valor_cop = 60000, valor_usd = 20 WHERE id = '
     + ", ".join(regalos) + "; "
     "INSERT INTO regalo_pedido_items (pedido_ref, regalo_id, valor_cop, valor_usd, resultado) VALUES " + ", ".join(items) + "; "
     "UPDATE regalos SET financiado_por = 'bolsa' WHERE id = %d; "
-    "INSERT INTO regalo_bolsa_usos (regalo_id, pedido_ref, moneda, monto, creado_por) VALUES (%d, '%s', 'COP', 60000, 'prueba'); "
+    "INSERT INTO regalo_bolsa_usos (regalo_id, pedido_ref, moneda, monto, creado_por, creado_en) VALUES (%d, '%s', 'COP', 60000, 'prueba', '2026-11-25 15:00:00'); "
     "UPDATE regalo_pedidos SET bolsa_usado = 60000 WHERE ref = '%s'; "
     # Un acta de la brigada, otra de Regalos con fecha futura (escritas directo:
     # el formulario ya no deja crear la futura) y las de dos entregas posteriores.
@@ -334,10 +388,20 @@ mal = d.get("rechazados") or {}
 linea(st == 200 and d.get("movidos") == 14 and list(mal) == [LET_TARDE],
       "Alfa: 14 movidos y uno no, el del pedido posterior al acta (%s %s)" % (d.get("movidos"), list(mal)))
 linea(POSTERIOR in mal.get(LET_TARDE, "") and "9 de diciembre de 2026, posterior a la entrega del 8 de diciembre de 2026" in mal.get(LET_TARDE, "")
-      and "hablar con el donante" in mal.get(LET_TARDE, ""), "con su motivo (%s)" % mal.get(LET_TARDE))
+      and "Si la entrega fue OTRO día" in mal.get(LET_TARDE, "") and "no registres un acta con otra fecha" in mal.get(LET_TARDE, ""), "con su motivo y qué hacer (%s)" % mal.get(LET_TARDE))
 linea(d.get("correos_pendientes") == 1 and d.get("correos_esperan") == 13,
       "Alfa: un donante por avisar, el del mismo 8 dic; 13 pedidos esperan su último regalo (%s / %s)" % (d.get("correos_pendientes"), d.get("correos_esperan")))
 linea(any("borrador" in a for a in (d.get("avisos") or [])), "avisa que el acta sigue en borrador (%s)" % d.get("avisos"))
+# Un aporte de noviembre que se asignó a este niño el 14 dic: el donante leería
+# «financiado 14, entregado 8». Cuenta el día de la asignación, no el del aporte.
+sql("UPDATE regalo_bolsa_usos SET creado_en = '2026-12-14 15:00:00' WHERE regalo_id = %d" % ID_BOLSA)
+st, d = mover("entregado", [LET_BOLSA], entrega=ACTA)
+m = (d.get("rechazados") or {}).get(LET_BOLSA, "")
+linea(st == 200 and d.get("movidos") == 0 and "bolsa común es del 14 de diciembre de 2026, posterior a la entrega del 8" in m, "lo que la bolsa pagó después de la entrega tampoco pasa, y lo dice (%s)" % m)
+linea(d.get("avisos") == [], "si no se movió nada, no pide publicar el acta (%s)" % d.get("avisos"))
+b = [x.get("bolsa_donantes") for x in pedir("/api/admin/regalos")[1].get("ninos", []) if x["codigo"] == LET_BOLSA]
+linea(bool(b and b[0]) and b[0][0].get("dia") == "2026-12-14", "y la pantalla recibe ese día, para apartarlo (%s)" % b)
+sql("UPDATE regalo_bolsa_usos SET creado_en = '2026-11-25 15:00:00' WHERE regalo_id = %d" % ID_BOLSA)
 st, d = mover("entregado", beta, entrega=ACTA)
 linea(st == 200 and d.get("movidos") == 14, "Beta: 14 movidos (%s)" % d.get("movidos"))
 linea(d.get("correos_pendientes") == 11 and d.get("correos_esperan") == 1,
@@ -548,7 +612,7 @@ linea(v.get("apagado") == {"comprado": False, "despachado": True, "entregado": T
 linea(v.get("saltar") == [[], ["RG-2026-009799"], ["RG-2026-009799"]], "cada tanda dice cuáles ya fallaron, y sin avance se detiene (%s)" % v.get("saltar"))
 linea("11 correos enviados" in v.get("texto", "") and "se detuvo" in v.get("texto", "") and "Falta 1 donante" in v.get("texto", ""), "y lo dice (%s)" % v.get("texto"))
 linea("No salió ninguno: falta la llave" in v.get("sin_llave", ""), "sin llave de correo no dice que salieron (%s)" % v.get("sin_llave"))
-a, b = v.get("lote1") or {}, v.get("lote2") or {}
+a, b, PANTALLA = v.get("lote1") or {}, v.get("lote2") or {}, v.get("otros") or {}
 linea(v.get("marcada") == [True, False] and v.get("actas") == ["AE-2026-000001", "AE-2026-000002"],
       "si queda un regalo aparte, los correos se dejan para el final; y cada lote sugiere su acta (%s %s)" % (v.get("marcada"), v.get("actas")))
 linea(a.get("tandas") == 0 and "Correo: NINGUNO por ahora" in a.get("pregunta", "") and "No salió ningún correo: 11 donantes quedan pendientes" in a.get("dice", "") and a.get("queda") is False,
@@ -688,6 +752,73 @@ linea(len(v.get("pasos", [])) == 4 and all("deja de ver" in p and "no se pueden 
 linea(bool(v.get("asen", [""])[0]) and v.get("asen", [0, 0])[1], "también si se quita el asentimiento")
 linea(bool(v.get("cancela", [""])[0]) and v["cancela"][1] is False, "con «Cancelar» no guarda")
 linea([v.get(x) for x in ("igual", "publicado", "ya")] == [["", True]] * 3, "sin cambios, publicado o ya sin autorización: guarda sin preguntar")
+
+print("\n== 22. si quedan regalos aparte, la pantalla lo dice antes de escribir ==")
+FINAL, OJO = "Quedó marcado «Dejar los correos para el final», porque 1 regalo queda aparte", "OJO: queda 1 regalo aparte sin entregar. Si escribes ahora, quien tenga pedidos en los dos grupos recibirá dos correos."
+o = lambda k: PANTALLA.get(k) or {}
+linea(o("filtro").get("marcada") is True and o("filtro").get("paso") == "entregado" and FINAL in o("filtro").get("dice", ""),
+      "por «Seleccionar los filtrados» la casilla se marca sola, y dice por qué (%s)" % o("filtro"))
+linea(o("quitada").get("dice") == OJO and o("respeta").get("marcada") is False, "quitada a mano, el letrero cambia y nadie la vuelve a poner (%s)" % o("respeta"))
+linea(o("ojo").get("pregunta", "").startswith(OJO + " Para esperar, Cancelar y marcar «Dejar los correos para el final».") and "Correo: a 1 donante" in o("ojo").get("pregunta", "") and o("ojo").get("lotes") == 0,
+      "y la pregunta empieza por el «OJO» (%s)" % o("ojo").get("pregunta", "")[:90])
+linea(o("nada").get("marcada") is False and o("puesta").get("marcada") is True, "sin regalos aparte no se marca, y puesta a mano nadie la quita (%s %s)" % (o("nada"), o("puesta")))
+linea(o("paso").get("marcada") is True and FINAL in o("paso").get("dice", ""), "al escoger el paso en la lista, igual (%s)" % o("paso"))
+linea(PANTALLA.get("pendientes", "").startswith(OJO + " Para que sea uno solo, Cancelar") and PANTALLA.get("pendientes_sin", "x").startswith("Enviar el correo"),
+      "«Enviar los avisos pendientes» avisa lo mismo, y solo si queda alguno (%s)" % PANTALLA.get("pendientes", "")[:60])
+NEUTRA = "La entrega de Leticia figura el 8 dic y esta acta es del 20 dic."
+linea(NEUTRA in PANTALLA.get("otra_fecha", "") and "OJO" not in PANTALLA.get("otra_fecha", "OJO") and "figura" not in PANTALLA.get("su_fecha", "figura"),
+      "si el acta no es del día de la entrega de la zona, la pregunta lo dice sin alarma")
+x = o("ninguno")
+linea((x.get("preguntas"), x.get("lotes")) == (0, 0) and "no van a pasar LET-0002, LET-0004" in x.get("dice", "") and "no registres un acta con otra fecha" in x.get("dice", ""),
+      "si esa acta no cubre a ninguno, no pregunta ni aplica: lo dice (%s)" % x.get("dice"))
+x = o("sin_comprar")
+linea((x.get("preguntas"), x.get("lotes")) == (0, 0) and "solo sale de «Comprado»" in x.get("dice", ""), "ni si ninguno se ha comprado (%s)" % x.get("dice"))
+x = o("parte")
+linea((x.get("preguntas"), x.get("lotes"), x.get("tandas")) == (1, 1, 0) and x.get("pregunta", "").startswith("OJO: no van a pasar LET-0004,") and "Correo: NINGUNO por ahora" in x.get("pregunta", ""),
+      "si pasa solo una parte, lo dice y los correos esperan (%s)" % x.get("pregunta", "")[:60])
+x, y = o("cancela"), o("la_buena")
+linea("Correo: NINGUNO por ahora, porque 1 regalo queda aparte. Salen" in x.get("pregunta", "") and (x.get("marcada"), x.get("dice")) == (False, ""),
+      "si se cancela, la casilla y el letrero quedan como estaban (%s %s)" % (x.get("marcada"), x.get("dice")))
+linea("OJO" not in y.get("pregunta", "OJO") and "Correo: a 2 donantes" in y.get("pregunta", "") and y.get("lotes") == 0, "y con el acta que los cubre a todos, pregunta por los correos (%s)" % y.get("pregunta", "")[-140:])
+x = o("a_mano")
+linea((x.get("preguntas"), x.get("lotes"), x.get("tandas")) == (1, 1, 0) and x.get("pregunta", "").startswith("OJO: no van a pasar LET-0004,") and "Acta: AE-2026-000004 · 15 dic 2026" in x.get("pregunta", ""),
+      "un acta recién registrada y escrita a mano: busca su fecha antes de preguntar (%s)" % x.get("pregunta", "")[:60])
+x = o("no_esta")
+linea((x.get("preguntas"), x.get("tandas")) == (1, 0) and "Correo: NINGUNO por ahora, porque no se conoce la fecha de esa acta." in x.get("pregunta", ""), "si no la encuentra, los correos esperan (%s tandas)" % x.get("tandas"))
+linea(o("bolsa").get("sel") == ["LET-0001"] and o("bolsa").get("marcada") is True, "lo que la bolsa pagó después de la entrega también queda aparte (%s)" % o("bolsa"))
+linea(PANTALLA.get("doble") == {p: [True, 1, 1, False, ""] for p in ("comprado", "entregado")},
+      "con la red lenta, un segundo clic no pregunta ni aplica otra vez, en ningún paso; y se borra el «Falta…» de eliminar los datos (%s)" % PANTALLA.get("doble"))
+
+print("\n== 23. el borrado de los datos ve los correos a medio enviar ==")
+# El de Uribia sigue en «despachado»: aunque el freno fallara, esto no borra nada.
+sql("UPDATE regalo_campanas SET estado = 'cerrada' WHERE id = 'navidad-2026'; "
+    "UPDATE correos SET resultado = 'reservado', intento_en = datetime('now', '-5 minutes') WHERE etiqueta = 'regalos-entregado' AND guia = '%s'" % R[7])
+st, d = pedir("/api/admin/regalos/eliminar-datos", {"confirmacion": "ELIMINAR"})
+linea(st == 409 and (d.get("en_curso"), d.get("donantes")) == (1, 0) and "1 correo(s) de «Tus regalos llegaron» a medio enviar" in d.get("ayuda", ""), "una reserva de 5 minutos frena (%s %s)" % (st, d.get("ayuda")))
+sql("UPDATE correos SET intento_en = datetime('now', '-31 minutes') WHERE resultado = 'reservado'")
+st, d = pedir("/api/admin/regalos/eliminar-datos", {"confirmacion": "ELIMINAR"})
+linea(st == 409 and (d.get("en_curso"), d.get("donantes")) == (0, 1), "la vieja cuenta una vez, como donante sin su correo (%s %s)" % (d.get("en_curso"), d.get("donantes")))
+sql("UPDATE regalo_campanas SET estado = 'abierta' WHERE id = 'navidad-2026'")
+
+print("\n== 24. al abrir un correo que ya salió, no dice que se enviará ==")
+VERBO = r"""
+const js = require("fs").readFileSync(0, "utf8"), fn = (n) => js.slice(js.indexOf("\nfunction " + n + "("), js.indexOf("\n}\n", js.indexOf("\nfunction " + n + "(")) + 3);
+const abre = async (resultado, para, hoy) => {
+  let sale = "";
+  const c = require("vm").createContext({ esc: String, ficha: () => "", enCO: String, estadoCorreoHTML: String, cajonAbrir() {}, cajonPie() {}, conEstado: (r) => r, CORREO_RES_ES: {},
+    cajonCuerpo: (h) => { sale = h; }, document: { getElementById: () => ({}) },
+    fetch: () => Promise.resolve({ http: 200, d: { correo: { id: 1, para, resultado }, previa: [{ para: hoy, asunto: "x", texto: "x" }] } }) });
+  require("vm").runInContext(fn("htmlCorreos") + fn("abrirCorreo"), c);
+  c.abrirCorreo(1); await new Promise((s) => setTimeout(s, 20));
+  return (/pn-correo-cab">([^<]*)/.exec(sale) || [])[1] + "|" + c.htmlCorreos({ correos: [{ para }] }).includes("Se enviará este correo a");
+};
+(async () => console.log(JSON.stringify([await abre("enviado", "a@example.com", "A@example.com"), await abre("fallo", "a@example.com", "a@example.com"), await abre("enviado", "a@example.com", "b@example.com")])))();
+"""
+r = subprocess.run(["node", "-e", VERBO], input=urllib.request.urlopen(BASE + "/admin/app.js").read(), capture_output=True)
+v = json.loads(r.stdout or b"[]")
+if not v:
+    print(r.stderr.decode()[:600])
+linea(v == ["Se envió a |true", "Se enviaría a |true", "Se enviaría a |true"], "«Se envió a» si salió a esa dirección, y «Se enviaría a» en los demás (%s)" % v)
 
 print("\n%d ok, %d fallas" % (okc, failc))
 sys.exit(1 if failc else 0)
