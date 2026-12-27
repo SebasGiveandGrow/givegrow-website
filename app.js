@@ -454,7 +454,7 @@ var I18N = {
     "traz.5.p":"Cuando la fundación aliada entrega, su acta firmada y sus fotos quedan en el rastreo de tu aporte.",
     "origen.ey":"Nuestro origen",
     "origen.t":"Todo empezó con una tonelada de comida.",
-    "origen.p1":"Tras semanas de gestión, una campaña alcanzó su meta: una tonelada de alimento para entregar a una fundación. Pero al llegar, la fundación no tenía cómo almacenar ni repartir todo ese alimento. Casi la mitad se perdió. Ver esa comida desperdiciarse —comida que a pocas cuadras alguien necesitaba— dejó una pregunta que no soltó al fundador: ¿cómo cierro la brecha entre los recursos y la necesidad, con lo que tengo a la mano?",
+    "origen.p1":"Tras semanas de gestión, una campaña alcanzó su meta: una tonelada de alimento para entregar a una fundación. Pero al llegar, la fundación no tenía cómo almacenar ni repartir todo ese alimento. Casi la mitad se perdió. Ver esa comida desperdiciarse —comida que a pocas cuadras alguien necesitaba— dejó una pregunta que no soltó al fundador:","origen.q":"¿Cómo cierro la brecha entre los recursos y la necesidad, con lo que tengo a la mano?",
     "origen.p2":"Esa pregunta se volvió método. Give&Grow International nace de casi cuatro años de experiencia de campo de Juan Sebastián Navarro Osorio en La Guajira, la Sierra Nevada y las comunas de Medellín, anteriores a la Fundación. Se constituye por documento privado el 11 de abril de 2025, con registro en la Cámara de Comercio de Medellín el 19 de mayo de 2025, como Entidad Sin Ánimo de Lucro (ESAL), y la DIAN la califica en el Régimen Tributario Especial. El propósito: restaurar la confianza en el acto de dar, con trazabilidad y sin intermediarios opacos.",
     "e404.t":"Esta página no existe (todavía)",
     "e404.p":"El enlace que seguiste no lleva a ningún lugar de nuestro ecosistema. Pero cada camino aquí lleva a algo que sí importa.",
@@ -863,8 +863,8 @@ var I18N = {
     "vol.foto.pie":"Hogar de adultos mayores, mayo de 2023. Una jornada de antes de constituir la Fundación.",
     "vol.cta.emp":"Vengo con mi empresa",
     "vol.pu.ey":"Cómo sumarte",
-    "vol.pu.t":"Cinco puertas",
-    "vol.pu.p":"Entras por lo que eres: con tu empresa, por tu cuenta, con tu oficio técnico o cuando pasa una emergencia.",
+    "vol.pu.t":"Cuatro puertas",
+    "vol.pu.p":"Entras por lo que eres: con tu empresa, por tu cuenta o cuando pasa una emergencia.",
     "vol.pu.ij.tag":"Para empresas",
     "vol.pu.ij.t":"Impact Journey",
     "vol.pu.ij.s":"Voluntariado en doble vía",
@@ -5666,8 +5666,8 @@ function renderHomeFundaciones(){
             + (area ? '<span class="mu">'+escapeHtml(area)+'</span>' : '')
             + (pob ? '<span class="hfund-pob">'+escapeHtml(pob)+'</span>' : '')
             + (barata && etiqueta
-                ? '<span class="hfund-un"><i>'+escapeHtml(t(barata.verificada ? "home.funds.una" : "home.funds.rep"))+'</i>'
-                  + escapeHtml(etiqueta) + ': ' + escapeHtml(fmtCOP(barata.cop)) + '</span>'
+                ? '<span class="hfund-un"><strong>'+escapeHtml(fmtCOP(barata.cop))+'</strong><span>'+escapeHtml(etiqueta)+'</span>'
+                  + '<i>'+escapeHtml(t(barata.verificada ? "home.funds.una" : "home.funds.rep"))+'</i></span>'
                 : '')
             + '<span class="hfund-go" aria-hidden="true">&rarr;</span></a>';
     }

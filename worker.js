@@ -55,7 +55,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "651d7854";
+const STYLES_V = "76f23904";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -57572,7 +57572,8 @@ async function correoBajaConfirmada(env, sub, lang) {
   });
 }
 
-function sharePage(p, lang) {
+/* `tema`: el que la persona ya ve en el sitio (temaPorReloj), 26 dic 2026. */
+function sharePage(p, lang, tema) {
   /* BILINGUE, como todo lo demas del sitio. La primera version de esta pagina
      nacio solo en espanol, y eso incumplia la regla del sistema de diseno: toda
      pieza nueva nace en ES y EN o no nace. Daba igual cuando eran 100
@@ -57583,18 +57584,22 @@ function sharePage(p, lang) {
      elegirlo y traducir los titulos. */
   const en = lang === "en";
   const T = en ? {
+    inicio: "Give&Grow home",
     volver: "All the foundations in the Social Hub",
     programas: "Programs underway",
     lineas: "Lines of work",
     hub: "How the Hub strengthens it",
+    zona: "Where", pob: "Who it serves", anios: "Track record",
     ficha: "Open the interactive profile",
     web: "Website",
     pie: "Fundaci\u00f3n Give&Grow International \u00b7 Colombian nonprofit \u00b7 NIT 901.948.930-2 \u00b7 Medell\u00edn, Colombia"
   } : {
+    inicio: "Inicio de Give&Grow",
     volver: "Todas las fundaciones del HUB SOCIAL",
     programas: "Programas en marcha",
     lineas: "L\u00edneas de trabajo",
     hub: "C\u00f3mo la fortalece el Hub",
+    zona: "Territorio", pob: "A qui\u00e9n acompa\u00f1a", anios: "Trayectoria",
     ficha: "Ver la ficha interactiva",
     web: "Sitio web",
     pie: "Fundaci\u00f3n Give&Grow International \u00b7 ESAL \u00b7 NIT 901.948.930-2 \u00b7 Medell\u00edn, Colombia"
@@ -57613,15 +57618,18 @@ function sharePage(p, lang) {
   const url = en ? urlEn : urlEs;
   const spa = "/" + (en ? "?lang=en" : "") + "#fundacion/" + p.id;
 
-  const chip = (v) => v ? '<span class="eco-chip">' + esc(v) + '</span>' : "";
-  const tarjetas = (lista) => (lista || []).map((x) =>
-    '<div class="card prog-card"><h3>' + esc(x.name) + '</h3><p>' + esc(tx(x.desc)) + '</p></div>'
-  ).join("");
+  /* LAS MISMAS CLASES QUE LA FICHA DE LA SPA (`fichaCabecera`, `fichaDatos`,
+     `fichaBloques` en app.js), 26 dic 2026. Esta página es la que abre Google y
+     la que llega por WhatsApp, y seguía con las etiquetas centradas y los
+     títulos pegados a las tarjetas que la otra ficha dejó atrás en septiembre. */
+  const dato = (k, v) => v ? '<div><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>' : "";
+  const datos = dato(T.zona, tx(p.area)) + dato(T.pob, tx(p.poblacion)) + dato(T.anios, tx(pr.years));
   const bloque = (titulo, lista) => (lista && lista.length)
-    ? '<h2>' + esc(titulo) + '</h2><div class="grid g2">' + tarjetas(lista) + '</div>' : "";
+    ? '<h2 class="ficha-sec">' + esc(titulo) + '</h2><div class="ficha-prog">' + lista.map((x) =>
+        '<div class="fprog"><h3>' + esc(x.name) + '</h3><p>' + esc(tx(x.desc)) + '</p></div>').join("") + '</div>' : "";
 
   return `<!doctype html>
-<html lang="${en ? "en" : "es"}">
+<html lang="${en ? "en" : "es"}"${tema === "dark" ? ' data-theme="dark"' : ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -57644,21 +57652,29 @@ function sharePage(p, lang) {
 ${HOJA_CSS}
 </head>
 <body>
-<main class="wrap" style="padding-top:34px;padding-bottom:48px">
-  <p><a class="card-link" href="/hub${en ? "?lang=en" : ""}">&larr; ${esc(T.volver)}</a></p>
-  ${showLogo ? '<img src="' + esc(p.logo) + '" alt="" width="120" height="120" style="object-fit:contain;margin-bottom:14px">' : ""}
-  <h1>${esc(p.name)}</h1>
-  ${tx(pr.badge) ? '<p><span class="tag">' + esc(tx(pr.badge)) + '</span></p>' : ""}
-  <div class="eco-row">${chip(tx(p.area))}${chip(tx(p.poblacion))}${chip(tx(pr.years))}</div>
-  ${tx(pr.about) ? '<p class="lead" style="max-width:70ch;margin-top:22px">' + esc(tx(pr.about)) + '</p>' : ""}
+<header class="vf-cab"><div class="wrap vf-cab-in">
+  <a class="nlogo" href="/${en ? "?lang=en" : ""}" aria-label="${esc(T.inicio)}">Give<em>&amp;</em>Grow</a>
+  <a class="vf-volver" href="/hub${en ? "?lang=en" : ""}"><span aria-hidden="true">&larr;</span> ${esc(T.volver)}</a>
+</div></header>
+<main class="wrap" style="padding-top:42px;padding-bottom:48px">
+  <header class="ficha-head${showLogo ? "" : " sin-logo"}">
+    ${showLogo ? '<img class="ficha-logo" src="' + esc(p.logo) + '" alt="" width="104" height="104">' : ""}
+    <div class="ficha-titulo">
+      ${tx(pr.badge) ? '<span class="ey">' + esc(tx(pr.badge)) + '</span>' : ""}
+      <h1 class="ficha-name">${esc(p.name)}</h1>
+      ${tx(pr.tagline) ? '<p class="ficha-tagline">' + esc(tx(pr.tagline)) + '</p>' : ""}
+    </div>
+  </header>
+  ${datos ? '<dl class="ficha-datos">' + datos + '</dl>' : ""}
+  ${tx(pr.about) ? '<p class="ficha-about" style="margin-top:30px">' + esc(tx(pr.about)) + '</p>' : ""}
   ${tx(pr.quote) ? '<blockquote class="ficha-quote">' + esc(tx(pr.quote)) + '</blockquote>' : ""}
   ${bloque(T.programas, pr.programs)}
   ${bloque(T.lineas, pr.lineas)}
-  ${tx(pr.hub) ? '<h2>' + esc(T.hub) + '</h2><p style="max-width:70ch">' + esc(tx(pr.hub)) + '</p>' : ""}
+  ${tx(pr.hub) ? '<h2 class="ficha-sec">' + esc(T.hub) + '</h2><p class="ficha-texto">' + esc(tx(pr.hub)) + '</p>' : ""}
   <p style="margin-top:30px">
     <a class="btn btn-g" href="${esc(spa)}">${esc(T.ficha)}</a>
   </p>
-  <p class="eco-row" style="margin-top:22px">
+  <p class="ficha-enlaces">
     ${p.url ? '<a class="card-link" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(T.web) + '</a>' : ""}
     ${p.instagram ? '<a class="card-link" href="' + esc(p.instagram) + '" target="_blank" rel="noopener">Instagram</a>' : ""}
     <a class="card-link" href="${esc(en ? urlEs : urlEn)}">${en ? "Espa\u00f1ol" : "English"}</a>
@@ -57727,7 +57743,7 @@ function paginaSocialfest(base, en) {
     .transform(base);
 }
 
-async function rutaCompartir(env, url, id, lang) {
+async function rutaCompartir(env, url, id, lang, request) {
   try {
     const j = (await redPublica(env, url.origin)) || {};
     /* `consent.name === true` y no «distinto de false»: esto genera una PAGINA
@@ -57740,7 +57756,7 @@ async function rutaCompartir(env, url, id, lang) {
       (x) => x.id === id && x.type === "foundation" && x.consent && x.consent.name === true
     );
     if (p) {
-      return new Response(sharePage(p, lang === "en" ? "en" : "es"), {
+      return new Response(sharePage(p, lang === "en" ? "en" : "es", temaPorReloj(request)), {
         headers: {
           "content-type": "text/html; charset=utf-8",
           "referrer-policy": "strict-origin-when-cross-origin",
@@ -58250,7 +58266,7 @@ export default {
        espanol. Con dos URLs y `hreflang` cruzado, indexa las dos y le muestra a
        cada quien la suya. */
     const compartir = ruta.match(/^\/f\/([a-z0-9-]+)(?:\/(en))?\/?$/);
-    if (compartir) return rutaCompartir(env, url, compartir[1], compartir[2] === "en" ? "en" : "es");
+    if (compartir) return rutaCompartir(env, url, compartir[1], compartir[2] === "en" ? "en" : "es", request);
 
     /* El carnet. Fuera de /api/ porque es una página que se abre y se muestra,
        no una respuesta que se consume. */
