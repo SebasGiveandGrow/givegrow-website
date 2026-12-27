@@ -25,6 +25,12 @@
    11 fuera, todo en verde. Las expresiones de Actions no suman, por eso
    --indice cuenta desde 0. El check #29 de validate.mjs vigila las dos cosas.
 
+   VARIAS PARTES A LA VEZ EN LA MISMA MÁQUINA (26 dic 2026). Cada fragmento
+   toma su propio puerto (8795, 8805, 8815…; `PUERTO=` lo cambia) y las llaves
+   de prueba las borra la última parte que termina. Antes compartían puerto: una
+   batería hablaba con el Worker de otra y salían rojos falsos, entre ellos «se
+   crea un segundo aporte». Si el puerto ya está ocupado, se dice y no se corre.
+
    Cada batería lleva `peso`: los segundos que tarda, medidos (servidor +
    batería). El reparto es el greedy de la más larga primero: se ordenan de
    mayor a menor peso (empate: la que va antes en el arreglo) y cada una va al
@@ -48,14 +54,12 @@
 */
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RAIZ = dirname(dirname(fileURLToPath(import.meta.url)));
-const PUERTO = process.env.PUERTO || "8795";
-const BASE = "http://localhost:" + PUERTO;
 const DB = "givegrow-privado";
 
 /* Segundos que cuenta una batería sin `peso` al repartir en fragmentos: la
@@ -216,6 +220,10 @@ if (listar !== null) {
   process.exit(0);
 }
 
+/* De 10 en 10: `PUERTO + 1` es del correo de mentira. */
+const PUERTO = process.env.PUERTO || String(8795 + 10 * (fragmento ? fragmento.i - 1 : 0));
+const BASE = "http://localhost:" + PUERTO;
+
 let elegidas = BATERIAS;
 if (fragmento) {
   elegidas = repartir(fragmento.n)[fragmento.i - 1];
@@ -237,8 +245,24 @@ const tInicio = Date.now();
 const trabajo = mkdtempSync(join(tmpdir(), "gg-dinero-"));
 const persist = join(trabajo, "plantilla");
 const devVars = join(RAIZ, ".dev.vars");
-let devVarsMio = false;
 let servidor = null;
+
+/* QUIÉN ESTÁ USANDO LAS LLAVES DE PRUEBA. Cada corrida deja aquí su número de
+   proceso; la última que termina borra el `.dev.vars`, y solo si sigue siendo el
+   que escribió este script: por eso se guarda su huella y no un simple «es mío». */
+const md5 = (x) => createHash("md5").update(x).digest("hex");
+const usos = join(tmpdir(), "gg-dinero-usos-" + md5(RAIZ).slice(0, 8));
+const huellaLlaves = join(usos, "huella");
+const vive = (pid) => { try { process.kill(Number(pid), 0); return true; } catch (e) { return e.code === "EPERM"; } };
+mkdirSync(usos, { recursive: true });
+writeFileSync(join(usos, String(process.pid)), "");
+function sueltaLlaves() {
+  rmSync(join(usos, String(process.pid)), { force: true });
+  if (!existsSync(usos) || readdirSync(usos).some((p) => /^\d+$/.test(p) && vive(p))) return;
+  if (existsSync(huellaLlaves) && existsSync(devVars) &&
+      readFileSync(huellaLlaves, "utf8") === md5(readFileSync(devVars))) rmSync(devVars, { force: true });
+  rmSync(usos, { recursive: true, force: true });
+}
 
 function apagar() {
   if (servidor && servidor.pid) {
@@ -248,7 +272,7 @@ function apagar() {
 }
 function limpiar() {
   apagar();
-  if (devVarsMio) rmSync(devVars, { force: true });
+  sueltaLlaves();
   rmSync(trabajo, { recursive: true, force: true });
 }
 function salir(codigo) { limpiar(); process.exit(codigo); }
@@ -262,14 +286,16 @@ function wrangler(args) {
 // 3. Secretos de prueba, solo si no hay unos del desarrollador.
 if (!existsSync(devVars)) {
   const al = () => randomBytes(16).toString("hex");
-  writeFileSync(devVars, [
+  const texto = [
     "WOMPI_PUBLIC_KEY=pub_test_" + al(),
     "WOMPI_PRIVATE_KEY=prv_test_" + al(),
     "WOMPI_EVENTS_SECRET=test_events_" + al(),
     "WOMPI_INTEGRITY_SECRET=test_integrity_" + al(),
     "",
-  ].join("\n"));
-  devVarsMio = true;
+  ].join("\n");
+  // `wx`: si otra parte lo escribió en este mismo instante, vale el suyo.
+  try { writeFileSync(devVars, texto, { flag: "wx" }); writeFileSync(huellaLlaves, md5(texto)); }
+  catch (e) { if (e.code !== "EEXIST") throw e; }
 }
 
 // 2. Migraciones, en orden y en UNA sola llamada (24 dic 2026): cada `wrangler
@@ -380,6 +406,12 @@ async function responde(quiero) {
     await new Promise((s) => setTimeout(s, 1000));
   }
   return false;
+}
+
+// Si alguien ya atiende en este puerto, las pruebas hablarían con ese Worker.
+if (await fetch(BASE + "/robots.txt", { signal: AbortSignal.timeout(3000) }).then(() => true, () => false)) {
+  console.error("✘ el puerto " + PUERTO + " ya está ocupado: hay otro Worker corriendo ahí. Apágalo o usa PUERTO=<otro>.");
+  salir(1);
 }
 
 let fallos = 0;
