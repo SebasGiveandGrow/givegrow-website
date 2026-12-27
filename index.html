@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=651d7854">
+<link rel="stylesheet" href="/styles.css?v=76f23904">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=3ee241b6" defer></script>
+<script src="/app.js?v=a919f33f" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -250,25 +250,18 @@
       <p class="lead rv d1" data-i18n="home.hub.p">Somos el puente entre tu aporte y fundaciones de base verificadas. Ese puente es el HUB SOCIAL, nuestra red de fundaciones verificadas, y cada aporte se rastrea con su número de guía.</p>
       <div class="hub-flow rv d2">
         <div class="hf-step rv">
-          <div class="hf-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></div>
           <h3 data-i18n="home.hub.s1t">Tú das</h3>
           <p data-i18n="home.hub.s1p">Eliges a dónde va tu aporte, con total claridad.</p>
         </div>
-        <div class="hf-arrow" aria-hidden="true">&rarr;</div>
         <div class="hf-step hf-hub rv d1">
-          <div class="hf-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.5 2.5M16.5 16.5 19 19M19 5l-2.5 2.5M7.5 16.5 5 19"/></svg></div>
           <h3 data-i18n="home.hub.s2t">El HUB SOCIAL conecta</h3>
           <p data-i18n="home.hub.s2p">Visitamos a cada fundación en territorio y firmamos convenio antes de canalizar tu aporte.</p>
         </div>
-        <div class="hf-arrow" aria-hidden="true">&rarr;</div>
         <div class="hf-step rv d2">
-          <div class="hf-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg></div>
           <h3 data-i18n="home.hub.s3t">La fundación entrega</h3>
           <p data-i18n="home.hub.s3p">El apoyo llega a la comunidad, con acta y registro.</p>
         </div>
-        <div class="hf-arrow" aria-hidden="true">&rarr;</div>
         <div class="hf-step rv d3">
-          <div class="hf-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
           <h3 data-i18n="home.hub.s4t">Recibes la evidencia</h3>
           <p data-i18n="home.hub.s4p">Recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega.</p>
         </div>
@@ -324,6 +317,23 @@
       <a class="fb-link rv d2" href="/impacto" data-i18n="banner.link">Ver más evidencia</a>
     </div>
   </section>
+  <!-- «Trazabilidad completa» (traz.*) salió de la portada en la Fase 2 del plan
+       «Vidrio y papel»: era un segundo «Cómo funciona». Lo que aportaba —visita en
+       terreno y convenio firmado— vive ahora en el paso 2 de arriba, y el proceso
+       completo con cada fundación sigue en #fundaciones. Las claves se conservan. -->
+  <section class="cream">
+    <div class="wrap">
+      <span class="ey rv" data-i18n="vis.ey">Hacia dónde vamos</span>
+      <h2 class="h-sec rv" data-i18n="vis.t">Que dar sea transparente, medible y mutuo.</h2>
+      <p class="lead rv d1" data-i18n="vis.p">Queremos que dar en Colombia sea verificable: que cada aporte tenga destino, evidencia y reporte.</p>
+      <div class="grid g3 metas rv d2">
+        <div class="meta"><h3 data-i18n="vis.1.t">Impacto verificable</h3><p data-i18n="vis.1.p">Que cada donación tenga destino, evidencia y un resultado medible, no promesas.</p></div>
+        <div class="meta"><h3 data-i18n="vis.2.t">Fundaciones más fuertes</h3><p data-i18n="vis.2.p">Amplificar a quienes ya trabajan en campo, reduciendo costos y multiplicando su alcance.</p></div>
+        <div class="meta"><h3 data-i18n="vis.3.t">Generosidad que crece</h3><p data-i18n="vis.3.p">Un modelo donde dar deja una huella real y, a la vez, beneficios para quien contribuye.</p></div>
+      </div>
+      <p class="vis-lema rv d3" data-i18n="vis.lema">Dar para crecer, crecer para dar más.</p>
+    </div>
+  </section>
   <section>
     <div class="wrap">
       <span class="ey rv" data-i18n="start.ey">¿Por dónde empiezo?</span>
@@ -343,23 +353,6 @@
       </div>
     </div>
   </section>
-  <!-- «Trazabilidad completa» (traz.*) salió de la portada en la Fase 2 del plan
-       «Vidrio y papel»: era un segundo «Cómo funciona». Lo que aportaba —visita en
-       terreno y convenio firmado— vive ahora en el paso 2 de arriba, y el proceso
-       completo con cada fundación sigue en #fundaciones. Las claves se conservan. -->
-  <section class="cream">
-    <div class="wrap">
-      <span class="ey rv" data-i18n="vis.ey">Hacia dónde vamos</span>
-      <h2 class="h-sec rv" data-i18n="vis.t">Que dar sea transparente, medible y mutuo.</h2>
-      <p class="lead rv d1" data-i18n="vis.p">Queremos que dar en Colombia sea verificable: que cada aporte tenga destino, evidencia y reporte.</p>
-      <div class="grid g3 metas rv d2">
-        <div class="meta"><h3 data-i18n="vis.1.t">Impacto verificable</h3><p data-i18n="vis.1.p">Que cada donación tenga destino, evidencia y un resultado medible, no promesas.</p></div>
-        <div class="meta"><h3 data-i18n="vis.2.t">Fundaciones más fuertes</h3><p data-i18n="vis.2.p">Amplificar a quienes ya trabajan en campo, reduciendo costos y multiplicando su alcance.</p></div>
-        <div class="meta"><h3 data-i18n="vis.3.t">Generosidad que crece</h3><p data-i18n="vis.3.p">Un modelo donde dar deja una huella real y, a la vez, beneficios para quien contribuye.</p></div>
-      </div>
-      <p class="vis-lema rv d3" data-i18n="vis.lema">Dar para crecer, crecer para dar más.</p>
-    </div>
-  </section>
 </main>
 
 <!-- ============ ORIGEN ============ -->
@@ -368,7 +361,8 @@
     <div class="wrap prose">
       <span class="ey rv" data-i18n="origen.ey">Nuestro origen</span>
       <h1 class="h-sec rv" data-i18n="origen.t">Todo empezó con una tonelada de comida.</h1>
-      <p class="rv d1" data-i18n="origen.p1">Tras semanas de gestión, una campaña alcanzó su meta: una tonelada de alimento para entregar a una fundación. Pero al llegar, la fundación no tenía cómo almacenar ni repartir todo ese alimento. Casi la mitad se perdió. Ver esa comida desperdiciarse —comida que a pocas cuadras alguien necesitaba— dejó una pregunta que no soltó al fundador: ¿cómo cierro la brecha entre los recursos y la necesidad, con lo que tengo a la mano?</p>
+      <p class="rv d1" data-i18n="origen.p1">Tras semanas de gestión, una campaña alcanzó su meta: una tonelada de alimento para entregar a una fundación. Pero al llegar, la fundación no tenía cómo almacenar ni repartir todo ese alimento. Casi la mitad se perdió. Ver esa comida desperdiciarse —comida que a pocas cuadras alguien necesitaba— dejó una pregunta que no soltó al fundador:</p>
+      <p class="origen-q rv d1" data-i18n="origen.q">¿Cómo cierro la brecha entre los recursos y la necesidad, con lo que tengo a la mano?</p>
       <p class="rv d2" data-i18n="origen.p2">Esa pregunta se volvió método. Give&amp;Grow International nace de casi cuatro años de experiencia de campo de Juan Sebastián Navarro Osorio en La Guajira, la Sierra Nevada y las comunas de Medellín, anteriores a la Fundación. Se constituye por documento privado el 11 de abril de 2025, con registro en la Cámara de Comercio de Medellín el 19 de mayo de 2025, como Entidad Sin Ánimo de Lucro (ESAL), y la DIAN la califica en el Régimen Tributario Especial. El propósito: restaurar la confianza en el acto de dar, con trazabilidad y sin intermediarios opacos.</p>
     </div>
   </section>
@@ -620,7 +614,7 @@
     </div>
   </section>
   <section>
-    <div class="wrap center">
+    <div class="wrap">
       <div class="cta-box rv">
         <h2 data-i18n="emp.grat.t" class="h-comp3">Tu marca, en la red del Programa de Gratitud.</h2>
         <p data-i18n="emp.grat.p">Como empresa aliada puedes sumarte al Programa de Gratitud y llegar a nuestra comunidad de miembros con beneficios — ganando clientes mientras aportas.</p>
@@ -1912,7 +1906,6 @@
       <h1 class="h-sec rv" data-i18n="pry.h1">Lo que tenemos en marcha, y lo que ya entregamos.</h1>
       <p class="lead rv d1" data-i18n="pry.lead">Estos son los proyectos propios de la Fundación: campañas con fecha de cierre, programas que no se detienen y lo que ya cerramos. Los programas de las fundaciones aliadas están en el HUB SOCIAL, con su nombre: el crédito es de ellas.</p>
       <figure class="pry-banda rv d2"><picture>
-        <source media="(max-width:640px)" type="image/webp" srcset="/img/jornadas/guajira_territorio_banda_800.webp">
         <img src="/img/jornadas/guajira_territorio_banda_1400.webp" alt="Territorio wayuu en la Alta Guajira, con burros de carga bajo los árboles" data-i18n="pry.banda.alt" data-i18n-attr="alt" loading="lazy" decoding="async">
       </picture></figure>
     </div>
@@ -1920,21 +1913,21 @@
 
   <section id="pry-sec-curso">
     <div class="wrap">
-      <h2 class="h-comp3" data-i18n="pry.curso.h">En curso</h2>
+      <h2 class="h-sec" data-i18n="pry.curso.h">En curso</h2>
       <div class="pry-lista" id="pry-curso" aria-live="polite"><p class="mu" data-i18n="pry.cargando">Cargando los proyectos…</p></div>
     </div>
   </section>
 
   <section class="cream" id="pry-sec-perm">
     <div class="wrap">
-      <h2 class="h-comp3" data-i18n="pry.perm.h">Programas permanentes</h2>
+      <h2 class="h-sec" data-i18n="pry.perm.h">Programas permanentes</h2>
       <div class="pry-lista" id="pry-perm"></div>
     </div>
   </section>
 
   <section id="pry-sec-cerr">
     <div class="wrap">
-      <h2 class="h-comp3" data-i18n="pry.cerr.h">Lo que ya cerramos</h2>
+      <h2 class="h-sec" data-i18n="pry.cerr.h">Lo que ya cerramos</h2>
       <div class="pry-lista" id="pry-cerr"></div>
       <p class="mu pry-nota" data-i18n="pry.nota">Las cifras de la red y de los programas se leen en vivo; las de lo que ya cerramos son datos fijos. Si una no carga, no la reemplazamos por un número a ojo.</p>
     </div>
@@ -3036,8 +3029,8 @@
         </form>
         <div class="card">
           <p><strong data-i18n="contacto.email">Correo</strong><br><a class="cinf-enlace" href="mailto:contacto@thegiveandgrowproject.org">contacto@<wbr>thegiveandgrowproject.org</a></p>
-          <p style="margin-top:14px"><strong data-i18n="contacto.phone">WhatsApp</strong><br><a class="cinf-enlace" href="https://wa.me/573153305028">+57 315 330 5028</a></p>
-          <p style="margin-top:14px"><strong data-i18n="contacto.loc">Ubicación</strong><br>Medellín, Colombia</p>
+          <p><strong data-i18n="contacto.phone">WhatsApp</strong><br><a class="cinf-enlace" href="https://wa.me/573153305028">+57 315 330 5028</a></p>
+          <p><strong data-i18n="contacto.loc">Ubicación</strong><br>Medellín, Colombia</p>
         </div>
       </div>
     </div>
@@ -3421,8 +3414,8 @@
 <main id="page-faq" class="page">
   <section>
     <div class="wrap">
-      <div class="center"><span class="ey rv" data-i18n="faq.ey">Preguntas frecuentes</span>
-      <h1 class="h-sec rv" data-i18n="faq.t" style="margin-left:auto;margin-right:auto">Lo que más nos preguntan.</h1></div>
+      <div class="faq-cab"><span class="ey rv" data-i18n="faq.ey">Preguntas frecuentes</span>
+      <h1 class="h-sec rv" data-i18n="faq.t">Lo que más nos preguntan.</h1></div>
       <div class="faq rv d1">
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q6">¿Qué hace único al HUB SOCIAL?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a6">El HUB SOCIAL no es solo un canal para donar: es un centro operativo con cinco rutas que conectan alianzas, donaciones e impacto medible. Tres cosas lo definen. Primero, trazabilidad: tu aporte tiene número de guía y recibo automático (en un aporte único por PayPal, el comprobante lo manda PayPal); si lo pides, certificado de donación firmado; y cuando la fundación entrega, el acta firmada y sus fotos aparecen en tu rastreo. Segundo, evidencia, no promesas: somos una fundación joven que muestra lo que puede probar, sin cifras infladas, y trabajamos con fundaciones aliadas verificadas en territorio. Tercero, reciprocidad: quien da también crece — los miembros acceden a los beneficios del Programa de Gratitud y las empresas ganan visibilidad como negocios con propósito. Es lo que resume nuestro lema: «Dar para crecer, crecer para dar más».</div><a class="faq-cta" href="/fundaciones" data-i18n="faq.cta.fund">Vincula tu fundación al HUB SOCIAL →</a></div></div>
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q1">¿Cómo hago una donación?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a1">En la calculadora eliges tu monto y continúas al pago: pagas con tarjeta o con el Botón Bancolombia a través de Wompi, la pasarela de Bancolombia, y vuelves con tu número de guía para seguir tu aporte. Si prefieres transferir, la cuenta de ahorros Bancolombia es la 31000009221 a nombre de Fundación Give&amp;Grow International (NIT 901.948.930-2); repórtala después en el sitio: recibes tu número de guía al instante y subes ahí mismo el comprobante. Es mejor que mandarlo por correo, porque así tu aporte queda registrado y rastreable desde el primer minuto.</div></div></div>
@@ -3684,17 +3677,17 @@
     </div>
   </section>
 
-  <!-- LAS CINCO PUERTAS (decisión de Sebas, 28 sep 2026). Se entra por lo que
+  <!-- LAS PUERTAS (decisión de Sebas, 28 sep 2026; eran cinco hasta que Mira Mi
+       Casa dejó de recibir ingenieros, 26 dic 2026). Se entra por lo que
        eres, no por un «nivel»: la empresa por Impact Journey —el voluntariado en
-       doble vía—, la persona por terreno o por la sede, el ingeniero por Mira Mi
-       Casa, y cualquiera por la emergencia cuando la hay. El «nivel» sigue
+       doble vía—, la persona por terreno o por la sede, y cualquiera por la emergencia cuando la hay. El «nivel» sigue
        existiendo en el formulario porque es lo que dispara el protocolo de
        cuidado (VOLUNTARIADO.md), pero ya no es la forma de presentarse. -->
   <section class="cream" id="vol-puertas">
     <div class="wrap">
       <span class="ey rv" data-i18n="vol.pu.ey">Cómo sumarte</span>
-      <h2 class="h-sec rv" data-i18n="vol.pu.t">Cinco puertas</h2>
-      <p class="lead rv d1" data-i18n="vol.pu.p">Entras por lo que eres: con tu empresa, por tu cuenta, con tu oficio técnico o cuando pasa una emergencia.</p>
+      <h2 class="h-sec rv" data-i18n="vol.pu.t">Cuatro puertas</h2>
+      <p class="lead rv d1" data-i18n="vol.pu.p">Entras por lo que eres: con tu empresa, por tu cuenta o cuando pasa una emergencia.</p>
       <div class="vol-puertas rv d2">
         <div class="card vol-ij">
           <span class="tag" data-i18n="vol.pu.ij.tag">Para empresas</span>
@@ -3703,7 +3696,7 @@
           <p data-i18n="vol.pu.ij.p">Ida y vuelta. En la ida, tu equipo va a una fundación del HUB SOCIAL y trabaja junto a su comunidad. En la vuelta, esa comunidad va a tu empresa a conocer cómo se trabaja ahí y qué camino lleva a cada cargo. Las dos, diseñadas con MIRA.</p>
           <a class="card-link" href="#aliados" data-act="irAAliadosVoluntariado()"><span data-i18n="vol.pu.ij.cta">Traer a mi equipo</span> <span aria-hidden="true">&rarr;</span></a>
         </div>
-        <div class="grid g2">
+        <div class="grid g3">
           <div class="card">
             <span class="tag" data-i18n="vol.pu.per">Para personas</span>
             <h3 data-i18n="vol.pu.te.t">En terreno</h3>
@@ -4358,9 +4351,15 @@
              marca nueva pidiendo fotos de tu casa en zona de desastre se parece
              a una estafa, y la confianza la tiene la fundación, no el nombre. -->
         <p class="mmc-aval" data-i18n="mmc.aval">La plataforma de Cimientos que Unen, un proyecto de Fundación Give&amp;Grow International · NIT 901.948.930-2</p>
+        <div class="foot-gg foot-cto">
+          <a href="mailto:contacto@thegiveandgrowproject.org">contacto@thegiveandgrowproject.org</a>
+          <a href="mailto:contabilidad@thegiveandgrowproject.org">contabilidad@thegiveandgrowproject.org</a>
+          <a href="https://wa.me/573153305028">+57 315 330 5028</a>
+        </div>
       </div>
-      <div class="foot-gg">
+      <div class="foot-gg foot-dos">
         <h2 data-i18n="foot.explore">Explorar</h2>
+        <a href="/proyectos" data-i18n="nav.proyectos">Nuestros proyectos</a>
         <a href="/impacto" data-i18n="nav.impacto">Evidencia</a>
         <a href="/hub" data-i18n="nav.hub">HUB SOCIAL</a>
         <a href="/donar" data-i18n="nav.donar">Donar</a>
@@ -4369,6 +4368,8 @@
         <a href="#aliados" data-i18n="ally.t">Quiero ser aliado</a>
         <a href="/fundaciones" data-i18n="nav.fundaciones">Fundaciones</a>
         <a href="/portal" hreflang="es" data-i18n="foot.portal">Portal de fundaciones</a>
+        <a href="/apadrinamiento" data-i18n="foot.apadrinamiento">Apadrinamiento</a>
+        <a href="/regalos" data-i18n="foot.regalos">Regalos de diciembre</a>
         <a href="/voluntariado" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</a>
         <a href="/origen" data-i18n="nav.origen">Origen</a>
         <a href="/faq" data-i18n="nav.faq">FAQ</a>
@@ -4381,13 +4382,7 @@
         <a href="/medicion" data-i18n="nav.medicion">Cómo medimos</a>
         <a href="/teoria-de-cambio" data-i18n="toc.ey">Teoría de cambio</a>
         <a href="/quejas" data-i18n="nav.quejas">Quejas y sugerencias</a>
-        <a href="/proyectos" data-i18n="nav.proyectos">Nuestros proyectos</a>
-        <a href="/regalos" data-i18n="foot.regalos">Regalos de diciembre</a>
-        <a href="/apadrinamiento" data-i18n="foot.apadrinamiento">Apadrinamiento</a>
         <a href="#privacidad" data-i18n="foot.privacy">Privacidad y datos</a>
-        <a href="mailto:contacto@thegiveandgrowproject.org">contacto@thegiveandgrowproject.org</a>
-        <a href="mailto:contabilidad@thegiveandgrowproject.org">contabilidad@thegiveandgrowproject.org</a>
-        <a href="https://wa.me/573153305028">+57 315 330 5028</a>
       </div>
 
       <!-- EL PIE DE MIRA MI CASA, y el motivo es el mismo que el del aval tres
