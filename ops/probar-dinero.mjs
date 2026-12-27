@@ -80,7 +80,8 @@ const BATERIAS = [
   { nombre: "cupo-correo", peso: 68, archivo: "ops/probar-cupo-correo.py", flags: ["--test-scheduled",
       "--var", "RESEND_API_KEY:re_llave_invalida_de_prueba",
       "--var", "CORREO_AVISOS:equipo@ejemplo.invalid",
-      "--var", "CORREO_MMC:mmc@ejemplo.invalid"] },
+      "--var", "CORREO_MMC:mmc@ejemplo.invalid",
+      "--var", "MMC_RECIBE:si"] },   // crea casos: en producción el registro está cerrado
   { nombre: "inscripcion", peso: 4, archivo: "ops/probar-inscripcion.py" },
   /* `banco: true` = corre contra el BANCO: una copia del Worker con Access
      simulado (ver `armarBanco`). Para lo que vive detrás del panel. */

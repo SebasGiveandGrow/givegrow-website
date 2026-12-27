@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=e2232956">
+<link rel="stylesheet" href="/styles.css?v=651d7854">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=bce6a1e3" defer></script>
+<script src="/app.js?v=3ee241b6" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -80,10 +80,8 @@
       <!-- Nav propia de Mira Mi Casa. Oculta salvo cuando el Worker marca el
            <html> con data-marca="mmc" — ver la piel al final de styles.css. -->
       <a class="nlink mmc-nav" href="#proyecto" data-i18n="mmc.nav.que">Qué es esto</a>
-      <a class="nlink mmc-nav" href="#vivienda" data-i18n="mmc.nav.casa">Revisa tu casa</a>
-      <a class="nlink mmc-nav" href="#casas" data-i18n="mmc.nav.casas">Casas revisadas</a>
-      <a class="nlink mmc-nav" href="#ingenieros" data-i18n="mmc.nav.ing">Ingenieros</a>
-      <a class="nlink mmc-nav" href="#apadrinar" data-i18n="mmc.nav.apad">Apadrinar</a>
+      <a class="nlink mmc-nav" href="#vivienda" data-i18n="mmc.nav.casa">Si tu casa está en riesgo</a>
+      <a class="nlink mmc-nav" href="#apadrinar" data-i18n="mmc.nav.apad">Ayudar a reparar</a>
       <a class="nlink" href="/hub" data-i18n="nav.hub">HUB SOCIAL</a>
       <a class="nlink" href="/fundaciones" data-i18n="nav.fundaciones">Fundaciones</a>
       <div class="ndrop">
@@ -159,10 +157,8 @@
     <button id="dlang-en" aria-pressed="false" data-act="setLang('en')" aria-label="Switch language to English">EN</button>
   </div>
   <a class="mmc-nav" href="#proyecto" data-i18n="mmc.nav.que">Qué es esto</a>
-  <a class="mmc-nav" href="#vivienda" data-i18n="mmc.nav.casa">Revisa tu casa</a>
-  <a class="mmc-nav" href="#casas" data-i18n="mmc.nav.casas">Casas revisadas</a>
-  <a class="mmc-nav" href="#ingenieros" data-i18n="mmc.nav.ing">Ingenieros</a>
-  <a class="mmc-nav" href="#apadrinar" data-i18n="mmc.nav.apad">Apadrinar</a>
+  <a class="mmc-nav" href="#vivienda" data-i18n="mmc.nav.casa">Si tu casa está en riesgo</a>
+  <a class="mmc-nav" href="#apadrinar" data-i18n="mmc.nav.apad">Ayudar a reparar</a>
   <span class="mnav-g" data-i18n="nav.g.proyectos">Proyectos</span>
   <a href="/proyectos" data-i18n="nav.proyectos">Nuestros proyectos</a>
   <a href="/impacto" data-i18n="nav.impacto">Evidencia</a>
@@ -344,7 +340,6 @@
         <div class="camino"><h3 class="camino-t" data-i18n="start.fund.t">Soy fundación</h3><p data-i18n="start.fund.p">Súmate al HUB SOCIAL y recibe donaciones y herramientas, sin costo.</p><a class="card-link" href="/fundaciones" data-i18n="start.fund.btn">Aplicar al HUB SOCIAL →</a></div>
         <div class="camino"><h3 class="camino-t" data-i18n="start.vol.t">Quiero dar mi tiempo</h3><p data-i18n="start.vol.p">Voluntariado por oficio y jornadas en territorio con las comunidades.</p><a class="card-link" href="/voluntariado" data-i18n="start.vol.btn">Ver voluntariado →</a></div>
         <div class="camino"><h3 class="camino-t" data-i18n="start.com.t">Tengo un comercio</h3><p data-i18n="start.com.p">Aporta un beneficio a la red sin girar dinero, y recibe visibilidad.</p><a class="card-link" href="/gratitud" data-i18n="start.com.btn">Programa de Gratitud →</a></div>
-        <div class="camino camino-mmc"><h3 class="camino-t" data-i18n="start.mmc.t">Mira Mi Casa</h3><p data-i18n="start.mmc.p">Reporta tu casa tras el sismo y recibe un concepto técnico, gratis.</p><a class="card-link" href="https://miramicasa.org" data-i18n="start.mmc.btn">Revisar mi casa →</a></div>
       </div>
     </div>
   </section>
@@ -2230,8 +2225,7 @@
         <p class="rec-cap" data-i18n="brig.est.rango">Del 24 al 27 de agosto de 2026</p>
         <p class="brig-cifra" data-i18n="brig.est.despues">12,5 toneladas despachadas, según el inventario de carga.</p>
         <p class="brig-est-p" data-i18n="brig.est.p">En esos días la brigada entregó ayuda humanitaria en Guática, Armenia, Cartago, Ansermanuevo y la vereda Maracaibo, en Argelia. Cuando las actas firmadas estén revisadas, la cifra pasará a ser la suma de las actas, y explicaremos cualquier diferencia. Las actas se publican aquí y en el rastreo cuando estén revisadas.</p>
-        <p class="brig-est-p" data-i18n="brig.est.sigue">Desde entonces seguimos entregando y acompañando. Empezó la reconstrucción de tres viviendas: está en curso y todavía no tiene fechas de terminación. Mira Mi Casa, que nació después del sismo, es hoy un programa permanente.</p>
-        <p style="margin:12px 0 0"><a class="card-link" href="https://miramicasa.org/"><span data-i18n="brig.est.mmc">Conoce Mira Mi Casa</span> <span aria-hidden="true">&rarr;</span></a></p>
+        <p class="brig-est-p" data-i18n="brig.est.sigue">Desde entonces seguimos entregando y acompañando. Empezó la reconstrucción de tres viviendas: está en curso y todavía no tiene fechas de terminación. Mira Mi Casa, que nació después del sismo, ya no recibe casas nuevas.</p>
       </div>
       <div class="rec-ledger rv d2">
         <p class="rec-cap" data-i18n="brig.hechos.cap">El sismo</p>
@@ -2276,27 +2270,10 @@
   <section class="cream">
     <div class="wrap prose">
       <span class="ey rv" data-i18n="brig.mmc.ey">Qué sigue</span>
-      <h2 class="h-sec rv" data-i18n="brig.mmc.t">Lo que sigue es Mira Mi Casa. Para que una casa avance hacen falta tres personas distintas.</h2>
-      <p class="lead rv d1" data-i18n="brig.mmc.p">La brigada llevó lo que cabe en un camión. Lo que sigue no se carga: es el concepto de un ingeniero sobre una casa concreta, y los materiales para repararla en el orden correcto. Eso pide tres papeles, y cada uno entra por su propia puerta.</p>
+      <h2 class="h-sec rv" data-i18n="brig.mmc.t">Todavía puedes ayudar a reparar viviendas.</h2>
+      <p class="lead rv d1" data-i18n="brig.mmc.p">Tu aporte va al fondo de reparación de viviendas, con su número de guía y su recibo. No reserva una casa concreta: la fundación decide en cuál se usa.</p>
 
-      <div class="brig-nos rv d2">
-        <div class="brig-no">
-          <p class="brig-no-t" data-i18n="brig.mmc1.t">La familia reporta su casa.</p>
-          <p class="brig-no-d" data-i18n="brig.mmc1.d">Sube fotos desde el teléfono, sin cuenta y sin contraseña. Recibe un número de caso y un enlace privado con el que vuelve a ver en qué va y puede sumar más fotos si le piden.</p>
-          <p style="margin-top:8px"><a class="card-link" href="https://miramicasa.org/#vivienda"><span data-i18n="brig.mmc1.cta">Revisa tu casa</span> <span aria-hidden="true">&rarr;</span></a></p>
-        </div>
-        <div class="brig-no">
-          <p class="brig-no-t" data-i18n="brig.mmc2.t">Un ingeniero voluntario da un concepto.</p>
-          <p class="brig-no-d" data-i18n="brig.mmc2.d">Mira esas fotos y da un concepto a distancia: si hay señales para no permanecer en la casa o en una parte de ella, qué precauciones tomar mientras tanto, y con qué materiales y en qué orden conviene repararla. Con matrícula verificada en el registro público del COPNIA. No declara si una casa es habitable: eso le corresponde a la autoridad municipal.</p>
-          <p style="margin-top:8px"><a class="card-link" href="https://miramicasa.org/#ingenieros"><span data-i18n="brig.mmc2.cta">Postularme como ingeniero</span> <span aria-hidden="true">&rarr;</span></a></p>
-        </div>
-        <div class="brig-no">
-          <p class="brig-no-t" data-i18n="brig.mmc3.t">Alguien apadrina la reparación.</p>
-          <p class="brig-no-d" data-i18n="brig.mmc3.d">Aporta materiales, mano de obra, transporte o dinero para las casas que ya tienen concepto. No se cobra nada en línea y no se compromete una casa concreta: primero queda registrado el ofrecimiento y después se conversa.</p>
-          <p style="margin-top:8px"><a class="card-link" href="https://miramicasa.org/#apadrinar"><span data-i18n="brig.mmc3.cta">Quiero apadrinar</span> <span aria-hidden="true">&rarr;</span></a></p>
-        </div>
-      </div>
-      <p class="brig-cierre rv d3" data-i18n="brig.mmc.cierre">Ninguna de las tres funciona sola: sin fotos no hay concepto, sin concepto no se sabe qué comprar, y sin materiales el concepto se queda en un papel.</p>
+      <p class="rv d2" style="margin-top:22px"><a class="btn btn-g" href="/donar?d=miramicasa-reparacion" data-i18n="mmc.donar.btn">Aportar a las reparaciones</a></p>
     </div>
   </section>
   <section>
@@ -2755,7 +2732,7 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="std.ey">Marco de actuación</span>
       <h1 class="h-sec rv" data-i18n="std.t">Bajo qué normas trabajamos, y qué no afirmamos.</h1>
-      <p class="lead rv d1" data-i18n="std.lead">Give&amp;Grow International es una entidad colombiana sin ánimo de lucro que hoy opera dos cosas: un hub de donaciones con trazabilidad documental, y un triaje estructural de viviendas tras el sismo del 10 de agosto de 2026. Esta página reúne lo que un aliado institucional necesita comprobar antes de trabajar con nosotros, incluidos los vacíos que todavía estamos cerrando.</p>
+      <p class="lead rv d1" data-i18n="std.lead">Give&amp;Grow International es una entidad colombiana sin ánimo de lucro que opera un hub de donaciones con trazabilidad documental. Tras el sismo del 10 de agosto de 2026 abrió además un triaje estructural de viviendas, que ya no recibe casos nuevos. Esta página reúne lo que un aliado institucional necesita comprobar antes de trabajar con nosotros, incluidos los vacíos que todavía estamos cerrando.</p>
       <p class="rv d2" style="margin-top:16px"><a class="card-link" href="/transparencia" data-nav="transparencia"><span data-i18n="std.ident">La identidad legal, la gobernanza y los documentos públicos</span> <span aria-hidden="true">&rarr;</span></a></p>
     </div>
   </section>
@@ -3456,11 +3433,7 @@
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q7">¿Puedo hacer un aporte único en lugar de mensual?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a7">Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. Si pagas en línea, o transfieres y lo reportas, recibes tu recibo con número de guía al confirmarse; en un aporte único por PayPal, el comprobante te lo manda PayPal. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad.</div></div></div>
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q8">¿Puedo donar desde el exterior?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a8">Sí, en dólares y por PayPal, de dos formas. Para un aporte único, Donar te lleva a la página de donación de PayPal: ese aporte no queda marcado para un programa. Para aportar cada mes está la membresía en dólares, en Membresías: eliges el programa y cada cobro queda registrado con él y con su número de guía. La comisión internacional de PayPal se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia.</div></div></div>
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q9">¿Cómo sé a dónde fue mi aporte?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a9">Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago (en un aporte único por PayPal, el comprobante te lo manda PayPal); el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado.</div><a class="faq-cta" href="#rastrea" data-i18n="faq.cta.track">Rastrea tu donación →</a></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q11">Mi casa se afectó por el sismo. ¿Qué hacen ustedes?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a11">Si el peligro es AHORA —un muro a punto de caer, olor a gas, alguien atrapado— llama al 123 y a tu alcaldía: eso no espera. Para lo demás existe Mira Mi Casa: subes fotos de tu casa y un ingeniero voluntario con matrícula te da un concepto a distancia, sin costo. Te dice si hay señales para no permanecer en la casa o en alguna parte de ella, qué precauciones tomar mientras tanto, y con qué materiales y en qué orden conviene repararla.</div></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q12">¿Me van a decir si mi casa es habitable?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a12">No, y conviene que sepas por qué. Por fotos no se ve la cimentación, ni el suelo, ni si esa grieta está en un muro que carga. Y la declaratoria con efectos —evacuar, demoler— es de la autoridad de tu municipio y no de un privado: lo fija la Ley 1523 de 2012. Lo que sí te damos es un concepto sobre lo que las fotos permiten ver. Y si te recomendamos no usar una parte de la casa mientras la revisan, eso es una precaución, no una declaratoria de inhabitabilidad.</div></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q13">¿Me van a reparar la casa o darme los materiales?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a13">No podemos comprometerlo casa por casa, y preferimos decírtelo antes que prometerte algo que no depende solo de nosotros. Como fundación vamos a buscar gestionar ayuda para todas las casas que podamos. Lo que sí recibes con seguridad es el concepto: con qué materiales y en qué orden conviene reparar, para que sepas por dónde empezar incluso si los consigues por tu cuenta.</div></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q14">¿Cuánto tarda?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a14">No hay fecha, y prometerte una sería peor. Los ingenieros son voluntarios y los casos más graves se miran primero. Lo que sí te damos son dos datos verificables en tu enlace: los días que llevas esperando y cuántos casos siguen sin abrir. Guarda ese enlace: es donde ves en qué va tu caso y donde subes más fotos si te las piden.</div></div></div>
-        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q15">Soy ingeniero. ¿Cómo ayudo?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a15">Te postulas en «Ingenieros voluntarios» con tu matrícula del COPNIA. La verificamos a mano en el registro público del COPNIA —lo hace una persona, así que no es inmediato—, y en cuanto queda verificada el acceso se abre solo. Lo que vas a hacer es dar un concepto a distancia sobre fotos —permanencia, precauciones, materiales y prioridad de visita—, nunca un dictamen de habitabilidad. No ves el contacto ni la dirección de la familia: para dar el concepto no hacen falta.</div></div></div>
+        <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q11">Mi casa se afectó por el sismo. ¿Qué hacen ustedes?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a11">Si el peligro es AHORA —un muro a punto de caer, olor a gas, alguien atrapado— llama al 123 y a tu alcaldía: eso no espera. Mira Mi Casa ya no recibe casas nuevas; si registraste la tuya antes, tu enlace sigue abriendo. Para saber si puedes quedarte en ella, pide una visita a tu alcaldía: esa decisión es de la autoridad de tu municipio (Ley 1523 de 2012).</div></div></div>
         <div class="faq-item"><button class="faq-q" data-act="toggleFaq(this)" aria-expanded="false"><span data-i18n="faq.q10">¿Qué son ImpactOS y ALMA?</span><span class="pm">+</span></button><div class="faq-a"><div class="faq-a-in" data-i18n="faq.a10">ImpactOS es el sistema con el que damos trazabilidad al impacto del HUB SOCIAL: ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción. ALMA es la asistente que responde tus dudas sobre la fundación aquí en el sitio.</div></div></div>
       </div>
       <div class="cta-box rv">
@@ -3742,12 +3715,6 @@
             <h3 data-i18n="vol.pu.ad.t">Administrativo</h3>
             <p data-i18n="vol.pu.ad.p">En la sede de Give&amp;Grow. Derecho, contabilidad, diseño, desarrollo, comunicación o formación: tu oficio sostiene la red que hace posible todo lo demás.</p>
             <a class="card-link" href="/voluntariado" data-act="volIrForm('estructura')"><span data-i18n="vol.pu.ad.cta">Inscribirme en la sede</span> <span aria-hidden="true">&rarr;</span></a>
-          </div>
-          <div class="card">
-            <span class="tag" data-i18n="vol.pu.ing">Para ingenieros</span>
-            <h3 data-i18n="vol.pu.tec.t">Técnico · Mira Mi Casa</h3>
-            <p data-i18n="vol.pu.tec.p">Con tu matrícula del COPNIA, das un concepto a distancia, sobre fotos, a familias cuya casa se afectó con el sismo.</p>
-            <a class="card-link" href="#ingenieros"><span data-i18n="vol.pu.tec.cta">Postularme como ingeniero</span> <span aria-hidden="true">&rarr;</span></a>
           </div>
           <div class="card">
             <span class="tag" data-i18n="vol.pu.cua">Cuando pasa algo</span>
@@ -4095,9 +4062,8 @@
        fuerza y el texto sobre el papel del sitio, que es donde ya se lee. Es
        además el patrón de las fundaciones que este proyecto mira.
 
-       LOS TRES BOTONES son las tres puertas —familia, ingeniero, quien aporta—
-       y llevan al mismo sitio que las tarjetas largas de más abajo, que siguen
-       explicando cada papel con calma para quien quiera leerlo.
+       CERRADO (26 dic 2026, lo decidió Sebas): ya no entran casas, ingenieros
+       ni ofrecimientos de materiales. Queda donar, y el enlace de cada caso.
 
        LA FOTOGRAFÍA NO TIENE UNA SOLA PERSONA DENTRO, a propósito: esta página
        se comparte por WhatsApp y se previsualiza sola. Es de la brigada de
@@ -4106,20 +4072,18 @@
     <div class="wrap mmc-portada-in">
       <div>
         <span class="ey entra" data-i18n="mmc.p.hero.ey">Tras el sismo del 10 de agosto</span>
-        <h1 class="h-sec entra" data-i18n="mmc.p.t">Tu casa, revisada por un ingeniero.</h1>
-        <p class="lead entra d1" data-i18n="mmc.p.lead">Sin costo y desde tu teléfono. Subes fotos y un ingeniero voluntario con matrícula te escribe si hay señales para no permanecer en la casa o en una parte de ella, qué precauciones tomar y con qué materiales conviene reparar.</p>
+        <h1 class="h-sec entra" data-i18n="mmc.p.t">Mira Mi Casa ya no recibe casas nuevas.</h1>
+        <p class="lead entra d1" data-i18n="mmc.p.lead">El registro de casas y la postulación de ingenieros están cerrados. Si ya tienes un caso, tu enlace sigue abriendo. Todavía puedes donar para reparar viviendas.</p>
         <!-- QUIEN VUELVE NO VIENE A ELEGIR PUERTA. Ver `mmcMiCaso` en app.js:
              el enlace del caso es la única llave de la familia y no había
-             ninguna forma de recuperarlo. Va ANTES de los tres botones porque
+             ninguna forma de recuperarlo. Va ANTES de los botones porque
              quien teclea el dominio y ya reportó viene a UNA cosa. Oculta
              mientras no haya nada guardado. -->
         <div class="mmc-mio" data-mi-caso hidden></div>
         <div class="mmc-botones entra d2">
-          <a class="btn btn-g" href="#vivienda" data-i18n="mmc.p.b1.t">Revisa tu casa</a>
-          <a class="btn btn-o" href="#ingenieros" data-i18n="mmc.p.b2.t">Soy ingeniero</a>
-          <a class="btn btn-o" href="#apadrinar" data-i18n="mmc.p.b3.t">Quiero apadrinar</a>
+          <a class="btn btn-g" href="https://www.thegiveandgrowproject.org/?d=miramicasa-reparacion#donar" data-i18n="mmc.donar.btn">Aportar a las reparaciones</a>
+          <a class="btn btn-o" href="#vivienda" data-i18n="mmc.nav.casa">Si tu casa está en riesgo</a>
         </div>
-        <p class="mu entra d3" style="margin-top:16px;font-size:var(--fs-14)" data-i18n="mmc.p.b.pie">Las tres puertas del proyecto. Si no sabes cuál es la tuya, empieza por la primera.</p>
       </div>
       <figure class="mmc-portada-foto entra d1">
         <picture>
@@ -4131,97 +4095,11 @@
     </div>
   </section>
 
-  <!-- EL ÍNDICE, ENTRE LA PORTADA Y EL CUERPO.
-       Esta página mide nueve pantallas en un teléfono, y eso no se arregla
-       recortándola: lo que dice —el alcance, quién ve tus datos, por qué esto no
-       es una estafa— es exactamente lo que alguien viene a comprobar antes de
-       mandar fotos de su casa. Lo que faltaba no era brevedad, era poder llegar.
-
-       VA DESPUÉS DE LA PORTADA ENTERA y no dentro de ella. El primer intento lo
-       metió junto a los tres botones y los empujó de 427 px a 722: en un
-       teléfono de 667 px el tercero se caía bajo el pliegue. Quien llega
-       decidido tiene su salida en la primera pantalla; el índice es para quien
-       se queda a leer, y esa es su posición.
-
-       CON `data-act` Y NO CON `href="#..."`: el sitio es una SPA de hash, así
-       que un ancla interna la leería el enrutador como un cambio de ruta y
-       sacaría a la persona de la página. Se desplaza con JS y se le pasa el
-       foco, igual que `skipToContent`. -->
-  <!-- SIN `rv`, y eso es deliberado. El resto de la página se revela al entrar
-       en pantalla con un IntersectionObserver; un índice no. Es navegación, no
-       adorno: si el observador no dispara —y me pasó al probarlo— lo que queda
-       es un bloque invisible justo donde alguien busca por dónde seguir. Lo que
-       ayuda a moverse está siempre, sin depender de que algo se active. -->
-  <section class="mmc-indice-sec">
-    <div class="wrap">
-      <nav class="mmc-indice" data-i18n="mmc.p.idx.aria" data-i18n-attr="aria-label" aria-label="Índice de esta página">
-        <span class="mmc-indice-t" data-i18n="mmc.p.idx.t">En esta página</span>
-        <button type="button" data-act="irASeccion('p-rol')" data-i18n="mmc.p.rol.ey">Quién hace qué</button>
-        <button type="button" data-act="irASeccion('p-alc')" data-i18n="mmc.p.alc.ey">El alcance</button>
-        <button type="button" data-act="irASeccion('p-conf')" data-i18n="mmc.p.conf.ey">Quiénes somos y qué no somos</button>
-        <button type="button" data-act="irASeccion('p-pas')" data-i18n="mmc.p.pas.ey">Cómo avanza un caso</button>
-        <button type="button" data-act="irASeccion('p-fin')" data-i18n="mmc.p.idx.reg">Casas ya revisadas</button>
-      </nav>
-    </div>
-  </section>
-
-  <section id="p-rol" class="cream">
-    <div class="wrap">
-      <span class="ey rv" data-i18n="mmc.p.rol.ey">Quién hace qué</span>
-      <h2 class="h-sec rv" data-i18n="mmc.p.rol.t">Para que una casa avance hacen falta tres personas distintas</h2>
-      <p class="lead rv d1" data-i18n="mmc.p.rol.lead">Cada una entra por su propia puerta y ninguna hace el trabajo de la otra.</p>
-
-      <div class="grid g3 rv d2" style="margin-top:28px">
-        <div class="card">
-          <span class="ey" style="margin-bottom:8px" data-i18n="mmc.p.rol1.k">Si tu casa se afectó</span>
-          <h3 data-i18n="mmc.p.rol1.t">La familia reporta</h3>
-          <p data-i18n="mmc.p.rol1.p">Subes fotos desde el teléfono, sin cuenta y sin contraseña. Recibes un número de caso y un enlace privado: ahí ves en qué va tu caso y puedes sumar más fotos si te las piden. Es gratis, y en ninguna pantalla se te va a pedir dinero.</p>
-          <a class="card-link" href="#vivienda"><span data-i18n="mmc.p.rol1.cta">Revisa tu casa</span> <span aria-hidden="true">&rarr;</span></a>
-        </div>
-        <div class="card">
-          <span class="ey" style="margin-bottom:8px" data-i18n="mmc.p.rol2.k">Si eres ingeniero o arquitecto</span>
-          <h3 data-i18n="mmc.p.rol2.t">El ingeniero da el concepto</h3>
-          <p data-i18n="mmc.p.rol2.p">Te postulas con tu matrícula del COPNIA y la verificamos a mano en su registro público. Después miras los casos que quieras, cuando puedas, y escribes un concepto a distancia. No ves el nombre, el teléfono ni la dirección de la familia.</p>
-          <a class="card-link" href="#ingenieros"><span data-i18n="mmc.p.rol2.cta">Postularme como ingeniero</span> <span aria-hidden="true">&rarr;</span></a>
-        </div>
-        <div class="card">
-          <span class="ey" style="margin-bottom:8px" data-i18n="mmc.p.rol3.k">Si puedes aportar</span>
-          <h3 data-i18n="mmc.p.rol3.t">Alguien apadrina la reparación</h3>
-          <p data-i18n="mmc.p.rol3.p">Materiales, mano de obra, transporte o dinero para las casas que ya tienen concepto. Registras lo que puedes dar y una persona del equipo te escribe. Aquí no se cobra nada en línea y no se reserva una casa concreta: el orden lo ponen los conceptos de los ingenieros, no las fotos.</p>
-          <a class="card-link" href="#apadrinar"><span data-i18n="mmc.p.rol3.cta">Quiero apadrinar</span> <span aria-hidden="true">&rarr;</span></a>
-        </div>
-      </div>
-
-      <p class="rv d3" style="margin-top:24px;max-width:62ch;font-weight:600" data-i18n="mmc.p.rol.cierre">Ninguna de las tres funciona sola: sin fotos no hay concepto, sin concepto no se sabe qué comprar, y sin materiales el concepto se queda en un papel.</p>
-    </div>
-  </section>
-
-  <section id="p-alc">
-    <div class="wrap">
-      <span class="ey rv" data-i18n="mmc.p.alc.ey">El alcance</span>
-      <h2 class="h-sec rv" data-i18n="mmc.p.alc.t">Orientar, no dictaminar</h2>
-      <p class="lead rv d1" data-i18n="mmc.p.alc.lead">Esta distinción gobierna el proyecto entero, así que va en la entrada y no en letra chica al final.</p>
-
-      <div class="grid g2 rv d2" style="margin-top:26px">
-        <div class="card">
-          <h3 data-i18n="mmc.p.si.t">Lo que sí recibe una familia</h3>
-          <p data-i18n="mmc.p.si.p">Un concepto escrito y firmado por un ingeniero con matrícula: si hay señales para no permanecer en la casa o en alguna parte de ella, qué precauciones tomar mientras tanto, con qué materiales y en qué orden conviene repararla, y con qué prioridad conviene visitarla. Llega a su enlace privado, con el nombre y la matrícula de quien lo firmó.</p>
-        </div>
-        <div class="card">
-          <h3 data-i18n="mmc.p.no.t">Lo que no va a recibir</h3>
-          <p data-i18n="mmc.p.no.p">Una declaratoria de habitabilidad, que no es nuestra: evacuar o demoler lo decide la autoridad de cada municipio, por la Ley 1523 de 2012. Tampoco una visita garantizada, una fecha de respuesta ni la promesa de que su casa se repare. Buscaremos gestionar ayuda para todas las que podamos, y no podemos comprometerla casa por casa.</p>
-        </div>
-      </div>
-
-      <p class="mu rv d3" style="margin-top:22px;max-width:62ch" data-i18n="mmc.p.alc.fotos">Y hay un límite que ningún ingeniero puede saltarse: sobre fotos no se ve la cimentación, ni el suelo, ni si ese muro carga. Por eso «no puedo evaluar con esto» es una respuesta de primera clase del sistema, y al marcarla obliga a decir qué falta y se le pide a la familia.</p>
-    </div>
-  </section>
-
   <section id="p-conf" class="band">
     <div class="wrap">
       <span class="ey rv" data-i18n="mmc.p.conf.ey">Quiénes somos y qué no somos</span>
       <h2 class="h-sec rv" data-i18n="mmc.p.conf.t">Esto es gratuito y no somos el Gobierno</h2>
-      <p class="lead rv d1" data-i18n="mmc.p.conf.lead">Una marca nueva pidiendo fotos de tu casa en zona de desastre se parece bastante a una estafa. Así que lo decimos de frente y con qué comprobarlo.</p>
+      <p class="lead rv d1" data-i18n="mmc.p.conf.lead">Ya no pedimos fotos ni datos de ninguna casa. Si alguien te los pide a nombre de Mira Mi Casa, no somos nosotros.</p>
 
       <div class="grid g3 rv d2" style="margin-top:28px">
         <div class="card">
@@ -4230,7 +4108,7 @@
         </div>
         <div class="card">
           <h3 data-i18n="mmc.p.conf2.t">No gestionamos subsidios</h3>
-          <p data-i18n="mmc.p.conf2.p">No tenemos relación con los programas de vivienda del Estado y no tramitamos ayudas oficiales. Si lo que buscas es un subsidio, el camino es tu alcaldía. Aquí damos un concepto técnico y buscamos materiales, y eso es todo lo que hacemos.</p>
+          <p data-i18n="mmc.p.conf2.p">No tenemos relación con los programas de vivienda del Estado y no tramitamos ayudas oficiales. Si lo que buscas es un subsidio, el camino es tu alcaldía.</p>
         </div>
         <div class="card">
           <h3 data-i18n="mmc.p.conf3.t">Quién ve tus datos</h3>
@@ -4245,45 +4123,14 @@
     </div>
   </section>
 
-  <section id="p-pas">
-    <div class="wrap">
-      <span class="ey rv" data-i18n="mmc.p.pas.ey">Cómo avanza un caso</span>
-      <h2 class="h-sec rv" data-i18n="mmc.p.pas.t">Del teléfono de una familia al concepto de un ingeniero</h2>
-      <div class="steps rv d1" style="margin-top:24px">
-        <div class="step"><div class="step-n">1</div><div><h3 data-i18n="mmc.p.pas1.t">Reportas tu casa</h3><p data-i18n="mmc.p.pas1.p">Unos datos, unas fotos y dos autorizaciones. Al final te quedan tu número de caso y tu enlace privado. Guárdalo: es con lo que vuelves.</p></div></div>
-        <div class="step"><div class="step-n">2</div><div><h3 data-i18n="mmc.p.pas2.t">Tu caso entra a la fila</h3><p data-i18n="mmc.p.pas2.p">No es orden de llegada: se mira primero lo que parece más grave según lo que contaste —si hubo heridos, si vive gente ahí, de qué son los muros—. Tu enlace te dice dos datos que puedes comprobar — cuántos días llevas esperando y cuántos casos siguen sin abrir.</p></div></div>
-        <div class="step"><div class="step-n">3</div><div><h3 data-i18n="mmc.p.pas3.t">Un ingeniero lo abre</h3><p data-i18n="mmc.p.pas3.p">Mira tus fotos y escribe el concepto. Si con lo que enviaste no alcanza, marca que no puede evaluar y te pedimos exactamente lo que falta: por eso el enlace también sirve para subir más.</p></div></div>
-        <div class="step"><div class="step-n">4</div><div><h3 data-i18n="mmc.p.pas4.t">El concepto llega a tu enlace</h3><p data-i18n="mmc.p.pas4.p">Con el nombre y la matrícula de quien lo firmó. A partir de ahí tu casa tiene algo concreto que pedir, y es lo que le mostramos a quien quiera apadrinar una reparación.</p></div></div>
-      </div>
-      <!-- Una sola fotografía en el cuerpo, y va aquí: el paso 4 habla del
-           concepto y esto es lo que un concepto acaba pidiendo. De la brigada
-           de agosto, sin personas dentro. -->
-      <figure class="rv d2" style="margin-top:28px">
-        <picture>
-          <source type="image/webp" srcset="/img/jornadas/m/brigada_aguila_apuntalado.webp 800w, /img/jornadas/brigada_aguila_apuntalado_1200.webp 1200w" sizes="(max-width:1120px) calc(100vw - 48px), 1072px">
-          <img src="/img/jornadas/brigada_aguila_apuntalado.jpg" alt="Edificio apuntalado con maderos y acordonado con cinta en El Águila, agosto de 2026" data-i18n="mmc.p.pas.alt" data-i18n-attr="alt" width="1200" height="1600" loading="lazy" decoding="async" style="border-radius:var(--r);max-height:420px;width:100%;object-fit:cover;object-position:center 62%">
-        </picture>
-        <figcaption class="mu" style="margin-top:9px;font-size:var(--fs-14)" data-i18n="mmc.p.pas.pie">El Águila, agosto de 2026. Un muro apuntalado es exactamente el tipo de precaución que un ingeniero escribe en su concepto.</figcaption>
-      </figure>
-      <p class="mu rv d2" style="margin-top:22px;max-width:62ch" data-i18n="mmc.p.pas.fecha">Lo que no vas a encontrar es una fecha prometida. Los ingenieros son voluntarios y son menos que las casas: preferimos decírtelo a inventarte un plazo.</p>
-    </div>
-  </section>
-
-  <section id="p-fin" class="cream">
-    <div class="wrap">
-      <h2 class="h-sec rv" data-i18n="mmc.p.fin.t">Lo que ya se revisó está publicado</h2>
-      <p class="lead rv d1" data-i18n="mmc.p.fin.p">Cada casa revisada aparece en un registro público sin nombres, sin direcciones y sin fotos: solo el sector y cuánta prisa corre. Es la forma que tenemos de probar lo que decimos en vez de pedirte que nos creas.</p>
-      <p class="rv d2" style="margin-top:16px"><a class="card-link" href="#casas"><span data-i18n="mmc.p.fin.cta">Ver las casas revisadas</span> <span aria-hidden="true">&rarr;</span></a></p>
-    </div>
-  </section>
 </main>
 
 <main id="page-vivienda" class="page">
   <section>
     <div class="wrap">
-      <span class="ey" data-i18n="cv.t">Revisa tu casa</span>
-      <h1 class="h-sec" data-i18n="cv.t">Revisa tu casa</h1>
-      <p class="lead" data-i18n="cv.lead">Si tu casa se afectó por el sismo, sube unas fotos. Un ingeniero voluntario te dice si hay señales para no permanecer en ella, qué precauciones tomar y con qué materiales conviene repararla.</p>
+      <span class="ey" data-i18n="mmc.foot.t">Mira Mi Casa</span>
+      <h1 class="h-sec" data-i18n="cv.t">Ya no recibimos casas nuevas</h1>
+      <p class="lead" data-i18n="cv.lead">El formulario para enviar fotos de tu casa está cerrado. Si ya registraste la tuya, tu enlace sigue abriendo.</p>
       <!-- Y AQUÍ EVITA ADEMÁS UN CASO DUPLICADO: quien ya reportó y no
            encuentra su enlace vuelve a llenar el formulario, y entonces hay dos
            casos de la misma casa compitiendo por el mismo ingeniero. -->
@@ -4304,195 +4151,17 @@
         <span data-i18n="mmc.perdido.t">¿Ya reportaste tu casa y perdiste el enlace?</span>
         <a id="mmc-perdido-wa" href="https://wa.me/573153305028" target="_blank" rel="noopener" data-i18n="mmc.perdido.wa">Escríbenos por WhatsApp y te lo devolvemos.</a>
       </p>
-      <p class="mu" style="max-width:60ch;margin-top:14px" data-i18n="cv.aviso">Esto no reemplaza una visita ni la declaratoria de tu municipio. Un ingeniero voluntario mira tus fotos y te escribe lo que alcance a ver desde ahí: qué precauciones tomar mientras tanto y, cuando puede decirlo con lo que enviaste, por dónde conviene empezar a reparar. Sobre fotos no se ve todo, así que hay cosas que ningún ingeniero va a firmar sin ir hasta la casa.</p>
-      <!-- Lo que la fundación puede y no puede prometer, dicho antes de que la
-           familia llene el formulario y no después. Va aparte de `cv.aviso` a
-           propósito: ese párrafo habla del alcance TÉCNICO del concepto, este
-           del compromiso de la fundación, y son dos cosas distintas. -->
-      <p class="mu" style="max-width:60ch;margin-top:10px" data-i18n="cv.gestion">Buscaremos gestionar ayuda para todas las casas que podamos, y no podemos comprometerla casa por casa. Preferimos decírtelo antes que prometerte algo que no depende solo de nosotros.</p>
 
-      <!-- PASO 1 · seguridad -->
-      <div id="cv-p1" class="cv-paso" style="margin-top:30px">
-        <h2 data-i18n="cv.s1.t" class="h-comp3">Antes de empezar</h2>
-        <ul style="margin:14px 0 0 18px;display:flex;flex-direction:column;gap:9px">
-          <li data-i18n="cv.s1.0" style="font-weight:700">Si el peligro es AHORA —un muro a punto de caer, olor a gas, alguien atrapado— esto no es lo que necesitas: llama al 123 y a tu alcaldía. Un concepto sobre fotos no tiene fecha, y una emergencia no espera.</li>
-          <li data-i18n="cv.s1.1">No entres si ves muros caídos, techos hundidos o columnas partidas. Toma las fotos desde afuera.</li>
-          <li data-i18n="cv.s1.2">No te subas al techo ni a escaleras.</li>
-          <li data-i18n="cv.s1.3">No muevas escombros para mostrar mejor el daño.</li>
-          <li data-i18n="cv.s1.4">Si hueles a gas, sal y avisa. No prendas nada.</li>
-          <li data-i18n="cv.s1.5">Si hay réplicas, espera. La casa va a seguir ahí.</li>
-        </ul>
-        <p style="margin-top:16px;font-weight:700" data-i18n="cv.s1.fin">Mejor una foto de menos que un accidente. Si algo te da miedo, no lo hagas: escríbelo y ya.</p>
-        <button type="button" class="btn btn-g" style="margin-top:20px" data-act="cvPaso(2)" data-i18n="cv.s1.btn">Entendido, continuar</button>
-      </div>
-
-      <!-- PASO 2 · datos -->
-      <div id="cv-p2" class="cv-paso" style="display:none;margin-top:30px">
-        <h2 data-i18n="cv.s2.t" class="h-comp3">Tu casa</h2>
-        <div class="ally-form" style="margin-top:16px">
-          <div class="field"><label for="cv-nombre" data-i18n="cv.nombre">Tu nombre</label><input type="text" id="cv-nombre" autocomplete="name" required></div>
-          <div class="field"><label for="cv-tel" data-i18n="cv.tel">Tu WhatsApp</label><input type="tel" id="cv-tel" autocomplete="tel" required><small class="mu" data-i18n="cv.tel.h">Lo usamos para contactarte si necesitamos más fotos o para coordinar una visita.</small></div>
-          <div class="field"><label for="cv-email" data-i18n="cv.email">Correo (opcional)</label><input type="email" id="cv-email" autocomplete="email"></div>
-          <div class="field"><label for="cv-sector" data-i18n="cv.sector">Barrio o sector</label><input type="text" id="cv-sector" required><small class="mu" data-i18n="cv.sector.h">Ejemplo: Cali, comuna 18. Esto es lo único que podría hacerse público algún día.</small></div>
-          <div class="field"><label for="cv-dir" data-i18n="cv.dir">Dirección (solo para la visita)</label><input type="text" id="cv-dir" autocomplete="street-address"><small class="mu" data-i18n="cv.dir.h">No se publica nunca. Solo la ve el equipo para poder llegar.</small></div>
-          <div class="field"><label for="cv-material" data-i18n="cv.material">¿De qué son los muros?</label>
-            <select id="cv-material">
-              <!-- OPCIÓN VACÍA Y PRIMERA. Sin ella «Ladrillo o bloque» iba
-                   preseleccionado, así que una familia que no tocaba el desplegable
-                   enviaba «ladrillo» sin haberlo dicho — y ese dato sale en el
-                   BANCO PÚBLICO y en el PDF del concepto. El sitio publicaba una
-                   afirmación sobre la casa de alguien que nadie hizo, que es lo
-                   contrario de «evidencia, no promesas». El servidor ya mapea
-                   cualquier valor fuera de la lista a NULL, así que basta con esto. -->
-              <option value="" data-i18n="cv.mat.elige">Elige una</option>
-              <option value="ladrillo" data-i18n="cv.mat.ladrillo">Ladrillo o bloque</option>
-              <option value="adobe" data-i18n="cv.mat.adobe">Adobe o tapia</option>
-              <option value="bahareque" data-i18n="cv.mat.bahareque">Bahareque</option>
-              <option value="prefabricado" data-i18n="cv.mat.prefabricado">Prefabricado</option>
-              <option value="madera" data-i18n="cv.mat.madera">Madera</option>
-              <option value="no_se" data-i18n="cv.mat.no_se">No sé</option>
-            </select></div>
-          <div class="field"><label for="cv-pisos" data-i18n="cv.pisos">¿Cuántos pisos?</label><input type="number" id="cv-pisos" min="1" max="10" value="1"></div>
-          <div class="field"><label for="cv-anio" data-i18n="cv.anio">¿De qué año es, más o menos?</label><input type="text" id="cv-anio"><small class="mu" data-i18n="cv.anio.h">Sirve una respuesta como «hace unos 20 años».</small></div>
-          <label class="ally-check"><input type="checkbox" id="cv-previo"><span><b data-i18n="cv.previo">¿Tenía grietas ANTES del sismo?</b></span></label>
-          <label class="ally-check"><input type="checkbox" id="cv-habitada"><span><b data-i18n="cv.habitada">¿Vive alguien ahí ahora?</b></span></label>
-          <!-- OPCIONAL Y DICHO (auditoría del 28 sep 2026): es un dato de salud, sensible
-               para la Ley 1581 (art. 6), así que la familia tiene que saber que puede no
-               contestarlo. Y se le dice para qué sirve: ordena la fila. -->
-          <label class="ally-check"><input type="checkbox" id="cv-heridos"><span><b data-i18n="cv.heridos">¿Alguien se lastimó? (opcional)</b><small data-i18n="cv.heridos.h">Es un dato de salud, así que contestarlo es opcional. Si lo marcas, tu caso se mira antes.</small></span></label>
-          <label class="ally-check"><input type="checkbox" id="cv-filtra"><span><b data-i18n="cv.filtra">¿Le entra agua cuando llueve?</b></span></label>
-          <!-- Esta nota la lee el INGENIERO, que no debe ver nombre, teléfono ni
-               dirección (auditoría del 28 sep 2026): se le pide a la familia que no los
-               escriba aquí, donde el filtro del triaje no los puede quitar. -->
-          <div class="field"><label for="cv-nota" data-i18n="cv.nota">¿Algo más que quieras contarnos?</label><textarea id="cv-nota" rows="3" aria-describedby="cv-nota-h"></textarea><small class="vf-help" id="cv-nota-h" data-i18n="cv.nota.h">Esto lo lee el ingeniero: no escribas aquí nombres, teléfonos ni direcciones.</small></div>
-          <input type="text" id="cv-web2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
-        </div>
-        <button type="button" class="btn btn-g" style="margin-top:18px" data-act="cvPaso(3)" data-i18n="cv.s2.btn">Siguiente</button>
-        <!-- EL AVISO DE LO QUE FALTA. Antes esto era un `alert()` nativo — el único
-             de todo app.js. Un alert lo anuncia un lector de pantalla, así que no era
-             inaccesible, pero no dice QUÉ campo falta, no lleva el foco hasta él, y
-             contradecía el patrón del propio sitio, que usa regiones vivas en todas
-             partes. `role="alert"` y no `status`: esto BLOQUEA el avance, así que tiene
-             que interrumpir, no esperar a que la persona termine lo que hacía. No se
-             reutilizó `cv-msg` porque ese vive en el paso 4. -->
-        <p id="cv-msg2" role="alert" aria-live="assertive" class="mu" style="margin-top:12px"></p>
-      </div>
-
-      <!-- PASO 3 · fotos -->
-      <div id="cv-p3" class="cv-paso" style="display:none;margin-top:30px">
-        <h2 data-i18n="cv.s3.t" class="h-comp3">Las fotos</h2>
-        <p class="mu" style="margin-top:8px" data-i18n="cv.s3.h">Las fotos se envían al final, cuando toques «Enviar mi caso». Mientras llegues hasta allá sin cerrar la página, no pierdes nada. Que no salgan personas en las fotos, y menos niños o niñas: lo que se necesita ver es la casa.</p>
-        <!-- QUÉ FOTO SIRVE · va en el paso de las fotos, no en el de seguridad.
-             El paso 1 es el de «no te subas al techo» y su fuerza está en ser
-             seco; meterle cuatro imágenes lo diluiría. Aquí la familia está a
-             punto de elegir archivos, que es cuando esto sirve.
-
-             POR QUÉ EXISTE: hasta hoy el formulario le decía a la familia cómo
-             NO lastimarse y nada sobre qué hace que una foto se pueda leer. Y el
-             sistema tiene un estado —«no puedo evaluar con esto»— que cuando el
-             ingeniero lo marca obliga a pedirle más material y a la familia a
-             esperar de nuevo, sin fecha prometida. Cada foto ilegible es una
-             vuelta completa.
-
-             LAS CUATRO SON REALES, de la brigada de agosto de 2026: dos que un
-             ingeniero puede leer y dos que no. Los malos ejemplos NO están
-             montados — salieron del mismo carrete. Y ninguna de las cuatro tiene
-             una persona dentro, que es a propósito: esto se publica en una página
-             abierta.
-
-             Sin CSS nuevo: `img` ya trae `max-width:100%` global, y `.grid.g2`,
-             `.ey` y `.mu` ya existen. -->
-        <p class="mu" style="margin-top:20px" data-i18n="cv.ej.h">Estas cuatro son de casas que visitamos. Las dos primeras se pueden leer; las otras dos no, y con ellas habría que pedirte más.</p>
-        <div class="grid g2" style="margin-top:14px;gap:18px">
-          <div>
-                        <picture>
-              <source type="image/webp" srcset="/img/vivienda/sirve-cerca.webp">
-              <img src="/img/vivienda/sirve-cerca.jpg" alt="Muro blanco agrietado junto a una puerta, con escombro al pie" data-i18n="cv.ej.sirvecerca.alt" data-i18n-attr="alt" width="640" height="480" loading="lazy" decoding="async" style="border-radius:var(--r)">
-            </picture>
-            <span class="ey" style="display:block;margin-top:9px;font-size:11px;color:var(--acc)" data-i18n="cv.ej.si">SIRVE</span>
-            <p class="mu" style="margin-top:3px;font-size:14px" data-i18n="cv.ej.1">El daño de cerca: se ve por dónde va la grieta y qué tan ancha es.</p>
-          </div>
-          <div>
-                        <picture>
-              <source type="image/webp" srcset="/img/vivienda/sirve-lejos.webp">
-              <img src="/img/vivienda/sirve-lejos.jpg" alt="Una casa completa vista desde la calle, con el piso de arriba en ladrillo a la vista" data-i18n="cv.ej.sirvelejos.alt" data-i18n-attr="alt" width="640" height="480" loading="lazy" decoding="async" style="border-radius:var(--r)">
-            </picture>
-            <span class="ey" style="display:block;margin-top:9px;font-size:11px;color:var(--acc)" data-i18n="cv.ej.si">SIRVE</span>
-            <p class="mu" style="margin-top:3px;font-size:14px" data-i18n="cv.ej.2">Y la casa entera, para saber en qué parte está el daño.</p>
-          </div>
-          <div>
-                        <picture>
-              <source type="image/webp" srcset="/img/vivienda/no-cerca.webp">
-              <img src="/img/vivienda/no-cerca.jpg" alt="Una ventana fotografiada tan de cerca que llena todo el cuadro" data-i18n="cv.ej.nocerca.alt" data-i18n-attr="alt" width="640" height="480" loading="lazy" decoding="async" style="border-radius:var(--r)">
-            </picture>
-            <span class="ey" style="display:block;margin-top:9px;font-size:11px;color:var(--amber)" data-i18n="cv.ej.no">NO ALCANZA</span>
-            <p class="mu" style="margin-top:3px;font-size:14px" data-i18n="cv.ej.3">Tan cerca que solo se ve la ventana. No se sabe en qué muro está ni qué le pasó.</p>
-          </div>
-          <div>
-                        <picture>
-              <source type="image/webp" srcset="/img/vivienda/no-angulo.webp">
-              <img src="/img/vivienda/no-angulo.jpg" alt="Un muro fotografiado desde abajo y en diagonal, con cables por delante" data-i18n="cv.ej.noangulo.alt" data-i18n-attr="alt" width="640" height="480" loading="lazy" decoding="async" style="border-radius:var(--r)">
-            </picture>
-            <span class="ey" style="display:block;margin-top:9px;font-size:11px;color:var(--amber)" data-i18n="cv.ej.no">NO ALCANZA</span>
-            <p class="mu" style="margin-top:3px;font-size:14px" data-i18n="cv.ej.4">De muy abajo y en diagonal: el muro sale torcido y el daño, si lo hay, no se alcanza a ver.</p>
-          </div>
-        </div>
-        <p style="margin-top:14px;font-weight:700" data-i18n="cv.ej.fin">Si no puedes tomar alguna sin arriesgarte, no lo hagas: cuéntalo en las observaciones y ya.</p>
-        <div id="cv-cats" style="margin-top:18px;display:flex;flex-direction:column;gap:16px"></div>
-        <p class="mu" style="margin-top:14px" data-i18n="cv.video.h">También puedes subir un video corto, de unos 30 segundos. Ojo: un video puede guardar el lugar donde se grabó; las fotos no, porque se lo quitamos antes de enviarlas.</p>
-        <button type="button" class="btn btn-g" style="margin-top:18px" data-act="cvPaso(4)" data-i18n="cv.s3.btn">Siguiente</button>
-      </div>
-
-      <!-- PASO 4 · permisos -->
-      <div id="cv-p4" class="cv-paso" style="display:none;margin-top:30px">
-        <h2 data-i18n="cv.s4.t" class="h-comp3">Permisos</h2>
-        <div class="ally-form ally-auts" style="margin-top:16px">
-          <label class="ally-check"><input type="checkbox" id="cv-c1"><span><b data-i18n="cv.c1">Autorizo que un ingeniero voluntario revise mis fotos para darme un concepto sobre mi casa: si hay señales para no permanecer en ella, qué precauciones tomar, con qué materiales conviene repararla, y con qué prioridad conviene visitarla.</b><small data-i18n="cv.c1.h">Necesario para poder revisar tu caso.</small></span></label>
-          <label class="ally-check"><input type="checkbox" id="cv-c2"><span><b data-i18n="cv.c2">Autorizo que mi caso aparezca, SIN mi nombre ni mi dirección, para buscar quién pueda ayudar con la reparación.</b><small data-i18n="cv.c2.h">Opcional. Puedes retirarlo cuando quieras escribiéndonos.</small></span></label>
-          <!-- La autorización sin la política al lado no es informada (auditoría
-               del 28 sep 2026). En otra pestaña, para no perder lo ya llenado. -->
-          <a class="ally-policy-link" href="#privacidad" target="_blank" rel="noopener" data-i18n="ally.a.datos.link">Ver Política de Privacidad</a>
-        </div>
-        <button type="button" class="btn btn-g" style="margin-top:18px" data-act="cvEnviar()" data-i18n="cv.enviar">Enviar mi caso</button>
-        <p id="cv-msg" role="status" aria-live="polite" class="mu" style="margin-top:12px"></p>
-      </div>
-
-      <!-- FINAL -->
-      <div id="cv-ok" class="cv-paso" style="display:none;margin-top:30px">
-        <h2 data-i18n="cv.ok.t" class="h-comp3">Listo. Este es tu número de caso</h2>
-        <p id="cv-num" class="figure-xl" style="margin:10px 0"></p>
-        <p id="cv-sub" role="status" aria-live="polite" style="margin:6px 0 0;font-weight:600;font-size:var(--fs-15)"></p>
-        <!-- Los motivos de lo que no entró, uno por línea, y el reintento a mano
-             mientras haya fotos esperando señal (auditoría del 28 sep 2026). -->
-        <p id="cv-sub-mot" class="mu" style="margin:6px 0 0;white-space:pre-line"></p>
-        <button type="button" class="btn btn-o" id="cv-reintentar" hidden style="margin-top:10px" data-act="cvReintentar()" data-i18n="cv.sub.reintentar">Reintentar ahora</button>
-        <p data-i18n="cv.ok.p">Guárdalo. Con él puedes consultar tu caso cuando quieras.</p>
-        <p class="mu" style="margin-top:10px" data-i18n="cv.ok.espera">Un ingeniero voluntario lo va a revisar. Cuando tenga su concepto, aparecerá en tu enlace.</p>
-        <p style="margin-top:16px" data-i18n="cv.ok.enlace">Este es el enlace de tu caso. Guárdalo o mándatelo por WhatsApp: cuando un ingeniero lo revise, aquí aparecerá su concepto.</p>
-        <p style="margin-top:8px;word-break:break-all"><a id="cv-enlace" href="#" style="color:var(--acc);font-weight:600"></a></p>
-        <!-- EL BOTÓN QUE EL TEXTO DE ARRIBA YA PROMETÍA. «Guárdalo o mándatelo
-             por WhatsApp», decía, y debajo solo había «Copiar mi enlace»: para
-             mandárselo había que copiar, salir, abrir WhatsApp, buscarse a uno
-             mismo y pegar. Cinco pasos para la única llave que tiene la familia
-             —no hay recuperación por teléfono ni por número de caso— y en el
-             momento en que menos paciencia le queda.
-
-             `wa.me` SIN NÚMERO abre el selector de contactos, donde «Enviarme a
-             mí» es la primera opción. Va PRIMERO y en verde: en estas zonas
-             mucha gente tiene WhatsApp y no correo —es el motivo por el que el
-             formulario de arriba pide el teléfono—, así que mandárselo por ahí
-             conserva el enlace mucho mejor que un portapapeles que se pierde en
-             el siguiente copiado. -->
-        <a id="cv-wa" class="btn btn-g" hidden style="margin-top:16px" href="https://wa.me/" target="_blank" rel="noopener" data-i18n="cv.ok.wa">Mandármelo por WhatsApp</a>
-        <button type="button" class="btn btn-o" style="margin-top:16px" data-act="cvCopiar()" data-i18n="cv.ok.copiar">Copiar mi enlace</button>
-      </div>
-
-      <!-- Única puerta visible hacia la postulación de ingenieros. Va al final
-           y en voz baja: esta página la lee una familia con la casa rota, y lo
-           último que necesita es un llamado dirigido a otro. -->
-      <p class="mu" style="margin-top:44px;padding-top:18px;border-top:1px solid var(--bd)">
-        <a class="card-link" href="#ingenieros"><span data-i18n="cv.ing.link">¿Eres ingeniero o arquitecto y quieres revisar casos?</span> <span aria-hidden="true">&rarr;</span></a>
-      </p>
+      <!-- CERRADO (26 dic 2026, lo decidió Sebas). El servidor tampoco recibe:
+           ver `mmcCerrado` en worker.js. Quien ya tiene su caso lo sigue
+           viendo en /caso/<n>, que no cambió. -->
+      <h2 class="h-comp3" style="margin-top:34px" data-i18n="cv.riesgo.t">Si tu casa está en riesgo</h2>
+      <ul style="margin:14px 0 0 18px;display:flex;flex-direction:column;gap:9px;max-width:62ch">
+        <li data-i18n="cv.riesgo.1" style="font-weight:700">Si un muro está a punto de caer, huele a gas o hay alguien atrapado, llama al 123.</li>
+        <li data-i18n="cv.riesgo.2">Para saber si puedes quedarte en ella, pide una visita a tu alcaldía. Esa decisión es de la autoridad de tu municipio (Ley 1523 de 2012).</li>
+        <li data-i18n="cv.riesgo.3">No entres si ves muros caídos, techos hundidos o columnas partidas.</li>
+        <li data-i18n="cv.s1.4">Si hueles a gas, sal y avisa. No prendas nada.</li>
+      </ul>
     </div>
   </section>
 </main>
@@ -4511,118 +4180,9 @@
   <section>
     <div class="wrap">
       <span class="ey rv" data-i18n="ing.ey">Ingenieros voluntarios</span>
-      <h1 class="h-sec rv" data-i18n="ing.t">Hay más casas dañadas que ingenieros para visitarlas.</h1>
-      <p class="lead rv d1" data-i18n="ing.lead">Después del sismo del 10 de agosto llegan más solicitudes de las que un equipo alcanza a atender en terreno. Lo que pedimos no es que dictamines a distancia: es que mires unas fotos, digas si hay señales para no permanecer y qué conviene reparar y con qué.</p>
-      <!-- LA FILA, A LA VISTA. Que un ingeniero se postule no es que entre: la
-           página le pedía la matrícula y le explicaba el alcance, pero no le
-           decía SI HAY ALGO QUE HACER AHORA. Ese es el dato que convierte «me
-           apunto» en «entro hoy», y es el único que el proyecto ya tenía y no
-           enseñaba. Se pinta desde /api/casos/fila — ver la nota de
-           `apiFilaTriaje` para qué cuenta y por qué no dice zonas. -->
-      <div class="mmc-fila rv d2" id="ing-fila" aria-live="polite"></div>
-      <p class="rv d2 mu" style="margin-top:18px;font-size:14px"><span data-i18n="ing.volver.p">Si ya te postulaste y verificamos tu matrícula, tu puerta es esta.</span> <a class="card-link" href="/triaje"><span data-i18n="ing.volver.cta">Entrar al triaje</span> <span aria-hidden="true">&rarr;</span></a></p>
-    </div>
-  </section>
-
-  <section class="cream">
-    <div class="wrap">
-      <span class="ey rv" data-i18n="ing.q.ey">El alcance</span>
-      <h2 class="h-sec rv" data-i18n="ing.q.t">Orientar, no dictaminar</h2>
-      <p class="lead rv d1" data-i18n="ing.q.p">Esta distinción no es una advertencia legal al pie: gobierna el proyecto entero, hasta el nombre de las columnas de la base. Si no la compartes, este no es el lugar — y preferimos decírtelo antes.</p>
-      <div class="grid g3 rv d2" style="margin-top:28px">
-        <div class="card"><h3 data-i18n="ing.q1.t">Lo que haces</h3><p data-i18n="ing.q1.p">Das un concepto a distancia: si hay señales para no permanecer en la casa o en una parte de ella, qué precauciones tomar mientras tanto, y con qué materiales y en qué orden conviene repararla. Y ordenas la fila: visita urgente, programada, no requiere por ahora, o no se puede evaluar con este material.</p></div>
-        <div class="card"><h3 data-i18n="ing.q2.t">Lo que no haces</h3><p data-i18n="ing.q2.p">No declaras habitable ni inhabitable una vivienda, y nadie te va a pedir que firmes eso aquí: la declaratoria con efectos —evacuar, demoler— es de la autoridad municipal, por la Ley 1523 de 2012. Recomendar que no se use una parte de la casa mientras se revisa no es declararla inhabitable: es una precaución, y así queda escrita.</p></div>
-        <div class="card"><h3 data-i18n="ing.q3.t">Por qué las fotos no alcanzan</h3><p data-i18n="ing.q3.p">No ves la cimentación, no ves el suelo y no sabes si ese muro carga. Por eso «no puedo evaluar con esto» es una respuesta de primera clase, y no un fracaso: al marcarla, el sistema te obliga a decir qué falta y se lo pide a la familia.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap">
-      <span class="ey rv" data-i18n="ing.c.ey">Cómo funciona</span>
-      <h2 class="h-sec rv" data-i18n="ing.c.t">De la postulación al primer caso</h2>
-      <div class="steps rv d1" style="margin-top:24px">
-        <div class="step"><div class="step-n">1</div><div><h3 data-i18n="ing.p1.t">Te postulas</h3><p data-i18n="ing.p1.p">Con tu nombre, tu matrícula profesional y tu ciudad. Dos minutos.</p></div></div>
-        <div class="step"><div class="step-n">2</div><div><h3 data-i18n="ing.p2.t">Verificamos tu matrícula</h3><p data-i18n="ing.p2.p">La buscamos en el registro público del COPNIA. Lo hace una persona, así que no es inmediato: es el único filtro que tiene el proyecto y no lo queremos automático.</p></div></div>
-        <div class="step"><div class="step-n">3</div><div><h3 data-i18n="ing.p3.t">Te abrimos el acceso</h3><p data-i18n="ing.p3.p">Con tu correo, el que quieras — de la universidad, de la empresa o particular. Sin cuenta y sin contraseña: pides un código, te llega al buzón y entras.</p></div></div>
-        <div class="step"><div class="step-n">4</div><div><h3 data-i18n="ing.p4.t">Entras a la cola</h3><p data-i18n="ing.p4.p">Abres un caso, ves sus fotos y lo clasificas. No ves el nombre, ni el teléfono, ni la dirección de la familia: para dar el concepto no hacen falta, y quien las necesita para ir a visitar es el equipo de terreno.</p></div></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="band">
-    <div class="wrap center">
-      <h2 class="h-comp3 rv" data-i18n="ing.f.t" style="margin-bottom:14px">Lo que va con tu nombre</h2>
-      <p class="lead rv d1" data-i18n="ing.f.p" style="margin-left:auto;margin-right:auto">La familia recibe un PDF con tu nombre, tu matrícula y lo que escribiste. Por eso puedes revisar los casos que quieras y ninguno que no quieras, y por eso siempre está abierta la salida de pedir más material. Nada de esto se cobra, en ninguna dirección.</p>
-    </div>
-  </section>
-
-  <section id="ing-form">
-    <div class="wrap">
-      <span class="ey rv" data-i18n="ing.form.ey">Postularte</span>
-      <h2 class="h-sec rv" data-i18n="ing.form.t">Cuéntanos quién eres</h2>
-      <p class="lead rv d1" data-i18n="ing.form.lead">No hay mínimo de casos ni horario. Lo que sí hay es una verificación antes de empezar.</p>
-
-      <form id="inf" class="ally-form rv d2" data-submit="ingSubmit(event)">
-        <div class="field"><label for="inf-nombre" data-i18n="ing.nombre">Nombre completo</label>
-          <input type="text" id="inf-nombre" autocomplete="name" required></div>
-        <div class="field"><label for="inf-email" data-i18n="ing.email">Correo</label>
-          <input type="email" id="inf-email" autocomplete="email" required>
-          <small class="mu" data-i18n="ing.email.h">Con este mismo correo entrarías a la plataforma. Puede ser de universidad, de empresa o particular.</small></div>
-        <div class="field"><label for="inf-tel" data-i18n="ing.tel">Celular o WhatsApp</label>
-          <input type="tel" id="inf-tel" maxlength="40" autocomplete="tel" required></div>
-        <div class="field"><label for="inf-ciudad" data-i18n="ing.ciudad">Ciudad</label>
-          <input type="text" id="inf-ciudad" autocomplete="address-level2" required></div>
-        <div class="field"><label for="inf-mat" data-i18n="ing.matricula">Matrícula profesional</label>
-          <input type="text" id="inf-mat" required>
-          <small class="mu" data-i18n="ing.matricula.h">La que aparece en tu tarjeta del COPNIA. Es lo que vamos a verificar en su registro público.</small></div>
-        <div class="field"><label for="inf-esp" data-i18n="ing.esp">Tu especialidad</label>
-          <select id="inf-esp" data-change="ingEsp()">
-            <option value="estructural" data-i18n="ing.esp.estructural">Ingeniería estructural</option>
-            <option value="civil" data-i18n="ing.esp.civil">Ingeniería civil</option>
-            <option value="geotecnia" data-i18n="ing.esp.geotecnia">Geotecnia</option>
-            <option value="arquitectura" data-i18n="ing.esp.arquitectura">Arquitectura</option>
-            <option value="otra" data-i18n="ing.esp.otra">Otra</option>
-          </select></div>
-        <div class="field" id="inf-otra-f" style="display:none"><label for="inf-otra" data-i18n="ing.esp.cual">¿Cuál?</label>
-          <input type="text" id="inf-otra"></div>
-        <!-- LA FORMACIÓN, MÁS ALLÁ DE LA MATRÍCULA. La especialidad dice en qué
-             se titutló; esto dice qué más sabe. Los tres campos son OPCIONALES a
-             propósito: un ingeniero civil con veinte años de obra y sin posgrado
-             es exactamente quien queremos, y un formulario que le pida un título
-             que no tiene le dice lo contrario en la primera pantalla.
-
-             «Otros conocimientos» admite lo de FUERA de la ingeniería por una
-             razón operativa: el triaje necesita gente que sepa mampostería
-             tradicional, bahareque o tapia —oficios que no dan diploma— y que
-             hable con una familia sin tecnicismos. Eso no cabe en «especialidad»
-             y hasta hoy no cabía en ninguna parte. -->
-        <div class="field"><label for="inf-posgrado" data-i18n="ing.posgrado">Especialización, maestría o doctorado (opcional)</label>
-          <input type="text" id="inf-posgrado" maxlength="200" data-i18n="ing.posgrado.ph" data-i18n-attr="placeholder" placeholder="Especialización en estructuras, Universidad Nacional">
-          <small class="mu" data-i18n="ing.posgrado.h">Si tienes varios, sepáralos con comas.</small></div>
-        <div class="field"><label for="inf-diplomados" data-i18n="ing.diplomados">Diplomados o cursos (opcional)</label>
-          <input type="text" id="inf-diplomados" maxlength="240" data-i18n="ing.diplomados.ph" data-i18n-attr="placeholder" placeholder="Evaluación de daños post-sismo, patología de estructuras…">
-          <small class="mu" data-i18n="ing.diplomados.h">Cuentan los cortos y los de gremio. Si es sobre evaluación post-sismo, dilo: eso pesa aquí.</small></div>
-        <div class="field"><label for="inf-otros" data-i18n="ing.otros">Otros conocimientos, dentro o fuera de la ingeniería (opcional)</label>
-          <textarea id="inf-otros" rows="3" maxlength="500" data-i18n="ing.otros.ph" data-i18n-attr="placeholder" placeholder="Construcción en bahareque o tapia, trabajo con comunidad, lengua indígena, gestión del riesgo…"></textarea>
-          <small class="mu" data-i18n="ing.otros.h">Nos sirve tanto como un título. Muchas de estas casas son de adobe o bahareque, y quien sabe leerlas no siempre lo aprendió en la universidad.</small></div>
-        <div class="field"><label for="inf-exp" data-i18n="ing.exp">Años de ejercicio (opcional)</label>
-          <input type="text" id="inf-exp" data-i18n="ing.exp.ph" data-i18n-attr="placeholder" placeholder="Sirve una respuesta como «unos 12 años»."></div>
-        <div class="field"><label for="inf-disp" data-i18n="ing.disp">Cuántos casos podrías mirar por semana (opcional)</label>
-          <input type="text" id="inf-disp" data-i18n="ing.disp.ph" data-i18n-attr="placeholder" placeholder="Dos o tres, cinco, los que lleguen…"></div>
-        <div class="field"><label for="inf-msg" data-i18n="ing.msg">¿Algo que quieras contarnos? (opcional)</label>
-          <textarea id="inf-msg" rows="3" maxlength="600" data-i18n="ing.msg.ph" data-i18n-attr="placeholder" placeholder="Experiencia en evaluación post-sismo, en qué zona estás, qué dudas tienes."></textarea></div>
-
-        <label class="ally-check"><input type="checkbox" id="inf-alcance"><span><b data-i18n="ing.alcance">Entiendo que doy un concepto a distancia —permanencia, precauciones, materiales y prioridad de visita— y que NO es un dictamen de habitabilidad: esa declaratoria es de la autoridad municipal. Recomendar que no se use una parte de la casa mientras se revisa es una precaución, no una declaratoria.</b><small data-i18n="ing.alcance.h">Es la condición del proyecto. La declaratoria con efectos le corresponde a la autoridad municipal, y nunca se te va a pedir que la firmes a distancia.</small></span></label>
-        <label class="ally-check"><input type="checkbox" id="inf-datos"><span data-i18n="ing.datos">Autorizo el tratamiento de mis datos para que Give&amp;Grow verifique mi matrícula y me contacte sobre el triaje, conforme a la Ley 1581 de 2012 y a su Política de Privacidad.</span></label>
-
-        <!-- Trampa para bots: invisible y sin etiqueta. Si llega llena, no se guarda. -->
-        <input type="text" id="inf-web2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
-
-        <button type="submit" class="btn btn-g" id="inf-btn" data-i18n="ing.submit">Enviar mi postulación</button>
-        <p class="mu" style="margin-top:12px;font-size:13.5px" data-i18n="ing.nada">Nada de esto se cobra, en ninguna dirección.</p>
-        <p id="inf-note" role="status" aria-live="polite" style="margin-top:12px;font-size:14px;display:none"></p>
-      </form>
+      <h1 class="h-sec rv" data-i18n="ing.t">Ya no recibimos postulaciones de ingenieros</h1>
+      <p class="lead rv d1" data-i18n="ing.lead">Mira Mi Casa ya no recibe casas nuevas, así que cerramos la postulación. En la fundación hay otras formas de ser voluntario.</p>
+      <p class="rv d2" style="margin-top:18px"><a class="card-link" href="https://www.thegiveandgrowproject.org/voluntariado"><span data-i18n="ing.otras">Ver el voluntariado de la fundación</span> <span aria-hidden="true">&rarr;</span></a></p>
     </div>
   </section>
 </main>
@@ -4663,7 +4223,6 @@
       
            Relativos y no absolutos: `casas` y `apadrinar` estan las dos en
            RUTAS_MMC, asi que esta pagina existe en los dos hosts. -->
-      <p style="margin-top:14px"><a class="card-link" href="#vivienda"><span data-i18n="bc.tuya">¿Tu casa se afectó y no está aquí?</span> <span aria-hidden="true">&rarr;</span></a></p>
       <p style="margin-top:10px"><a class="card-link" href="#apadrinar"><span data-i18n="bc.apadrinar">¿Quieres ayudar a repararlas?</span> <span aria-hidden="true">&rarr;</span></a></p>
     </div>
   </section>
@@ -4746,29 +4305,9 @@
 <main id="page-apadrinar" class="page">
   <section>
     <div class="wrap">
-      <span class="ey rv" data-i18n="ap.ey">Apadrinar</span>
+      <span class="ey rv" data-i18n="ap.ey">Ayudar a reparar</span>
       <h1 class="h-sec rv d1" data-i18n="ap.t">Ayudar a reparar una casa</h1>
-      <p class="lead rv d2" data-i18n="ap.lead">Hay familias que ya tienen el concepto de un ingeniero y saben qué necesita su casa: unas tejas, un muro apuntalado, cemento, una puerta. Lo que falta es con qué. Aquí registras lo que puedes aportar y alguien del equipo te escribe.</p>
-    </div>
-  </section>
-
-  <section class="band">
-    <div class="wrap">
-      <h2 class="h-sec rv" data-i18n="ap.no.t">Lo que apadrinar aquí no es</h2>
-      <div class="grid g3" style="margin-top:26px">
-        <div class="card rv d1">
-          <h3 data-i18n="ap.no.1.t">No eliges la casa</h3>
-          <p data-i18n="ap.no.1.p">Qué casas se atienden lo ordenan los conceptos escritos de los ingenieros. La necesidad tiene un orden y una fotografía no es ese orden: dejar elegir pondría primero la casa más fotografiable, no la más urgente.</p>
-        </div>
-        <div class="card rv d2">
-          <h3 data-i18n="ap.no.2.t">No declara nada habitable</h3>
-          <p data-i18n="ap.no.2.p">Ni el concepto del ingeniero ni una reparación declaran que una vivienda se pueda habitar. Esa declaratoria, con efectos como evacuar o demoler, es de la autoridad municipal por la Ley 1523 de 2012.</p>
-        </div>
-        <div class="card rv d3">
-          <h3 data-i18n="ap.no.3.t">No se cobra aquí</h3>
-          <p data-i18n="ap.no.3.p">Este formulario no pide datos de pago ni cobra nada. Registra lo que ofreces y una persona del equipo te contacta para acordar los detalles.</p>
-        </div>
-      </div>
+      <p class="lead rv d2" data-i18n="ap.lead">El formulario para ofrecer materiales o mano de obra está cerrado. Todavía puedes donar: tu aporte va al fondo de reparación de viviendas.</p>
     </div>
   </section>
 
@@ -4782,73 +4321,31 @@
       </div>
     </div>
   </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2 class="h-sec rv" data-i18n="ap.no.t">Antes de donar</h2>
+      <div class="grid g2" style="margin-top:26px">
+        <div class="card rv d1">
+          <h3 data-i18n="ap.no.1.t">No eliges la casa</h3>
+          <p data-i18n="ap.no.1.p">Tu aporte no reserva una casa concreta. La fundación decide en cuál se usa.</p>
+        </div>
+        <div class="card rv d2">
+          <h3 data-i18n="ap.no.2.t">No declara nada habitable</h3>
+          <p data-i18n="ap.no.2.p">Ni el concepto del ingeniero ni una reparación declaran que una vivienda se pueda habitar. Esa declaratoria, con efectos como evacuar o demoler, es de la autoridad municipal por la Ley 1523 de 2012.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section>
     <div class="wrap">
       <span class="ey rv" data-i18n="ap.ev.ey">Qué vuelve</span>
       <h2 class="h-sec rv d1" data-i18n="ap.ev.t">Evidencia, no un agradecimiento</h2>
       <p class="lead rv d2" data-i18n="ap.ev.p">Recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en el rastreo cuando la fundación entrega: qué se entregó, dónde y con qué fundación del territorio. No prometemos una casa con tu nombre; publicamos lo que efectivamente se hizo.</p>
-      <p class="rv d3" style="margin-top:16px"><a href="#casas" data-i18n="ap.ev.link">Ver las casas revisadas</a></p>
     </div>
   </section>
 
-  <section id="ap-form">
-    <div class="wrap">
-      <span class="ey rv" data-i18n="ap.form.ey">Tu ofrecimiento</span>
-      <h2 class="h-sec rv" data-i18n="ap.form.t">Cuéntanos qué puedes aportar</h2>
-      <p class="lead rv d1" data-i18n="ap.form.lead">No hay mínimo. Un bulto de cemento sirve, y una empresa que done treinta también.</p>
-
-      <form id="apf" class="ally-form rv d2" data-submit="apSubmit(event)">
-        <div class="field"><label for="apf-nombre" data-i18n="ap.nombre">Nombre completo</label>
-          <input type="text" id="apf-nombre" autocomplete="name" required></div>
-        <div class="field"><label for="apf-email" data-i18n="ap.email">Correo</label>
-          <input type="email" id="apf-email" autocomplete="email" required></div>
-        <div class="field"><label for="apf-tel" data-i18n="ap.tel">Celular o WhatsApp</label>
-          <input type="tel" id="apf-tel" maxlength="40" autocomplete="tel" required></div>
-        <div class="field"><label for="apf-ciudad" data-i18n="ap.ciudad">Desde qué ciudad escribes (opcional)</label>
-          <input type="text" id="apf-ciudad" autocomplete="address-level2"></div>
-        <div class="field"><label for="apf-quien" data-i18n="ap.quien">Escribes como</label>
-          <select id="apf-quien" data-change="apQuien()">
-            <option value="persona" data-i18n="ap.quien.persona">Persona</option>
-            <option value="empresa" data-i18n="ap.quien.empresa">Empresa u organización</option>
-          </select></div>
-        <div class="field" id="apf-org-f" style="display:none"><label for="apf-org" data-i18n="ap.org">Nombre de la empresa u organización</label>
-          <input type="text" id="apf-org" autocomplete="organization"></div>
-        <div class="field"><label for="apf-aporte" data-i18n="ap.aporte">Qué puedes aportar</label>
-          <select id="apf-aporte">
-            <option value="materiales" data-i18n="ap.aporte.materiales">Materiales de reparación</option>
-            <option value="mano_obra" data-i18n="ap.aporte.mano_obra">Mano de obra</option>
-            <option value="transporte" data-i18n="ap.aporte.transporte">Transporte de materiales</option>
-            <option value="dinero" data-i18n="ap.aporte.dinero">Un aporte en dinero</option>
-            <option value="otra" data-i18n="ap.aporte.otra">Otra forma</option>
-          </select></div>
-        <div class="field"><label for="apf-detalle" data-i18n="ap.detalle">Qué exactamente</label>
-          <textarea id="apf-detalle" rows="3" maxlength="600" required data-i18n="ap.detalle.ph" data-i18n-attr="placeholder" placeholder="Tejas de zinc, cemento, una cuadrilla de dos albañiles un sábado, un camión que suba al Quindío."></textarea>
-          <small class="mu" data-i18n="ap.detalle.h">Sé concreto si puedes. Es lo que nos permite cruzarlo con lo que los ingenieros escribieron que hace falta.</small></div>
-        <div class="field"><label for="apf-alcance" data-i18n="ap.alcance">Cuánto o cuándo (opcional)</label>
-          <input type="text" id="apf-alcance" data-i18n="ap.alcance.ph" data-i18n-attr="placeholder" placeholder="Veinte bultos, una vez al mes, disponible desde septiembre."></div>
-        <div class="field"><label for="apf-sector" data-i18n="ap.sector">Territorio, si tienes preferencia</label>
-          <select id="apf-sector">
-            <option value="cualquiera" data-i18n="ap.sector.cualquiera">Donde más se necesite</option>
-            <option value="cali" data-i18n="ap.sector.cali">Cali</option>
-            <option value="pereira" data-i18n="ap.sector.pereira">Pereira</option>
-            <option value="manizales" data-i18n="ap.sector.manizales">Manizales</option>
-            <option value="armenia" data-i18n="ap.sector.armenia">Armenia</option>
-            <option value="choco" data-i18n="ap.sector.choco">Chocó</option>
-          </select>
-          <small class="mu" data-i18n="ap.sector.h">Lo tenemos en cuenta, pero no es un compromiso: la prioridad la siguen ordenando los conceptos de los ingenieros.</small></div>
-
-        <label class="ally-check"><input type="checkbox" id="apf-concepto"><span><b data-i18n="ap.concepto">Entiendo que apadrinar NO reserva una casa concreta y que Give&amp;Grow decide qué viviendas se atienden con los conceptos de los ingenieros.</b><small data-i18n="ap.concepto.h">Es la condición del proyecto, y está aquí para que no haya malentendido después. Si lo que buscas es apoyar una casa que ya conoces, escríbenos y lo hablamos de frente.</small></span></label>
-        <label class="ally-check"><input type="checkbox" id="apf-datos"><span data-i18n="ap.datos">Autorizo el tratamiento de mis datos para que Give&amp;Grow me contacte sobre este ofrecimiento, conforme a la Ley 1581 de 2012 y a su Política de Privacidad.</span></label>
-
-        <!-- Trampa para bots: invisible y sin etiqueta. Si llega llena, no se guarda. -->
-        <input type="text" id="apf-web2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
-
-        <button type="submit" class="btn btn-g" id="apf-btn" data-i18n="ap.submit">Enviar mi ofrecimiento</button>
-        <p class="mu" style="margin-top:12px;font-size:13.5px" data-i18n="ap.nada">Este formulario no cobra nada ni pide datos de pago.</p>
-        <p id="apf-note" role="status" aria-live="polite" style="margin-top:12px;font-size:14px;display:none"></p>
-      </form>
-    </div>
-  </section>
 </main>
 
 <footer>
@@ -4916,10 +4413,8 @@
       <div class="mmc-foot">
         <h2 data-i18n="mmc.foot.t">Mira Mi Casa</h2>
         <a href="#proyecto" data-i18n="mmc.nav.que">Qué es esto</a>
-        <a href="#vivienda" data-i18n="mmc.nav.casa">Revisa tu casa</a>
-        <a href="#casas" data-i18n="mmc.nav.casas">Casas revisadas</a>
-        <a href="#ingenieros" data-i18n="mmc.nav.ing">Ingenieros</a>
-        <a href="#apadrinar" data-i18n="mmc.nav.apad">Apadrinar</a>
+        <a href="#vivienda" data-i18n="mmc.nav.casa">Si tu casa está en riesgo</a>
+        <a href="#apadrinar" data-i18n="mmc.nav.apad">Ayudar a reparar</a>
       </div>
       <div class="mmc-foot">
         <h2 data-i18n="mmc.foot.quien">Quién responde</h2>
@@ -4994,6 +4489,6 @@
      nada. Google lo lee igual en cualquier parte del documento. No es un script
      ejecutable (application/ld+json), así que no necesita hash en la CSP. Su texto lo
      escribe `hydrate-i18n.mjs` desde el diccionario y el gate lo compara. -->
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Mi casa se afectó por el sismo. ¿Qué hacen ustedes?","acceptedAnswer":{"@type":"Answer","text":"Si el peligro es AHORA —un muro a punto de caer, olor a gas, alguien atrapado— llama al 123 y a tu alcaldía: eso no espera. Para lo demás existe Mira Mi Casa: subes fotos de tu casa y un ingeniero voluntario con matrícula te da un concepto a distancia, sin costo. Te dice si hay señales para no permanecer en la casa o en alguna parte de ella, qué precauciones tomar mientras tanto, y con qué materiales y en qué orden conviene repararla."}},{"@type":"Question","name":"¿Me van a decir si mi casa es habitable?","acceptedAnswer":{"@type":"Answer","text":"No, y conviene que sepas por qué. Por fotos no se ve la cimentación, ni el suelo, ni si esa grieta está en un muro que carga. Y la declaratoria con efectos —evacuar, demoler— es de la autoridad de tu municipio y no de un privado: lo fija la Ley 1523 de 2012. Lo que sí te damos es un concepto sobre lo que las fotos permiten ver. Y si te recomendamos no usar una parte de la casa mientras la revisan, eso es una precaución, no una declaratoria de inhabitabilidad."}},{"@type":"Question","name":"¿Me van a reparar la casa o darme los materiales?","acceptedAnswer":{"@type":"Answer","text":"No podemos comprometerlo casa por casa, y preferimos decírtelo antes que prometerte algo que no depende solo de nosotros. Como fundación vamos a buscar gestionar ayuda para todas las casas que podamos. Lo que sí recibes con seguridad es el concepto: con qué materiales y en qué orden conviene reparar, para que sepas por dónde empezar incluso si los consigues por tu cuenta."}},{"@type":"Question","name":"¿Cuánto tarda?","acceptedAnswer":{"@type":"Answer","text":"No hay fecha, y prometerte una sería peor. Los ingenieros son voluntarios y los casos más graves se miran primero. Lo que sí te damos son dos datos verificables en tu enlace: los días que llevas esperando y cuántos casos siguen sin abrir. Guarda ese enlace: es donde ves en qué va tu caso y donde subes más fotos si te las piden."}},{"@type":"Question","name":"Soy ingeniero. ¿Cómo ayudo?","acceptedAnswer":{"@type":"Answer","text":"Te postulas en «Ingenieros voluntarios» con tu matrícula del COPNIA. La verificamos a mano en el registro público del COPNIA —lo hace una persona, así que no es inmediato—, y en cuanto queda verificada el acceso se abre solo. Lo que vas a hacer es dar un concepto a distancia sobre fotos —permanencia, precauciones, materiales y prioridad de visita—, nunca un dictamen de habitabilidad. No ves el contacto ni la dirección de la familia: para dar el concepto no hacen falta."}},{"@type":"Question","name":"¿Qué hace único al HUB SOCIAL?","acceptedAnswer":{"@type":"Answer","text":"El HUB SOCIAL no es solo un canal para donar: es un centro operativo con cinco rutas que conectan alianzas, donaciones e impacto medible. Tres cosas lo definen. Primero, trazabilidad: tu aporte tiene número de guía y recibo automático (en un aporte único por PayPal, el comprobante lo manda PayPal); si lo pides, certificado de donación firmado; y cuando la fundación entrega, el acta firmada y sus fotos aparecen en tu rastreo. Segundo, evidencia, no promesas: somos una fundación joven que muestra lo que puede probar, sin cifras infladas, y trabajamos con fundaciones aliadas verificadas en territorio. Tercero, reciprocidad: quien da también crece — los miembros acceden a los beneficios del Programa de Gratitud y las empresas ganan visibilidad como negocios con propósito. Es lo que resume nuestro lema: «Dar para crecer, crecer para dar más»."}},{"@type":"Question","name":"¿Cómo hago una donación?","acceptedAnswer":{"@type":"Answer","text":"En la calculadora eliges tu monto y continúas al pago: pagas con tarjeta o con el Botón Bancolombia a través de Wompi, la pasarela de Bancolombia, y vuelves con tu número de guía para seguir tu aporte. Si prefieres transferir, la cuenta de ahorros Bancolombia es la 31000009221 a nombre de Fundación Give&Grow International (NIT 901.948.930-2); repórtala después en el sitio: recibes tu número de guía al instante y subes ahí mismo el comprobante. Es mejor que mandarlo por correo, porque así tu aporte queda registrado y rastreable desde el primer minuto."}},{"@type":"Question","name":"¿Qué es el Programa de Gratitud?","acceptedAnswer":{"@type":"Answer","text":"Es un programa de beneficios: comercios aliados dan descuentos a los miembros activos, desde el nivel Retoño, y a los miembros de honor, y ganan visibilidad como negocios con propósito. La red está empezando, así que preferimos decirlo: los comercios que ya dan beneficio son los que aparecen en la página del programa, y son los únicos. Está construido para cinco categorías —gastronomía, moda, belleza, bienestar y odontología— y se van sumando de a uno. Para recibir el beneficio muestras tu carnet digital, y el comercio comprueba que esté vigente escaneando su QR con su propio celular o escribiendo el código o tu número de cédula en thegiveandgrowproject.org/verificar."}},{"@type":"Question","name":"¿Cómo funciona el beneficio tributario?","acceptedAnswer":{"@type":"Answer","text":"Tu donación puede darte derecho a un descuento en renta equivalente al 25% del valor donado (Art. 257 ET), con el límite del Art. 258. Aplica a contribuyentes de renta en Colombia, depende de tu situación tributaria y requiere el certificado de donación. Si donas en dinero, el aporte debe pasar por el sistema financiero. Por ejemplo, $4.000.000 COP donados pueden significar hasta $1.000.000 COP menos en tu impuesto. No somos asesores tributarios: confírmalo con tu contador."}},{"@type":"Question","name":"¿Puedo ser voluntario?","acceptedAnswer":{"@type":"Answer","text":"Sí. Puedes aportar desde tu oficio —salud, derecho, contabilidad, comunicación, desarrollo, docencia y más— en terreno junto a una fundación aliada, en la estructura del HUB SOCIAL, o combinando las dos. Cuéntanos tu área y tu disponibilidad."}},{"@type":"Question","name":"¿Mi fundación puede aplicar al HUB SOCIAL?","acceptedAnswer":{"@type":"Answer","text":"Sí. Buscamos fundaciones y proyectos comunitarios de base, con trabajo verificable en campo y disposición a la trazabilidad. Cada una entra con verificación y convenio; si es un proyecto comunitario de base, lo decimos en su ficha. Algunas aliadas aportan servicios al HUB SOCIAL, además de recibir."}},{"@type":"Question","name":"¿Puedo hacer un aporte único en lugar de mensual?","acceptedAnswer":{"@type":"Answer","text":"Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. Si pagas en línea, o transfieres y lo reportas, recibes tu recibo con número de guía al confirmarse; en un aporte único por PayPal, el comprobante te lo manda PayPal. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad."}},{"@type":"Question","name":"¿Puedo donar desde el exterior?","acceptedAnswer":{"@type":"Answer","text":"Sí, en dólares y por PayPal, de dos formas. Para un aporte único, Donar te lleva a la página de donación de PayPal: ese aporte no queda marcado para un programa. Para aportar cada mes está la membresía en dólares, en Membresías: eliges el programa y cada cobro queda registrado con él y con su número de guía. La comisión internacional de PayPal se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia."}},{"@type":"Question","name":"¿Cómo sé a dónde fue mi aporte?","acceptedAnswer":{"@type":"Answer","text":"Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago (en un aporte único por PayPal, el comprobante te lo manda PayPal); el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado."}},{"@type":"Question","name":"¿Qué son ImpactOS y ALMA?","acceptedAnswer":{"@type":"Answer","text":"ImpactOS es el sistema con el que damos trazabilidad al impacto del HUB SOCIAL: ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción. ALMA es la asistente que responde tus dudas sobre la fundación aquí en el sitio."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Mi casa se afectó por el sismo. ¿Qué hacen ustedes?","acceptedAnswer":{"@type":"Answer","text":"Si el peligro es AHORA —un muro a punto de caer, olor a gas, alguien atrapado— llama al 123 y a tu alcaldía: eso no espera. Mira Mi Casa ya no recibe casas nuevas; si registraste la tuya antes, tu enlace sigue abriendo. Para saber si puedes quedarte en ella, pide una visita a tu alcaldía: esa decisión es de la autoridad de tu municipio (Ley 1523 de 2012)."}},{"@type":"Question","name":"¿Qué hace único al HUB SOCIAL?","acceptedAnswer":{"@type":"Answer","text":"El HUB SOCIAL no es solo un canal para donar: es un centro operativo con cinco rutas que conectan alianzas, donaciones e impacto medible. Tres cosas lo definen. Primero, trazabilidad: tu aporte tiene número de guía y recibo automático (en un aporte único por PayPal, el comprobante lo manda PayPal); si lo pides, certificado de donación firmado; y cuando la fundación entrega, el acta firmada y sus fotos aparecen en tu rastreo. Segundo, evidencia, no promesas: somos una fundación joven que muestra lo que puede probar, sin cifras infladas, y trabajamos con fundaciones aliadas verificadas en territorio. Tercero, reciprocidad: quien da también crece — los miembros acceden a los beneficios del Programa de Gratitud y las empresas ganan visibilidad como negocios con propósito. Es lo que resume nuestro lema: «Dar para crecer, crecer para dar más»."}},{"@type":"Question","name":"¿Cómo hago una donación?","acceptedAnswer":{"@type":"Answer","text":"En la calculadora eliges tu monto y continúas al pago: pagas con tarjeta o con el Botón Bancolombia a través de Wompi, la pasarela de Bancolombia, y vuelves con tu número de guía para seguir tu aporte. Si prefieres transferir, la cuenta de ahorros Bancolombia es la 31000009221 a nombre de Fundación Give&Grow International (NIT 901.948.930-2); repórtala después en el sitio: recibes tu número de guía al instante y subes ahí mismo el comprobante. Es mejor que mandarlo por correo, porque así tu aporte queda registrado y rastreable desde el primer minuto."}},{"@type":"Question","name":"¿Qué es el Programa de Gratitud?","acceptedAnswer":{"@type":"Answer","text":"Es un programa de beneficios: comercios aliados dan descuentos a los miembros activos, desde el nivel Retoño, y a los miembros de honor, y ganan visibilidad como negocios con propósito. La red está empezando, así que preferimos decirlo: los comercios que ya dan beneficio son los que aparecen en la página del programa, y son los únicos. Está construido para cinco categorías —gastronomía, moda, belleza, bienestar y odontología— y se van sumando de a uno. Para recibir el beneficio muestras tu carnet digital, y el comercio comprueba que esté vigente escaneando su QR con su propio celular o escribiendo el código o tu número de cédula en thegiveandgrowproject.org/verificar."}},{"@type":"Question","name":"¿Cómo funciona el beneficio tributario?","acceptedAnswer":{"@type":"Answer","text":"Tu donación puede darte derecho a un descuento en renta equivalente al 25% del valor donado (Art. 257 ET), con el límite del Art. 258. Aplica a contribuyentes de renta en Colombia, depende de tu situación tributaria y requiere el certificado de donación. Si donas en dinero, el aporte debe pasar por el sistema financiero. Por ejemplo, $4.000.000 COP donados pueden significar hasta $1.000.000 COP menos en tu impuesto. No somos asesores tributarios: confírmalo con tu contador."}},{"@type":"Question","name":"¿Puedo ser voluntario?","acceptedAnswer":{"@type":"Answer","text":"Sí. Puedes aportar desde tu oficio —salud, derecho, contabilidad, comunicación, desarrollo, docencia y más— en terreno junto a una fundación aliada, en la estructura del HUB SOCIAL, o combinando las dos. Cuéntanos tu área y tu disponibilidad."}},{"@type":"Question","name":"¿Mi fundación puede aplicar al HUB SOCIAL?","acceptedAnswer":{"@type":"Answer","text":"Sí. Buscamos fundaciones y proyectos comunitarios de base, con trabajo verificable en campo y disposición a la trazabilidad. Cada una entra con verificación y convenio; si es un proyecto comunitario de base, lo decimos en su ficha. Algunas aliadas aportan servicios al HUB SOCIAL, además de recibir."}},{"@type":"Question","name":"¿Puedo hacer un aporte único en lugar de mensual?","acceptedAnswer":{"@type":"Answer","text":"Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. Si pagas en línea, o transfieres y lo reportas, recibes tu recibo con número de guía al confirmarse; en un aporte único por PayPal, el comprobante te lo manda PayPal. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad."}},{"@type":"Question","name":"¿Puedo donar desde el exterior?","acceptedAnswer":{"@type":"Answer","text":"Sí, en dólares y por PayPal, de dos formas. Para un aporte único, Donar te lleva a la página de donación de PayPal: ese aporte no queda marcado para un programa. Para aportar cada mes está la membresía en dólares, en Membresías: eliges el programa y cada cobro queda registrado con él y con su número de guía. La comisión internacional de PayPal se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia."}},{"@type":"Question","name":"¿Cómo sé a dónde fue mi aporte?","acceptedAnswer":{"@type":"Answer","text":"Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago (en un aporte único por PayPal, el comprobante te lo manda PayPal); el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado."}},{"@type":"Question","name":"¿Qué son ImpactOS y ALMA?","acceptedAnswer":{"@type":"Answer","text":"ImpactOS es el sistema con el que damos trazabilidad al impacto del HUB SOCIAL: ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción. ALMA es la asistente que responde tus dudas sobre la fundación aquí en el sitio."}}]}</script>
 </body>
 </html>

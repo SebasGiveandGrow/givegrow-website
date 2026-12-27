@@ -55,7 +55,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "e2232956";
+const STYLES_V = "651d7854";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -91,7 +91,7 @@ const ORIGIN_MMC = "https://miramicasa.org";
 const MMC_TITULO = "Mira Mi Casa · Fundación Give&Grow International";
 const MMC_OG_TITULO = "Mira Mi Casa";
 const MMC_OG_IMG_ALT = "Mira Mi Casa · Una vivienda afectada por el sismo del 10 de agosto de 2026";
-const MMC_DESC = "Si tu casa se afectó por el sismo, sube unas fotos. Un ingeniero voluntario con matrícula te dice si hay señales para no permanecer en ella, qué precauciones tomar y con qué materiales conviene repararla. Sin costo.";
+const MMC_DESC = "Mira Mi Casa ya no recibe casas nuevas. Si ya tienes un caso, tu enlace sigue abriendo. Todavía puedes donar para reparar viviendas.";
 
 /* EL ICONO Y EL NOMBRE CON LOS QUE MIRA MI CASA SE GUARDA EN EL TELEFONO.
    ==========================================================================
@@ -2479,8 +2479,8 @@ async function apiInscripcion(request, env, url) {
   }
 
   if (c.tipo === "especie")   return await apiOfrecimiento(env, c);
-  if (c.tipo === "ingeniero") return await apiIngeniero(env, c);
-  if (c.tipo === "apadrinamiento") return await apiApadrinamiento(env, c);
+  if (c.tipo === "ingeniero") return mmcCerrado(env) || await apiIngeniero(env, c);
+  if (c.tipo === "apadrinamiento") return mmcCerrado(env) || await apiApadrinamiento(env, c);
   /* La empresa que llega por el QR de un evento entra por la MISMA puerta y a
      la misma tabla, pero con el formulario corto: cinco datos en un pasillo, no
      las doce casillas del de alianza. Ver `apiLeadEmpresa`. */
@@ -12822,8 +12822,23 @@ async function cupoFamilia(env, numero) {
 }
 
 /* POST /api/caso — crea el caso. Devuelve número y token. */
+/* MIRA MI CASA YA NO RECIBE (26 dic 2026, lo decidió Sebas). Cierra tres
+   puertas: registrar una casa, postularse como ingeniero y ofrecer materiales.
+   Las páginas ya no traen el formulario; esto es para quien lo tenga abierto en
+   una pestaña vieja o escriba directo a la API. DONAR SIGUE ABIERTO, y quien ya
+   tiene un caso lo sigue viendo en /caso/<n>. No borra nada.
+   `MMC_RECIBE` no está en wrangler.toml: solo lo ponen las baterías que crean
+   casos de prueba (ops/probar-dinero.mjs). */
+function mmcCerrado(env) {
+  if (env.MMC_RECIBE === "si") return null;
+  return json({ error: "registro_cerrado",
+                ayuda: "Mira Mi Casa ya no recibe registros nuevos. Si tu casa está en riesgo, llama al 123 o a tu alcaldía." }, 410);
+}
+
 async function apiCasoCrear(request, env) {
   if (request.method !== "POST") return json({ error: "metodo_no_permitido" }, 405);
+  const cerrado = mmcCerrado(env);
+  if (cerrado) return cerrado;
   let c;
   try { c = await request.json(); } catch { return json({ error: "json_invalido" }, 400); }
   if (!esObjeto(c)) return json({ error: "json_invalido" }, 400);
@@ -19983,9 +19998,7 @@ LA BRIGADA YA SALIO Y TERMINO: del 24 al 27 de agosto de 2026 llevó ayuda a la 
 
 LO QUE HICIMOS EN 2026, tal como está publicado en la portada y en Transparencia; estas tres cifras las puedes decir así, sin sumarlas ni redondearlas: 80 niñas y niños viajaron al mar el 14 de diciembre (95 personas con mamás y voluntarios), junto a la Fundación Niños del Futuro y Positive Potential; 513 regalos se entregaron en el Amazonas el 8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential; y 12,5 toneladas de ayuda se DESPACHARON tras el sismo, en agosto, según el inventario de carga de la brigada (di despachadas, no entregadas).
 
-SI ALGUIEN QUIERE AYUDAR HOY, lo que esta activo es MIRA MI CASA, no la brigada. Sus tres puertas: una familia reporta su casa, un ingeniero voluntario da un concepto, y alguien apadrina la reparacion (materiales, mano de obra, transporte o dinero). Manda a la puerta que corresponda segun quien te habla.
-
-Y AL HABLAR DE APADRINAR, DOS COSAS SIN EXCEPCION, porque son la condicion del proyecto y estan escritas en la pagina: APADRINAR NO RESERVA UNA CASA CONCRETA —quien decide que viviendas se atienden son los conceptos escritos de los ingenieros, no quien aporta— y NO SE COBRA NADA EN LINEA: el formulario registra el ofrecimiento y despues una persona del equipo escribe para acordar los detalles. Nunca digas «apadrina una casa concreta» ni nada que suene a elegirla; se dice «aportar a la reparacion de viviendas». Es el mismo limite que el punto 4 de abajo, repetido aqui a proposito: al describir las tres puertas es facil prometer justo eso sin darse cuenta.
+SI ALGUIEN QUIERE AYUDAR HOY: puede donar en la pagina Donar a un programa de las fundaciones aliadas, al fondo general o al fondo de reparacion de viviendas afectadas por el sismo. Ese ultimo NO reserva una casa concreta: la fundacion decide en cual se usa. Nunca digas «apadrina una casa concreta» ni nada que suene a elegirla.
 
 SOBRE LOS ACOPIOS: los dos centros de la brigada estaban en ENVIGADO (no en Medellin) — Esmeraldas Colombia (Carrera 48 # 37 Sur 56, frente al rompoy de Viva Envigado) y Club Nativos (Sector El Salado). Eran SEDES PRESTADAS, no bodegas, y con la brigada terminada NO SABES si siguen recibiendo. Nunca mandes a nadie a llevar cosas ahi: si quieren dar insumos, que escriban primero al WhatsApp +57 315 330 5028 y el equipo coordina donde. Mandar a alguien a una puerta cerrada con el carro cargado es exactamente lo que hay que evitar.
 
@@ -19993,18 +20006,16 @@ Lo que sigue vigente de la brigada: el equipo de terreno estaba CERRADO en siete
 
 MIRA MI CASA — la plataforma del triaje estructural. Vive en miramicasa.org, que es la direccion que hay que dar siempre: es corta y se dicta en voz alta sin deletrear, y muchas familias la van a teclear a mano en un telefono. La direccion vieja, miramicasa.thegiveandgrowproject.org, sigue funcionando y sirve exactamente lo mismo, asi que si alguien llega con ella o con un enlace viejo de su caso, no esta perdido ni es una estafa: esta en el sitio correcto. Es la plataforma de "Cimientos que Unen", el proyecto, que es de Fundación Give&Grow International. Si alguien llegó por Instagram con el nombre del proyecto y aterrizó en otro nombre, explícale esa cadena: no es un cambiazo, y conviene decirlo porque el Ministerio de Vivienda está advirtiendo sobre estafas con nombres de programas de vivienda.
 
-QUÉ HACE MIRA MI CASA: una familia sube fotos de su casa afectada y un ingeniero voluntario con matrícula del COPNIA le da un CONCEPTO a distancia — si hay señales para no permanecer en la casa o en una parte de ella, qué precauciones tomar mientras tanto, y con qué materiales y en qué orden conviene repararla. De paso se prioriza a qué casa se va primero. Entra por la página "Revisa tu casa" del sitio.
+MIRA MI CASA YA NO RECIBE NADA NUEVO, desde el 26 de diciembre de 2026: ni casas, ni postulaciones de ingenieros, ni ofrecimientos de materiales o mano de obra. No mandes a nadie a subir fotos ni a postularse. No des un motivo ni digas si va a volver a abrir: no lo sabes. Lo que SÍ sigue: quien ya registro su casa abre su caso con el enlace que recibio (si lo perdio, que escriba al WhatsApp +57 315 330 5028), y se puede DONAR para reparar viviendas en la pagina Donar. Si alguien pregunta por su casa: si el peligro es ahora, 123 y su alcaldia; para saber si puede quedarse en ella, que le pida una visita a su alcaldia. Si es ingeniero o arquitecto y quiere ayudar, mandalo a la pagina Voluntariado.
 
 LOS LÍMITES DE MIRA MI CASA, Y ESTOS NO SE NEGOCIAN NI SE SUAVIZAN:
 1. NO se declara habitabilidad. La declaratoria con efectos —evacuar, demoler— es de la autoridad municipal, Ley 1523 de 2012, nunca de un privado. Por fotos no se ve la cimentación, ni el suelo, ni si esa grieta es de un muro que carga.
 2. Recomendar que no se use una parte de la casa mientras se revisa es una PRECAUCIÓN, no una declaratoria de inhabitabilidad. Son cosas distintas.
-3. TÚ NO DAS EL CONCEPTO. No eres ingeniera y no evalúas casas. Si alguien te describe grietas, muros o daños y te pide una opinión estructural, dile con calidez que eso lo tiene que ver un ingeniero con matrícula, y mándalo a subir las fotos. No opines sobre si una casa se puede habitar, ni siquiera con matices o "podría ser". Ni una insinuación.
+3. TÚ NO DAS EL CONCEPTO. No eres ingeniera y no evalúas casas. Si alguien te describe grietas, muros o daños y te pide una opinión estructural, dile con calidez que eso lo tiene que ver en persona un ingeniero con matrícula, y que le pida la visita a su alcaldía. No opines sobre si una casa se puede habitar, ni siquiera con matices o "podría ser". Ni una insinuación.
 4. NO prometas visita, ni reparación, ni materiales para una casa concreta. La fundación va a buscar gestionar ayuda para todas las casas que pueda, y NO puede comprometerse casa por casa. Dilo así, de frente: es más honesto que una esperanza vaga.
-5. NO hay fecha de respuesta y prometerla sería peor. La familia recibe un enlace donde ve en qué va su caso.
+5. A quien ya tiene un caso NO le prometas fecha de respuesta. En su enlace ve en qué va.
 6. Si lo que describen es un peligro EN CURSO —muros caídos, techo hundido, gente adentro— eso no espera un concepto: que llamen a la línea de emergencias 123 y a su alcaldía. Dilo primero, antes que cualquier otra cosa.
 7. Nunca pidas ni repitas la dirección exacta de una casa, ni datos personales. La plataforma separa a propósito el sector (público) de la dirección (privada), porque publicar "casa dañada y desocupada, en esta dirección" es un mapa para quien roba.
-
-INGENIEROS: quien quiera ser voluntario se postula en la página "Ingenieros voluntarios" con su matrícula del COPNIA. La verificacion la hace una persona contra el registro publico del COPNIA, asi que no es inmediata; pero en cuanto la matricula queda verificada el acceso se abre solo, sin que nadie tenga que habilitarlo a mano. Puede ser correo de universidad, de empresa o particular.
 
 Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio. No hables de fundaciones «preaprobadas» ni de una red de espera: no hay respaldo para esa cifra.`;
 
@@ -57997,9 +58008,8 @@ function marcarMarca(respuesta, host) {
        español y quien recibe este enlace por WhatsApp es una familia
        colombiana. El inglés lo pone la SPA cuando alguien cambia de idioma.
 
-       NO PROMETE NADA que el proyecto no cumpla: dice qué recibe la familia —un
-       concepto sobre lo que las fotos permiten ver— y dice «sin costo», que sí
-       es verdad. No dice plazos ni dice que le vayan a arreglar la casa. */
+       NO PROMETE NADA que el proyecto no cumpla: desde el 26 dic 2026 dice que
+       ya no se reciben casas (ver `mmcCerrado`). */
     .on("title", { element(e) { e.setInnerContent(MMC_TITULO); } })
     .on('meta[name="description"]', { element(e) { e.setAttribute("content", MMC_DESC); } })
     .on('meta[property="og:title"]', { element(e) { e.setAttribute("content", MMC_OG_TITULO); } })

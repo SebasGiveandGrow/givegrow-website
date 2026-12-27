@@ -8,8 +8,8 @@ BASE = os.environ.get("BASE", "http://localhost:8802")
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0 Safari/537.36"
 H = {"content-type": "application/json", "user-agent": UA}
 
-def post(cuerpo):
-    r = urllib.request.Request(BASE + "/api/inscripcion", data=json.dumps(cuerpo).encode(), headers=H, method="POST")
+def post(cuerpo, ruta="/api/inscripcion"):
+    r = urllib.request.Request(BASE + ruta, data=json.dumps(cuerpo).encode(), headers=H, method="POST")
     try:
         with urllib.request.urlopen(r, timeout=20) as x: return x.status, json.loads(x.read())
     except urllib.error.HTTPError as e:
@@ -117,6 +117,16 @@ st, d = post({"tipo": "fundacion", "nombre": "Libre", "email": "libre-del-freno@
               "telefono": "3001234567", "autoriza_datos": True})
 todo.append(linea("otro correo NO queda frenado", st == 400 and d.get("error") != "demasiadas_inscripciones",
                   f"http={st} {d.get('error')}"))
+
+# MIRA MI CASA CERRADO (26 dic 2026): con los datos completos, las tres puertas
+# responden 410 y no guardan nada. Las demás puertas siguen abiertas (arriba).
+lleno = {"nombre": "Prueba Cerrado", "email": "cerrado@example.com", "telefono": "3001234567", "tel": "3001234567",
+         "sector": "Prueba", "ciudad": "Medellín", "consent_eval": True, "autoriza_datos": True, "matricula": "05202-000000",
+         "especialidad": "civil", "acepta_triaje": True, "acepta_concepto": True, "aporte": "materiales", "detalle": "Cemento"}
+for nombre, ruta, extra in [("registrar una casa", "/api/caso", {}), ("postularse como ingeniero", "/api/inscripcion", {"tipo": "ingeniero"}),
+                            ("ofrecer materiales", "/api/inscripcion", {"tipo": "apadrinamiento"})]:
+    st, d = post(dict(lleno, **extra), ruta)
+    todo.append(linea(f"cerrado: {nombre}", st == 410 and d.get("error") == "registro_cerrado", f"http={st} {d.get('error')}"))
 
 print()
 print(f"  {sum(todo)}/{len(todo)} pruebas en verde")
