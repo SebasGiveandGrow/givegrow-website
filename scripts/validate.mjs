@@ -2575,4 +2575,20 @@ try {
   else ok("data/proyectos.json: " + L.length + " proyecto(s), " + L.filter((p) => p.publicado !== false && p.estado !== "borrador").length + " visibles, todos completos y bilingües");
 } catch (e) { err("check #30 · no se pudo leer data/proyectos.json: " + e.message); }
 
+/* CHECK #31 · data/links-wompi.json (26 dic 2026). De aquí sale a qué proyecto se
+   suma un pago hecho por un link de Wompi. Un id mal copiado no da error: el
+   dinero entra y queda sin proyecto, sin recibo y sin guía. */
+try {
+  const L = JSON.parse(readFileSync("data/links-wompi.json", "utf8")).links, fallos = [], vistos = new Set();
+  for (const l of L) {
+    const q = JSON.stringify(l.id);
+    if (!/^[A-Za-z0-9]{4,24}$/.test(l.id || "") || l.id === "PENDIENTE") fallos.push(q + ": id es lo que va después de checkout.wompi.co/l/");
+    if (vistos.has(l.id)) fallos.push(q + ": repetido"); vistos.add(l.id);
+    if (!/^[a-z0-9][a-z0-9-]{2,59}$/.test(l.destino || "")) fallos.push(q + ": destino en minúsculas y guiones");
+    if (!String(l.proyecto || "").trim() || l.proyecto.length > 80) fallos.push(q + ": falta el nombre del proyecto, o pasa de 80 letras");
+  }
+  if (fallos.length) err("check #31 · data/links-wompi.json: " + fallos.join(" · "));
+  else ok("data/links-wompi.json: " + L.length + " link(s) de Wompi con su proyecto");
+} catch (e) { err("check #31 · no se pudo leer data/links-wompi.json: " + e.message); }
+
 process.exit(fail);

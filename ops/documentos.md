@@ -332,6 +332,29 @@ En la página, ese enlace va **después** del checkout propio y **sin botón**: 
 llega por el QR nunca ve la página, y quien sí la ve merece saber que por ahí
 pierde el rastreo y el certificado automático.
 
+### Un link de Wompi CON proyecto (26 dic 2026)
+
+Para que una organización amiga ponga en su página o en sus redes un botón que
+abre el pago directamente, y que ese dinero quede separado:
+
+1. En el panel de Wompi (Recibir pagos › Link pago personalizado) se crea un link
+   con el **monto abierto**, de varios usos, sin vencimiento y **pidiendo el
+   documento de identidad**, que viene en «No»: sin él no hay certificado. Que la
+   descripción lleve `thegiveandgrowproject.org/privacidad`: quien paga ahí no
+   pasa por el sitio.
+2. Lo que va después de `checkout.wompi.co/l/` se escribe en
+   `data/links-wompi.json`, con el `destino` (la etiqueta con que se suma) y el
+   nombre del `proyecto`. **Se despliega antes de repartir el link**: Wompi no
+   vuelve a mandar los pagos viejos, y esos quedan en «Pagos sin aporte».
+3. Desde ahí, cada pago aprobado crea su aporte con guía y recibo. El total de la
+   campaña sale en /admin › Finanzas › Aportes, con Estado «Pagados» y ese
+   destino, sin fechas. Finanzas › Resumen da solo lo del mes o del año elegido.
+4. Para cerrarla se desactiva el link en Wompi. La línea del archivo se queda.
+
+El certificado lo pide el donante respondiendo el recibo con su ciudad: el nombre
+y el documento llegan con el pago. Los rechazados no crean nada. Lo prueba
+`node ops/probar-dinero.mjs link-wompi`, y el check #31 revisa el archivo.
+
 ## Antes de desplegar: la migración va PRIMERO
 
 `migrations/0003_documentos.sql` añade la columna `aportes.token`, y
