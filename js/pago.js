@@ -40,15 +40,8 @@ function irAPagarPaypal(){
      PayPal, que acepta el monto que la persona escriba alli. */
   if (calc.freq === "u"){
     /* El botón alojado de PayPal no acepta destino (ni monto ni referencia). Si
-       la persona eligió uno —Sonrisas, una aliada, Mira Mi Casa—, se lo decimos
-       ANTES de mandarla: el primer toque avisa, el segundo sigue. */
-    var dirigido = calc.projectId && calc.projectId !== "general";
-    if (dirigido && PP_AVISADO !== calc.projectId){
-      PP_AVISADO = calc.projectId;
-      var dv = CALC_POR_ID[calc.projectId];
-      aviso(t("pay.pp.sindestino").split("{p}").join((dv && dv.nombre) || etiquetaDestino() || ""), true);
-      return;
-    }
+       la persona eligió uno, ya lo leyó encima de este botón, con las dos
+       salidas que sí lo marcan (`payPpDestino`, en app.js). */
     aviso(t("pay.pp.unico"), false); location.href = PAYPAL_ENLACE; return;
   }
 
@@ -94,6 +87,21 @@ function miAbrir(usd, destino){
     var sec = campo || document.getElementById("membres-intl");
     if (sec) sec.scrollIntoView({ block: campo ? "center" : "start" });
   }, 60);
+}
+/* DESDE LOS NIVELES EN PESOS, en la misma página (26 dic 2026): baja al
+   formulario en dólares con el nivel puesto. Sin `usd` —la línea de la hoja en
+   pesos— trae de allí solo lo que la persona cambió: quien llega de Donar con su
+   monto y su programa ya puestos no los pierde por tocar el enlace. */
+function miElegir(usd){
+  if (!(usd > 0)){
+    if (MB_TOCO.monto) usd = MI_NIVELES[MB_COP >= 250000 ? 3 : MB_COP >= 120000 ? 2 : MB_COP >= 50000 ? 1 : 0].desde;
+    var dsel = document.getElementById("mif-destino");
+    if (dsel && MB_TOCO.destino){ dsel.value = MB_DEST; if (dsel.value !== MB_DEST) dsel.value = "general"; }
+  }
+  var campo = document.getElementById("mif-monto");
+  if (campo && usd > 0) campo.value = usd;
+  miCalcula();
+  return irASeccion("membres-intl");
 }
 /* La casilla del certificado abre sus tres campos; sin marcarla no se ve un
    formulario de mas. */
@@ -236,8 +244,6 @@ function irAPagar(){
 /* ---------- retorno del checkout: /gracias ----------
    Wompi vuelve con SU id, no con nuestra guía. El Worker traduce uno en otra y
    devuelve NUESTRO estado, que es el que trae el webhook. */
-/* El destino para el que ya se avisó que PayPal no lo marca (ver irAPagarPaypal). */
-var PP_AVISADO = null;
 var GRACIAS = { id:null, guia:null, intentos:0, timer:null, d:null };
 /* La membresia de PayPal que vuelve por `?sub=`: lo que respondio el servidor
    (`d`), si ya se pidio, y cuantas veces. Se guarda para repintarla al cambiar
@@ -557,6 +563,10 @@ function miCalcula(){
      comision sumada, US$2.000 se sale de la ventana. */
   var cargo = miCargo(usd);
   if (cargo > 2000){ out.textContent = t("mi.calc.max.cubre"); return; }
+  /* El monto ya sirve: fuera su error, aunque se haya arreglado tocando un nivel
+     o la casilla de la comisión y no el campo. */
+  var mal = document.getElementById("err-mif-monto");
+  if (mal) allyQuita(mal);
 
   if (miCubre()){
     out.textContent = t("mi.calc.cubre")
@@ -582,10 +592,11 @@ function miSubmit(ev){
   if (val("mif-web2")){ document.getElementById("mif").reset(); return allyMsg(note, t("mi.ok"), true); }
 
   var usd = Math.round(Number(val("mif-monto")) * 100) / 100;
-  if (!(usd >= 5)) return allyMal(note, "mif-monto", "mi.err.min");
-  if (usd > 2000) return allyMal(note, "mif-monto", "mi.err.max");
+  var montoOk = function(v){ var x = Math.round(Number(v) * 100) / 100; return x >= 5 && x <= 2000 && miCargo(x) <= 2000; };
+  if (!(usd >= 5)) return allyMal(note, "mif-monto", "mi.err.min", montoOk);
+  if (usd > 2000) return allyMal(note, "mif-monto", "mi.err.max", montoOk);
   var cargo = miCargo(usd);
-  if (cargo > 2000) return allyMal(note, "mif-monto", "mi.err.max.cubre");
+  if (cargo > 2000) return allyMal(note, "mif-monto", "mi.err.max.cubre", montoOk);
   if (!val("mif-nombre")) return allyMal(note, "mif-nombre", "mi.err.nombre");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val("mif-email"))) return allyMal(note, "mif-email", "mi.err.email");
   if (!telOk(val("mif-tel"))) return allyMal(note, "mif-tel", "form.err.tel");

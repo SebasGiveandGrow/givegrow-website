@@ -136,7 +136,7 @@ function rgEntrar(){
   if (RG.datos) { rgPinta(); rgAbreBolsaIr(); }
   if (RG.pidiendo) return;
   RG.pidiendo = fetch("/api/regalos").then(function(r){ if (!r.ok) throw 0; return r.json(); })
-    .then(function(d){ RG.datos = d; RG.pidiendo = null; rgLimpiaLista(); rgPreparaFoco(); rgPinta(); rgMuestraFoco(); rgAbreBolsaIr(); rgIrASeg(); })
+    .then(function(d){ RG.datos = d; RG.pidiendo = null; rgLimpiaLista(); rgPreparaFoco(); rgPinta(); rgMuestraFoco(); rgAbreBolsaIr(); rgIrASeg(); rgVerEntrega(); })
     .catch(function(){
       RG.pidiendo = null;
       /* Con datos de una visita anterior la página sigue pintada y basta la línea
@@ -235,6 +235,7 @@ function rgPortada(cerrada){
     el.setAttribute("data-i18n", k);
     el.textContent = t(k);
   });
+  rgEl("rg-sigue").hidden = !cerrada;
 }
 
 function rgPinta(){
@@ -408,17 +409,17 @@ function rgPintaZonas(){
           : t("rg.zona.aria").replace("{f}", fin).replace("{m}", meta))) + '">' + arboles[k].svg + '</div>' +
       '<p class="rg-zona-n">' + rgEsc(meta.toLocaleString(loc)) + '</p>' +
       '<p class="rg-zona-t">' + rgEsc(nombre) + ' <span>' + rgEsc(z.departamento) + '</span></p>' +
+      /* Los que llegaron en especie (0064) ya están dentro de los financiados: van
+         justo debajo de esa cifra, para que nadie los sume (26 dic 2026). */
       (z.entregada ? '' : '<p class="rg-zona-d">' + (borrador ? rgEsc(t("rg.zona.prep"))
-        : rgEsc(t("rg.zona.fin").replace("{n}", fin.toLocaleString(loc))) + ' · ' + rgEsc(t("rg.zona.ent").replace("{n}", ent.toLocaleString(loc)))) + '</p>') +
+        : rgEsc(t("rg.zona.fin").replace("{n}", fin.toLocaleString(loc))) +
+          (z.en_especie ? '<br>' + rgEsc(t("rg.zona.especie").replace("{n}", Number(z.en_especie).toLocaleString(loc))) + '<br>' : ' · ') +
+          rgEsc(t("rg.zona.ent").replace("{n}", ent.toLocaleString(loc)))) + '</p>') +
       /* CUÁNTO FALTA (investigación de mejoras, 24 oct 2026: los aportes se
          aceleran cuando la meta se ve cerca). Solo con la campaña abierta. */
       /* Zona ya entregada: no falta nada, se agradece (18 dic 2026). */
       (abierta && meta ? '<p class="rg-zona-falta' + (fin >= meta || z.entregada ? ' is-llena' : '') + '">' +
         rgEsc(z.entregada ? t("rg.zona.gracias") : fin >= meta ? t("rg.zona.llena") : t(meta - fin === 1 ? "rg.zona.falta1" : "rg.zona.faltan").replace("{n}", (meta - fin).toLocaleString(loc))) + '</p>' : '') +
-      /* Los regalos que llegaron en especie (0064): ya son luces encendidas. */
-      /* Entregada: la línea de «en especie» sobra (ya está en el total) y
-         desalineaba el árbol con los otros dos. */
-      (z.en_especie && !z.entregada ? '<p class="rg-zona-d">' + rgEsc(t("rg.zona.especie").replace("{n}", Number(z.en_especie).toLocaleString(loc))) + '</p>' : '') +
       (z.fecha_entrega ? '<p class="rg-zona-d">' + rgEsc(t(z.entregada ? "rg.zona.entregada" : "rg.zona.fecha").replace("{f}", rgFecha(z.fecha_entrega))) + '</p>' : '') +
       '</div>';
   }).join("");
@@ -780,15 +781,17 @@ function rgPagar(ev){
   var monto = 0, mon = rgMoneda();
   if (RG.bolsa) {
     var mins = c0.bolsa_min || { COP: 20000, USD: 5, EUR: 5 };
-    monto = parseInt(String(rgEl("rg-monto").value).replace(/[^0-9]/g, ""), 10) || 0;
-    if (monto < mins[mon]) { allyMal(note, "rg-monto", "rg.e.bolsa"); return false; }
+    var montoDe = function(v){ return parseInt(String(v).replace(/[^0-9]/g, ""), 10) || 0; };
+    monto = montoDe(rgEl("rg-monto").value);
+    if (monto < mins[mon]) { allyMal(note, "rg-monto", "rg.e.bolsa", function(v){ return montoDe(v) >= mins[rgMoneda()]; }); return false; }
   } else if (!sel.length) { allyMsg(note, t("rg.e.vacio"), false); return false; }
   var nombre = rgEl("rg-nombre").value.trim(), email = rgEl("rg-email").value.trim();
   if (nombre.length < 2) { allyMal(note, "rg-nombre", "rg.e.nombre"); return false; }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { allyMal(note, "rg-email", "rg.e.email"); return false; }
   var cert = (RG.via === "cop" || RG.via === "banco") && rgEl("rg-cert").checked;
   if (cert && (rgEl("rg-docnum").value.trim().length < 3 || rgEl("rg-ciudad").value.trim().length < 2)) {
-    allyMal(note, rgEl("rg-docnum").value.trim().length < 3 ? "rg-docnum" : "rg-ciudad", "rg.e.cert"); return false;
+    var falta = rgEl("rg-docnum").value.trim().length < 3 ? "rg-docnum" : "rg-ciudad";
+    allyMal(note, falta, "rg.e.cert", function(v){ return v.length >= (falta === "rg-docnum" ? 3 : 2); }); return false;
   }
   if (!rgEl("rg-priv").checked) { allyMal(note, "rg-priv", "rg.e.priv"); return false; }
 
@@ -1054,6 +1057,13 @@ function rgIrASeg(){
   if (RG.segVisto || !RG.seg || RG.pidiendo) return;
   RG.segVisto = true;
   ensureLang(LANG_PEDIDO).then(function(){ rgEl("rg-seguimiento").scrollIntoView({ block: "start" }); });
+}
+/* `/regalos?ver=entrega`: el enlace de «Lo que hicimos» promete las fotos y los
+   videos, que quedaban dos pantallas abajo. Una vez, y con el idioma ya puesto. */
+function rgVerEntrega(){
+  if (RG.verVisto || verPedido() !== "entrega") return;
+  RG.verVisto = true;
+  ensureLang(LANG_PEDIDO).then(function(){ setTimeout(function(){ bajaA(rgEl("rg-entrega")); }, 60); });
 }
 function rgPintaSeg(){
   if (!RG.seg) return;

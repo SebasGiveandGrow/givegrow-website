@@ -12,7 +12,7 @@
    UNA CAMPAÑA SE CIERRA SOLA: si su `hasta` ya pasó (día colombiano), se pinta
    en «Lo que ya cerramos» aunque el JSON todavía diga `activa`. Así nadie
    tiene que desplegar el día del cierre. */
-var PRY = { datos: null, pidiendo: null, cifras: {}, fuentesPedidas: false, cargados: {} };
+var PRY = { datos: null, pidiendo: null, cifras: {}, fuentesPedidas: false, cargados: {}, ver: "" };
 
 function pryEl(id){ return document.getElementById(id); }
 function pryTxt(o){ return o ? (o[lang] || o.es || "") : ""; }
@@ -34,6 +34,20 @@ function pryEstado(p){
   return p.estado;
 }
 function pryVisible(p){ return p.publicado !== false && p.estado !== "borrador"; }
+
+/* `?ver=<id>`: el enlace de otra página baja hasta la tarjeta que promete. Las
+   cifras en vivo llegan después y mueven las tarjetas: se vuelve a bajar con
+   cada una, hasta que la persona toca algo o pasan cuatro segundos. */
+function pryVer(){
+  if (PRY.ver) bajaA([].filter.call(document.querySelectorAll("#page-proyectos [data-pry-id]"), function(a){ return a.getAttribute("data-pry-id") === PRY.ver; })[0]);
+}
+(function(){
+  PRY.ver = verPedido();
+  if (!PRY.ver) return;
+  var ya = function(){ PRY.ver = ""; };
+  ["pointerdown", "wheel", "touchstart", "keydown"].forEach(function(ev){ window.addEventListener(ev, ya, { once: true, passive: true }); });
+  setTimeout(ya, 4000);
+})();
 
 function pryEntrar(){
   if (PRY.datos) { pryPinta(); return; }
@@ -179,6 +193,9 @@ function pryMedios(p){
   }).join("") + "</div>";
 }
 
+/* La aliada se enlaza la primera vez que se nombra, como en el resto del sitio. */
+var PRY_PP = '<a class="cinf-enlace enl-44" href="https://www.positivepotential.org/" target="_blank" rel="noopener">Positive Potential</a>';
+
 function pryTarjeta(p){
   var est = pryEstado(p);
   var cifra = pryCifra(p);
@@ -195,7 +212,7 @@ function pryTarjeta(p){
       (cuando ? '<span class="pry-cuando">' + escapeHtml(cuando) + "</span>" : "") + "</p>" +
     '<h3 class="pry-t">' + escapeHtml(pryTxt(p.nombre)) + "</h3>" +
     (cifra ? '<p class="pry-cifra"><strong>' + escapeHtml(cifra[0]) + "</strong><span>" + escapeHtml(cifra[1]) + "</span></p>" : "") +
-    '<p class="pry-r">' + escapeHtml(pryTxt(p.resumen)) + "</p>" +
+    '<p class="pry-r">' + escapeHtml(pryTxt(p.resumen)).replace("Positive Potential", PRY_PP) + "</p>" +
     '<p class="pry-acc">' + accion + (p.pagina ? pryEnlace(p.pagina, t("pry.ver") + " →", "card-link") : "") + "</p>" +
     "</div>" + medios + "</article>";
 }
@@ -238,7 +255,7 @@ function pryPinta(){
   var pinta = function(id, lista, vacio){
     var el = pryEl(id);
     if (!el) return;
-    var html = lista.length ? lista.map(pryTarjeta).join("") : (vacio ? '<p class="mu">' + escapeHtml(t(vacio)) + "</p>" : "");
+    var html = lista.length ? lista.map(pryTarjeta).join("") : (vacio || "");
     if (el._pryHtml === html) return;
     var viejas = [].slice.call(el.children).filter(function(a){ return a.hasAttribute("data-pry-id"); });
     var mismas = viejas.length && viejas.map(function(a){ return a.getAttribute("data-pry-id"); }).join("|") === lista.map(function(p){ return p.id; }).join("|");
@@ -251,13 +268,16 @@ function pryPinta(){
     } else el.innerHTML = html;
     el._pryHtml = html;
   };
-  pinta("pry-curso", grupos.activa, "pry.vacio.curso");
+  /* Sin campaña abierta, «En curso» dice qué se puede apoyar hoy. */
+  pinta("pry-curso", grupos.activa, '<div class="pry-vacio"><p>' + escapeHtml(t("pry.vacio.curso")) + '</p><p class="pry-acc">' +
+    pryEnlace("/donar", t("pry.vacio.a1"), "btn btn-g") + "</p></div>");
   pinta("pry-perm", grupos.permanente);
   pinta("pry-cerr", grupos.cerrada);
-  /* Una sección sin tarjetas no se muestra (salvo «En curso», que dice que no hay). */
+  /* Una sección sin tarjetas no se muestra (salvo «En curso»). */
   var sp = pryEl("pry-sec-perm"); if (sp) sp.hidden = !grupos.permanente.length;
   var sc = pryEl("pry-sec-cerr"); if (sc) sc.hidden = !grupos.cerrada.length;
   /* Sin campaña abierta, lo que ya se hizo va primero: es lo más reciente. */
   if (sp && sc) sp.parentNode.insertBefore(sc, grupos.activa.length ? sp.nextSibling : sp);
+  pryVer();
 }
 

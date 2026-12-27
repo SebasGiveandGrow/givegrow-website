@@ -81,7 +81,7 @@ var I18N = {
     "impactos.rec.r3.v":"Dirigida a una fundación o al fondo general",
     "impactos.rec.r4.k":"Proyecto",
     "impactos.rec.r4.v":"Chefs del Futuro",
-    "impactos.rec.r5.k":"Equivalencia verificada",
+    "impactos.rec.r5.k":"Equivalencia (costo reportado por la fundación)",
     "impactos.rec.r5.v":"≈ 50 platos de comida al mes",
     "impactos.rec.r6.k":"Beneficio tributario",
     "impactos.rec.r6.v":"Descuento en renta del 25% del valor donado (Art. 257 ET), con el límite del Art. 258, si te aplica",
@@ -134,7 +134,7 @@ var I18N = {
     "med.esc.p":"Medir impacto tiene grados, y confundirlos es el error más común del sector. Estos son los tres, con el estado real de cada uno.",
     "med.e1.t":"Costo por unidad verificada",
     "med.e1.s":"Opera hoy",
-    "med.e1.p":"Cuánto cuesta una unidad real de servicio, documentada por la fundación que la presta. Un plato de comida en Niños del Futuro cuesta $4.000, y de ahí sale la equivalencia que muestra la calculadora. Mide lo entregado.",
+    "med.e1.p":"Cuánto cuesta una unidad real de servicio. El costo lo reporta la fundación que la presta; cuando lo contrastamos con su soporte queda verificado, y la calculadora dice cuál es cuál. Un filtro de agua para una familia, con Entropika, cuesta $250.000: de ahí sale la equivalencia que ves al donar. Mide lo entregado.",
     "med.e2.t":"Outcomes observados",
     "med.e2.s":"En construcción",
     "med.e2.p":"Qué cambió en las personas, más allá de lo que se entregó. Los instrumentos de MIRA lo registran de forma agregada y anónima. Sin un profesional en el equipo observamos, no diagnosticamos: no emitimos resultados individuales ni conclusiones clínicas.",
@@ -434,7 +434,8 @@ var I18N = {
     "pry.cargando":"Cargando los proyectos…",
     "pry.error":"No pudimos cargar los proyectos. Revisa tu conexión y vuelve a intentarlo.",
     "pry.nota":"Las cifras de la red y de los programas se leen en vivo; las de lo que ya cerramos son datos fijos. Si una no carga, no la reemplazamos por un número a ojo.",
-    "pry.vacio.curso":"Ahora mismo no hay una campaña abierta. La próxima aparece aquí.",
+    "pry.vacio.curso":"Ahora mismo no hay una campaña abierta. Hoy puedes apoyar los programas de las fundaciones aliadas.",
+    "pry.vacio.a1":"Donar a un programa",
     "pry.est.activa":"En curso",
     "pry.est.permanente":"Permanente",
     "pry.est.cerrada":"Cerrado",
@@ -449,8 +450,8 @@ var I18N = {
     "pry.av.casas":"casas revisadas por ingenieros voluntarios",
     "pry.av.apu1":"unidad con su costo verificado, lista para apadrinar",
     "pry.av.apun":"unidades con su costo verificado, listas para apadrinar",
-    "pry.av.red1":"fundación de base verificada en la red",
-    "pry.av.redn":"fundaciones de base verificadas en la red",
+    "pry.av.red1":"fundación en la red",
+    "pry.av.redn":"fundaciones en la red",
     "nav.g.red":"Red",
     "nav.brigada":"Brigada del sismo, agosto 2026",
     "nav.d.brigada":"El informe: qué se llevó y cómo se entregó",
@@ -480,9 +481,10 @@ var I18N = {
     "home.vuelta.p":"Tu beneficio tributario, la evidencia de tu aporte y, si quieres, la invitación a una jornada.",
     "home.funds.ey":"La red, hoy",
     "home.funds.t":"Conoce las fundaciones",
-    "home.funds.p":"Cada una entra con verificación y convenio; algunas son proyectos comunitarios de base, y lo decimos en su ficha. Su costo por unidad de impacto está contrastado contra su propio soporte, no estimado por nosotros.",
+    "home.funds.p":"Cada una entra con verificación y convenio; algunas son proyectos comunitarios de base, y lo decimos en su ficha. El costo de su unidad de impacto lo reporta la fundación. Donde dice «verificada», ya lo contrastamos con su soporte.",
     "home.funds.btn":"Ver todas en el HUB SOCIAL",
     "home.funds.una":"Una unidad verificada",
+    "home.funds.rep":"Costo reportado por la fundación",
     "home.funds.vacio":"Estamos sumando las primeras fundaciones aliadas.",
     "home.hub.s1t":"Tú das","home.hub.s1p":"Eliges a dónde va tu aporte, con total claridad.",
     "home.hub.s2t":"El HUB SOCIAL conecta","home.hub.s2p":"Visitamos a cada fundación en territorio y firmamos convenio antes de canalizar tu aporte.",
@@ -1009,6 +1011,7 @@ var I18N = {
     "verif.door.a":"Verificar un carnet de membresía",
     "verif.door.href":"/verificar",
     "foot.verificar":"Verificar un carnet",
+    "foot.portal":"Portal de fundaciones",
     "ma.cert.t":"¿Necesitas tu certificado de donación?",
     "ma.cert.p":"Se pide al donar, marcando «Quiero certificado de donación». No sale automático: lo firman el Representante Legal y la Revisora Fiscal, y te lo enviamos al correo cuando está firmado. Aplica a donaciones en pesos, para el impuesto de renta en Colombia.",
     "ma.cert.p2":"¿No lo marcaste, o ya pasó un tiempo y no te ha llegado? Escríbenos con tu número de guía y lo revisamos.",
@@ -1038,7 +1041,7 @@ var I18N = {
     "hub.r1.t":"Alianzas con Fundaciones",
     "hub.r1.p":"Fortalecemos a fundaciones verificadas con logística y visibilidad, sin reemplazar su labor. Ejemplo real: Fundación Niños del Futuro, en Manrique (Medellín), con Chefs del Futuro y Borboletas.",
     "hub.r2.t":"Gestión de Donaciones",
-    "hub.r2.p":"Donaciones en especie y monetarias con trazabilidad completa: acta, foto y reporte. Ejemplo real: en NDF un plato de comida cuesta $4.000 y tu aporte se traduce en platos entregados, con evidencia.",
+    "hub.r2.p":"Donaciones en especie y monetarias con trazabilidad completa: acta, foto y reporte. Ejemplo real: en la Fundación Niños del Futuro un plato de comida cuesta $4.000 y tu aporte se traduce en platos entregados, con evidencia.",
     "hub.r3.t":"Social Grow",
     "hub.r3.p":"Fortalecer las capacidades de las propias fundaciones aliadas: esa línea la estamos construyendo. La formación que ya ocurre en la red la hacen ellas — nuestro papel es canalizar recursos, documentarla y darle visibilidad.",
     "hub.form.ey":"Formación",
@@ -1268,6 +1271,9 @@ var I18N = {
     "ff.ey":"Aplicar al HUB SOCIAL",
     "ff.t":"Cuéntanos quién es tu fundación",
     "ff.lead":"Esto es la aplicación, no la vinculación: con lo que escribas aquí revisamos si encajamos, y si encajamos vamos a conocerte a tu territorio. Solo te pedimos texto — el logo, las fotos y las cifras de costos se ven después, cuando ya nos conozcamos.",
+    "ff.sigue":"Seguimos donde ibas. Lo que escribiste está guardado solo en esta pestaña y todavía no se ha enviado. Las autorizaciones del final se marcan de nuevo.",
+    "ff.sigue.borrar":"Borrar lo escrito",
+    "ff.sigue.seguro":"¿Borrar todo lo que escribiste en esta solicitud? No se puede recuperar.",
     "ff.s.id":"Quiénes son",
     "ff.nombre":"Nombre oficial de la fundación",
     "ff.nombre.help":"Tal como debe aparecer publicado si algún día publicamos su perfil.",
@@ -1362,6 +1368,7 @@ var I18N = {
     "fund.ey":"Para fundaciones",
     "fund.t":"Aplica al HUB SOCIAL.",
     "fund.lead":"Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio.",
+    "fund.portal":"¿Ya aceptamos tu solicitud? Entra a tu portal →",
     "fund.rec.t":"Qué recibe tu fundación",
     "fund.rec.p":"Donaciones dirigidas a tus programas, con número de guía. Una ficha pública en este sitio, que se publica cuando la autorizas. Y, desde que aceptamos tu solicitud, un portal propio: ahí sigues el proceso, subes tus documentos y, después de la visita, actualizas tu perfil.",
     "fund.rec.link":"Ver una ficha publicada →",
@@ -1382,7 +1389,7 @@ var I18N = {
     "hizo.ey":"Evidencia, no promesas",
     "hizo.t":"Lo que hicimos en 2026.",
     "hizo.mar.q":"niñas y niños viajaron al mar",
-    "hizo.mar.c":"14 de diciembre, junto a la Fundación Niños del Futuro y Positive Potential.",
+    "hizo.mar.c":"14 de diciembre, junto a la Fundación Niños del Futuro y",
     "hizo.mar.a":"Ver el proyecto",
     "hizo.reg.q":"regalos entregados en el Amazonas",
     "hizo.reg.c":"8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential.",
@@ -1458,6 +1465,7 @@ var I18N = {
     "pay.via.wompi":"Tarjeta",
     "pay.via.paypal":"PayPal",
     "pay.now.t.pp":"PayPal, en dólares",
+    "pay.now.p.pp.u":"Para quien no está en Colombia. El monto lo escribes en la página de PayPal, que cobra en dólares. Su comisión internacional se lleva cerca del 10 %.",
     "pay.now.p.pp":"Para quien no está en Colombia. Convertimos tu aporte con la TRM oficial del día y PayPal cobra en dólares. Su comisión internacional se lleva cerca del 10 %.",
     "pay.pp.min":"Con PayPal el mínimo es US$5 al mes, que hoy son unos {cop}. Por debajo, su comisión fija se lleva demasiado.",
     "pay.pp.max":"Ese monto es muy alto para PayPal. Escríbenos: una transferencia te deja más.",
@@ -1487,13 +1495,17 @@ var I18N = {
     "pay.other.p":"Si prefieres transferir a nuestra cuenta, si aportas con PayPal desde fuera de Colombia, o si tu aporte no es dinero.",
     "pay.other.money":"Transferencia o PayPal",
     "give.extra.t":"Más allá del dinero",
-    "give.extra.p":"Más allá del aporte monetario, puedes sumar de otras formas. Cuéntanos cuál te interesa y te contactamos.",
+    "give.extra.p":"También puedes ayudar de otras formas. Voluntariado y servicios pro-bono tienen su propia página; en las otras tres se abre WhatsApp con el mensaje empezado.",
     "give.extra.c1":"Voluntariado",
     "give.extra.c2":"Donación en especie",
+    "give.extra.c2.h":"https://wa.me/573153305028?text=Hola%2C%20Give%26Grow.%20Quiero%20hacer%20una%20donaci%C3%B3n%20en%20especie.%20Lo%20que%20tengo%20es%3A%20",
     "give.extra.c3":"Conexiones y alianzas",
+    "give.extra.c3.h":"https://wa.me/573153305028?text=Hola%2C%20Give%26Grow.%20Quiero%20presentarles%20a%20una%20persona%20o%20a%20una%20organizaci%C3%B3n.%20Se%20trata%20de%3A%20",
     "give.extra.c4":"Difusión",
+    "give.extra.c4.h":"https://wa.me/573153305028?text=Hola%2C%20Give%26Grow.%20Quiero%20ayudar%20a%20difundir%20lo%20que%20hacen.%20Puedo%20hacerlo%20en%3A%20",
     "give.extra.c5":"Servicios pro-bono",
-    "give.extra.btn":"Conversemos",
+    "give.extra.p2":"¿Escribes a nombre de una empresa? Ese es otro camino, con su propio formulario.",
+    "give.extra.btn":"Mi empresa quiere ser aliada",
     "gracias.ey":"Tu aporte",
     "gracias.t":"Estamos confirmando tu pago.",
     "gracias.lead":"Ningún medio de pago confirma al instante, así que preferimos decirte la verdad en vez de darte las gracias por algo que todavía no está confirmado. Esta página se actualiza sola.",
@@ -1542,6 +1554,7 @@ var I18N = {
     "transp.ey":"Transparencia",
     "transp.docs.dl":"Descargar PDF",
     "transp.docs.5n":"Informe de gestión 2025: año de constitución, sin proyectos ejecutados",
+    "transp.docs.6n":"Hoja de ejemplo: cómo se arma un acta de entrega",
     "transp.docs.3n":"Estados financieros 2025, firmados por el Representante Legal y la Revisora Fiscal",
     "transp.trace.3p":"Si lo pides: revisado y firmado.",
     "transp.trace.3t":"Certificado de donación",
@@ -1595,7 +1608,7 @@ var I18N = {
     "std.lead":"Give&Grow International es una entidad colombiana sin ánimo de lucro que hoy opera dos cosas: un hub de donaciones con trazabilidad documental, y un triaje estructural de viviendas tras el sismo del 10 de agosto de 2026. Esta página reúne lo que un aliado institucional necesita comprobar antes de trabajar con nosotros, incluidos los vacíos que todavía estamos cerrando.",
     "std.ident":"La identidad legal, la gobernanza y los documentos públicos",
 
-    "std.chs.ey":"Norma Humanitaria Esencial",
+    "std.chs.ey":"Norma Humanitaria Esencial · edición de 2014",
     "std.chs.t":"Los nueve compromisos, uno por uno",
     "std.chs.p":"La Norma Humanitaria Esencial en materia de calidad y rendición de cuentas es el marco con el que se mide a una organización que responde a una emergencia. Lo que sigue es dónde estamos en cada compromiso, con lo que se puede comprobar y sin redondear hacia arriba.",
     "std.chs.h1":"Compromiso",
@@ -1828,7 +1841,7 @@ var I18N = {
     "faq.q7":"¿Puedo hacer un aporte único en lugar de mensual?",
     "faq.a7":"Sí. En Membresías registras tu tarjeta una vez y se cobra sola cada mes. Si eliges un aporte único en Donar, se procesa una sola vez. Si pagas en línea, o transfieres y lo reportas, recibes tu recibo con número de guía al confirmarse; en un aporte único por PayPal, el comprobante te lo manda PayPal. El certificado de donación para efectos tributarios es aparte: lo pides al donar, lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, y lo emite una persona — por eso necesitamos tu documento y tu ciudad.",
     "faq.q8":"¿Puedo donar desde el exterior?",
-    "faq.a8":"Sí. En la pestaña de PayPal del formulario de donación hay un enlace directo, en dólares. Ten en cuenta que su comisión internacional se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia.",
+    "faq.a8":"Sí, en dólares y por PayPal, de dos formas. Para un aporte único, Donar te lleva a la página de donación de PayPal: ese aporte no queda marcado para un programa. Para aportar cada mes está la membresía en dólares, en Membresías: eliges el programa y cada cobro queda registrado con él y con su número de guía. La comisión internacional de PayPal se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más. Ten en cuenta que el descuento del Art. 257 ET aplica a contribuyentes del impuesto de renta en Colombia.",
     "faq.q9":"¿Cómo sé a dónde fue mi aporte?",
     "faq.a9":"Con evidencia, no promesas. Recibo y número de guía al confirmarse el pago (en un aporte único por PayPal, el comprobante te lo manda PayPal); el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega. Si pediste certificado de donación, se emite revisado y firmado.",
     "faq.q10":"¿Qué son ImpactOS y ALMA?",
@@ -1943,12 +1956,12 @@ var I18N = {
     "membres.t3.p":"Un compromiso firme. Con aportes de este tamaño la red puede planear el trabajo con las fundaciones, no solo responder a la urgencia.",
     "membres.t4.t":"Bosque",
     "membres.t4.p":"El nivel más alto: sostienes la red completa, la base estable sobre la que crecen las demás formas de aportar.",
-    "membres.t1.price":"$20.000","membres.t1.priceu":"/ mes · o US$5 por PayPal","membres.t1.b0":"Recibo y número de guía con cada aporte, y carnet digital",
+    "membres.t1.price":"$20.000","membres.t1.priceu":"/ mes","membres.t1.usd":"o US$5 por PayPal","membres.t1.b0":"Recibo y número de guía con cada aporte, y carnet digital",
     "membres.t1.b2":"Certificado de donación si lo pides (Art. 257 ET, solo Colombia)",
-    "membres.t2.price":"$50.000","membres.t2.priceu":"/ mes · o US$15 por PayPal","membres.t2.more":"Todo lo de Semilla, y además:",
+    "membres.t2.price":"$50.000","membres.t2.priceu":"/ mes","membres.t2.usd":"o US$15 por PayPal","membres.t2.more":"Todo lo de Semilla, y además:",
     "membres.t2.b1":"Acceso al Programa de Gratitud",
-    "membres.t3.price":"$120.000","membres.t3.priceu":"/ mes · o US$35 por PayPal","membres.t3.more":"Todo lo de Retoño.",
-    "membres.t4.price":"$250.000+","membres.t4.priceu":"/ mes · o US$75+ por PayPal","membres.t4.more":"Todo lo de Árbol.",
+    "membres.t3.price":"$120.000","membres.t3.priceu":"/ mes","membres.t3.usd":"o US$35 por PayPal","membres.t3.more":"Todo lo de Retoño.",
+    "membres.t4.price":"$250.000+","membres.t4.priceu":"/ mes","membres.t4.usd":"o US$75+ por PayPal","membres.t4.more":"Todo lo de Árbol.",
     "membres.t1.soon":"Boletín de impacto con historias reales y reconocimiento en web y redes.",
     "membres.t2.soon":"Certificado de agradecimiento personalizado y contenido especial de voluntariado e impacto.",
     "membres.t3.soon":"Invitación a eventos y sesiones en vivo, acceso prioritario a Impact Journey y certificado de impacto personalizado.",
@@ -2007,6 +2020,8 @@ var I18N = {
     "membres.cta.rango":"El aporte mensual va de {min} a {max}.",
     "membres.cta.p":"Eliges cuánto y a qué programa, registras tu método de pago una sola vez y el aporte se cobra solo cada mes. Puedes terminarlo cuando quieras desde tu propia membresía.",
     "membres.cta.ey":"Membresía mensual",
+    "membres.cta.fuera":"¿Estás fuera de Colombia?",
+    "membres.cta.fuera.a":"Hazla en dólares, por PayPal",
     "membres.cta.g1":"Recibo y número de guía con cada aporte mensual",
     "membres.cta.g2":"Tu tarjeta la recibe Wompi, la pasarela de Bancolombia: nosotros no vemos su número",
     "membres.cta.g3":"Terminas cuando quieras, en un clic y sin penalidades",
@@ -2023,6 +2038,7 @@ var I18N = {
     "emp.why.1.p":"Tu donación puede darte derecho a un descuento en renta equivalente al 25% del valor donado (Art. 257 ET), con el límite del Art. 258. Aplica a contribuyentes de renta en Colombia, depende de tu situación tributaria y requiere el certificado de donación.",
     "emp.why.2.t":"Trazabilidad real",
     "emp.why.2.p":"Cada aporte con destino, acta y reporte verificable. Evidencia, no promesas.",
+    "emp.rep.link":"Mira la estructura del reporte y cómo se traduce a ODS, GRI y ESG →",
     "emp.why.3.t":"Marca con propósito",
     "emp.why.3.p":"Reconocimiento como empresa aliada y visibilidad ante una comunidad que valora el propósito.",
     "emp.levels.ey":"Tres formas de aliarte",
@@ -2098,6 +2114,8 @@ var I18N = {
     "brig.ev.t":"Cada entrega, con su acta.",
     "brig.ev.p":"El documento que vale es el acta en papel que firma quien recibe. Estamos revisando las de estas entregas, y aquí se publica cada una con su foto cuando queda lista.",
     "brig.ev.vacio":"Todavía no hay entregas publicadas con su acta. Cada jornada aparece aquí cuando su acta firmada está revisada, no antes.",
+    "brig.ev.ej":"¿Cómo se arma un acta? Esta hoja de ejemplo trae los campos que lleva: qué se entrega, quién lo recibe y quién firma. No es el acta de una entrega.",
+    "brig.ev.ej.a":"Ver la hoja de ejemplo (PDF)",
     "brig.ev.familias":"familias",
     "brig.ev.con":"Con",
     "brig.ev.recibio":"Recibió",
@@ -2285,7 +2303,8 @@ var I18N = {
     "pry.banda.alt":"Territorio wayuu en la Alta Guajira, con burros de carga bajo los árboles",
     "brig.cerr.ey":"Aportes cerrados",
     "brig.cerr.t":"La brigada ya no recibe aportes.",
-    "brig.cerr.p":"Gracias a quienes aportaron. Lo recibido se sigue entregando y reportando: quien aportó con número de guía ve en el rastreo el acta firmada cuando está revisada. Si quieres ayudar ahora, mira lo que tenemos en curso.",
+    "brig.cerr.p":"Gracias a quienes aportaron. Lo recibido se sigue entregando y reportando: quien aportó con número de guía ve en el rastreo el acta firmada cuando está revisada. Si quieres ayudar ahora, dona a un programa de la red.",
+    "brig.cerr.donar":"Donar a un programa",
     "brig.cerr.btn":"Ver nuestros proyectos",
     "calc.gg.frase":"Fondo general de la red y atención a emergencias.",
     "calc.camp.est":"Campaña en curso · cierra el {f}",
@@ -2320,7 +2339,14 @@ var I18N = {
     "calc.para":"para {p}",
     "pay.now.campcerrada":"Esa campaña ya no recibe aportes (o solo recibe aportes únicos). Elige otro destino o el fondo general y vuelve a intentarlo.",
     "calc.d.cerrado":"Ese destino ya no recibe aportes: la campaña cerró o el enlace es viejo. Elige otro; si no eliges, tu aporte va al fondo general.",
-    "pay.pp.sindestino":"Por PayPal tu aporte no queda marcado para «{p}»: PayPal no nos deja pasarle el destino. Para que quede marcado, paga con «Tarjeta», que también acepta el Botón Bancolombia; si prefieres PayPal, escribe «{p}» en la nota del pago y vuelve a tocar el botón.",
+    "pay.pp.sd":"En un aporte único, PayPal no nos deja pasarle el programa: llegaría sin marcar para «{p}».",
+    "pay.pp.sd.dos":"Para que quede marcado tienes dos caminos:",
+    "pay.pp.sd.una":"Para que quede marcado, paga con tarjeta:",
+    "pay.pp.sd.a1":"Pagar con tarjeta",
+    "pay.pp.sd.a2":"Mensual, por PayPal",
+    "pay.pp.sd.n":"Si sigues con PayPal en un solo pago, escribe «{p}» en la nota.",
+    "pay.pp.rec.m":"Por PayPal, el aporte recurrente es una membresía en dólares con un cobro cada mes. Al continuar la abrimos con el monto de cada mes y el destino ya puestos, y cada cobro queda registrado con ese destino y su número de guía.",
+    "calc.tf.pp":", una sola vez, por PayPal y sin programa marcado.",
     "calc.de":"de la {f}",
     "calc.cada":"Cada {u} cuesta {c}.",
     "calc.costo.verif":"Costo verificado por Give&Grow.",
@@ -2380,7 +2406,8 @@ var I18N = {
     "origen.ms4.t":"2026 · Primeras aliadas y la brigada",
     "origen.ms4.p":"Entran al HUB SOCIAL las primeras fundaciones aliadas, cada una con verificación y convenio, y la brigada sale el 24 de agosto tras el sismo.",
     "origen.ms5.t":"Diciembre de 2026 · Las entregas de fin de año",
-    "origen.ms5.p":"Entregamos 513 regalos en el Amazonas, junto con Fundación Ancla Colombia, Entropika y Positive Potential. El 14 de diciembre, 80 niñas y niños fueron al mar con la Fundación Niños del Futuro y Positive Potential.",
+    "origen.ms5.p":"Entregamos 513 regalos en el Amazonas, junto con Fundación Ancla Colombia, Entropika y",
+    "origen.ms5.p2":"El 14 de diciembre, 80 niñas y niños fueron al mar con la Fundación Niños del Futuro y Positive Potential.",
     "origen.cta.btn":"Ver el HUB SOCIAL",
     "fund.proc.ey":"El proceso",
     "fund.proc.t":"De la aplicación a la vinculación.",
@@ -2547,7 +2574,8 @@ var I18N = {
     "sf.inv.me.t":"Hasta dónde podemos afirmar",
     "sf.inv.me.p":"Contribución, no atribución: cómo medimos, qué publicamos y qué todavía no podemos probar.",
     "sf.inv.me.btn":"Ver medición",
-    "sf.inv.docs":"¿Financias desde el exterior? Recibimos aportes en dólares por PayPal, a nombre de la Fundación, y reportamos en inglés. ¿Necesitas el RUT, el certificado de existencia u otro documento para tu debida diligencia? Escríbenos a contacto@thegiveandgrowproject.org y te lo enviamos.",
+    "sf.inv.docs":"¿Financias desde el exterior? Recibimos aportes en dólares por PayPal, a nombre de la Fundación, y reportamos en inglés. ¿Necesitas el RUT, el certificado de existencia u otro documento para tu debida diligencia? Escríbenos a",
+    "sf.inv.docs2":"y te lo enviamos.",
     "toc.ey":"Teoría de cambio",
     "toc.t":"Cómo esperamos que ocurra el cambio.",
     "toc.lead":"Esta es la lógica que ordena nuestro trabajo: qué hacemos, qué produce, qué buscamos que cambie y con qué indicadores lo vamos a comprobar. Cada indicador dice si ya se mide o todavía no.",
@@ -2680,7 +2708,7 @@ var I18N = {
     "toc.rev.3v":"El máximo órgano de dirección que definen los estatutos (hoy, el fundador), con Representante Legal y Revisora Fiscal. La Fundación no tiene junta directiva.",
     "toc.rev.link":"Gobernanza y documentos públicos",
     "med.link.toc":"La teoría de cambio y sus doce indicadores",
-    "transp.toc.link":"Teoría de cambio: qué medimos y qué todavía no",
+    "transp.ext.toc":"Qué hacemos, qué buscamos que cambie y con qué indicadores lo comprobamos: cuáles ya se miden y cuáles todavía no.",
     /* Regalos de diciembre (#regalos, migración 0048) */
     "rg.idioma":"Idioma de esta página",
     "rg.ey":"Navidad 2026",
@@ -2699,6 +2727,8 @@ var I18N = {
     "rg.lista.h":"Escoge a quién regalar",
     "rg.cerro.t":"La campaña terminó.",
     "rg.cerrada":"Gracias a quienes regalaron. Lo que reunimos para La Guajira va a los regalos de las niñas y los niños wayuu de Uribia. Sigue tu regalo con el enlace que te llegó al correo. Las fichas de los niños, con su nombre y su foto, ya no están en esta página, como lo prometimos a sus familias.",
+    "rg.sigue.p":"Si quieres seguir ayudando, hay programas que reciben aportes hoy.",
+    "rg.sigue.a":"Donar a un programa",
     "rg.fallo":"No pudimos cargar los datos de la campaña. Intenta de nuevo en unos minutos. Si buscas tu pedido y no tienes el enlace del correo, escríbenos a",
     "rg.luces.t":"Una luz por cada niño",
     "rg.luces.p":"Cada punto es una niña o un niño de la lista. Se enciende cuando su regalo queda financiado y brilla cuando se entrega.",
@@ -2872,7 +2902,7 @@ var I18N = {
     "rg.inc.pagar":"Ir a pagar",
     "rg.inc.cop.p":"El pago en pesos se abre en una pestaña nueva, en la pasarela segura de Wompi. Tus regalos quedan apartados mientras pagas.",
     "rg.inc.cop.t":"Tu pedido está listo.",
-    "rg.zona.especie":"{n} ya donados en especie",
+    "rg.zona.especie":"de ellos, {n} en especie",
     "rg.plazo.n":"Quedan {n} días para regalar: hasta el {f}.",
     "rg.plazo.1":"Queda un día para regalar: hasta el {f}.",
     "rg.plazo.0":"Hoy es el último día para regalar.",
@@ -3297,6 +3327,9 @@ function mbNumero(txt){
    cambio de idioma— y ninguno deberia tener que leer clases para saber que
    eligio la persona. */
 var MB_COP = 50000, MB_DEST = "general";
+/* Lo que la persona cambió de verdad en esa hoja: solo eso pasa al formulario en
+   dólares (miElegir, en js/pago.js). */
+var MB_TOCO = {};
 
 /* EL URL DE SALIDA, armado en un solo sitio. `destino` solo viaja si no es el
    fondo general: «general» es lo que el servidor asume cuando no llega nada, y
@@ -3311,7 +3344,7 @@ function mbUrl(cop){
   return "/pago/metodo?" + q;
 }
 function mbPinta(cop){
-  if (typeof cop === "number") MB_COP = cop;
+  if (typeof cop === "number"){ MB_COP = cop; MB_TOCO.monto = true; }
   cop = MB_COP;
   var ir = document.getElementById("mb-ir");
   var et = document.getElementById("mb-nivel");
@@ -3351,7 +3384,7 @@ function mbEtiquetaDestino(){
   return t("membres.cta.dest.general");
 }
 function mbDestino(v){
-  MB_DEST = v || "general";
+  MB_DEST = v || "general"; MB_TOCO.destino = true;
   mbPinta();
 }
 /* EL SELECTOR DE PROGRAMA DE LA MEMBRESIA: los MISMOS destinos que Donar, del
@@ -3714,7 +3747,7 @@ function rutaConocida(id){
    el arranque obedecía el destino y devolvía a Donar a quien tocaba otro enlace
    del menú; con `?g=`, a Rastrea. */
 var PARAM_DE = { d:"donar", f:"donar", m:"donar", ppm:"membresias", ppd:"membresias", g:"rastrea",
-  rg:"regalos gracias", rt:"regalos gracias", pp:"regalos", cancelado:"regalos", id:"gracias", env:"gracias", sobre:"quejas" };
+  rg:"regalos gracias", rt:"regalos gracias", pp:"regalos", cancelado:"regalos", id:"gracias", env:"gracias", sobre:"quejas", ver:"proyectos regalos" };
 function sinParamAjenos(q, id){
   var p = q.replace(/^\?/, "").split("&").filter(function(x){ var k = x.split("=")[0]; return x && (!PARAM_DE.hasOwnProperty(k) || (" " + PARAM_DE[k] + " ").indexOf(" " + id + " ") > -1); });
   return p.length ? "?" + p.join("&") : "";
@@ -4125,7 +4158,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "d5cdfa6c", pago: "215bcbdc", impacto: "6ff18961", regalos: "57fdb458", apadrinamiento: "ee8b6468", proyectos: "74e5a210" };
+var MODULOS_V = { mmc: "d5cdfa6c", pago: "f439139f", impacto: "15291bc8", regalos: "818f4e3b", apadrinamiento: "ee8b6468", proyectos: "bc13a987" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
@@ -4234,7 +4267,7 @@ function alEntrarRuta(id){
 var ACT_FNS = {
   mbMonto:mbMonto, mbElegir:mbElegir, mbLibre:mbLibre, mbDestino:mbDestino,
   mmcCasoOlvidar:mmcCasoOlvidar,
-  irASeccion:irASeccion,
+  irASeccion:irASeccion, ffBorrar:ffBorrar,
   qjSalir:qjSalir,
   themeCycle:themeCycle, setLang:setLang, setCalcMode:setCalcMode, setCur:setCur, setFreq:setFreq,
   payMethod:payMethod, galeriaTodas:function(){ conModulo("impacto", function(){ galeriaTodas(); }); }, setQuick:setQuick, toggleFaq:toggleFaq,
@@ -4252,7 +4285,7 @@ var ACT_FNS = {
      invoca funciones registradas, a proposito y sin eval. Es la clase de fallo
      que no da error en consola — simplemente no pasa. Hoy viven en js/pago.js y
      estan registradas en ACT_DIFERIDAS, aqui abajo. */
-  setPagoVia:setPagoVia,
+  setPagoVia:setPagoVia, payPpSalida:payPpSalida,
   irAVoluntariadoBrigada:irAVoluntariadoBrigada,
   volEdad:volEdad, volIrForm:volIrForm, irAAliadosVoluntariado:irAAliadosVoluntariado, irAAliadosGratitud:irAAliadosGratitud,
   sfIr:sfIr, sfFund:sfFund, sfPro:sfPro, sfSubmit:sfSubmit, asisSubmit:asisSubmit,
@@ -4269,7 +4302,7 @@ var ACT_FNS = {
    registradas, y el #27 comprueba que cada una exista en su archivo. */
 var ACT_DIFERIDAS = {
   cvPaso:"mmc", cvEnviar:"mmc", cvCopiar:"mmc", cvReintentar:"mmc", mcReintentar:"mmc", mcEnviar:"mmc", bcPaso:"mmc", ingSubmit:"mmc", ingEsp:"mmc", apSubmit:"mmc", apQuien:"mmc",
-  irAPagar:"pago", payCert:"pago", miSubmit:"pago", miCalcula:"pago",
+  irAPagar:"pago", payCert:"pago", miSubmit:"pago", miCalcula:"pago", miElegir:"pago",
   closeLightbox:"impacto", lbStep:"impacto",
   rgFiltro:"regalos", rgToggle:"regalos", rgQuitar:"regalos", rgMas:"regalos", rgVia:"regalos", rgCert:"regalos",
   rgPagar:"regalos", rgIrAPagar:"regalos", rgCartaCuenta:"regalos", rgVideo:"regalos", rgVideoQuitar:"regalos",
@@ -5038,22 +5071,63 @@ function setPagoVia(v){
   var pp = document.getElementById("via-paypal");
   if (w){ w.classList.toggle("on", PAGO_VIA === "wompi"); w.setAttribute("aria-pressed", PAGO_VIA === "wompi"); }
   if (pp){ pp.classList.toggle("on", PAGO_VIA === "paypal"); pp.setAttribute("aria-pressed", PAGO_VIA === "paypal"); }
-  /* El titulo y el parrafo cambian con la eleccion: dejar «Sales a Wompi»
-     mientras esta elegido PayPal seria mentirle a quien va a pagar. */
-  var tt = document.querySelector(".pay-now-t");
-  var pd = document.querySelector(".pay-now-p");
-  if (tt) tt.textContent = t(PAGO_VIA === "paypal" ? "pay.now.t.pp" : "pay.now.t");
-  if (pd) pd.textContent = t(PAGO_VIA === "paypal" ? "pay.now.p.pp" : "pay.now.p");
-
   var msg = document.getElementById("pay-msg");
   if (msg){ msg.style.display = "none"; msg.textContent = ""; }
-  calcUpdate();
+  /* Lo de arriba cambia de alto con la vía (dólares, avisos): el botón que se
+     acaba de tocar se queda bajo el dedo. */
+  payQuieto(PAGO_VIA === "paypal" ? pp : w, calcUpdate);
+}
+function payQuieto(el, cambia){
+  var y = el ? el.getBoundingClientRect().top : 0;
+  cambia();
+  if (el) window.scrollBy({ top: el.getBoundingClientRect().top - y, behavior: "instant" });
 }
 
+/* PAYPAL NO RECIBE EL PROGRAMA en un aporte único: su botón alojado no acepta
+   destino. Con uno elegido, el resumen deja de afirmarlo y el panel lo explica
+   apenas se elige PayPal, con las dos salidas que sí lo dejan marcado. */
+function ppSinDestino(){
+  return PAGO_VIA === "paypal" && calc.freq === "u" && !!calc.projectId && calc.projectId !== "general";
+}
+function payPpDestino(){
+  var c = document.getElementById("pay-pp-dest");
+  if (!c) return;
+  var si = ppSinDestino();
+  c.style.display = si ? "" : "none";
+  if (!si) return;
+  var d = CALC_POR_ID[calc.projectId], p = (d && d.nombre) || etiquetaDestino() || "";
+  /* Una campaña solo recibe aportes únicos: ahí queda una salida, la tarjeta. */
+  var una = esCampanaCalc(calc.projectId);
+  document.getElementById("pay-pp-dest-m").hidden = una;
+  /* Es role="status": solo se escribe si cambió, para no repetirlo en cada tecla. */
+  [["pay-pp-dest-t", t("pay.pp.sd").split("{p}").join(p) + " " + t(una ? "pay.pp.sd.una" : "pay.pp.sd.dos")],
+   ["pay-pp-dest-n", t("pay.pp.sd.n").split("{p}").join(p)]].forEach(function(x){
+    var e = document.getElementById(x[0]);
+    if (e.textContent !== x[1]) e.textContent = x[1];
+  });
+}
+/* Las dos salidas del aviso. El botón tocado desaparece con él: el foco pasa a
+   lo que quedó elegido, para no dejarlo en el aire. */
+function payPpSalida(a){
+  payQuieto(document.getElementById(a === "mensual" ? "via-paypal" : "via-wompi"), function(){
+    if (a === "mensual") setFreq("m"); else setPagoVia("wompi");
+  });
+  var f = document.getElementById(a === "mensual" ? "pay-go" : "via-wompi");
+  if (f) f.focus({ preventScroll: true });
+}
 /* Que va a pasar al continuar, dicho antes de continuar. Mensual lleva a la
-   membresia con debito automatico; anual es UN cobro. Con PayPal no se dice
-   nada aqui: su camino tiene su propio texto. */
+   membresia con debito automatico; anual es UN cobro. Con PayPal, lo que no es
+   único abre la membresía en dólares, que cobra cada mes. */
 function payRecNote(){
+  /* El titulo y el parrafo cambian con la eleccion: dejar «Sales a Wompi»
+     mientras esta elegido PayPal seria mentirle a quien va a pagar. Aquí y no en
+     `setPagoVia`: al cambiar de idioma, el diccionario los devolvía a Wompi. En un
+     aporte único el monto se escribe en PayPal: no se dice que lo convertimos. */
+  var pp = PAGO_VIA === "paypal";
+  var tt = document.querySelector(".pay-now-t"), pd = document.querySelector(".pay-now-p");
+  if (tt) tt.textContent = t(pp ? "pay.now.t.pp" : "pay.now.t");
+  if (pd) pd.textContent = t(!pp ? "pay.now.p" : calc.freq === "u" ? "pay.now.p.pp.u" : "pay.now.p.pp");
+  payPpDestino();
   /* La casilla del certificado es solo del aporte unico o anual en pesos. Con
      PayPal no: la minuta certifica pesos colombianos y PayPal cobra en
      dolares, y ofrecerla seria prometer un papel que no se puede emitir. En
@@ -5076,7 +5150,8 @@ function payRecNote(){
   if (nota) nota.hidden = (PAGO_VIA === "paypal" || calc.freq === "m");
   var n = document.getElementById("pay-rec-note");
   if (!n) return;
-  if (calc.freq === "u" || PAGO_VIA === "paypal"){ n.style.display = "none"; n.textContent = ""; return; }
+  if (calc.freq === "u"){ n.style.display = "none"; n.textContent = ""; return; }
+  if (PAGO_VIA === "paypal"){ n.textContent = t("pay.pp.rec.m"); n.style.display = ""; return; }
   var d = CALC_POR_ID[calc.projectId];
   n.textContent = calc.freq === "a" ? t("pay.now.rec.a")
     : (d && d.id !== "general") ? t("pay.now.rec.m.dest").replace("{destino}", d.nombre + (d.fund ? " (" + d.fund + ")" : ""))
@@ -5121,6 +5196,9 @@ function setFreq(f){
     var b = document.getElementById("freq-"+x);
     if (b){ b.classList.toggle("on", f===x); b.setAttribute("aria-pressed", f===x); }
   });
+  /* «Te llevamos a PayPal, donde escribes el monto» era de la frecuencia anterior. */
+  var msg = document.getElementById("pay-msg");
+  if (msg){ msg.style.display = "none"; msg.textContent = ""; }
   calcUpdate();
 }
 /* Persona o empresa ya no se pregunta en la calculadora: no cambiaba nada del
@@ -5360,12 +5438,14 @@ function calcUpdate(animar){
   /* 03 · Resumen: la frase dice destino y aporte; las filas, solo lo que la frase no dice. */
   var para = d.cop ? t("calc.para").replace("{p}", d.nombre) + ", " + t("calc.de").replace("{f}", d.fund) : cinfPara(d);
   var fra = document.getElementById("calc-frase");
-  if (fra) fra.innerHTML = valido ? '<b class="cinf-num">'+escapeHtml(cinfFmt(m))+'</b>'+escapeHtml(t("calc.tf."+fr)+" "+para+".") : "";
+  /* Por PayPal, un aporte único no lleva el programa: no se afirma aquí. */
+  var ppSolo = ppSinDestino();
+  if (fra) fra.innerHTML = valido ? '<b class="cinf-num">'+escapeHtml(cinfFmt(m))+'</b>'+escapeHtml(ppSolo ? t("calc.tf.pp") : t("calc.tf."+fr)+" "+para+".") : "";
   var monthlyCop = (fr==="a") ? m/12 : m;
   var tier = TIERS[0];
   for (var i=0;i<TIERS.length;i++){ if (monthlyCop >= TIERS[i].min) tier = TIERS[i]; }
   var filas = "";
-  if (d.cop) filas += '<div><dt>'+escapeHtml(t("calc.r.costo"))+'</dt><dd><span class="cinf-num">'+escapeHtml(fmtCOP(d.cop))+'</span> · 1 '+escapeHtml(cinfUnidad(d.u,1))
+  if (d.cop && !ppSolo) filas += '<div><dt>'+escapeHtml(t("calc.r.costo"))+'</dt><dd><span class="cinf-num">'+escapeHtml(fmtCOP(d.cop))+'</span> · 1 '+escapeHtml(cinfUnidad(d.u,1))
     + '<small>'+escapeHtml(t(d.u.verificada ? "calc.costo.verif" : "calc.costo.rep"))+'</small></dd></div>';
   /* Con PayPal no hay certificado ni, por eso, descuento; y el aporte único por
      su botón no lleva guía nuestra. La membresía por PayPal sí la lleva. */
@@ -5853,7 +5933,7 @@ function renderHomeFundaciones(){
             + (area ? '<span class="mu">'+escapeHtml(area)+'</span>' : '')
             + (pob ? '<span class="hfund-pob">'+escapeHtml(pob)+'</span>' : '')
             + (barata && etiqueta
-                ? '<span class="hfund-un"><i>'+escapeHtml(t("home.funds.una"))+'</i>'
+                ? '<span class="hfund-un"><i>'+escapeHtml(t(barata.verificada ? "home.funds.una" : "home.funds.rep"))+'</i>'
                   + escapeHtml(etiqueta) + ': ' + escapeHtml(fmtCOP(barata.cop)) + '</span>'
                 : '')
             + '<span class="hfund-go" aria-hidden="true">&rarr;</span></a>';
@@ -6712,6 +6792,10 @@ function init(){
     if (rutaDelPath() !== "socialfest"){ location.replace("/socialfest" + location.search + "#sf-" + sfAncla); return; }
     history.replaceState(null, "", location.pathname + location.search);
   }
+  /* EL REPORTE DE JORNADA TAMBIÉN TIENE DIRECCIÓN: /empresas enlaza
+     /medicion#med-reporte. Sin esto la almohadilla se leía como ruta (404). */
+  var medAncla = location.hash === "#med-reporte" && rutaDelPath() === "medicion";
+  if (medAncla) history.replaceState(null, "", location.pathname + location.search);
   // routing from hash
   var hash = rutaDeLaURL();
   /* Wompi devuelve al donante a /gracias?id=… — una ruta con path, no con hash.
@@ -6793,6 +6877,10 @@ function init(){
   /* Se baja DESPUÉS de que esté el idioma: en inglés el diccionario llega
      después y, al traducir, la página cambia de alto y el salto quedaba corto. */
   if (sfAncla) ensureLang(lang).then(function(){ setTimeout(function(){ sfIr(sfAncla, true); }, 450); });
+  if (medAncla) ensureLang(lang).then(function(){ setTimeout(function(){
+    var s = document.getElementById("med-reporte");
+    if (s){ s.setAttribute("tabindex", "-1"); s.scrollIntoView({ block: "start" }); s.focus({ preventScroll: true }); }
+  }, 450); });
   window.addEventListener("popstate", function(){ go(rutaDeLaURL(), true); });
   // Navegación por delegación (reemplaza inline; CSP fase 1).
   // Ignora elementos que aún conservan onclick inline → migración incremental sin doble disparo.
@@ -6833,6 +6921,7 @@ function init(){
      validación nativa es lo único que queda. `required` sigue en el marcado
      porque es lo que anuncia el lector de pantalla. */
   document.querySelectorAll("form[data-submit]").forEach(function(f){ f.noValidate = true; });
+  ffBorradorAbre();
   document.addEventListener("keydown", function(e){ if(e.key!=="Enter") return; var el=e.target.closest("[data-enter]"); if(!el) return; runAct(el.getAttribute("data-enter"), el, e); });
   // nav scroll
   window.addEventListener("scroll", onScroll, {passive:true});
@@ -7033,6 +7122,21 @@ function irASeccion(id){
   el.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "start" });
   el.focus({ preventScroll: true });
   return false;
+}
+
+/* LLEGAR A UNA PARTE DE OTRA PÁGINA: `/regalos?ver=entrega`,
+   `/proyectos?ver=<id del proyecto>` (26 dic 2026). La almohadilla no sirve: es
+   la ruta. Lo llama la página cuando ya pintó lo que promete el enlace, porque
+   llega de una API. Sin animación: es una llegada, no un paseo. */
+function verPedido(){
+  var v = new URLSearchParams(location.search).get("ver") || "";
+  return /^[a-z0-9-]{2,60}$/.test(v) ? v : "";
+}
+function bajaA(el){
+  if (!el || el.hidden) return;
+  el.setAttribute("tabindex", "-1");
+  el.scrollIntoView({ behavior: "instant", block: "start" });
+  el.focus({ preventScroll: true });
 }
 
 function skipToContent(){
@@ -7540,12 +7644,67 @@ function fundSubmit(ev){
     })
   }).then(formRespuesta)
     .then(function(){
-      document.getElementById("ff").reset(); fundPobOtra(); fundPersVer();
+      document.getElementById("ff").reset();
       btn.disabled = false;
       allyMsg(note, t("ff.ok"), true);
     })
     .catch(function(err){ btn.disabled = false; formFallo(note, err, FF_ERRS, "ff.err.send"); });
   return false;
+}
+
+/* ---------- el borrador de la solicitud ----------
+   Son 10–15 minutos y se perdían al recargar, o cuando el teléfono cierra la
+   pestaña mientras se busca el NIT. Se guarda en `sessionStorage`: solo en este
+   aparato y solo mientras dure la pestaña. Entra lo que se escribe y las
+   opciones con `name`; las dos autorizaciones no lo llevan, así que no se
+   guardan y se marcan otra vez. Se borra al enviar bien y con su botón: los dos
+   pasan por el `reset` del formulario. */
+var FF_BORRADOR = "gg-ff-borrador";
+function ffCampos(){
+  var f = document.getElementById("ff");
+  return f ? [].slice.call(f.querySelectorAll('input[name], textarea, input[type="text"], input[type="email"], input[type="tel"], input[type="url"]'))
+    .filter(function(e){ return e.id !== "ff-web2"; }) : [];
+}
+function ffOpcion(e){ return e.type === "radio" || e.type === "checkbox"; }
+function ffBorradorGuarda(e){
+  if (!e.target || !e.target.closest || !e.target.closest("#ff")) return;
+  var d = {}, op = [];
+  ffCampos().forEach(function(c){
+    if (ffOpcion(c)){ if (c.checked) op.push(c.name + "=" + c.value); }
+    else if (c.value.trim()) d[c.id] = c.value;
+  });
+  try {
+    if (op.length || Object.keys(d).length) sessionStorage.setItem(FF_BORRADOR, JSON.stringify({ campos:d, opciones:op }));
+    else sessionStorage.removeItem(FF_BORRADOR);
+  } catch (x) { /* sin almacenamiento, el formulario funciona igual */ }
+}
+document.addEventListener("input", ffBorradorGuarda);
+document.addEventListener("change", ffBorradorGuarda);
+function ffCondiciones(){ fundPobOtra(); fundPersVer(); fundRolVer(); }
+function ffBorradorAbre(){
+  var b = null, aviso = document.getElementById("ff-sigue");
+  try { b = JSON.parse(sessionStorage.getItem(FF_BORRADOR)); } catch (x) {}
+  if (!aviso || !b || !b.campos || !b.opciones) return;
+  ffCampos().forEach(function(c){
+    if (ffOpcion(c)) c.checked = b.opciones.indexOf(c.name + "=" + c.value) > -1;
+    else if (typeof b.campos[c.id] === "string"){ c.value = b.campos[c.id]; contarCaracteres({ target:c }); }
+  });
+  /* Firefox recuerda las casillas al recargar: estas dos, no. */
+  ["ff-datos", "ff-veraz"].forEach(function(id){ document.getElementById(id).checked = false; });
+  ffCondiciones();
+  aviso.hidden = false;
+}
+function ffBorradorFuera(){
+  try { sessionStorage.removeItem(FF_BORRADOR); } catch (x) {}
+  var aviso = document.getElementById("ff-sigue");
+  if (aviso) aviso.hidden = true;
+  setTimeout(ffCondiciones, 0);   // el `reset` avisa antes de vaciar
+}
+function ffBorrar(){
+  if (!window.confirm(t("ff.sigue.seguro"))) return;
+  allyMsg(document.getElementById("ff-note"), "", true);
+  document.getElementById("ff").reset();
+  document.getElementById("ff-nombre").focus();
 }
 
 /* «Quiero aplicar» vive en la última banda de #fundaciones y el formulario está
@@ -7734,6 +7893,7 @@ document.addEventListener("input", contarCaracteres);
 document.addEventListener("reset", function(e){
   var f = e.target;
   if (f && f.querySelectorAll) [].forEach.call(f.querySelectorAll(".contador"), function(b){ b.hidden = true; });
+  if (f && f.id === "ff") ffBorradorFuera();
 });
 /* ---------- formulario de voluntariado ----------
    El aviso de terreno aparece según el nivel elegido, no al final: quien va a
@@ -7814,8 +7974,12 @@ function repSubmit(ev){
 
   if (val("rep-web2")){ document.getElementById("rep").reset(); return allyMsg(note, t("rep.ok.t"), true); }
 
+  allyLimpia(note);
   var monto = repMonto(true);
-  if (!monto){ note.textContent = ""; document.getElementById("rep-monto").focus(); return false; }
+  if (!monto){
+    note.textContent = ""; document.getElementById("rep-monto").focus({ preventScroll:true });
+    allyALaVista(document.getElementById("rep-monto-err")); return false;
+  }
   if (!val("rep-fecha")) return allyMal(note, "rep-fecha", "rep.err.fecha");
   if (!val("rep-nombre")) return allyMal(note, "rep-nombre", "rep.err.nombre");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val("rep-email"))) return allyMal(note, "rep-email", "rep.err.email");
@@ -8186,7 +8350,7 @@ function volSubmit(ev){
        servidor (contactoAcudiente en worker.js). */
     var acuC = val("vf-acu-contacto");
     var acuMail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(acuC);
-    if (!acuMail && !telOk(acuC)) return allyMal(note, "vf-acu-contacto", "vf.err.acu.contacto");
+    if (!acuMail && !telOk(acuC)) return allyMal(note, "vf-acu-contacto", "vf.err.acu.contacto", correoOTel);
     var dig = function(v){ return String(v || "").replace(/[^0-9]/g, "").slice(-10); };
     if ((acuMail && acuC.toLowerCase() === val("vf-email").toLowerCase()) ||
         (!acuMail && dig(val("vf-tel")) && dig(acuC) === dig(val("vf-tel"))))
@@ -8197,8 +8361,8 @@ function volSubmit(ev){
   if (!val("vf-oficio")) return allyMal(note, "vf-oficio", "vf.err.oficio");
   if (!menor){
     var docNum = val("vf-doc-num").replace(/[.\s-]/g, "");
-    var docOk = val("vf-doc-tipo") === "CC" ? /^[0-9]{5,10}$/.test(docNum) : /^[A-Za-z0-9]{4,20}$/.test(docNum);
-    if (!docOk) return allyMal(note, "vf-doc-num", "vf.err.doc");
+    var docVale = function(v){ v = v.replace(/[.\s-]/g, ""); return val("vf-doc-tipo") === "CC" ? /^[0-9]{5,10}$/.test(v) : /^[A-Za-z0-9]{4,20}$/.test(v); };
+    if (!docVale(docNum)) return allyMal(note, "vf-doc-num", "vf.err.doc", docVale);
     if (!val("vf-escol")) return allyMal(note, "vf-escol", "vf.err.escol");
   }
   if (!chk("vf-datos")) return allyMal(note, "vf-datos", "vf.err.datos");
@@ -8277,12 +8441,11 @@ function qjEnviar(ev, p){
     cat = r.value;
   }
   var msg = val(p + "-msg");
-  if (msg.length < 10) return allyMal(note, p + "-msg", "qj.err.msg");
+  if (msg.length < 10) return allyMal(note, p + "-msg", "qj.err.msg", function(v){ return v.length >= 10; });
   var quiere = document.getElementById(p + "-quiere").checked;
   var contacto = quiere ? val(p + "-contacto") : "";
   if (quiere){
-    var esCorreo = contacto.indexOf("@") > -1;
-    if (esCorreo ? !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contacto) : !telOk(contacto)) return allyMal(note, p + "-contacto", "qj.err.contacto");
+    if (!correoOTel(contacto)) return allyMal(note, p + "-contacto", "qj.err.contacto", correoOTel);
     if (!document.getElementById(p + "-datos-ok").checked) return allyMal(note, p + "-datos-ok", "qj.err.datos");
   }
   btn.disabled = true;
@@ -8357,32 +8520,112 @@ function qjConsultar(ev){
 }
 
 function allyMsg(el, msg, ok){
+  /* Lo del intento anterior se BORRA siempre: el `aria-invalid` y el mensaje
+     junto al campo. Sin esto un campo ya corregido se quedaba marcado, y un
+     lector de pantalla seguiría anunciándolo como inválido para siempre. */
+  allyLimpia(el);
+  el.classList.remove("sr-only");
   el.style.display = ""; el.textContent = msg;
   /* --ok y no --g (auditoría 28 sep 2026): --g no se aclara de noche y el «te
      escribimos pronto» quedaba verde oscuro sobre verde oscuro. --ok vale lo
      mismo de día y se aclara de noche, igual que --err en la otra rama. */
   el.style.color = ok ? "var(--ok)" : "var(--err,#c0392b)";
-  /* Al dejar de fallar se BORRAN las marcas. Sin esto un campo ya corregido se
-     quedaba con `aria-invalid="true"` puesto, y un lector de pantalla seguiria
-     anunciandolo como invalido para siempre — peor que no marcar nada. Vale
-     tanto para el envio como para el exito porque los dos pasan `ok` en true. */
-  if (ok) allyLimpia(el);
   return false;
 }
 
-/* De donde cuelga este mensaje. Los siete `*-note` viven DENTRO de su <form>,
-   asi que el formulario se deduce y no hay que pasarle el id a mano en cada
-   manejador. */
+/* Los campos de contacto que aceptan las dos cosas. */
+function correoOTel(v){ return v.indexOf("@") > -1 ? /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) : telOk(v); }
+
+/* De donde cuelga este mensaje. Los `*-note` viven DENTRO de su <form>, asi que
+   el formulario se deduce y no hay que pasarle el id a mano en cada manejador.
+   En Regalos el monto de la bolsa va fuera del <form>, y el regalo rápido no es
+   un <form>: ahí manda la caja que los contiene. */
 function allyForm(el){
-  return el && el.closest ? el.closest("form") : null;
+  return el && el.closest ? el.closest("#rg-pagar") || el.closest("form, .rg-rapido") : null;
 }
 
 function allyLimpia(el){
   var f = allyForm(el);
   if (!f) return;
+  f.querySelectorAll(".campo-err").forEach(function(p){ if (p.campo) allyQuita(p); });
   f.querySelectorAll('[aria-invalid="true"]').forEach(function(e){
     e.removeAttribute("aria-invalid");
   });
+}
+
+/* EL MENSAJE VA JUNTO AL CAMPO, no al final del formulario (26 dic 2026).
+   Medido: en /fundaciones el foco saltaba arriba, a la pregunta que faltaba, y
+   el porqué quedaba 2.700 px más abajo, fuera de la pantalla.
+   En un campo escrito va debajo de él; en una casilla suelta, debajo de su
+   tarjeta y FUERA del <label>, para no cambiarle el nombre; en un grupo de
+   opciones, encima de la primera, que es la que recibe el foco. */
+function allyPon(c, note, clave){
+  var p = document.createElement("p");
+  var caja = c.closest(".ally-check"), mods = c.closest(".ally-mods"), campo = c.closest(".field");
+  var grupo = mods || (c.type === "radio" ? caja || c : null);
+  p.className = "campo-err";
+  p.id = "err-" + (c.id || c.name);
+  p.setAttribute("data-i18n", clave);   // cambia con el idioma, como el resto
+  p.textContent = t(clave);
+  p.campo = c; p.nota = note;
+  p.cajas = !grupo ? (caja ? [caja] : [])
+    : [].slice.call((mods || allyForm(note)).querySelectorAll(mods ? ".ally-check" : 'input[name="' + c.name + '"]'))
+        .map(function(e){ return e.closest(".ally-check") || e; });
+  if (grupo){ p.classList.add("campo-err-g"); grupo.parentNode.insertBefore(p, grupo); }
+  else {
+    var tras = caja || c;
+    if (!caja && campo) while (tras.parentNode !== campo) tras = tras.parentNode;
+    tras.insertAdjacentElement("afterend", p);
+  }
+  p.cajas.forEach(function(e){ e.classList.add("mal"); });
+  c.setAttribute("aria-invalid", "true");
+  c.setAttribute("aria-describedby", (p.id + " " + (c.getAttribute("aria-describedby") || "")).trim());
+  return p;
+}
+function allyQuita(p){
+  var c = p.campo, d = (c.getAttribute("aria-describedby") || "").split(/\s+/).filter(function(x){ return x && x !== p.id; }).join(" ");
+  if (d) c.setAttribute("aria-describedby", d); else c.removeAttribute("aria-describedby");
+  c.removeAttribute("aria-invalid");
+  p.cajas.forEach(function(e){ e.classList.remove("mal"); });
+  if (p.enNota) p.nota.textContent = "";
+  p.remove();
+}
+/* Se quita al corregirlo, no al tocarlo: mientras el correo siga incompleto, la
+   explicación se queda. El NIT es opcional: vaciarlo también lo arregla.
+   `p.vale` es la regla del campo cuando pide más que estar lleno. Sin ella, si
+   ya tenía algo escrito al fallar, aquí no se sabe qué lo arregla: el mensaje
+   espera al siguiente envío. */
+function allyYaVale(p, c){
+  if (c.type === "checkbox" || c.type === "radio") return c.checked;
+  var v = c.value.trim();
+  if (p.vale) return !!p.vale(v);
+  if (c.id === "ff-nit") return !v || nitValido(v);
+  if (c.type === "email") return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+  return c.type === "tel" ? telOk(v) : !!v && !p.lleno;
+}
+["input", "change"].forEach(function(ev){
+  document.addEventListener(ev, function(e){
+    var c = e.target, f = allyForm(c);
+    if (f) f.querySelectorAll(".campo-err").forEach(function(p){
+      var suyo = p.campo && (p.campo === c || p.cajas.some(function(x){ return x.contains(c); }));
+      if (suyo && allyYaVale(p, c)) allyQuita(p);
+    });
+  });
+});
+/* La pregunta, el mensaje y el campo a la vista a la vez: por debajo de la barra
+   fija y, en un teléfono, en la mitad que el teclado deja libre. */
+function allyALaVista(p){
+  var arriba = p.closest(".field") || p.cajas[0] || p, abajo = p;
+  if (p.classList.contains("campo-err-g")){
+    arriba = p; abajo = p.cajas[0];
+    while (arriba.previousElementSibling && arriba.previousElementSibling.matches("legend, .vf-help, .ally-sec")) arriba = arriba.previousElementSibling;
+  }
+  var nav = document.getElementById("nav");
+  var techo = Math.max(0, nav ? nav.getBoundingClientRect().bottom : 0) + 16, alto = window.innerHeight - 16;
+  var fondo = window.matchMedia && window.matchMedia("(pointer: coarse)").matches ? alto / 2 : alto;
+  var a = arriba.getBoundingClientRect().top, b = abajo.getBoundingClientRect().bottom;
+  if (a >= techo && b <= fondo) return;
+  window.scrollBy({ top: Math.max(a - techo, b - alto), behavior: "instant" });
 }
 
 /* LLEVA AL CAMPO, no solo lo dice.
@@ -8395,16 +8638,26 @@ function allyLimpia(el){
 
    Se limpia el formulario ENTERO antes de marcar: la validacion se detiene en el
    primer fallo, asi que el campo marcado en el intento anterior puede ser otro. */
-function allyMal(note, campo, clave){
+function allyMal(note, campo, clave, vale){
   /* `campo` es un id o ya un elemento: los grupos de radios y de casillas no
      tienen un id unico al que apuntar, asi que el que llama pasa el primero. */
   var c = typeof campo === "string" ? document.getElementById(campo) : campo;
-  allyLimpia(note);
-  if (c) c.setAttribute("aria-invalid", "true");
-  allyMsg(note, t(clave), false);
+  /* Sin un campo a la vista, el mensaje se queda en la nota del final. */
+  if (!c || !c.getClientRects().length) return allyMsg(note, t(clave), false);
+  /* SE ANUNCIA UNA SOLA VEZ: el lector lee el mensaje al llegar al campo, por
+     aria-describedby, y la nota en vivo queda vacía. Solo si el foco ya estaba
+     ahí —se envió con Enter— no hay llegada que anunciar, y lo dice la nota. */
+  var ya = document.activeElement === c;
+  allyMsg(note, ya ? t(clave) : "", false);
+  var p = allyPon(c, note, clave);
+  p.enNota = ya; p.vale = vale; p.lleno = !!String(c.value || "").trim();
+  /* Junto al campo ya se lee: la nota es solo para el lector de pantalla. */
+  if (ya) note.classList.add("sr-only");
   /* El foco DESPUES del mensaje: al revés, algunos lectores anuncian el campo y
-     se pierden el texto que explica por qué. */
-  if (c && typeof c.focus === "function") c.focus();
+     se pierden el texto que explica por qué. Dentro de un marco (la página de
+     regalos en el sitio de la aliada) quien mueve la página es el navegador. */
+  c.focus({ preventScroll: window.top === window });
+  allyALaVista(p);
   return false;
 }
 
