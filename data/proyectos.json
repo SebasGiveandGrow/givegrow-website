@@ -101,18 +101,18 @@
         "en": "Mira Mi Casa"
       },
       "resumen": {
-        "es": "Después del sismo de agosto, ingenieros voluntarios con matrícula miran las fotos de las casas afectadas y escriben qué hacer con cada una: si hay señales para no permanecer, qué precauciones tomar y con qué reparar. Gratis y a distancia.",
-        "en": "After the August earthquake, licensed volunteer engineers look at photos of damaged homes and write what to do with each one: whether there are signs not to stay, what precautions to take and what to repair with. Free and remote."
+        "es": "Nació después del sismo de agosto para orientar a familias con la casa afectada. Ya no recibe casas nuevas. Todavía puedes donar para reparar viviendas: tu aporte lleva su guía y su recibo.",
+        "en": "It began after the August earthquake to guide families whose homes were damaged. It is no longer taking new homes. You can still give towards home repairs: your gift gets its tracking number and receipt."
       },
       "pagina": "https://miramicasa.org",
       "avance": {
         "fuente": "casas"
       },
       "ayudar": {
-        "es": "Apadrinar una reparación",
-        "en": "Sponsor a repair"
+        "es": "Aportar a las reparaciones",
+        "en": "Give towards repairs"
       },
-      "ayudar_href": "https://miramicasa.org/#apadrinar",
+      "ayudar_href": "/donar?d=miramicasa-reparacion",
       "imagen": {
         "src": "/img/jornadas/brigada_ansermanuevo_vivienda_1600.webp",
         "movil": "/img/jornadas/m/brigada_ansermanuevo_vivienda.webp",

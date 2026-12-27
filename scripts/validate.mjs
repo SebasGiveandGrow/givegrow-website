@@ -1671,7 +1671,6 @@ try {
   {
     const SOLO_NOMBRE = {
       "ally-note": "línea de estado de los formularios: hereda del contenedor, el JS escribe el texto",
-      "cv-paso": "cada paso del flujo del caso: se muestra y oculta por id",
       "eco-item": "una cifra de la tira del ecosistema: la maqueta la pone .eco-row",
       "ev-fecha": "la fecha del acta: hereda de .ev-cab (versalitas, tenue)",
       "mmc-perdido": "aviso de caso perdido: lleva .mu y estilo en línea"
