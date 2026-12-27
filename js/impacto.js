@@ -75,9 +75,9 @@ var GALLERY = [
   {f:"jornadas/guajira_bebe.webp", es:"Entrega de leche en jornada wayuu", en:"Milk delivery on a Wayuu outreach day"},
   {f:"jornadas/guajira_territorio.webp", es:"Territorio wayuu, Alta Guajira", en:"Wayuu territory, Alta Guajira"},
   {f:"jornadas/guajira_jornada.webp", es:"Equipo y comunidad, jornada wayuu", en:"Team and community, Wayuu outreach day"},
-  {f:"jornadas/baile_flow_escenario.webp", es:"Flow Callejero en tarima (NDF)", en:"Flow Callejero on stage (NDF)"},
-  {f:"jornadas/baile_presentacion.webp", es:"Presentación del Proyecto de Baile (NDF)", en:"Dance Project performance (NDF)"},
-  {f:"jornadas/baile_grupo_estudio.webp", es:"Proyecto de Baile en el estudio (NDF)", en:"Dance Project at the studio (NDF)"},
+  {f:"jornadas/baile_flow_escenario.webp", es:"Flow Callejero en tarima (Fundación Niños del Futuro)", en:"Flow Callejero on stage (Fundación Niños del Futuro)"},
+  {f:"jornadas/baile_presentacion.webp", es:"Presentación del Proyecto de Baile (Fundación Niños del Futuro)", en:"Dance Project performance (Fundación Niños del Futuro)"},
+  {f:"jornadas/baile_grupo_estudio.webp", es:"Proyecto de Baile en el estudio (Fundación Niños del Futuro)", en:"Dance Project at the studio (Fundación Niños del Futuro)"},
   {f:"jornadas/mayores_manos.webp", es:"Visita a hogar de adultos mayores (2023)", en:"Visit to an elders’ home (2023)"},
   {f:"jornadas/mayores_alegria.webp", es:"La alegría también se entrega", en:"Joy is also delivered"}
 ];

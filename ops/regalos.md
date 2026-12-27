@@ -425,7 +425,7 @@ nuevos: leen la meta, la fecha de cierre y la de publicación que ya existen.
 Cuando llegan regalos que no son de un niño en particular (los 250 que Sebas
 consiguió para La Guajira), se anotan en `/admin/regalos › Zonas › En especie`.
 Cuentan como financiados: encienden luces del árbol y bajan el «faltan N luces»,
-y bajo el árbol sale «250 ya donados en especie». No tienen ficha, pedido ni
+y bajo el árbol sale «de ellos, 250 en especie». No tienen ficha, pedido ni
 donante en la página, y no cuentan como entregados: la entrega se prueba con su
 propia acta en `/admin › Entregas`. Va de 0 a la meta de la zona.
 

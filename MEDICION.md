@@ -33,7 +33,7 @@ afirmar sobre outcomes, y el documento lo dice en voz alta en vez de disimularlo
 
 | Peldaño | Qué es | Estado | Qué falta |
 |---|---|---|---|
-| **① Costo por unidad verificada** | Cuánto cuesta una unidad real de servicio. Ej.: un plato de comida en NDF = **$4.000 COP**, documentado por la fundación. | ✅ **Operando** | Nada. Es lo que alimenta la calculadora y los reportes actuales. |
+| **① Costo por unidad verificada** | Cuánto cuesta una unidad real de servicio. Ej.: un filtro de agua para una familia, con Entropika = **$250.000 COP**, contrastado con su soporte. Los demás costos los reporta la fundación hasta contrastarlos. | ✅ **Operando** | Nada. Es lo que alimenta la calculadora y los reportes actuales. |
 | **② Outcomes observados** | Qué cambió en las personas, más allá de lo entregado. Instrumentos de MIRA (§4). | 🟡 **En construcción** | Aplicación sistemática + **un profesional** que permita pasar de observar a medir. |
 | **③ SROI** | Retorno social expresado en valor monetario. | 🔴 **No existe** | Proxies financieros, línea base, y los cuatro descuentos técnicos. Requiere asesoría. |
 

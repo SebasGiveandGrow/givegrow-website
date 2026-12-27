@@ -55,7 +55,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "5be9e863";
+const STYLES_V = "e2232956";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -53615,7 +53615,7 @@ const TXT_METODO = Object.freeze({
     certH: "Optional. It is used for the tax deduction in Colombia (Art. 257 of the Tax Code). We will ask for your ID and city before issuing it, and it is signed by the Legal Representative and the Statutory Auditor.",
     verifAviso: "While your membership is active, a partner business can confirm it at thegiveandgrowproject.org/verificar by typing the card's code or your ID number, if you gave it when paying or when asking for your certificate. It only sees your first name, the initial of your surname, your level and whether it is valid; never your ID number or your contact details.",
     p2t: "Your card, in Wompi's window",
-    p2p: "Press the button and type your card details in the secure window of Wompi, Bancolombia's payment gateway.",
+    p2p: "Press the button below. It belongs to Wompi, Bancolombia's payment gateway, and it is in Spanish: “Guarda tu método de pago” means “Save your payment method”. Then type your card details in Wompi's secure window, which may also open in Spanish.",
     p3tMonto: "First charge and confirmation",
     p3pMonto: "When you finish we charge the first month. The membership becomes active once the gateway confirms it, and we email you your tracking number and the link to your membership.",
     p3tSin: "Confirmation",
