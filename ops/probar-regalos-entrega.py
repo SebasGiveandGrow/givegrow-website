@@ -805,7 +805,7 @@ VERBO = r"""
 const js = require("fs").readFileSync(0, "utf8"), fn = (n) => js.slice(js.indexOf("\nfunction " + n + "("), js.indexOf("\n}\n", js.indexOf("\nfunction " + n + "(")) + 3);
 const abre = async (resultado, para, hoy) => {
   let sale = "";
-  const c = require("vm").createContext({ esc: String, ficha: () => "", enCO: String, estadoCorreoHTML: String, cajonAbrir() {}, cajonPie() {}, conEstado: (r) => r, CORREO_RES_ES: {},
+  const c = require("vm").createContext({ esc: String, ficha: () => "", enCO: String, estadoCorreoHTML: String, cajonAbrir() {}, cajonPie() {}, cajonVivo: () => () => true, conEstado: (r) => r, CORREO_RES_ES: {},
     cajonCuerpo: (h) => { sale = h; }, document: { getElementById: () => ({}) },
     fetch: () => Promise.resolve({ http: 200, d: { correo: { id: 1, para, resultado }, previa: [{ para: hoy, asunto: "x", texto: "x" }] } }) });
   require("vm").runInContext(fn("htmlCorreos") + fn("abrirCorreo"), c);

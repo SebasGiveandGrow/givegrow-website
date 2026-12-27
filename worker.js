@@ -5817,11 +5817,11 @@ async function adminRegalosAccion(request, env, accion, quien) {
     /* En pesos lo confirma Wompi, nunca una persona: si un pago no llegó, el
        camino es la conciliación de aportes, que deja el rastro de quién. */
     if (p.canal === "banco") return json({ error: "por_la_bandeja",
-      ayuda: "Una transferencia se confirma contra el extracto en Cuidar el dinero › Transferencias (guía " + p.guia + "). Al confirmarla, los regalos quedan financiados solos." }, 409);
+      ayuda: "Una transferencia se confirma contra el extracto en Diario › Transferencias (guía " + p.guia + "). Al confirmarla, los regalos quedan financiados solos." }, 409);
     if (p.canal === "paypal") return json({ error: "lo_confirma_paypal",
       ayuda: "Un pago de PayPal se confirma solo con la captura. Si el donante pagó y no aparece, revisa Cuidar el dinero › PayPal." }, 409);
     if (p.via !== "usd") return json({ error: "solo_usd",
-      ayuda: "Un pedido en pesos lo confirma Wompi. Si el pago no llegó, rescátalo desde Cuidar el dinero › Aportes." }, 409);
+      ayuda: "Un pedido en pesos lo confirma Wompi. Si el pago no llegó, rescátalo desde Diario › Aportes." }, 409);
     const res = await regalosPedidoPagado(env, ref, quien);
     await adminRegalosAuditar(env, quien, "confirmó el pago en dólares del pedido " + ref +
       (c.nota ? " · " + limpiar(c.nota, 200) : ""));
@@ -8451,11 +8451,21 @@ async function adminResumen(env) {
    PayPal reintente, ese estado SI existe: si los reintentos se agotan y sigue
    ahi, es un cobro que no quedo registrado y nada lo decia.
 
+   LOS REGALOS PAGADOS NO SON ESTO (25 dic 2026). Un cobro de regalos no lleva
+   suscripción, así que caía siempre en la tercera cláusula: en producción había
+   cuatro, todos registrados en su pedido, contados como plata sin dueño. Se
+   excluyen solo si el pedido de ESA captura quedó pagado: si estaba anulado o se
+   quedó a medias, ahí sí hay plata por aclarar y siguen apareciendo, igual que
+   `monto_distinto` u `otro_pedido`.
+
    `e.` es el alias que usan las dos consultas. */
 const PAYPAL_SIN_CASA =
   "(e.firma_valida = 0 " +
   " OR (e.firma_valida = 1 AND e.procesado = 0) " +
-  " OR (e.tipo IN ('PAYMENT.SALE.COMPLETED','PAYMENT.CAPTURE.COMPLETED') AND s.id IS NULL) " +
+  " OR (e.tipo IN ('PAYMENT.SALE.COMPLETED','PAYMENT.CAPTURE.COMPLETED') AND s.id IS NULL " +
+  "     AND NOT (COALESCE(e.resultado,'') IN ('regalos pagado','regalos ya_pagado') AND EXISTS (" +
+  "       SELECT 1 FROM aportes ap JOIN regalo_pedidos gp ON gp.guia = ap.guia " +
+  "       WHERE ap.proveedor = 'paypal' AND ap.proveedor_ref = e.recurso_id AND gp.estado = 'pagado'))) " +
   " OR e.resultado IN ('sin_regla','reversa_sin_aporte','donacion_sin_guia'))";
 
 /* «HOY» COMO BANDEJA DE ENTRADA (Fase 1 del panel, oct 2026).
@@ -8603,6 +8613,50 @@ function bandaDeCola(c) {
   return "semana";
 }
 
+/* LAS SECCIONES SIN NADA (25 dic 2026). El menú tenía 48 enlaces y casi la mitad
+   llevaba a una pantalla vacía, con sus filtros y todo. Esta consulta dice
+   cuáles no tienen NI UNA fila; el panel las saca del menú y las reúne en «Sin
+   usar todavía», de donde vuelven solas en cuanto tengan algo.
+   Cada condición mira las tablas que lee la sección, SIN sus filtros: enseñar
+   una lista corta no hace daño, esconder algo que existe sí. Por lo mismo, si
+   falta una tabla o la consulta falla, no se esconde nada.
+   Fuera a propósito: lo de todos los días, lo que se llena desde su propia
+   pantalla (Banco, Egresos, Documentos), y la Ruta confidencial, que se ve
+   siempre igual para que el menú nunca diga si hay o no un reporte. */
+const VACIA_SI_FALTA = Object.freeze({
+  "alianzas/ofrecimientos": ["SELECT 1 FROM inscripciones WHERE tipo = 'especie'"],
+  "alianzas/socialfest": ["SELECT 1 FROM inscripciones WHERE json_extract(datos, '$.origen') = 'socialfest-2026'"],
+  "alianzas/apadrinamiento": ["SELECT 1 FROM unidades_apadrinables", "SELECT 1 FROM apadrinamiento_interes"],
+  "meal/red": ["SELECT 1 FROM indicadores_fundacion", "SELECT 1 FROM mediciones_fundacion"],
+  "mmc/casas": ["SELECT 1 FROM casos"],
+  "finanzas/conciliar": ["SELECT 1 FROM movimientos_banco"],
+  "finanzas/proveedores": ["SELECT 1 FROM proveedores"],
+  "finanzas/membresias": ["SELECT 1 FROM suscripciones", "SELECT 1 FROM miembros"],
+  "finanzas/paypal": ["SELECT 1 FROM eventos_paypal", "SELECT 1 FROM eventos_ipn"],
+  "finanzas/pagos": ["SELECT 1 FROM pagos_sin_guia",
+    "SELECT 1 FROM eventos_wompi e LEFT JOIN aportes a ON a.guia = e.guia WHERE e.estado = 'APPROVED' AND a.guia IS NULL"],
+  "alianzas/dar": ["SELECT 1 FROM intercambios_fundacion", "SELECT 1 FROM aportes_fundacion"],
+  "alianzas/costos": ["SELECT 1 FROM unidades_impacto"],
+  "alianzas/tarjetas": ["SELECT 1 FROM tarjetas_fundacion"],
+  "personas/voluntariado": ["SELECT 1 FROM jornadas", "SELECT 1 FROM participaciones"],
+  "personas/ingenieros": ["SELECT 1 FROM inscripciones WHERE tipo = 'ingeniero'"],
+  "mmc/inspecciones": ["SELECT 1 FROM inspecciones"],
+  "entregas": ["SELECT 1 FROM entregas"],
+  "meal/board": ["SELECT 1 FROM board_asesores", "SELECT 1 FROM board_envios"],
+  "cuentas/boletin": ["SELECT 1 FROM boletines"]
+});
+async function seccionesVacias(env) {
+  const vistas = Object.keys(VACIA_SI_FALTA);
+  try {
+    const r = await env.DB.prepare("SELECT " + vistas.map((v, i) =>
+      "(" + VACIA_SI_FALTA[v].map((q) => "EXISTS (" + q + ")").join(" OR ") + ") AS s" + i).join(", ")).first();
+    return r ? vistas.filter((v, i) => r["s" + i] === 0) : [];
+  } catch (e) {
+    console.error("salud: no se supo qué secciones están vacías", e && e.message);
+    return [];
+  }
+}
+
 async function adminSalud(env, opciones) {
   const conItems = !!(opciones && opciones.items);
   const uno = async (sql) => (await env.DB.prepare(sql).first()) || {};
@@ -8646,12 +8700,14 @@ async function adminSalud(env, opciones) {
     catch (e) { if (!/no such table/i.test(String(e && e.message))) throw e; }
     finally { grupo = 0; }
   };
-  const [conResueltos, cd, cm, porVencer, extracto, operacion] = await Promise.all([
+  const [conResueltos, cd, cm, porVencer, extracto, operacion, vacias] = await Promise.all([
     existeTabla(env, "correos_resueltos"), colasDocumentos(env), colasMeal(env), vencimientosPorAtender(env),
     /* Su error se guarda y se lanza en SU sitio, dentro de su grupo: ahí lo
        atrapaba el try/catch de las colas del banco. */
     colaExtractoPorImportar(env).then((v) => () => v, (e) => () => { throw e; }),
-    estadoOperacion(env)
+    estadoOperacion(env),
+    /* Solo para el menú del panel: el resumen por correo no la necesita. */
+    conItems ? seccionesVacias(env) : null
   ]);
 
   /* Embudo. Se mide sobre `aportes` y no sobre los eventos de Wompi porque el
@@ -8859,7 +8915,7 @@ async function adminSalud(env, opciones) {
   });
   await enCola("certificados_por_emitir",
     "SELECT COUNT(*) AS n, MIN(a.aprobada_en) AS masViejo " + CERT_POR_EMITIR,
-    "Cuidar el dinero › Aportes · los firma la Revisora Fiscal, no el sistema", 70, "#sec-aportes");
+    "Diario › Aportes · los firma la Revisora Fiscal, no el sistema", 70, "#sec-aportes");
   /* EMITIDO NO ES FIRMADO, y esta cola nació con la pantalla de firma: sin ella,
      un certificado podía quedarse esperando una firma para siempre y nada lo
      diría — ni a nosotros ni al donante, que lo está esperando. Es exactamente
@@ -8878,7 +8934,7 @@ async function adminSalud(env, opciones) {
     "WHERE anulado_en IS NULL AND (firma_rl_en IS NULL OR firma_rf_en IS NULL)",
     /* A la lista de aportes y no a /firma: el Representante Legal firma ahi
        desde el panel; la Revisora Fiscal sigue entrando por /firma. */
-    "Cuidar el dinero › Aportes (Representante Legal) o la pantalla «Firma» (Revisora Fiscal) · sin las dos firmas no sale al donante", 68, "#sec-aportes");
+    "Diario › Aportes (Representante Legal) o la pantalla «Firma» (Revisora Fiscal) · sin las dos firmas no sale al donante", 68, "#sec-aportes");
   /* LAS TRES COLAS DE PAYPAL. El panel ya tiene las bandejas —membresias,
      donaciones del boton y eventos sin casa— pero `salud` es lo que DICE que
      algo necesita atencion, y no las miraba. Una bandeja que hay que acordarse
@@ -9008,7 +9064,7 @@ async function adminSalud(env, opciones) {
     await enCola("portal_por_revisar",
       "SELECT COUNT(*) AS n, MIN(f) AS masViejo FROM (SELECT actualizado AS f FROM perfil_fundacion WHERE revisado_en IS NULL " +
       "UNION ALL SELECT subido FROM documentos_fundacion WHERE revisado_en IS NULL AND retirado_en IS NULL)",
-      "Revisar y aprobar › Bandeja de revisión · una fundación cambió su perfil o subió un documento desde el portal: ábrelo y márcalo revisado", 30, "#sec-revisar", 7);
+      "Atender › Bandeja de revisión · una fundación cambió su perfil o subió un documento desde el portal: ábrelo y márcalo revisado", 30, "#sec-revisar", 7);
   });
   /* DINERO DIRIGIDO QUE NO HA LLEGADO (29 oct 2026, ítem 43). Aportes a una
      fundación o campaña con el pago confirmado y sin marcar «entregada». En
@@ -9020,7 +9076,7 @@ async function adminSalud(env, opciones) {
   await tolerante(async () => {
     await enCola("unidades_por_revisar",
       "SELECT COUNT(*) AS n, MIN(actualizada) AS masViejo FROM unidades_apadrinables WHERE estado = 'propuesta'",
-      "Revisar y aprobar › Bandeja de revisión · una fundación propuso una unidad para apadrinar: verifica su costo y apruébala o devuélvela", 31, "#sec-revisar", 7);
+      "Atender › Bandeja de revisión · una fundación propuso una unidad para apadrinar: verifica su costo y apruébala o devuélvela", 31, "#sec-revisar", 7);
   });
   /* EL REPORTE MENSUAL (0055): lo que una fundación reportó y nadie ha
      revisado, y, desde el día 10, las unidades publicadas que no han
@@ -9028,21 +9084,21 @@ async function adminSalud(env, opciones) {
   await tolerante(async () => {
     await enCola("reportes_unidad_por_revisar",
       "SELECT COUNT(*) AS n, MIN(actualizado) AS masViejo FROM reportes_unidad WHERE estado = 'enviado'",
-      "Revisar y aprobar › Bandeja de revisión · una fundación reportó lo entregado en el mes: revisa la evidencia y apruébalo o devuélvelo", 32, "#sec-revisar", 7);
+      "Atender › Bandeja de revisión · una fundación reportó lo entregado en el mes: revisa la evidencia y apruébalo o devuélvelo", 32, "#sec-revisar", 7);
     await enCola("unidades_sin_reporte",
       "SELECT COUNT(*) AS n, MIN(u.aprobada_en) AS masViejo FROM unidades_apadrinables u WHERE u.estado = 'aprobada' " +
       "AND strftime('%d', datetime('now', '-5 hours')) >= '10' " +
       "AND date(u.aprobada_en, '-5 hours') < date(datetime('now', '-5 hours'), 'start of month') " +
       "AND NOT EXISTS (SELECT 1 FROM reportes_unidad r WHERE r.unidad_id = u.id " +
       "AND r.periodo = strftime('%Y-%m', datetime('now', '-5 hours'), 'start of month', '-1 day'))",
-      "Revisar y aprobar › Apadrinamiento · unidades publicadas sin el reporte del mes pasado: escríbele a la fundación", 33, "#sec-apadrinamiento");
+      "Atender › Apadrinamiento · unidades publicadas sin el reporte del mes pasado: escríbele a la fundación", 33, "#sec-apadrinamiento");
   });
   /* LOS INDICADORES DE LAS FUNDACIONES (0057): mediciones que una fundación
      reportó desde su portal y nadie ha revisado. Sin la 0057 no sale. */
   await tolerante(async () => {
     await enCola("mediciones_fundacion_por_revisar",
       "SELECT COUNT(*) AS n, MIN(actualizado) AS masViejo FROM mediciones_fundacion WHERE estado = 'enviada'",
-      "Revisar y aprobar › Bandeja de revisión · una fundación reportó la medición de un indicador: revisa su fuente y apruébala o devuélvela", 34, "#sec-revisar", 14);
+      "Atender › Bandeja de revisión · una fundación reportó la medición de un indicador: revisa su fuente y apruébala o devuélvela", 34, "#sec-revisar", 14);
   });
   /* DAR Y RECIBIR (0059): lo que una fundación ofreció o pidió y el equipo
      no ha visto. Sin la 0059 no sale. */
@@ -9062,18 +9118,18 @@ async function adminSalud(env, opciones) {
   await tolerante(async () => {
     await enCola("tarjetas_por_revisar",
       "SELECT COUNT(*) AS n, MIN(actualizada) AS masViejo FROM tarjetas_fundacion WHERE estado = 'enviada'",
-      "Revisar y aprobar › Bandeja de revisión · una fundación cambió su tarjeta del HUB: revísala, escribe el inglés y publícala", 35, "#sec-revisar", 7);
+      "Atender › Bandeja de revisión · una fundación cambió su tarjeta del HUB: revísala, escribe el inglés y publícala", 35, "#sec-revisar", 7);
   });
   /* COSTOS DE IMPACTO (0060): lo que una fundación propuso para la calculadora. */
   await tolerante(async () => {
     await enCola("unidades_impacto_por_revisar",
       "SELECT COUNT(*) AS n, MIN(actualizada) AS masViejo FROM unidades_impacto WHERE estado = 'propuesta'",
-      "Revisar y aprobar › Bandeja de revisión · una fundación propuso un costo por unidad de impacto: verifícalo contra su soporte", 35, "#sec-revisar", 14);
+      "Atender › Bandeja de revisión · una fundación propuso un costo por unidad de impacto: verifícalo contra su soporte", 35, "#sec-revisar", 14);
   });
   await enCola("dirigidos_por_entregar",
     "SELECT COUNT(*) AS n, MIN(COALESCE(a.aprobada_en, a.creada_en)) AS masViejo FROM aportes a " +
     "WHERE a.destino_id IS NOT NULL AND a.estado IN ('aprobada','en_distribucion')",
-    "Cuidar el dinero › Aportes · hay dinero confirmado para una fundación o campaña que todavía no se ha entregado", 60, "#sec-aportes", 30);
+    "Diario › Aportes · hay dinero confirmado para una fundación o campaña que todavía no se ha entregado", 60, "#sec-aportes", 30);
   await enCola("entregas_en_borrador",
     "SELECT COUNT(*) AS n, MIN(creada_en) AS masViejo FROM entregas " +
     "WHERE publicada_en IS NULL AND anulada_en IS NULL",
@@ -9198,8 +9254,14 @@ async function adminSalud(env, opciones) {
      correo?» solo habría visto a la primera. */
   await enCola("concepto_sin_avisar",
     "SELECT COUNT(*) AS n, MIN(c.actualizado_en) AS masViejo FROM casos c " +
-    "WHERE c.estado = 'clasificado' " +
+    /* Y las ya visitadas (25 dic 2026): marcar «Visitada» sacaba el caso de aquí
+       aunque a la familia nadie le hubiera contado su concepto. */
+    "WHERE c.estado IN ('clasificado','visitado') " +
     "AND EXISTS (SELECT 1 FROM evaluaciones e WHERE e.caso = c.numero AND e.clasificacion <> 'inevaluable') " +
+    /* Sin una matrícula verificada detrás, el concepto todavía no se cuenta: ese
+       caso ya está en la cola de abajo, y salir en las dos decía «mándaselo» y
+       «falta un segundo par de ojos» de la misma casa. */
+    "AND NOT " + SIN_RESPALDO + " " +
     "AND NOT EXISTS (SELECT 1 FROM correos co WHERE co.guia = c.numero " +
     "AND (co.etiqueta = 'caso-clasificado' OR co.etiqueta LIKE 'caso-clasificado-%') AND co.resultado IN ('enviado','simulado'))",
     "Atender › Casas de Mira Mi Casa · el concepto ya está escrito y no consta que la familia lo sepa: mándaselo por WhatsApp desde su ficha", 12, "#sec-casas");
@@ -9230,7 +9292,7 @@ async function adminSalud(env, opciones) {
     "SELECT COUNT(*) AS n, MIN(COALESCE((SELECT MIN(e.creado_en) FROM evaluaciones e " +
     "WHERE e.caso = c.numero AND e.clasificacion = 'urgente'), c.creado_en)) AS masViejo FROM casos c " +
     "WHERE c.clasificacion = 'urgente' AND c.estado NOT IN ('visitado','cerrado','descartado')",
-    "Otras pantallas › Ruta de visitas · un ingeniero dijo que era urgente y todavía no ha ido nadie", 10, "/admin/ruta", 1);
+    "Sistema y más › Ruta de visitas · un ingeniero dijo que era urgente y todavía no ha ido nadie", 10, "/admin/ruta", 1);
   /* ESTA COLA NO SE LIMPIABA CUANDO LAS FOTOS LLEGABAN. Contaba cualquier caso en
      `en_revision` que hubiera recibido un «no puedo evaluar» alguna vez, y subir
      material solo toca `actualizado_en`: así que una familia que respondía seguía
@@ -9413,7 +9475,7 @@ async function adminSalud(env, opciones) {
        columna es de la 0062, que la cola de datos por eliminar ya exige. Dos
        COUNT en UNA fila, nada más: ningún regalo ni nombre viaja al panel. Va
        en el grupo de las colas, así que sin la 0048 se calla con ellas y el
-       enlace queda solo en «Otras pantallas». */
+       enlace queda solo en «Sistema y más». */
     pedidas.push({ grupo, fila: regalosDiario, sql:
       "SELECT (SELECT COUNT(*) FROM regalo_campanas WHERE id = '" + REGALOS_CAMPANA + "' AND estado <> 'cerrada') AS sin_cerrar, " +
       "(SELECT COUNT(*) FROM regalos WHERE campana_id = '" + REGALOS_CAMPANA + "' " +
@@ -9543,7 +9605,8 @@ async function adminSalud(env, opciones) {
     /* Latidos del cron, incidentes y configuracion (28 sep 2026). La misma
        lectura que decide la alerta diaria: panel y correo no pueden decir
        cosas distintas. Se leyó en la primera tanda, arriba. */
-    operacion
+    operacion,
+    ...(vacias ? { vacias } : {})
   });
 }
 
@@ -11274,7 +11337,12 @@ async function adminMoverEstado(request, env, guia, quien) {
   if (!esObjeto(cuerpo)) return json({ error: "json_invalido" }, 400);
 
   const nuevo = String(cuerpo.estado || "");
-  if (!ESTADOS_MANUALES.includes(nuevo)) {
+  /* DESHACER «A DISTRIBUCIÓN» (25 dic 2026), y solo eso: el botón se pulsa sin
+     preguntar, así que tiene vuelta mientras el aviso está en pantalla. No
+     reabre una entrega ni revive un paso viejo: el estado de ahora tiene que
+     ser «en distribución» y de hace menos de quince minutos. */
+  const deshace = cuerpo.deshacer === true && nuevo === "aprobada";
+  if (!deshace && !ESTADOS_MANUALES.includes(nuevo)) {
     return json({ error: "estado_no_permitido", permitidos: ESTADOS_MANUALES }, 400);
   }
 
@@ -11282,6 +11350,20 @@ async function adminMoverEstado(request, env, guia, quien) {
     "SELECT guia, estado, modo, destino_id FROM aportes WHERE guia = ?"
   ).bind(guia).first();
   if (!fila) return json({ error: "no_encontrada" }, 404);
+  if (deshace) {
+    const v = await env.DB.prepare(
+      "UPDATE aportes SET estado = 'aprobada', actualizada_en = datetime('now') " +
+      "WHERE guia = ? AND estado = 'en_distribucion' AND actualizada_en >= datetime('now', '-15 minutes')"
+    ).bind(guia).run();
+    if (!v.meta || !v.meta.changes) {
+      return json({ error: "cambio_de_estado", estado: fila.estado,
+        ayuda: "Ya no se puede deshacer: pasó demasiado tiempo, o el aporte cambió. Recarga la tabla." }, 409);
+    }
+    await env.DB.prepare(
+      "INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)"
+    ).bind(quien || "?", "aporte " + guia + ": en_distribucion -> aprobada · se deshizo").run();
+    return json({ ok: true, guia, estado: "aprobada", aviso: null });
+  }
 
   /* Un aporte que no llegó a aprobarse no puede pasar a distribución: sería
      mover en terreno algo que nadie pagó. */
@@ -11354,13 +11436,9 @@ async function adminMoverEstado(request, env, guia, quien) {
     const vera = await q.first();
     if (!vera || !vera.n) {
       aviso = dir
-        ? "Quedo como entregada, pero no hay ningun acta publicada con el destino «" + dir +
-          "». Su rastreo va a decir «Entregada» y justo debajo «todavia no hay entregas " +
-          "publicadas para este destino». Registra el acta en «Entregas» y publicala — y si ya " +
-          "existe, comprueba como esta escrito el destino."
-        : "Quedo como entregada, pero no hay NINGUNA acta publicada todavia. Como es un aporte al " +
-          "fondo general, su rastreo enseña todas las actas publicadas: va a ver «Entregada» y el " +
-          "recuadro de evidencia vacio.";
+        ? guia + " quedó entregado. Su rastreo ya dice «Entregada», pero sin acta: no hay ninguna publicada con el destino «" + dir +
+          "». Regístrala y publícala; si ya existe, revisa cómo está escrito su destino."
+        : guia + " quedó entregado. Su rastreo ya dice «Entregada», pero sin evidencia: todavía no hay ninguna acta publicada.";
     }
   }
 
@@ -13381,7 +13459,7 @@ const OBLIGACIONES = [
      más, con su fecha, y entra a «Hoy» como cualquier otra. */
   { clave: "revision-calendario", corto: "Actualizar el calendario tributario", entidad: "Fundación",
     titulo: "Actualizar en el panel el calendario tributario del año siguiente",
-    condicion: "Aplica. Cotejar cada fecha con el calendario de la DIAN, la resolución de Hacienda de Medellín y la circular de la Gobernación; escribirlas en OBLIGACIONES (worker.js) y en ops/obligaciones.md, y subir DIAN_PUBLICADO_HASTA. Es un PR.",
+    condicion: "Aplica. Cotejar cada fecha con el calendario de la DIAN, la resolución de Hacienda de Medellín y la circular de la Gobernación; pedir en el chat de Claude que las deje en el panel (se hace con un PR; los pasos están en ops/obligaciones.md).",
     fuente: "https://github.com/SebasGiveandGrow/givegrow-website/blob/main/ops/obligaciones.md",
     porConfirmar: false,
     vencimientos: [
@@ -17978,7 +18056,8 @@ async function adminCasos(env) {
        condiciones distintas para la misma pregunta se desincronizan solas. */
     "EXISTS (SELECT 1 FROM correos co WHERE co.guia = c.numero " +
     "  AND (co.etiqueta = 'caso-clasificado' OR co.etiqueta LIKE 'caso-clasificado-%') " +
-    "  AND co.resultado IN ('enviado','simulado')) AS avisada " +
+    "  AND co.resultado IN ('enviado','simulado')) AS avisada, " +
+    SIN_RESPALDO + " AS sin_respaldo " +
     "FROM casos c ORDER BY " +
     /* Lo terminado se hunde al fondo. Antes no hacía falta porque nada
        terminaba nunca; ahora sí, y una bandeja que mezcla lo cerrado con lo
@@ -18039,10 +18118,19 @@ async function adminCasos(env) {
     "SELECT detalle FROM consentimientos WHERE tipo = 'auditoria' " +
     "AND detalle LIKE 'caso %' ORDER BY id ASC"
   ).all();
-  const ultimoDe = new Map();
+  const ultimoDe = new Map(), porEstado = new Map();
   for (const f of audit.results || []) {
     const partes = String(f.detalle || "").split(" ");
-    if (partes.length > 1 && partes[1]) ultimoDe.set(partes[1], f.detalle);
+    if (partes.length < 2 || !partes[1]) continue;
+    /* Reabrir donde estaba no tapa lo que se encontró en la visita: vuelve a
+       valer el movimiento que lo dejó en ese estado. */
+    if (/ · se reabrió donde estaba/.test(f.detalle)) {
+      const antes = porEstado.get(partes[1] + " " + partes[4]);
+      if (antes) ultimoDe.set(partes[1], antes); else ultimoDe.delete(partes[1]);
+      continue;
+    }
+    if (partes[3] === "->") porEstado.set(partes[1] + " " + partes[4], f.detalle);
+    ultimoDe.set(partes[1], f.detalle);
   }
 
   const casos = (r.results || []).map((c) => {
@@ -18080,7 +18168,26 @@ async function adminCasos(env) {
    REABRIR ES PARTE DEL DISEÑO, no una concesión. El descarte es un juicio
    humano hecho a las carreras en medio de una emergencia; si no se puede
    deshacer, el error se vuelve permanente. Vuelve a `en_revision`, nunca a
-   `recibido`: ya lo miró alguien, y decir lo contrario sería falso. */
+   `recibido`: ya lo miró alguien, y decir lo contrario sería falso.
+
+   Y SI YA IBA MÁS ADELANTE, VUELVE A DONDE ESTABA (25 dic 2026). Reabrir —o
+   «Deshacer» un cierre— mandaba siempre a `en_revision`: una casa visitada, o
+   con su concepto escrito, regresaba a «Casas que nadie ha abierto». */
+async function casoAntesDeCerrar(env, numero) {
+  const a = await env.DB.prepare(
+    "SELECT detalle FROM consentimientos WHERE tipo = 'auditoria' " +
+    "AND (detalle LIKE ?1 || '% -> cerrado%' OR detalle LIKE ?1 || '% -> descartado%') ORDER BY id DESC LIMIT 1"
+  ).bind("caso " + numero + " ").first();
+  /* Si el rastro dice de dónde venía, manda el rastro: un caso que esperaba
+     fotos conserva su concepto anterior y aun así vuelve a «En revisión», que es
+     donde se avisa que la familia respondió. */
+  const m = /^caso \S+ ([a-z_]+) -> (?:cerrado|descartado)/.exec(String((a && a.detalle) || ""));
+  if (m) return m[1] === "clasificado" || m[1] === "visitado" ? m[1] : "en_revision";
+  /* Sin rastro que lo diga (se cerró antes de que se anotara, o venía de una
+     reapertura vieja), un concepto escrito sigue siendo un concepto escrito. */
+  const c = await env.DB.prepare("SELECT clasificacion FROM casos WHERE numero = ?").bind(numero).first();
+  return c && c.clasificacion && c.clasificacion !== "inevaluable" ? "clasificado" : "en_revision";
+}
 
 const CASO_ACTIVOS = ["recibido", "en_revision", "clasificado", "visitado"];
 const CASO_DESTINOS = {
@@ -18167,11 +18274,13 @@ async function adminMoverCaso(request, env, numero, quien) {
     "SELECT numero, estado, tomado_por, token, contacto_email FROM casos WHERE numero = ?"
   ).bind(numero).first();
   if (!caso) return json({ error: "no_encontrado" }, 404);
-  if (caso.estado === nuevo) return json({ error: "sin_cambio", estado: caso.estado }, 409);
+  if (caso.estado === nuevo) return json({ error: "sin_cambio", estado: caso.estado,
+    ayuda: "Este caso ya estaba así: lo movió otra persona, o lo que ves es de antes. Vuelve a abrirlo." }, 409);
   /* La transición se valida en el servidor y no solo en los botones del panel:
      los botones son una comodidad, no un control. */
   if (!regla.desde.includes(caso.estado)) {
-    return json({ error: "transicion_invalida", desde: caso.estado, a: nuevo, permitidas: regla.desde }, 409);
+    return json({ error: "transicion_invalida", desde: caso.estado, a: nuevo, permitidas: regla.desde,
+      ayuda: "Este caso cambió desde que lo abriste y ese paso ya no toca. Vuelve a abrirlo." }, 409);
   }
 
   const motivo = String(c.motivo == null ? "" : c.motivo).trim().slice(0, 500);
@@ -18204,11 +18313,12 @@ async function adminMoverCaso(request, env, numero, quien) {
      Con `AND estado = ?` solo gana la primera; el resto no cambia nada y se va
      por el mismo 409 que ya existía. Es el patrón que este archivo ya usa en
      `tomarSoltar`, donde el UPDATE repite la condición que decide. */
+  const destino = nuevo === "en_revision" ? await casoAntesDeCerrar(env, numero) : nuevo;
   const mov = await env.DB.prepare(
     "UPDATE casos SET estado = ?, actualizado_en = datetime('now')" +
     (suelta ? ", tomado_por = NULL, tomado_en = NULL" : "") +
     " WHERE numero = ? AND estado = ?"
-  ).bind(nuevo, numero, caso.estado).run();
+  ).bind(destino, numero, caso.estado).run();
   if (!mov.meta || !mov.meta.changes) {
     return json({ error: "sin_cambio", estado: nuevo,
                   ayuda: "Alguien movió este caso mientras mirabas. Recarga la bandeja." }, 409);
@@ -18219,7 +18329,8 @@ async function adminMoverCaso(request, env, numero, quien) {
      la subconsulta de `adminCasos`. */
   await env.DB.prepare(
     "INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)"
-  ).bind(quien || "?", "caso " + numero + " " + caso.estado + " -> " + nuevo +
+  ).bind(quien || "?", "caso " + numero + " " + caso.estado + " -> " + destino +
+         (destino !== nuevo ? " · se reabrió donde estaba" : "") +
          (motivo ? " · " + motivo : "") +
          /* Y QUEDA ESCRITO A QUIÉN se le quitó. Sin esto, la ingeniera ve
             desaparecer un caso de su lista y el registro no dice por qué. */
@@ -18242,7 +18353,7 @@ async function adminMoverCaso(request, env, numero, quien) {
     } catch (e) { console.error("correo caso terminado", numero, e && e.message); }
   }
 
-  return json({ ok: true, numero, estado: nuevo, anterior: caso.estado,
+  return json({ ok: true, numero, estado: destino, anterior: caso.estado,
                 soltado_de: suelta ? (caso.tomado_por || null) : null });
 }
 
@@ -20468,6 +20579,15 @@ async function adminCasoFicha(env, numero) {
   ).bind(numero).first();
   if (!c) return json({ error: "no_encontrado" }, 404);
 
+  /* Lo mismo que calcula la bandeja, para que la ficha ofrezca el mismo paso
+     que su fila (25 dic 2026). */
+  const paso = await env.DB.prepare(
+    "SELECT " + SIN_RESPALDO + " AS sin_respaldo, EXISTS (SELECT 1 FROM correos co WHERE co.guia = c.numero " +
+    "AND (co.etiqueta = 'caso-clasificado' OR co.etiqueta LIKE 'caso-clasificado-%') " +
+    "AND co.resultado IN ('enviado','simulado')) AS avisada FROM casos c WHERE c.numero = ?"
+  ).bind(numero).first();
+  c.sin_respaldo = paso ? paso.sin_respaldo : 0;
+  c.avisada = paso ? paso.avisada : 0;
   const m = await env.DB.prepare(
     "SELECT id, clase, categoria, bytes, nota, orden, subido_en FROM caso_medios " +
     "WHERE caso = ? ORDER BY categoria, orden"
@@ -31902,7 +32022,7 @@ async function datosReporte(env, tipo, anio) {
       filas: filasMes, total: Object.assign({ mes: "Año", otras: otrasTotal }, totalDe(filasMes, ["n_cop", "cop", "n_usd", "usd"]), { donantes: null }) });
     const medio = pivote(await todas("SELECT " + MEDIO_APORTE + " AS clave, a.moneda AS moneda, COUNT(*) AS n, SUM(a.monto_centavos) AS centavos" + CONF + " GROUP BY 1, 2", desde, hasta))
       .map((x) => Object.assign(x, { concepto: ETIQ_FINANZAS.medio[x.clave] || x.clave }));
-    R.secciones.push({ titulo: "Por medio de pago", fuente: "Wompi, PayPal y transferencia directa, por la regla MEDIO_APORTE de Finanzas.",
+    R.secciones.push({ titulo: "Por medio de pago", fuente: "Wompi, PayPal y transferencia directa, con la misma regla que usa Finanzas.",
       columnas: [{ k: "concepto", t: "Medio", tipo: "texto" }].concat(colsDinero, colOtras(medio)), filas: medio, total: Object.assign({ concepto: "Total", otras: otrasTotal }, totalDe(medio, ["n_cop", "cop", "n_usd", "usd"])) });
     const destino = pivote(await todas("SELECT " + DESTINO_APORTE + " AS clave, MAX(a.proyecto) AS nombre, a.moneda AS moneda, COUNT(*) AS n, SUM(a.monto_centavos) AS centavos" + CONF + " GROUP BY 1, 3", desde, hasta))
       .map((x) => Object.assign(x, { concepto: nombreDestino(x.clave, x.nombre) }));
@@ -32035,7 +32155,7 @@ async function datosReporte(env, tipo, anio) {
     R.cifras.push({ etiqueta: "Recibido y confirmado, en pesos", tipo: "cop", valor: tot.cop, nota: tot.n_cop + (tot.n_cop === 1 ? " pago" : " pagos") });
     R.cifras.push({ etiqueta: "Ya marcado como entregado", tipo: "cop", valor: tot.entregado });
     R.cifras.push({ etiqueta: "Confirmado y todavía por entregar", tipo: "cop", valor: tot.por_entregar,
-      nota: filas.filter((f) => f.por_entregar > 0).length + " destino(s) con saldo por entregar" });
+      nota: ((k) => k + (k === 1 ? " destino" : " destinos") + " con saldo por entregar")(filas.filter((f) => f.por_entregar > 0).length) });
     R.secciones.push({ titulo: "Destino por destino",
       fuente: "Recibido: aportes con pago confirmado del año. Entregado: los marcados «entregada»; en Regalos, según el estado de cada regalo. Egresos: gastos con ese centro de costo. Actas: publicadas, con las familias que dicen. Intenciones: donaciones iniciadas y no pagadas (no son dinero).",
       columnas: [{ k: "concepto", t: "Destino", tipo: "texto" }, { k: "clase", t: "Tipo", tipo: "texto" },
@@ -32099,7 +32219,9 @@ async function datosReporte(env, tipo, anio) {
     /* Cerrados y descartados, por la auditoría del cambio de estado (0027): la
        fila del caso solo sabe cómo está HOY, no cuándo se cerró. */
     const cierre = (destino) => todas("SELECT " + MES_CO("otorgado_en") + " AS m, COUNT(DISTINCT substr(detalle, 6, 14)) AS n FROM consentimientos " +
-      "WHERE tipo = 'auditoria' AND detalle LIKE 'caso CV-% -> " + destino + "%' AND date(otorgado_en, '-5 hours') BETWEEN ? AND ? GROUP BY 1", desde, hasta);
+      "WHERE tipo = 'auditoria' AND detalle LIKE 'caso CV-% -> %' " +
+      /* Lo que sigue a la PRIMERA flecha: el motivo va después y puede traer otra. */
+      "AND substr(detalle, instr(detalle, ' -> ') + 4, " + destino.length + ") = '" + destino + "' AND date(otorgado_en, '-5 hours') BETWEEN ? AND ? GROUP BY 1", desde, hasta);
     const cerrados = await cierre("cerrado"), descartados = await cierre("descartado");
     const de = (l, m) => { const x = l.find((y) => y.m === m); return x ? x.n : 0; };
     const filasM = meses.map((m) => ({ mes: nomMes(m), recibidos: de(recibidos, m), concepto: de(concepto, m), visitas: de(visitas, m),
@@ -34331,6 +34453,21 @@ async function adminInscripciones(env, url) {
     "AND COALESCE(json_extract(datos, '$.matricula_verificada'), 0) <> 1"
   ).first();
 
+  /* CUÁNTAS HAY DE CADA TIPO (25 dic 2026), y cuántas siguen sin responder, con la
+     misma cuenta que el filtro de arriba: con esto el
+     panel enseña solo los filtros que tienen algo. Es solo para los filtros: si
+     falla viaja null y salen todos, sin número, como antes. */
+  let porTipo = null;
+  try {
+    const c = await env.DB.prepare(
+      "SELECT tipo, COUNT(*) AS n, " +
+      "SUM(CASE WHEN estado = 'nueva' OR (tipo = 'contacto' AND estado = 'en_revision') THEN 1 ELSE 0 END) AS nuevas " +
+      "FROM inscripciones WHERE tipo IN ('" + TIPOS_INSC.join("','") + "') GROUP BY tipo"
+    ).all();
+    porTipo = {};
+    for (const f of (c.results || [])) porTipo[f.tipo] = { n: f.n || 0, nuevas: f.nuevas || 0 };
+  } catch { porTipo = null; }
+
   /* EL CONVENIO DE CADA FUNDACION, ya calculado: version que aplica, lista del
      Anexo 1 y si se puede vincular. Lo pinta el panel; lo decide esta cuenta.
      Lo hecho en linea (0038) se trae de una vez para las que estan en
@@ -34387,7 +34524,7 @@ async function adminInscripciones(env, url) {
   });
 
   return json({ inscripciones: filas, total: (tot && tot.n) || 0,
-                eventos,
+                eventos, porTipo,
                 tope: TOPE_COLA, desde, tipo, origen,
                 pendiente: soloSinVerificar ? "matricula" : soloSinResponder ? "respuesta" : "",
                 sinVerificar: (pend && pend.n) || 0 });
@@ -40121,6 +40258,16 @@ textarea { font-size: 16px }
 .pn-it.fuera{font-size:var(--fs-13);color:var(--mu)}
 /* .pn-it pone display:flex y eso le gana al [hidden] del navegador. */
 .pn-it[hidden]{display:none}
+/* «Sin usar todavía», al final y aparte: no es un grupo ni un pendiente. */
+.pn-sinusar{justify-content:flex-start;gap:0;margin-top:8px;padding-top:12px;padding-bottom:12px;border-top:1px solid var(--bds);font-size:var(--fs-13);color:var(--mu)}
+.pn-sinusar span{white-space:pre}
+.hr-lista{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--bd)}
+.hr-lista li{display:flex;gap:8px 20px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--bds)}
+.hr-lista li>div{min-width:0}
+.hr-lista a{font-size:var(--fs-15);font-weight:600;color:var(--g);text-decoration:none}
+.hr-lista a:hover{text-decoration:underline}
+.hr-lista p{margin:2px 0 0;font-size:var(--fs-14);color:var(--mu);max-width:68ch}
+.hr-lista .pn-b2{flex:0 0 auto}
 /* El contador solo aparece cuando hay algo esperando: un cero dibujado es ruido. */
 .pn-n{font-size:var(--fs-11);font-weight:700;min-width:22px;text-align:center;padding:1px 7px;border-radius:999px;
   background:var(--gl);color:var(--gd);font-variant-numeric:tabular-nums;line-height:1.5}
@@ -40142,17 +40289,17 @@ textarea { font-size: 16px }
 .pn-gb::after{content:"";flex:0 0 auto;width:6px;height:6px;margin:0 2px 2px 4px;border-right:1.5px solid currentColor;
   border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s var(--ease)}
 .pn-gb[aria-expanded="true"]::after{transform:rotate(45deg)}
-@media (pointer:coarse){ .pn-gb{min-height:44px} }
+@media (pointer:coarse){ .pn-gb,.pn-lado .pn-it,.pn-barra .pn-menu,#pn-lado-x{min-height:44px} }
 @media (prefers-reduced-motion:reduce){ .pn-gb::after{transition:none} }
 
 .pn-cuerpo{min-width:0;display:flex;flex-direction:column}
 .pn-barra{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;padding:10px 40px;
   background:var(--bg);border-bottom:1px solid var(--bd);min-height:58px}
-#buscador{display:flex;gap:8px;align-items:center;flex:1 1 auto;max-width:560px;margin:0}
+#buscador{display:flex;gap:8px;align-items:center;flex:1 1 auto;min-width:0;max-width:560px;margin:0}
 #buscador input{flex:1 1 auto;min-width:0;padding:8px 12px;border:1px solid var(--bd);border-radius:7px;
   font:inherit;font-size:var(--fs-16);background:var(--surface);color:var(--ink)}
 .pn-quien{margin:0 0 0 auto;font-size:var(--fs-13);color:var(--mu);white-space:nowrap}
-.pn-barra .pn-menu.copy{display:none}
+.pn-barra .pn-menu.copy{display:none;flex:0 0 auto;white-space:nowrap}
 .pn-cont{padding:28px 40px 96px;max-width:1240px;width:100%}
 .pn-cont:focus{outline:none}
 #busca-res:empty{display:none}
@@ -40191,6 +40338,30 @@ textarea { font-size: 16px }
 .pn-como>div{border-left:2px solid var(--bd);padding:2px 0 2px 14px;margin-top:8px}
 .pn-como p{margin:0 0 8px;font-size:var(--fs-14);line-height:1.55;color:var(--ink-soft)}
 .pn-como p:last-child{margin-bottom:0}
+/* ==== MENOS COSAS A LA VISTA (25 dic 2026) ====
+   La base real tiene 29 aportes y casi veinte secciones vacías: lo tedioso no
+   eran las filas sino los controles. Dos piezas que comparten las listas:
+   · .fila-mas: una acción a la vista por fila y las demás detrás de «Más», que
+     se abre ahí mismo (es un <details>: funciona con teclado y sin JS).
+   · .pn-chips: los filtros de siempre dichos como cifras que se tocan. */
+.fila-mas{margin-top:4px}
+.fila-mas>summary{cursor:pointer;display:inline-flex;align-items:center;gap:5px;list-style:none;padding:4px 2px;
+  font-size:var(--fs-12);font-weight:600;color:var(--acc);white-space:nowrap}
+.fila-mas>summary::-webkit-details-marker{display:none}
+.fila-mas>summary::after{content:"";width:5px;height:5px;margin-top:-2px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg)}
+.fila-mas[open]>summary::after{margin-top:2px;transform:rotate(-135deg)}
+.fila-mas>summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fila-mas>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pn-chips{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 14px}
+.pn-chip{appearance:none;display:inline-flex;align-items:baseline;gap:6px;padding:6px 11px;border:1px solid var(--bd);border-radius:7px;
+  background:var(--surface);color:var(--ink-soft);font:inherit;font-size:var(--fs-13);line-height:1.35;cursor:pointer;text-decoration:none}
+.pn-chip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.pn-chip:hover{border-color:var(--acc)}
+.pn-chip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pn-chip[aria-pressed="true"],.pn-chip[aria-current="page"]{border-color:var(--g);background:var(--gl);color:var(--gd);font-weight:600}
+.pn-chip[aria-pressed="true"] b,.pn-chip[aria-current="page"] b{color:inherit}
+.pn-chip.urge b{color:var(--err)}
+@media (pointer:coarse){ .fila-mas>summary,.pn-chip{min-height:44px;align-items:center} }
 
 /* ---- LOS BOTONES: tres y nada más ----
    Primario (relleno verde): la acción que se viene a hacer. Secundario (filete):
@@ -40217,44 +40388,71 @@ textarea { font-size: 16px }
 .pn-app .copy:focus-visible,.pn-app .btn:focus-visible,.pn-cajon button:focus-visible,.pn-b1:focus-visible,.pn-b2:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 
 /* ---- «HOY», LA BANDEJA DE ENTRADA ----
-   Tres franjas por gravedad. Cada cola es una carta con sus filas más viejas y
-   la acción ahí mismo; el filete de la izquierda dice la franja (rojo de error
-   para lo urgente, ámbar para hoy, regla para la semana) y se lee también por
-   el título de la franja, no solo por el color. */
+   Tres franjas por gravedad y, en cada una, UNA lista a todo el ancho (25 dic
+   2026). Antes era una rejilla de cartas de dos columnas: media pantalla
+   quedaba en blanco al lado de una cola larga y los nombres salían cortados
+   («Declaración mens…»). El filete de la izquierda dice la franja (rojo de
+   error para lo urgente, ámbar para hoy, regla para la semana) y se lee también
+   por el título de la franja, no solo por el color. */
 .hoy-alarma{border-left:3px solid var(--amber);padding:9px 13px;margin:0 0 14px;font-size:var(--fs-14);background:var(--amberl)}
-/* <section> y no <footer> en las cartas: la hoja del sitio pinta todo
-   <section> con 72px de aire y todo <footer> en verde tinta (el pie público). */
-.hoy-banda{margin:0 0 32px;padding:0}
-.hoy-bcab{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:0 0 12px;padding:0 0 8px;border-bottom:1px solid var(--bd)}
+/* <article> en las colas y nunca <section> ni <footer>: la hoja del sitio pinta
+   todo <section> con 72px de aire y todo <footer> en verde tinta. */
+.hoy-banda{margin:0 0 22px;padding:0}
+.hoy-banda:last-child{margin-bottom:0}
+.hoy-bcab{display:flex;align-items:baseline;gap:0 14px;flex-wrap:wrap;margin:0 0 8px;padding:0}
 .hoy-bcab h2{margin:0;font-family:"Inter",sans-serif;font-size:var(--fs-13);font-weight:700;letter-spacing:.14em;text-transform:uppercase;line-height:1.3}
 .hoy-urgente .hoy-bcab h2{color:var(--err)}
 .hoy-hoy .hoy-bcab h2{color:var(--amber)}
 .hoy-semana .hoy-bcab h2{color:var(--ink-soft)}
 .hoy-bcab span{font-size:var(--fs-13);color:var(--mu)}
-.hoy-cartas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:14px}
-.hoy-carta{display:flex;flex-direction:column;min-width:0;border:1px solid var(--bd);border-left:3px solid var(--bd);
-  border-radius:10px;background:var(--surface);padding:14px 16px 12px}
-.hoy-urgente .hoy-carta{border-left-color:var(--err)}
-.hoy-hoy .hoy-carta{border-left-color:var(--amber)}
-.hoy-tarea{margin:0 0 4px;font-size:var(--fs-11);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
-.hoy-ccab{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
-.hoy-ccab h3{margin:0;font-size:var(--fs-15);font-weight:700;line-height:1.3;letter-spacing:0}
-.hoy-cn{font-size:var(--fs-17);font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
-.hoy-cuando{margin:2px 0 8px;font-size:var(--fs-13);color:var(--mu)}
-.hoy-cuando.vencida{color:var(--err);font-weight:600}
+.hoy-lista{border:1px solid var(--bd);border-left:3px solid var(--bd);border-radius:10px;background:var(--surface)}
+.hoy-urgente .hoy-lista{border-left-color:var(--err)}
+.hoy-hoy .hoy-lista{border-left-color:var(--amber)}
+.hoy-cola{padding:7px 16px 5px;min-width:0}
+.hoy-cola + .hoy-cola{border-top:1px solid var(--bd)}
+/* Título, número, cuándo y la ayuda en una línea si caben; «Ver todo», siempre
+   a la derecha. */
+.hoy-ccab{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:baseline;padding-bottom:2px}
+.hoy-cflujo{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-width:0}
+.hoy-ct{line-height:1.4;font-size:var(--fs-15)}
+.hoy-cola h3{display:inline;margin:0 6px 0 0;font-size:var(--fs-15);font-weight:700;line-height:1.4;letter-spacing:0}
+.hoy-cola h3:focus,.hoy-it:focus{outline:none}
+.hoy-cola h3:focus-visible,.hoy-it:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hoy-cn{font-size:var(--fs-15);font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.hoy-cuando{font-size:var(--fs-13);color:var(--mu)}
+.hoy-cuando.vencida,.hoy-it-t.vencida{color:var(--err);font-weight:600}
+.hoy-ayuda{margin:0;font-size:var(--fs-12);line-height:1.45;color:var(--mu)}
+.hoy-cenl{display:flex;flex-wrap:wrap;gap:0 14px;justify-content:flex-end}
 .hoy-items{list-style:none;margin:0;padding:0}
-.hoy-it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--bds)}
-.hoy-it-q{min-width:0}
-.hoy-it-q strong{display:block;font-size:var(--fs-14);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hoy-it-q small{display:block;font-size:var(--fs-12);color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hoy-it-d{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
-.hoy-ext{font-size:var(--fs-12);font-weight:600;color:var(--g)}
+.hoy-it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:start;padding:3px 0;border-top:1px solid var(--bds)}
+.hoy-it[hidden]{display:none}
+/* Qué · cuándo, y la acción al lado. Los textos bajan de línea, no se cortan. */
+.hoy-it-q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:baseline;min-width:0;padding-top:3px;font-size:var(--fs-14);line-height:1.4}
+.hoy-it-n{min-width:0;overflow-wrap:anywhere}
+.hoy-it-n strong{font-weight:600;margin-right:6px}
+.hoy-it-n small{font-size:var(--fs-12);color:var(--mu)}
+.hoy-it-t{font-size:var(--fs-12);color:var(--mu);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hoy-it-d{display:flex;gap:6px;align-items:flex-start;justify-content:flex-end}
+.hoy-it-d .fila-mas{margin-top:0;min-width:62px;text-align:right}
+.hoy-it-d .fila-mas>div{justify-content:flex-end}
+/* «Uno por uno» va bajo sus botones; al abrirse crece hacia la izquierda, por
+   debajo del texto, para que lo que se tocó no se mueva de sitio. */
+.hoy-it.varios{row-gap:0}
+.hoy-it.varios .hoy-it-q{grid-row:1 / span 2}
+.hoy-uno{grid-column:2;margin:0;text-align:right}
+.hoy-uno>div{display:block;margin:2px 0 4px -200px;padding-left:12px;border-left:2px solid var(--bd);text-align:left}
+.hoy-uno-f{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:4px 0;font-size:var(--fs-13)}
+.hoy-uno-f>span{flex:1 1 200px;min-width:0}
+.hoy-uno-f>div{display:flex;gap:6px}
+.hoy-ext{font-size:var(--fs-12);font-weight:600;color:var(--g);line-height:1.4;padding-top:5px}
 .hoy-ext[hidden]{display:none}
-.hoy-it-t{font-size:var(--fs-12);color:var(--mu);white-space:nowrap;font-variant-numeric:tabular-nums;margin-right:4px}
-.hoy-it .pn-b1,.hoy-it .pn-b2{padding:5px 11px;font-size:var(--fs-13);border-radius:7px}
-.hoy-mas{margin:4px 0 0;font-size:var(--fs-12);color:var(--mu)}
-.hoy-cpie{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:auto;padding-top:10px;border-top:1px solid var(--bds)}
-.hoy-cpie small{font-size:var(--fs-12);color:var(--mu);min-width:0}
+.hoy-it .pn-b1,.hoy-it .pn-b2{padding:3px 11px;font-size:var(--fs-13);border-radius:7px}
+.hoy-otras{display:flex;flex-wrap:wrap;gap:0 16px;align-items:baseline;margin:0;line-height:1.4;border-top:1px solid var(--bds)}
+/* El margen es la barra de arriba: al plegar la lista, el botón volvía a la
+   vista justo debajo de ella, tapado. */
+.hoy-otras button{appearance:none;border:0;background:none;padding:3px 0 1px;font:inherit;font-size:var(--fs-13);font-weight:600;color:var(--acc);cursor:pointer;scroll-margin:90px 0 12px}
+.hoy-otras button:hover{text-decoration:underline;text-underline-offset:2px}
+.hoy-otras button:focus-visible,.hoy-todo:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .hoy-todo{font-size:var(--fs-13);font-weight:600;color:var(--acc);white-space:nowrap;text-decoration:none}
 .hoy-todo:hover{text-decoration:underline;text-underline-offset:2px}
 .hoy-nada{margin:0;padding:12px 16px;border:1px dashed var(--bd);border-radius:10px;font-size:var(--fs-14);color:var(--mu)}
@@ -40275,7 +40473,10 @@ textarea { font-size: 16px }
 .pn-cajon.peligro .pn-cajon-ey{color:var(--err)}
 .pn-cajon-cab h2{margin:0;font-family:"Inter",sans-serif;font-size:var(--fs-h4);font-weight:700;letter-spacing:0;line-height:1.3}
 .pn-cajon-cab h2:focus{outline:none}
+.pn-cajon-cab>button{flex:0 0 auto}
 .pn-cajon-cuerpo{flex:1 1 auto;overflow-y:auto;padding:18px 24px 28px;font-size:var(--fs-14)}
+/* Un enlace en medio de una frase se ve como enlace: heredaba el color del texto. */
+.pn-cajon-cuerpo p>a:not(.pn-b1):not(.pn-b2):not(.copy){color:var(--acc);font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .pn-cajon-pie{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px 24px;border-top:1px solid var(--bd);background:var(--bg)}
 .pn-cajon-pie:empty{display:none}
 .pn-cajon-pie .pn-pie-nota{flex:1 1 100%;margin:0;font-size:var(--fs-12);color:var(--mu)}
@@ -40320,11 +40521,20 @@ textarea { font-size: 16px }
 .pn-aviso{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:9px;background:var(--ink);color:var(--on-dark);
   font-size:var(--fs-14);line-height:1.45;white-space:pre-line;pointer-events:auto}
 .pn-aviso.error{background:var(--err)}
+/* Con el menú fijo, al lado de él y no encima. Con el cajón abierto, el menú ya
+   está tapado; y en una ventana angosta el aviso sube, para no tapar su pie. */
+@media (min-width:901px){ body:not(:has(#pn-cajon:not([hidden]))) .pn-avisos{left:264px} }
+/* --pn-pie es la altura del pie, medida al pintarlo (ver el ResizeObserver de
+   #pn-cajon-pie): con tres botones en el celular mide el triple. */
+:root{--pn-pie:0px}
+@media (max-width:1100px){ body:has(#pn-cajon:not([hidden])) .pn-avisos{bottom:calc(var(--pn-pie) + 14px)} }
+@media (max-width:1330px){ body:has(#pn-cajon.ancho:not([hidden])) .pn-avisos{bottom:calc(var(--pn-pie) + 14px)} }
 .pn-aviso span{flex:1 1 auto;min-width:0}
 .pn-aviso button{appearance:none;background:none;border:0;color:var(--on-dark);font:inherit;font-size:var(--fs-13);font-weight:700;
   text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:2px 4px;white-space:nowrap}
 /* El enlace del aviso (el PDF recién emitido, 18 dic 2026), igual que sus botones. */
 .pn-aviso a{color:var(--on-dark);font-size:var(--fs-13);font-weight:700;text-decoration:underline;text-underline-offset:2px;padding:2px 4px;white-space:nowrap}
+.pn-aviso a,.pn-aviso button{flex:0 0 auto}
 
 /* La barra de acciones del libro de egresos: filtro, rango y descarga. */
 .eg-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 8px}
@@ -40351,7 +40561,7 @@ textarea { font-size: 16px }
 .eg-par>button{align-self:end;white-space:nowrap}
 @media(max-width:560px){ .eg-par{grid-template-columns:1fr} }
 .eg-check{display:flex;align-items:center;gap:8px;font-size:var(--fs-14);font-weight:600;color:var(--ink);margin:14px 0 0}
-.eg-check input{width:auto}
+.eg-check input{width:18px;height:18px;margin:0;flex:0 0 auto}
 .eg-cuentas{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0 4px;font-size:var(--fs-14);color:var(--mu)}
 .eg-cuentas:empty{display:none}
 .eg-cuentas b{color:var(--ink);font-variant-numeric:tabular-nums}
@@ -40525,7 +40735,7 @@ textarea { font-size: 16px }
 .dec-sinir:hover{border-color:var(--bd)}
 /* ---- VENCIMIENTOS ----
    El estado se lee por FORMA y texto, no solo por color. */
-.ob-vencida td:first-child{border-left:3px solid var(--err)}
+.ob-vencida td:first-child{border-left:3px solid var(--err);padding-left:12px}
 .ob-vencida .ob-est{color:var(--err);font-weight:700}
 .ob-cerca .ob-est{color:var(--amber);font-weight:600}
 .ob-lejos .ob-est,.ob-hecha .ob-est{color:var(--mu)}
@@ -40535,6 +40745,89 @@ textarea { font-size: 16px }
 .ob-nota{width:100%;min-width:9rem;max-width:16rem;padding:5px 8px;margin:0 0 6px;border:1px solid var(--bd);
   border-radius:6px;font:inherit;font-size:var(--fs-13);background:var(--bg);color:var(--ink)}
 .ob-acc{display:flex;flex-wrap:wrap;gap:6px}
+/* Con sitio de sobra, «Hecho» y «No aplicó» van en una línea: apilados, cada
+   fila medía un tercio más. */
+@media (min-width:641px) and (max-width:1199px){ .pn-app .ob-t .ob-nota{min-width:0;width:5.2rem} }
+#ob-todo{flex:0 0 auto;width:19px}
+@media (min-width:1200px){ .ob-t .ob-acc{flex-wrap:nowrap} .ob-t .ob-acc .pn-b2{white-space:nowrap} }
+/* ==== LAS LISTAS VIEJAS DEL PANEL (.med-tbl, 25 dic 2026) ====
+   Todo va bajo .pn-app: la misma clase la usan tablas públicas del sitio.
+   · Una lista sin filas no enseña su cabecera: solo el mensaje.
+   · En el celular cada fila es una tarjeta: la primera celda es el título y las
+     demás llevan al lado el nombre de su columna (data-label, que medEtiquetas
+     copia de la cabecera). Las que se explican solas no lo llevan: th.med-c, de
+     a dos por línea arriba (una fecha, un estado), y th.med-sn, a todo el ancho. */
+.pn-app .med-tbl .pn-b1{padding:5px 12px;font-size:var(--fs-13);border-radius:7px;white-space:nowrap}
+.pn-app .med-tbl td:first-child small{font-weight:400;color:var(--mu)}
+.pn-app .med-tbl td:first-child small strong{font-weight:700}
+.pn-app .med-tbl td>.fila-mas:first-child{margin-top:-3px}
+.pn-app #i-eventos:not(:empty)+.pn-chips{margin-top:8px}
+@media (min-width:641px){
+  .pn-app .med-tbl td.med-c{min-width:6.4rem} /* una fecha, en un renglón */
+  /* Lo que escribe quien aplica puede venir larguísimo y sin espacios. */
+  .pn-app .med-tbl td.med-sn{min-width:11rem;overflow-wrap:anywhere}
+  .pn-app #i-filas td:first-child{min-width:7.4rem;overflow-wrap:anywhere}
+}
+/* En una tableta o en media pantalla, un correo largo empujaba «Acción» fuera de
+   la vista: ahí el correo se parte en dos y la columna de los botones se queda. */
+@media (min-width:641px) and (max-width:1240px){
+  .pn-app .med-tbl:not(.eco-stack) :is(th,td){padding-right:10px}
+  .pn-app .med-tbl.eco-stack :is(th,td){padding-right:8px}
+  .pn-app .med-tbl:not(.eco-stack) td,.pn-app .med-tbl td.med-sn{min-width:4.9rem}
+  .pn-app .med-tbl:not(.eco-stack) td:not(:first-child):not(.med-acc){overflow-wrap:anywhere}
+  .pn-app .med-tbl td.med-c{min-width:5.5rem}
+  .pn-app #i-filas td:nth-child(2){min-width:7.5rem}
+  .pn-app #i-filas td:nth-child(3){min-width:9.5rem}
+  .pn-app .med-tbl .pn-b1,.pn-app .med-tbl .fila-mas>summary{white-space:normal}
+}
+@media (pointer:coarse){.pn-app .eco-stack .toca{min-height:44px}}
+@media (pointer:coarse){.pn-app .med-tbl .ct-link,.pn-app .med-tbl .ct-link+a{display:inline-flex;align-items:center;min-height:44px}}
+.pn-app .med-tbl .fila-mas>div{max-width:22rem}
+.pn-app .med-tbl .fila-mas .pn-b2{white-space:normal;text-align:left}
+.pn-app .med-tbl td a:not([class]){color:var(--acc);font-weight:600}
+.pn-app .med-tbl tr[data-fz-fila]{cursor:pointer}
+.pn-app .med-tbl tr[data-fz-fila]:hover td{background:var(--surface)}
+.pn-app .med-tbl:has(> tbody > tr:only-child > td[colspan]:only-child)>thead{display:none}
+.pn-app .med-tbl>tbody>tr:only-child>td[colspan]:only-child{color:var(--ink-soft);font-weight:400;font-size:var(--fs-15)}
+.pn-app .pn-chips:empty{display:none}
+/* Lo que falta en Documentos: una línea por documento, no una caja. */
+.doc-lista{list-style:none;margin:0 0 14px;padding:0;border-top:1px solid var(--bd)}
+.doc-lista li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:7px 0;border-bottom:1px solid var(--bd)}
+.doc-lista strong{font-size:var(--fs-14)}
+.doc-lista small{font-size:var(--fs-13);color:var(--mu);margin-left:8px}
+.doc-lista .venc small{color:var(--err)}
+.doc-lista .hoy small{color:var(--amber)}
+.doc-lista .ct-acc{justify-content:flex-end}
+.doc-lista .fila-mas{margin-top:0}
+@media (max-width:640px){
+  .pn-app .med-tbl:not(.eco-stack),.pn-app .med-tbl:not(.eco-stack)>tbody{display:block;min-width:0}
+  .pn-app .med-tbl:not(.eco-stack)>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .pn-app .med-tbl:not(.eco-stack) tr{display:flex;flex-wrap:wrap;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--bd)}
+  .pn-app .med-tbl:not(.eco-stack) td{display:block;flex:1 1 100%;min-width:0;padding:0;border:0;overflow-wrap:anywhere}
+  .pn-app .med-tbl:not(.eco-stack) td:empty,.pn-app .med-tbl:not(.eco-stack) td.med-nada{display:none}
+  .pn-app .med-tbl:not(.eco-stack) td[data-label]{position:relative;padding-left:7rem}
+  .pn-app .med-tbl:not(.eco-stack) td.med-dos{min-height:2rem}
+  .pn-app .med-tbl:not(.eco-stack) td[data-label]::before{content:attr(data-label);position:absolute;left:0;top:2px;width:6.4rem;
+    font-size:var(--fs-11);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);line-height:1.4}
+  .pn-app .med-tbl:not(.eco-stack) td.med-c{order:-1;flex:1 1 40%}
+  .pn-app .med-tbl:not(.eco-stack) td:first-child{order:-2;font-size:var(--fs-15)}
+  /* El botón y «Más», en la misma línea; abierto, «Más» baja y usa el ancho. */
+  .pn-app .med-tbl:not(.eco-stack) td.med-acc{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:flex-start}
+  .pn-app .med-tbl .med-acc>.fila-mas{margin-top:0}
+  .pn-app .med-tbl .med-acc>.fila-mas[open]{flex:1 1 0;min-width:0}
+  .pn-app .med-tbl .ob-nota{min-width:0}
+  .pn-app .med-tbl .fila-mas>div{max-width:none}
+  .pn-app .med-tbl:not(.eco-stack) tr.con-det{border-bottom:0;padding-bottom:4px}
+  .pn-app .med-tbl:not(.eco-stack) tr.conv-tr{padding-top:0}
+  .pn-app .med-tbl:not(.eco-stack) tr.ob-vencida{border-left:3px solid var(--err);padding-left:10px}
+  .pn-app .med-tbl:not(.eco-stack) tr.ob-vencida td:first-child{border-left:0}
+  .pn-app .med-tbl .conv-det{position:static;max-width:none}
+  .pn-app .med-tbl select{width:100%}
+  .doc-lista small{display:block;margin-left:0}
+  /* Con dos botones al lado, el título quedaba en una columna de tres palabras. */
+  .doc-lista li{grid-template-columns:minmax(0,1fr)}
+  .doc-lista .ct-acc{justify-content:flex-start}
+}
 /* ---- LAS CIFRAS DE UNA SECCIÓN: el ledger de Voluntariado ----
    Fichas separadas por una regla de 1px, no tarjetas con sombra. Es el patrón
    que la auditoría señaló como el mejor del panel, y ahora lo usan también los
@@ -40574,11 +40867,11 @@ textarea { font-size: 16px }
    tabulares. La caja tiene su propio scroll para que la cabecera se quede
    arriba y la fila de totales abajo mientras se recorre la lista; en el
    teléfono la tabla se desliza de lado dentro de la caja. */
-.tb{margin:0 0 30px}
+.tb{margin:0 0 30px;scroll-margin-top:76px}
 .tb-barra{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;margin:0 0 10px}
 .tb-barra label,.fin-barra label{display:flex;flex-direction:column;gap:3px;font-size:var(--fs-12);font-weight:600;color:var(--mu);margin:0}
 .tb-barra input,.tb-barra select,.fin-barra select{height:38px;padding:5px 9px;border:1px solid var(--bd);border-radius:7px;font:inherit;background:var(--surface);color:var(--ink);min-width:0;max-width:13rem}
-.tb-barra .tb-q input{width:15rem}
+.tb-barra .tb-q input{width:21rem;max-width:100%}
 .tb-barra input[type=date]{width:10.5rem}
 .tb-sep{flex:1 1 auto}
 .tb-aviso{border-left:3px solid var(--amber);padding:7px 12px;margin:0 0 10px;font-size:var(--fs-13);background:var(--amberl)}
@@ -40620,10 +40913,16 @@ textarea { font-size: 16px }
 .tb-sel-l{display:flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:9px 10px;margin:0;cursor:pointer}
 .tb-sel-l input{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--g)}
 .tb-t tr.tb-lote-fila td{padding:4px 12px 9px;font-size:var(--fs-13);background:var(--amberl)}
+.tb-lote-todas{display:flex;align-items:center;gap:8px;flex:1 1 100%;min-height:40px;font-weight:600;cursor:pointer}
+.tb-lote-todas input{width:18px;height:18px;margin:0;accent-color:var(--g)}
 .tb-lote-lista{margin:0 0 14px;padding-left:18px;font-size:var(--fs-13)}
 .tb-lote-lista li{margin:0 0 4px}
 .tb-lote-actas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
-.tb-ext{min-width:12.5rem}
+.tb-ext{min-width:11rem}
+/* Un correo o una referencia largos se parten antes que empujar el botón fuera de la pantalla. */
+.tb-correo.largo{overflow-wrap:anywhere}
+.tb-correo wbr{display:none}
+#tb-transferencias .tb-t th{white-space:normal;vertical-align:bottom}
 .tb-ref{display:block;width:100%;max-width:13rem;height:34px;margin-top:4px;padding:4px 8px;border:1px solid var(--bd);border-radius:6px;
   font:inherit;background:var(--surface);color:var(--ink)}
 .tb-vacio{padding:34px 20px;text-align:center;cursor:default}
@@ -40634,6 +40933,68 @@ textarea { font-size: 16px }
 .tb-pie select{padding:4px 6px;border:1px solid var(--bd);border-radius:6px;font:inherit;background:var(--surface);color:var(--ink)}
 .tb-nota{flex:1 1 100%;margin:0;font-size:var(--fs-12)}
 .tb-nota:empty{display:none}
+/* POCOS DATOS, POCOS CONTROLES (25 dic 2026). La base real es pequeña: lo que
+   cansaba eran las barras de nueve filtros encima de dos filas. A la vista, el
+   buscador y el primer filtro con su nombre al lado; los demás, en «Filtros».
+   Cuándo se enseña cada cosa lo decide tablaHerramientas, no esta hoja. */
+.tb-barra{align-items:center}
+.tb-barra[hidden]{display:none}
+.tb-barra>label{flex-direction:row;align-items:center;gap:7px}
+.tb-barra input,.tb-barra select{font-weight:400}
+.tb-barra .tb-mas{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;padding:9px 12px 12px;border:1px solid var(--bds);border-radius:8px}
+.tb-extra{display:inline-flex;gap:8px;margin-left:auto}
+.tb-barra.tb-solo>:not(.tb-extra){display:none}
+.tb-nada .tb-t thead,.tb-nada .tb-t tfoot{display:none}
+.tb-t thead:empty,.tb-t tfoot:empty{display:none}
+/* Y las cifras de una sección sin ninguna fila son puros ceros: tampoco salen. */
+#ta-semana:has(~ .tb-nada),#eg-resumen:has(~ .tb-nada),#vol-ind:has(~ .tb-nada){display:none}
+.tb-vacio .pn-b1,.tb-vacio .pn-b2{margin:2px 4px}
+/* LA ACCIÓN DE LA FILA NO SE SALE (25 dic 2026): en una ventana de menos de
+   1.280 px la tabla se desliza de lado, y «Confirmar…» quedaba fuera. */
+@media (min-width:641px){
+  .tb-solo-m{display:none !important}
+  .tb-t .tb-fija{position:sticky;right:0;background:var(--surface)}
+  .tb-t th.tb-fija{z-index:3}
+  /* Esa celda tapa el borde de foco de su fila: aquí lo cierra. */
+  .tb-t tbody tr[data-tb-fila]:focus-visible .tb-fija{box-shadow:inset 0 2px var(--acc),inset 0 -2px var(--acc),inset -2px 0 var(--acc)}
+}
+/* APORTES: el dinero en una línea con las dos ayudas al lado, y en la última
+   columna el certificado en texto y UN botón. */
+.ap-cab{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline;margin:-8px 0 8px}
+.ap-cab .pn-como{margin:0}
+.ap-cab .pn-como[open]{flex:1 1 100%}
+@media (pointer:coarse){ .pn-como>summary{padding:11px 0} } /* 21 px era poco para un dedo */
+.ap-dinero{flex:1 1 auto;font-size:var(--fs-15);color:var(--ink-soft)}
+.ap-dinero:empty{display:none}
+.ap-dinero b{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* La primera fila se ve sin bajar, también cuando hay algo que urge. */
+#ap-chips{margin-bottom:9px}
+#cert-urge .tb-aviso{padding:4px 12px;margin-bottom:8px}
+#tb-aportes .tb-barra{margin-bottom:8px}
+.tb-aviso a,.tb-paso a,.tb-t td small a{color:var(--acc);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+@media (min-width:641px){ #tb-aportes .tb-t td:not(.tb-sel),#tb-aportes .tb-t th>span,#tb-aportes .tb-t th>button{padding-left:10px;padding-right:10px} }
+@media (min-width:641px) and (max-width:1279px){
+  .tb-t .tb-fija{border-left:1px solid var(--bds)}
+  /* Todas ceden márgenes y letra antes que esconder columnas (25 dic 2026). */
+  .tb-t{font-size:var(--fs-13)}
+  .tb-t th{white-space:normal;vertical-align:bottom}
+  .tb-t td:not(.tb-sel):not(.tb-vacio),.tb-t th>span,.tb-t th>button{padding-left:6px;padding-right:6px}
+  /* En las dos del dinero ceden primero los márgenes y el correo, que se parte
+     en la arroba; el estado y el monto se siguen viendo. */
+  .tb-correo wbr{display:inline}
+  #tb-aportes .tb-t{font-size:var(--fs-13)}
+  #tb-aportes .tb-t td.num small{white-space:normal}
+  #tb-aportes .tb-t th{white-space:normal;vertical-align:bottom}
+  #tb-aportes .tb-t td:not(.tb-sel),#tb-aportes .tb-t th>span,#tb-aportes .tb-t th>button,
+  #tb-transferencias .tb-t td:not(.tb-sel),#tb-transferencias .tb-t th>span,#tb-transferencias .tb-t th>button{padding-left:7px;padding-right:7px}
+  .tb-ext{min-width:8rem}
+}
+.tb-paso{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.tb-paso a{white-space:nowrap}
+.cert-sueltos{margin:0 0 8px}
+.cert-sueltos>summary{cursor:pointer;font-size:var(--fs-14);font-weight:600;color:var(--acc)}
+.cert-sueltos ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0;padding:0;font-size:var(--fs-13);color:var(--ink-soft)}
+.cert-sueltos li{white-space:nowrap}
 /* Las tablas pequeñas del cajón y del Resumen. */
 .pn-tabla{width:100%;border-collapse:collapse;font-size:var(--fs-13);margin:0 0 14px}
 .pn-tabla th{text-align:left;font-size:var(--fs-11);letter-spacing:.08em;text-transform:uppercase;color:var(--mu);padding:6px 8px;border-bottom:1px solid var(--bd)}
@@ -40734,11 +41095,36 @@ textarea { font-size: 16px }
   .pn-par{grid-template-columns:1fr}
   .pn-ficha{grid-template-columns:1fr;gap:0 0}
   .pn-ficha dd{margin-bottom:8px}
-  .hoy-it{grid-template-columns:minmax(0,1fr)}
-  .hoy-it-d{justify-content:flex-start}
+}
+/* «Hoy» en el celular: el nombre entero arriba, lo demás en una línea debajo y
+   el botón al lado. Con dos botones o más no caben al lado: van debajo. */
+@media (max-width:760px){
+  .hoy-cola{padding:8px 12px 5px}
+  /* El título al lado de «Ver todo»; el plazo y la ayuda, a todo el ancho. */
+  .hoy-cflujo{display:contents}
+  .hoy-ct{grid-column:1;grid-row:1}
+  .hoy-cenl{grid-column:2;grid-row:1;flex-direction:column;align-items:flex-end;max-width:130px}
+  .hoy-cenl .hoy-todo{white-space:normal;text-align:right}
+  .hoy-cuando,.hoy-ayuda{grid-column:1 / -1}
+  .hoy-it-q{display:block;padding-top:2px}
+  .hoy-it-n strong{display:block;margin:0}
+  /* La fecha baja entera al otro renglón, y si no cabe ni así, se parte. */
+  .hoy-it-t{display:inline-block;white-space:normal}
+  /* El punto cierra el detalle: delante de la fecha quedaba solo al empezar
+     el renglón. */
+  .hoy-it-n small.con::after{content:"\\00a0·"}
+  .hoy-it{align-items:center;padding:5px 0}
+  .hoy-it-d{flex-wrap:wrap;max-width:150px}
+  .hoy-it.doble{grid-template-columns:minmax(0,1fr)}
+  .hoy-it.doble .hoy-it-d{max-width:none;justify-content:flex-start}
+  .hoy-it.varios .hoy-it-q{grid-row:auto;padding-bottom:4px}
+  .hoy-uno{grid-column:1}
+  .hoy-uno>div{margin-left:0}
+  .hoy-it.doble .fila-mas,.hoy-it.doble .fila-mas>div{text-align:left;justify-content:flex-start}
 }
 @media (max-width:700px){
   .tb-barra label{flex:1 1 44%}
+  .tb-barra>label{flex:1 1 55%}
   .tb-barra .tb-q{flex:1 1 100%}
   .tb-barra .tb-q input,.tb-barra input[type=date],.tb-barra select{width:100%;max-width:none}
   .tb-sep{display:none}
@@ -40783,8 +41169,10 @@ textarea { font-size: 16px }
    botones propios del panel medían 26–30 px y «Hecho» y «No aplicó» quedaban
    pegados en «Hoy». Con ratón no cambia nada. */
 @media (pointer:coarse){
-  .pn-b1,.pn-b2,.pn-it,.pn-aviso button{min-height:44px}
+  .pn-b1,.pn-b2,.pn-it,.pn-aviso button,.tb-lote-todas{min-height:44px}
+  .pn-aviso a{min-height:44px;display:inline-flex;align-items:center}
   .hoy-it-d,.ta-grupo li>div:last-child,.ct-acc{gap:10px}
+  .hoy-otras button,.hoy-todo:not([hidden]){min-height:44px;display:inline-flex;align-items:center}
 }
 /* SUBIR UN ARCHIVO CON TECLADO. El campo de archivo va escondido con
    .pn-oculto (no con display:none, que lo sacaba del Tab), y la etiqueta que
@@ -40802,14 +41190,22 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   .tb-caja:has(> .tb-tarjetas){max-height:none;overflow:visible}
   .tb-tarjetas thead{display:none}
   .tb-tarjetas tr{display:flex;flex-wrap:wrap;gap:6px 12px;padding:10px 12px;border-bottom:1px solid var(--bds)}
-  .tb-tarjetas td{display:block;flex:1 1 100%;min-width:0;padding:0;border:0;text-align:left}
-  .tb-tarjetas td:empty{display:none}
+  /* Para todas las tablas (25 dic 2026): dos celdas por renglón, y las anchas
+     («tb-ancha»), solas. Una raya no ocupa sitio: no dice nada. */
+  .tb-tarjetas td{display:block;flex:1 1 calc(50% - 6px);min-width:0;padding:0;border:0;text-align:left;overflow-wrap:anywhere}
+  .tb-tarjetas td.num{text-align:left}
+  .tb-tarjetas td.tb-ancha,.tb-tarjetas td[colspan]{flex-basis:100%}
+  .tb-tarjetas td:empty,.tb-tarjetas td.tb-raya{display:none}
   .tb-tarjetas td[data-label]::before{content:attr(data-label);display:block;font-size:var(--fs-11);font-weight:700;
     letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin-bottom:1px}
-  .tb-tarjetas td.tb-arriba{order:-1;flex:1 1 40%}
-  .tb-tarjetas td.tb-arriba.num{text-align:right}
+  .tb-tarjetas td[data-label=""]::before,.tb-tarjetas td.tb-arriba::before,.tb-tarjetas td.tb-arriba2::before{content:none}
+  .tb-tarjetas td.tb-arriba{order:-2;flex:1 1 50%;font-weight:600}
+  .tb-tarjetas td.tb-arriba small{font-weight:400}
+  .tb-tarjetas td.tb-arriba2{order:-1;flex:0 1 auto;max-width:52%;text-align:right}
+  .tb-tarjetas td:has(> .fila-mas){display:flex;flex-wrap:wrap;gap:4px 14px;align-items:flex-start}
+  .tb-tarjetas td>.fila-mas{margin-top:0}
   .tb-tarjetas td.tb-vacio{padding:24px 8px;text-align:center}
-  .tb-tarjetas td.tb-sel{order:-2;flex:0 0 auto;width:auto}
+  .tb-tarjetas td.tb-sel{order:-3;flex:0 0 auto;width:auto}
   .tb-tarjetas tbody tr[data-tb-fila]:hover{background:var(--bg)}
   .tb-tarjetas tfoot tr{background:var(--gl);border-top:1px solid var(--bd);border-bottom:0}
   .tb-tarjetas tfoot td{position:static;border:0;flex:1 1 auto}
@@ -40830,7 +41226,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 .ta-grupo ul{list-style:none;margin:0;padding:0}
 .ta-grupo li{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:9px 0;border-top:1px solid var(--bds)}
 .ta-grupo li small{display:block;font-size:var(--fs-12);color:var(--mu);margin-top:2px}
-.ta-grupo li>div:last-child{display:flex;gap:6px;flex-wrap:wrap}
+.ta-grupo li>div:last-child{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}
 .ta-grupo .ta-t{appearance:none;border:0;background:none;padding:0;font:inherit;font-size:var(--fs-14);font-weight:600;color:var(--ink);text-align:left;cursor:pointer;line-height:1.35}
 .ta-grupo .ta-t:hover{color:var(--g);text-decoration:underline}
 .ta-grupo .ta-t:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -40842,6 +41238,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 .doc-est.vencido{color:var(--err)}
 .doc-est.por_vencer{color:var(--amber)}
 .doc-est.vigente{color:var(--g)}
+.qj-anotar{margin:0 0 14px}
 .qj-msg{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
 .doc-est.reemplazado,.doc-est.anulado,.doc-est.no_aplica{color:var(--mu);font-weight:400}
 /* MEAL (0045): el estado de un indicador, con los mismos colores. */
@@ -40856,26 +41253,37 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 .rp-sec h3{margin:0 0 2px;font-family:"Inter",sans-serif;font-size:var(--fs-15);font-weight:700;letter-spacing:0}
 .rp-tw{overflow-x:auto}
 .rp-tw .pn-tabla{min-width:520px}
+#pn-cajon .rp-tw .pn-tabla{min-width:0}
 .rp-tw tfoot td{font-weight:700;border-top:1px solid var(--bd)}
 @media (max-width:900px){
   .ta-sem{grid-template-columns:minmax(0,1fr)}
   .pn-barra .pn-mas{padding:6px 10px}
 }
+@media (max-width:480px){
+  /* «+ Tarea» salía cortado contra el borde: queda el «+», con su nombre para el lector. */
+  .pn-barra .pn-mas span{display:none}
+  .pn-barra .pn-mas{min-width:44px;min-height:44px;font-size:var(--fs-17);line-height:1;text-align:center;justify-content:center}
+  .hr-lista li{flex-direction:column;align-items:flex-start}
+  /* Un botón con una frase entera («Anotar una que llegó por WhatsApp…») se parte. */
+  .pn-cont p>.pn-b1,.pn-cont p>.pn-b2{max-width:100%;white-space:normal;text-align:left}
+}
 /* EL PAPEL. Un reporte se imprime sin la barra lateral, sin la barra de arriba
    y sin botones, con su encabezado de fundación (solo-impresion, que la hoja
    del sitio ya enciende en papel). */
 @media print{
-  .pn-lado,.pn-barra,.pn-cab-acc,.pn-cab-meta,.pn-cab-linea,.rp-barra,.pn-avisos,.pn-cajon,.pn-velo,.pn-saltar,.pn-como{display:none !important}
+  .pn-lado,.pn-barra,.pn-cab-acc,.pn-cab-meta,.pn-cab-linea,.rp-barra,.rp-chips,.pn-avisos,.pn-cajon,.pn-velo,.pn-saltar,.pn-como{display:none !important}
   .pn-app{display:block !important}
   .pn-cont{padding:0 !important;max-width:none !important}
   .pn-cab{display:block !important;margin:0 0 6pt !important;padding:0 !important;border:0 !important}
   .rp-sec,.vol-ind{break-inside:avoid;page-break-inside:avoid}
   .rp-tw{overflow:visible}
-  .rp-tw .pn-tabla{min-width:0;width:100%;font-size:8.5pt}
+  .rp-tw .pn-tabla{min-width:0;width:100%;font-size:8pt}
+  .rp-tw .pn-tabla :is(th,td){padding:3pt 4pt}
+  .rp-tw .pn-tabla th{white-space:normal;letter-spacing:0;font-size:7pt}
   .pn-tabla tr{break-inside:avoid}
   .rp-aviso{background:transparent !important;color:var(--ink) !important}
 }
-@media (prefers-reduced-motion:reduce){ .pn-lado{transition:none} }
+@media (prefers-reduced-motion:reduce){ .pn-lado,.pn-lado *{transition:none} }
 </style>
 </head><body class="pn-body">
 <a class="pn-saltar" href="#pn-contenido">Saltar al contenido</a>
@@ -40888,47 +41296,42 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <div class="pn-lado-cab"><button type="button" class="pn-b2" id="pn-lado-x">Cerrar menú</button></div>
 <a class="pn-marca" href="#hoy"><b>Give&amp;Grow</b><span>Panel interno</span></a>
 <div role="navigation" aria-label="Secciones del panel">
-<!-- EL MENÚ POR TAREAS (ítem 44, 30 oct 2026). Antes eran 10 grupos por
-     departamento; ahora, cinco por lo que se va a HACER, más Inicio. Ninguna
-     sección cambió de dirección (#vista): solo de grupo.
-     «DIARIO» (18 dic 2026): Inicio pasó a ser este bloque, con lo que se usa
-     todos los días SIEMPRE a la vista. Aportes, Transferencias, Conciliar,
-     Contactos y Fundaciones están aquí Y en su grupo de siempre (enlaces
-     duplicados, misma dirección): quien los busca donde estaban los sigue
-     encontrando. Los grupos de abajo se pliegan; ver «LOS GRUPOS PLEGABLES» en
-     el JS. Regalos de diciembre sale y vuelve SOLO (22 dic 2026): se ve
-     mientras la campaña no esté cerrada o le quede trabajo (cartas, cierre,
-     borrado de datos, regalos sin entregar); si no, se oculta. Nace oculto y
-     lo muestra el JS; ver «REGALOS EN DIARIO». En «Otras pantallas» sigue
-     siempre. -->
+<!-- EL MENÚ POR TAREAS (ítem 44, 30 oct 2026; corto desde el 25 dic 2026).
+     Arriba, «Diario»: lo de todos los días, siempre a la vista. Abajo, lo demás
+     por lo que se va a HACER, plegable; ver «LOS GRUPOS PLEGABLES» en el JS.
+     · CADA SECCIÓN SALE UNA SOLA VEZ. Llegó a tener 48 enlaces con cinco
+       repetidos («Diario» y su grupo), y lo repetido no ayuda a encontrar: hace
+       dudar de si son dos cosas. Lo que está en «Diario» solo está ahí.
+     · «Revisar y aprobar» se unió a «Atender»: las dos son alguien que espera
+       una respuesta nuestra, y para dar con una fundación había que saber cuál.
+     · LO QUE NO TIENE NADA TODAVÍA NO SALE: el JS lo saca y lo reúne en «Sin
+       usar todavía», al final (ver «LO QUE NO SE USA TODAVÍA»). Vuelve solo.
+     · «Regalos de diciembre» sale y vuelve SOLO en «Diario» (22 dic 2026): se
+       ve mientras la campaña no esté cerrada o le quede trabajo; si no, está en
+       «Sistema y más». Ver «REGALOS EN DIARIO».
+     Ninguna dirección (#vista) ha cambiado nunca: los marcadores y los enlaces
+     de correos viejos siguen sirviendo. -->
 <div class="pn-grupo pn-diario">
   <p class="pn-gt">Diario</p>
   <a class="pn-it" href="#hoy" data-pn-ir="hoy">Hoy<span class="pn-n" data-pn-n="hoy"></span></a>
-  <a class="pn-it" href="#tareas" data-pn-ir="tareas">Tareas<span class="pn-n" data-pn-n="tareas"></span></a>
   <a class="pn-it" href="#finanzas/aportes" data-pn-ir="finanzas/aportes">Aportes<span class="pn-n" data-pn-n="finanzas/aportes"></span></a>
   <a class="pn-it" href="#finanzas/transferencias" data-pn-ir="finanzas/transferencias">Transferencias<span class="pn-n" data-pn-n="finanzas/transferencias"></span></a>
-  <a class="pn-it" href="#finanzas/conciliar" data-pn-ir="finanzas/conciliar">Conciliar<span class="pn-n" data-pn-n="finanzas/conciliar"></span></a>
   <a class="pn-it" href="#personas/contactos" data-pn-ir="personas/contactos">Contactos<span class="pn-n" data-pn-n="personas/contactos"></span></a>
   <a class="pn-it" href="#alianzas/fundaciones" data-pn-ir="alianzas/fundaciones">Fundaciones</a>
+  <a class="pn-it" href="#tareas" data-pn-ir="tareas">Tareas<span class="pn-n" data-pn-n="tareas"></span></a>
   <a class="pn-it fuera" href="/admin/regalos" id="pn-diario-regalos" hidden title="Abre su propia pantalla, fuera de este panel">Regalos de diciembre<span class="pn-n" data-pn-n="regalos"></span></a>
 </div>
-<!-- Atender: lo que llega de afuera y espera una respuesta a una persona. -->
+<!-- Atender: alguien de afuera espera una respuesta o una decisión del equipo. -->
 <div class="pn-grupo" data-pn-grupo="atender">
   <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-atender"><span>Atender</span><span class="pn-n" data-pn-gn="atender"></span></button>
   <div class="pn-gl" id="pn-g-atender">
   <a class="pn-it" href="#alianzas/red" data-pn-ir="alianzas/red">Solicitudes a la red<span class="pn-n" data-pn-n="alianzas/red"></span></a>
+  <a class="pn-it" href="#revisar" data-pn-ir="revisar">Bandeja de revisión<span class="pn-n" data-pn-n="revisar"></span></a>
   <a class="pn-it" href="#quejas/ordinaria" data-pn-ir="quejas/ordinaria">Quejas y sugerencias<span class="pn-n" data-pn-n="quejas/ordinaria"></span></a>
   <a class="pn-it" href="#quejas/confidencial" data-pn-ir="quejas/confidencial">Ruta confidencial</a>
   <a class="pn-it" href="#mmc/casas" data-pn-ir="mmc/casas">Casas de Mira Mi Casa<span class="pn-n" data-pn-n="mmc/casas"></span></a>
   <a class="pn-it" href="#alianzas/ofrecimientos" data-pn-ir="alianzas/ofrecimientos">Ofrecimientos en especie<span class="pn-n" data-pn-n="alianzas/ofrecimientos"></span></a>
   <a class="pn-it" href="#alianzas/socialfest" data-pn-ir="alianzas/socialfest">Social Fest<span class="pn-n" data-pn-n="alianzas/socialfest"></span></a>
-  </div>
-</div>
-<!-- Revisar y aprobar: lo que espera una decisión del equipo antes de publicarse o de contar. -->
-<div class="pn-grupo" data-pn-grupo="revisar">
-  <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-revisar"><span>Revisar y aprobar</span><span class="pn-n" data-pn-gn="revisar"></span></button>
-  <div class="pn-gl" id="pn-g-revisar">
-  <a class="pn-it" href="#revisar" data-pn-ir="revisar">Bandeja de revisión<span class="pn-n" data-pn-n="revisar"></span></a>
   <a class="pn-it" href="#alianzas/apadrinamiento" data-pn-ir="alianzas/apadrinamiento">Apadrinamiento<span class="pn-n" data-pn-n="alianzas/apadrinamiento"></span></a>
   <a class="pn-it" href="#meal/red" data-pn-ir="meal/red">Indicadores de la red<span class="pn-n" data-pn-n="meal/red"></span></a>
   </div>
@@ -40939,64 +41342,52 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   <a class="pn-it" href="#finanzas/resumen" data-pn-ir="finanzas/resumen">Resumen<span class="pn-n" data-pn-n="finanzas/resumen"></span></a>
   <a class="pn-it" href="#finanzas/banco" data-pn-ir="finanzas/banco">Banco<span class="pn-n" data-pn-n="finanzas/banco"></span></a>
   <a class="pn-it" href="#finanzas/conciliar" data-pn-ir="finanzas/conciliar">Conciliar<span class="pn-n" data-pn-n="finanzas/conciliar"></span></a>
-  <a class="pn-it" href="#finanzas/aportes" data-pn-ir="finanzas/aportes">Aportes<span class="pn-n" data-pn-n="finanzas/aportes"></span></a>
-  <a class="pn-it" href="#finanzas/transferencias" data-pn-ir="finanzas/transferencias">Transferencias<span class="pn-n" data-pn-n="finanzas/transferencias"></span></a>
-  <a class="pn-it" href="#finanzas/pagos" data-pn-ir="finanzas/pagos">Pagos sin aporte<span class="pn-n" data-pn-n="finanzas/pagos"></span></a>
-  <a class="pn-it" href="#finanzas/membresias" data-pn-ir="finanzas/membresias">Membresías y carnets<span class="pn-n" data-pn-n="finanzas/membresias"></span></a>
   <a class="pn-it" href="#finanzas/vencimientos" data-pn-ir="finanzas/vencimientos">Vencimientos<span class="pn-n" data-pn-n="finanzas/vencimientos"></span></a>
   <a class="pn-it" href="#finanzas/egresos" data-pn-ir="finanzas/egresos">Egresos<span class="pn-n" data-pn-n="finanzas/egresos"></span></a>
   <a class="pn-it" href="#finanzas/proveedores" data-pn-ir="finanzas/proveedores">Proveedores<span class="pn-n" data-pn-n="finanzas/proveedores"></span></a>
+  <a class="pn-it" href="#finanzas/membresias" data-pn-ir="finanzas/membresias">Membresías y carnets<span class="pn-n" data-pn-n="finanzas/membresias"></span></a>
   <a class="pn-it" href="#finanzas/paypal" data-pn-ir="finanzas/paypal">PayPal<span class="pn-n" data-pn-n="finanzas/paypal"></span></a>
+  <a class="pn-it" href="#finanzas/pagos" data-pn-ir="finanzas/pagos">Pagos sin aporte<span class="pn-n" data-pn-n="finanzas/pagos"></span></a>
   </div>
 </div>
-<!-- Acompañar la red: las fichas de quienes ya son parte: se consultan y se editan. -->
+<!-- Acompañar la red: lo que pasa con quienes ya son parte. -->
 <div class="pn-grupo" data-pn-grupo="red">
   <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-red"><span>Acompañar la red</span><span class="pn-n" data-pn-gn="red"></span></button>
   <div class="pn-gl" id="pn-g-red">
-  <a class="pn-it" href="#alianzas/fundaciones" data-pn-ir="alianzas/fundaciones">Fundaciones</a>
+  <a class="pn-it" href="#entregas" data-pn-ir="entregas">Actas de entrega<span class="pn-n" data-pn-n="entregas"></span></a>
+  <a class="pn-it" href="#personas/voluntariado" data-pn-ir="personas/voluntariado">Voluntariado<span class="pn-n" data-pn-n="personas/voluntariado"></span></a>
   <a class="pn-it" href="#alianzas/dar" data-pn-ir="alianzas/dar">Dar y recibir<span class="pn-n" data-pn-n="alianzas/dar"></span></a>
   <a class="pn-it" href="#alianzas/costos" data-pn-ir="alianzas/costos">Costos de impacto</a>
   <a class="pn-it" href="#alianzas/tarjetas" data-pn-ir="alianzas/tarjetas">Tarjetas del HUB</a>
-  <a class="pn-it" href="#personas/contactos" data-pn-ir="personas/contactos">Contactos<span class="pn-n" data-pn-n="personas/contactos"></span></a>
-  <a class="pn-it" href="#personas/voluntariado" data-pn-ir="personas/voluntariado">Voluntariado<span class="pn-n" data-pn-n="personas/voluntariado"></span></a>
   <a class="pn-it" href="#personas/ingenieros" data-pn-ir="personas/ingenieros">Ingenieros<span class="pn-n" data-pn-n="personas/ingenieros"></span></a>
   <a class="pn-it" href="#mmc/inspecciones" data-pn-ir="mmc/inspecciones">Inspecciones en terreno<span class="pn-n" data-pn-n="mmc/inspecciones"></span></a>
-  <a class="pn-it" href="#entregas" data-pn-ir="entregas">Actas de entrega<span class="pn-n" data-pn-n="entregas"></span></a>
   </div>
 </div>
-<!-- Rendir cuentas: lo que se le muestra a otros: la contadora, el Board de Asesores, un financiador. -->
+<!-- Rendir cuentas: lo que se le muestra a otros: la contadora, el Board de Asesores, un financiador.
+     Los seis informes del año son UNA entrada; dentro se pasa de uno a otro. -->
 <div class="pn-grupo" data-pn-grupo="cuentas">
   <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-cuentas"><span>Rendir cuentas</span><span class="pn-n" data-pn-gn="cuentas"></span></button>
   <div class="pn-gl" id="pn-g-cuentas">
-  <a class="pn-it" href="#reportes/donaciones" data-pn-ir="reportes/donaciones">Donaciones del año</a>
-  <a class="pn-it" href="#reportes/donantes" data-pn-ir="reportes/donantes">Donantes del año</a>
-  <a class="pn-it" href="#reportes/fundaciones" data-pn-ir="reportes/fundaciones">Por fundación</a>
-  <a class="pn-it" href="#reportes/voluntariado" data-pn-ir="reportes/voluntariado">Voluntariado del año</a>
-  <a class="pn-it" href="#reportes/mmc" data-pn-ir="reportes/mmc">Mira Mi Casa del año</a>
-  <a class="pn-it" href="#reportes/banco" data-pn-ir="reportes/banco">Banco y panel</a>
+  <a class="pn-it" href="#reportes/donaciones" data-pn-ir="reportes/donaciones" data-pn-tambien="reportes/donantes reportes/fundaciones reportes/voluntariado reportes/mmc reportes/banco">Informes del año</a>
   <a class="pn-it" href="#meal/indicadores" data-pn-ir="meal/indicadores">Indicadores MEAL<span class="pn-n" data-pn-n="meal/indicadores"></span></a>
+  <a class="pn-it" href="#legal/documentos" data-pn-ir="legal/documentos">Documentos legales<span class="pn-n" data-pn-n="legal/documentos"></span></a>
   <a class="pn-it" href="#meal/board" data-pn-ir="meal/board">Board de Asesores<span class="pn-n" data-pn-n="meal/board"></span></a>
   <a class="pn-it" href="#cuentas/boletin" data-pn-ir="cuentas/boletin">Boletín a donantes</a>
-  <a class="pn-it" href="#legal/documentos" data-pn-ir="legal/documentos">Documentos legales<span class="pn-n" data-pn-n="legal/documentos"></span></a>
   </div>
 </div>
+<!-- Sistema, y las pantallas internas que viven fuera de este panel. -->
 <div class="pn-grupo" data-pn-grupo="sistema">
-  <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-sistema"><span>Sistema</span><span class="pn-n" data-pn-gn="sistema"></span></button>
+  <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-sistema"><span>Sistema y más</span><span class="pn-n" data-pn-gn="sistema"></span></button>
   <div class="pn-gl" id="pn-g-sistema">
   <a class="pn-it" href="#sistema/salud" data-pn-ir="sistema/salud">Salud<span class="pn-n" data-pn-n="sistema/salud"></span></a>
   <a class="pn-it" href="#sistema/correos" data-pn-ir="sistema/correos">Correos<span class="pn-n" data-pn-n="sistema/correos"></span></a>
-  </div>
-</div>
-<!-- Las otras pantallas internas, que viven fuera de este panel. -->
-<div class="pn-grupo" data-pn-grupo="otras">
-  <button type="button" class="pn-gt pn-gb" aria-expanded="true" aria-controls="pn-g-otras"><span>Otras pantallas</span><span class="pn-n" data-pn-gn="otras"></span></button>
-  <div class="pn-gl" id="pn-g-otras">
   <a class="pn-it fuera" href="/triaje">Triaje de casas</a>
   <a class="pn-it fuera" href="/admin/ruta">Ruta de visitas</a>
-  <a class="pn-it fuera" href="/admin/regalos">Regalos de diciembre</a>
   <a class="pn-it fuera" href="/firma">Firma de certificados</a>
+  <a class="pn-it fuera" href="/admin/regalos" id="pn-otras-regalos">Regalos de diciembre</a>
   </div>
 </div>
+<a class="pn-it pn-sinusar" id="pn-sinusar" href="#herramientas" data-pn-ir="herramientas" hidden>Sin usar todavía<span id="pn-sinusar-n"></span></a>
 </div>
 </aside>
 
@@ -41009,12 +41400,12 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
     <label for="q" class="pn-oculto">Buscar en el panel</label>
     <input id="q" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false"
            aria-controls="busca-res" aria-autocomplete="list"
-           placeholder="Buscar: nombre, correo, teléfono, documento, GG-, EG-, AE-, MB-…">
+           placeholder="Buscar una persona, un número o una sección…">
     <kbd class="bus-atajo" aria-hidden="true">/</kbd>
     <div id="busca-res" class="bus-pop" role="listbox" aria-label="Resultados de la búsqueda" hidden></div>
   </form>
   <!-- Fase 5: una tarea desde cualquier sección, sin salir de lo que se hace. -->
-  <button type="button" class="pn-b2 pn-mas" id="pn-tarea" title="Anotar una tarea">+ Tarea</button>
+  <button type="button" class="pn-b2 pn-mas" id="pn-tarea" title="Anotar una tarea" aria-label="Anotar una tarea">+<span> Tarea</span></button>
   <p class="pn-quien" id="quien">Cargando…</p>
 </header>
 
@@ -41022,7 +41413,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <!-- La cabecera de la sección abierta. La escribe el panel con lo que dice
      VISTAS (adminJS): área, título, una línea de propósito y su acción. -->
 <header class="pn-cab" id="pn-cab">
-  <p class="pn-cab-ey" id="pn-cab-ey">Inicio</p>
+  <p class="pn-cab-ey" id="pn-cab-ey">Diario</p>
   <h1 id="pn-cab-t" tabindex="-1">Hoy</h1>
   <p class="pn-cab-linea" id="pn-cab-linea"></p>
   <p class="pn-cab-meta" id="pn-cab-meta" aria-live="polite"></p>
@@ -41094,14 +41485,19 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <!-- Aportes. La tabla pide al servidor solo la página que se ve: es la única
      de Finanzas que crece sin techo. -->
 <section class="pn-vista" data-vista="finanzas/aportes" id="sec-aportes" hidden>
+<div class="ap-cab">
+<div id="resumen" class="ap-dinero"></div>
 <details class="pn-como"><summary>Cómo funciona</summary><div>
 <p>Un aporte queda <strong>pagado</strong> cuando la pasarela confirma el cobro, o cuando alguien confirma una transferencia contra el extracto. Desde aquí no se puede marcar un pago a mano: así el rastreo que ve el donante significa algo.</p>
 <p>El <strong>recibo</strong> sale solo al confirmarse el pago. El <strong>certificado</strong> no: lo firman el Representante Legal y la Revisora Fiscal bajo la gravedad de juramento, así que se emite desde aquí, revisando los datos del donante.</p>
 <p>Lo único que se marca a mano es lo que pasa en terreno: «A distribución» y «Entregado». Un <strong>intento sin pagar</strong> es alguien que abrió el pago y no lo terminó: no es dinero y no se suma. La <strong>fecha</strong> es la del dinero: la del extracto en una transferencia, la de la aprobación en la pasarela, y la de cuando se abrió si nunca se pagó. Los pesos y los dólares se suman por separado: no se convierten.</p>
-<p><strong>Tipo:</strong> «Membresía» es un aporte atado a un cobro automático (Wompi o PayPal); «Mensual o anual» es un aporte recurrente que la persona paga cada vez. Toca una fila para ver todo el aporte.</p>
+<p><strong>Tipo:</strong> «Membresía» es un aporte atado a un cobro automático (Wompi o PayPal); «Mensual o anual» es un aporte recurrente que la persona paga cada vez.</p>
+<p><strong>Siguiente paso</strong> enseña solo lo que toca ahora en cada aporte. Todo lo demás —emitir un certificado que no pidieron, reenviarlo, anularlo, decir que ya tiene uno, conciliar con Wompi— está al abrir el aporte: toca su fila.</p>
 </div></details>
-<div id="resumen" class="vol-ind" aria-label="Cifras de los aportes"></div>
-<div id="cert-estado" class="cert-estado" aria-live="polite"></div>
+<details class="pn-como" id="cert-como"><summary>Certificados: firma, números y Drive</summary><div id="cert-estado"><p>Se pide al abrir la sección.</p></div></details>
+</div>
+<div id="ap-chips" class="pn-chips" role="group" aria-label="Filtrar los aportes"></div>
+<div id="cert-urge" aria-live="polite"></div>
 <div id="tb-aportes" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
 </section>
 
@@ -41145,17 +41541,17 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
      que alguien se ocupó. Una fecha nueva o corregida es un PR, no un clic. -->
 <section class="pn-vista" data-vista="finanzas/vencimientos" id="sec-vencimientos" hidden>
 <details class="pn-como"><summary>Cómo funciona</summary><div>
-<p><strong>Marcar no presenta nada:</strong> solo deja constancia de que alguien se ocupó. Las que dicen «solo si…» se marcan «No aplicó este periodo» cuando no aplicaron: un mes sin retenciones también se cierra.</p>
+<p><strong>Marcar no presenta nada:</strong> solo deja constancia de que alguien se ocupó. Las que dicen «solo si…» se marcan «No aplicó» cuando no aplicaron: un mes sin retenciones también se cierra.</p>
 <p>«Por confirmar» es una fecha calculada con la regla y todavía no publicada. Lo vencido y lo que vence en 14 días sale en «Hoy»; lo vencido o a tres días llega además en el correo diario a contabilidad.</p>
 <p>Qué aplica, qué no y de dónde sale cada fecha está en ops/obligaciones.md. Una fecha nueva o corregida se cambia en el sistema, no desde esta pantalla.</p>
 </div></details>
 <div class="eg-acciones">
   <label class="eg-check"><input type="checkbox" id="ob-todo"> Ver todo el calendario, no solo los próximos 120 días</label>
 </div>
-<div class="med-tw"><table class="med-tbl" id="ob-tabla">
+<div class="med-tw"><table class="ob-t med-tbl" id="ob-tabla">
 <thead><tr>
-<th scope="col">Fecha</th><th scope="col">Entidad</th><th scope="col">Obligación</th>
-<th scope="col">Estado</th><th scope="col">Acción</th>
+<th scope="col" class="med-c">Fecha</th><th scope="col" class="med-c">Entidad</th><th scope="col" class="med-sn">Obligación</th>
+<th scope="col" class="med-c">Estado</th><th scope="col">Acción</th>
 </tr></thead><tbody id="ob-filas"><tr><td colspan="5" class="mu">Se pide al abrir la sección.</td></tr></tbody>
 </table></div>
 <p class="msg" id="ob-msg"></p>
@@ -41210,12 +41606,12 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <!-- Lo que salió de un evento (Social Fest 2026), por puerta. Lo rellena
      pintarEventosInsc; vacío si ningún evento tiene inscripciones. -->
 <p id="i-eventos" class="mu" style="font-size:var(--fs-13);margin:0"></p>
-<div id="i-filtros" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"></div>
+<div id="i-filtros" class="pn-chips" role="group" aria-label="Filtrar las solicitudes"></div>
 <div class="med-tw"><table class="med-tbl">
 <thead><tr>
-<th scope="col">Tipo</th><th scope="col">Quién</th><th scope="col">Lo que hay que saber</th>
-<th scope="col">Contacto</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Acción</th>
-</tr></thead><tbody id="i-filas"><tr><td colspan="7" class="mu">Se pide al abrir la sección.</td></tr></tbody>
+<th scope="col">Quién</th><th scope="col" class="med-sn">Lo que hay que saber</th><th scope="col" class="med-sn">Contacto</th>
+<th scope="col" class="med-c">Fecha</th><th scope="col" class="med-c">Estado</th><th scope="col">Acción</th>
+</tr></thead><tbody id="i-filas"><tr><td colspan="6" class="mu">Se pide al abrir la sección.</td></tr></tbody>
 </table></div>
 </section>
 
@@ -41260,8 +41656,8 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 
 <section class="pn-vista" data-vista="alianzas/fundaciones" id="sec-fundaciones" hidden>
 <details class="pn-como"><summary>Cómo funciona</summary><div>
-<p>Una fila por fundación con solicitud, menos las archivadas. <strong>Abrir</strong> deja editar su contacto, el formulario con que aplicó, su vínculo con <strong>partners.json</strong> (que une la solicitud con sus donaciones), los correos que pueden entrar al portal y su perfil.</p>
-<p>Lo que se edita aquí no cambia el sitio público: el sitio sale de partners.json. Las autorizaciones de la ficha no se editan: cambian con un documento de la fundación.</p>
+<p>Una fila por fundación con solicitud, menos las archivadas. <strong>Toca la fila</strong> (o «Abrir») para editar su contacto, el formulario con que aplicó, su vínculo con la red (que une la solicitud con sus donaciones), los correos que pueden entrar al portal y su perfil.</p>
+<p>Lo que se edita aquí no cambia el sitio público, que se actualiza aparte. Las autorizaciones de la ficha no se editan: cambian con un documento de la fundación.</p>
 </div></details>
 <div id="tb-fund"><p class="mu">Se pide al abrir la sección.</p></div>
 </section>
@@ -41292,7 +41688,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <div class="med-tw"><table class="med-tbl">
 <thead><tr>
 <th scope="col">Qué</th><th scope="col">Cantidad</th><th scope="col">Cuándo</th>
-<th scope="col">Quién</th><th scope="col">Ciudad</th><th scope="col">Estado</th><th scope="col">Acción</th>
+<th scope="col">Quién</th><th scope="col">Ciudad</th><th scope="col" class="med-c">Estado</th><th scope="col">Acción</th>
 </tr></thead><tbody id="o-filas"><tr><td colspan="7" class="mu">Se pide al abrir la sección.</td></tr></tbody>
 </table></div>
 </section>
@@ -41332,8 +41728,8 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 </div></details>
 <div class="med-tw"><table class="med-tbl">
 <thead><tr>
-<th scope="col">Caso</th><th scope="col">Prioridad</th><th scope="col">Dónde</th>
-<th scope="col">Contacto</th><th scope="col">La casa</th><th scope="col">Estado</th>
+<th scope="col">Caso</th><th scope="col" class="med-c">Prioridad</th><th scope="col">Dónde</th>
+<th scope="col">Contacto</th><th scope="col">La casa</th><th scope="col" class="med-c">Estado</th>
 <th scope="col">Acción</th>
 </tr></thead><tbody id="cs-filas"><tr><td colspan="7" class="mu">Se pide al abrir la sección.</td></tr></tbody>
 </table></div>
@@ -41410,10 +41806,23 @@ sabes que está mal.</p>
 <div id="doc-convenios"><p class="mu">Se pide al abrir la sección.</p></div>
 </section>
 
+<!-- LO QUE NO SE USA TODAVÍA (25 dic 2026): lo arma el JS con lo que dice VISTAS. -->
+<section class="pn-vista" data-vista="herramientas" id="sec-herramientas" hidden>
+<div id="hr-caja"><p class="mu">Mirando qué secciones tienen algo…</p></div>
+</section>
+
 <!-- ============================ REPORTES ============================ -->
 <!-- Fase 5. Una sola sección para los cinco informes: cada dirección
      (#reportes/donaciones…) es un alias de ésta y pinta el suyo. -->
 <section class="pn-vista" data-vista="reportes/donaciones" data-alias="reportes/donantes reportes/fundaciones reportes/voluntariado reportes/mmc reportes/banco" id="sec-reportes" hidden>
+<div class="pn-chips rp-chips" role="navigation" aria-label="Informes del año">
+  <a class="pn-chip" href="#reportes/donaciones" data-pn-ir="reportes/donaciones">Donaciones</a>
+  <a class="pn-chip" href="#reportes/donantes" data-pn-ir="reportes/donantes">Donantes</a>
+  <a class="pn-chip" href="#reportes/fundaciones" data-pn-ir="reportes/fundaciones">Por fundación</a>
+  <a class="pn-chip" href="#reportes/voluntariado" data-pn-ir="reportes/voluntariado">Voluntariado</a>
+  <a class="pn-chip" href="#reportes/mmc" data-pn-ir="reportes/mmc">Mira Mi Casa</a>
+  <a class="pn-chip" href="#reportes/banco" data-pn-ir="reportes/banco">Banco y panel</a>
+</div>
 <div class="fin-barra rp-barra">
   <label>Año<select id="rp-anio" aria-label="Año del reporte"></select></label>
   <span class="tb-sep"></span>
@@ -41485,18 +41894,18 @@ sabes que está mal.</p>
 <p>Lo que llega <strong>por WhatsApp, por correo, por teléfono o en persona</strong> también se anota aquí, con el día en que llegó: si no, no cuenta para el plazo ni para el indicador. Se le da un código igual que en el formulario, para que la persona consulte en qué va.</p>
 <p>Plazos (decididos el 27 oct 2026): <strong>acuse en 3 días hábiles</strong> a quien llegó por WhatsApp, correo o de viva voz (el formulario ya lo da con el código); <strong>respuesta de fondo en 21 días calendario</strong> (QUEJAS_PLAZO_DIAS), pasados los cuales sube a Urgente; y si la queja procede, <strong>plan de mejora en 30 días</strong> desde la respuesta: qué se cambia, quién y para cuándo, anotado en la respuesta. El formulario público no publica ningún plazo.</p>
 </div></details>
-<p><button type="button" class="pn-b2" data-qj-anotar="ordinaria">Anotar una que llegó por WhatsApp, correo o en persona…</button></p>
+<p class="qj-anotar"><button type="button" class="pn-b2" data-qj-anotar="ordinaria">Anotar una que llegó por WhatsApp, correo o en persona…</button></p>
 <div id="tb-qj" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
 </section>
 
 <section class="pn-vista" data-vista="quejas/confidencial" id="sec-quejas-conf" hidden>
 <details class="pn-como"><summary>Cómo funciona</summary><div>
 <p>Es la ruta de <strong>conductas inapropiadas, abuso, explotación o corrupción</strong>. Va aparte a propósito: nadie denuncia a su interlocutor ante su interlocutor. No entra a «Hoy» ni al correo diario.</p>
-<p>Con <strong>QUEJAS_PUNTO_FOCAL</strong> configurado, solo esas sesiones la abren y solo a ellas les llega el aviso. Sin él, la ve quien entra a /admin, y esta pantalla lo dice.</p>
+<p>Cuando hay un <strong>punto focal</strong> designado, solo esa persona la abre y solo a ella le llega el aviso. Mientras no lo haya, la ve quien entra a /admin, y esta pantalla lo dice.</p>
 <p>Si lo que se cuenta puede ser un delito, la ley obliga a ponerlo en conocimiento de la autoridad. El formulario nunca pide datos de un menor de edad.</p>
 <p>Si te lo contaron por WhatsApp, por teléfono o en persona, <strong>anótalo aquí aunque no seas el punto focal</strong>: el aviso le llega a él. Después no lo vas a poder ver, y eso es a propósito.</p>
 </div></details>
-<p><button type="button" class="pn-b2" data-qj-anotar="confidencial">Anotar un reporte que llegó por otro medio…</button></p>
+<p class="qj-anotar"><button type="button" class="pn-b2" data-qj-anotar="confidencial">Anotar un reporte que llegó por otro medio…</button></p>
 <div id="tb-qjc" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
 </section>
 
@@ -41768,7 +42177,79 @@ function msgFallo(x){
      de fuera se enseña el correo (lo arma el servidor con las mismas
      plantillas, ver adminPrevia), y antes de lo que destruye se dice qué se
      destruye, con un botón rojo. */
-var CAJON = { abierto: false, volver: null };
+var CAJON = { abierto: false, volver: null, n: 0, desde: 0 };
+/* NADA SE CONFIRMA CON UN DOBLE CLIC (25 dic 2026). El segundo clic caía sobre
+   lo que el primero acababa de poner debajo del dedo: el botón que confirma, el
+   fondo que cierra la ficha o la fila siguiente de «Hoy». Tres reglas, y valen
+   para todo el panel:
+   · el segundo clic de un doble clic no cuenta si cae en otro control;
+   · lo que confirma, y el fondo, no responden el primer medio segundo;
+   · una tecla Enter sostenida no pulsa nada.
+   Quien insiste sobre el mismo botón sí lo logra, apenas pasa ese medio
+   segundo; pero una ráfaga de clics confirma UNA vez: la segunda sería otro
+   certificado, sin leer. SEGUIDO son los botones hechos para pulsarse varias
+   veces en el mismo punto. */
+var CLIC_EN = null, CONFIRMO = false, CONFIRMA = "#pn-ok,#c-ok,#t-ok", SEGUIDO = "[data-bk-add],[data-bk-quitar],#c-saltar";
+document.addEventListener("click", function(e){
+  var t = e.target, b = t.closest ? (t.id === "pn-velo" ? t : t.closest("button,a")) : null;
+  var rafaga = e.detail > 1, si = !!b && b.matches(CONFIRMA), frena = false;
+  if (!rafaga) CONFIRMO = false;
+  if (si || (b && b.id === "pn-velo")) frena = Date.now() - CAJON.desde < 500 || (si && rafaga && CONFIRMO);
+  else if (b && rafaga && b !== CLIC_EN) frena = !!b.closest("#pn-cajon,#decisiones") && !b.matches(SEGUIDO);
+  if (!frena && b && fichaEspera(b)) frena = true;
+  if (frena){ e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if (si) CONFIRMO = true;
+  CLIC_EN = b;
+}, true);
+document.addEventListener("keydown", function(e){
+  if (e.repeat && e.key === "Enter" && e.target.closest && e.target.closest("#pn-cajon button,#pn-cajon a,#decisiones button")) e.preventDefault();
+}, true);
+/* LO ESCRITO SIN GUARDAR NO SE PIERDE (25 dic 2026). Las fichas de una casa, de
+   una fundación y de un contacto traen botones que las repintan o las reemplazan
+   (el paso que sigue, «Crear tarea», «Portal…», «Hecho»), y con eso borraban el
+   teléfono recién corregido o la nota a medio escribir.
+   fichaFija() recuerda cómo se pintaron los campos; sinGuardar(b) dice cuál
+   cambió, junto al botón b, y devuelve true para que espere. fichaEspera(b) lo
+   aplica a TODOS los botones de la ficha, menos los que guardan, cierran o
+   copian (NO_ESPERA): uno nuevo queda cuidado sin acordarse de nada.
+   alDia(f) repinta desde fuera (un «Deshacer») solo si no hay nada escrito. */
+var FICHA_FIJA = null, NO_ESPERA = "[data-pn-cerrar],#f-no,[data-guardar],#sg-guardar,#fz-guardar-datos,#fz-guardar-tema,#fz-guardar-perfil,#fz-agregar,[data-fz-quitar],[data-enlace]";
+/* Lo que solo acompaña a otro dato no cuenta como pendiente. */
+var ACOMPANA = /^(f-motivo|sg-(tipo|fecha|proxf))$/;
+function fichaEspera(b){
+  return !!FICHA_FIJA && CAJON.abierto && FICHA_FIJA.n === CAJON.n && b.matches('#pn-cajon button,#pn-cajon a[href^="#"]') && !b.matches(NO_ESPERA) && sinGuardar(b);
+}
+function alDia(f){
+  if (!tocados().length){ f(); return; }
+  avisar("La ficha se pone al día cuando guardes lo que estás escribiendo.");
+}
+function valorCampo(x){ return x.type === "checkbox" || x.type === "radio" ? String(x.checked) : x.value.trim(); }
+function fichaFija(){
+  FICHA_FIJA = { n: CAJON.n, l: [].map.call(document.querySelectorAll("#pn-cajon-cuerpo input,#pn-cajon-cuerpo select,#pn-cajon-cuerpo textarea"),
+    function(x){ return [x, valorCampo(x)]; }) };
+}
+function tocados(){
+  var f = FICHA_FIJA; if (!f || f.n !== CAJON.n) return [];
+  return f.l.filter(function(p){ return !ACOMPANA.test(p[0].id) && document.contains(p[0]) && valorCampo(p[0]) !== p[1]; }).map(function(p){ return p[0]; });
+}
+function nombreCampo(x){
+  var l = x.closest("label"), t = l && l.querySelector("span");
+  t = !l ? "" : t ? t.textContent : l.firstChild && l.firstChild.nodeType === 3 ? l.firstChild.textContent : x.tagName === "INPUT" ? l.textContent : "";
+  return t.trim();
+}
+function sinGuardar(b){
+  var x = tocados()[0], av = document.getElementById("fi-sin");
+  if (!x){ if (av) av.remove(); return false; }
+  var t = nombreCampo(x), junto = b.closest(".pn-nota,p") || b;
+  if (!av){ av = document.createElement("p"); av.id = "fi-sin"; av.className = "pn-error"; av.setAttribute("role", "alert"); }
+  junto.insertAdjacentElement("afterend", av);
+  av.textContent = "Cambiaste " + (t ? "«" + t + "»" : "un dato") + " y no lo has guardado. Guárdalo primero, o cierra la ficha para descartarlo.";
+  av.scrollIntoView({ block: "nearest" });
+  return true;
+}
+/* Lo que llega tarde no pisa lo que ya se abrió: var sigue = cajonVivo(); se
+   llama justo después de cajonAbrir, y la respuesta pregunta sigue(). */
+function cajonVivo(){ var n = CAJON.n; return function(){ return CAJON.abierto && CAJON.n === n; }; }
 function cajonAbrir(o){
   var c = document.getElementById("pn-cajon"), v = document.getElementById("pn-velo");
   if (!c) return;
@@ -41776,6 +42257,7 @@ function cajonAbrir(o){
      cajón (310) se abría debajo de él (320), medio tapado. */
   cerrarMenu();
   formaDevolver();
+  CASO_ABIERTO = null; CERT_EN = null;
   if (!CAJON.abierto) CAJON.volver = document.activeElement;
   c.classList.toggle("ancho", !!o.ancho);
   c.classList.toggle("peligro", !!o.peligro);
@@ -41783,12 +42265,16 @@ function cajonAbrir(o){
   document.getElementById("pn-cajon-t").textContent = o.titulo || "";
   cajonCuerpo(o.cuerpo || "");
   cajonPie(o.pie || "");
-  c.hidden = false; v.hidden = false; CAJON.abierto = true;
+  c.hidden = false; v.hidden = false; CAJON.abierto = true; CAJON.n++; CAJON.desde = Date.now();
   document.body.style.overflow = "hidden";
   document.getElementById("pn-cajon-cuerpo").scrollTop = 0;
   var foco = o.foco ? document.getElementById(o.foco) : null;
   (foco || document.getElementById("pn-cajon-t")).focus();
 }
+/* La altura del pie, para que los avisos queden encima (25 dic 2026). */
+if (window.ResizeObserver && document.getElementById("pn-cajon-pie")) new ResizeObserver(function(l){
+  document.documentElement.style.setProperty("--pn-pie", Math.ceil(l[0].target.offsetHeight) + "px");
+}).observe(document.getElementById("pn-cajon-pie"));
 function cajonCuerpo(html){ formaDevolver(); var b = document.getElementById("pn-cajon-cuerpo"); if (b) b.innerHTML = html; }
 function cajonPie(html){
   var p = document.getElementById("pn-cajon-pie"); if (!p) return;
@@ -41804,7 +42290,11 @@ function cajonCerrar(){
   CT_VOLVER = false; CT_FICHA = null;
   cajonCuerpo(""); cajonPie("");
   CASO_ABIERTO = null;
-  if (CAJON.volver && CAJON.volver.focus && document.contains(CAJON.volver)) CAJON.volver.focus();
+  /* Si el sitio al que volver ya no está (la lista se repintó, o se abrió desde
+     el buscador), el foco va al título de la sección y no al principio de todo. */
+  var v = CAJON.volver;
+  if (v && v.focus && v !== document.body && document.contains(v)) v.focus();
+  else { var t = document.getElementById("pn-cab-t"); if (t) t.focus({ preventScroll: true }); }
 }
 document.addEventListener("click", function(e){
   if (!e.target.closest) return;
@@ -41875,6 +42365,10 @@ function pnValor(id){ var e = document.getElementById(id); return e ? String(e.v
    del perfil— quedaba varias pantallas más abajo: el botón volvía a su estado
    y no se veía nada, así que parecía guardado. «nearest» no mueve nada si ya se
    ve, y sin texto no se desplaza. */
+/* El error de algo que se pidió desde un cajón, si ese cajón sigue abierto; si
+   ya se abrió otro, va en un aviso (25 dic 2026): salía escrito en la ficha de
+   otra cosa. n es CAJON.n en el momento de pedirlo. */
+function errorDe(n, t){ if (CAJON.abierto && CAJON.n === n) errorEnCajon(t); else avisoError(t); }
 function errorEnCajon(t){
   var e = document.getElementById("pn-err");
   if (e){ e.textContent = t || ""; if (t && e.scrollIntoView) e.scrollIntoView({ block: "nearest" }); }
@@ -41909,22 +42403,34 @@ function htmlCorreos(r, verbo){
    cada correo —a quién, asunto y texto— y solo actúa con «Confirmar y enviar».
    «hacer» devuelve una promesa: true cierra el cajón, false lo deja abierto. */
 function confirmarConCorreo(op){
-  var b = op.origen;
+  var b = op.origen, n = CAJON.n;
   if (b) b.disabled = true;
+  /* Apagar un botón le quita el foco: se le devuelve antes de abrir el cajón,
+     que al cerrarse vuelve a donde estaba. */
+  var suelta = function(){ if (!b) return; b.disabled = false; if (document.activeElement === document.body) b.focus({ preventScroll: true }); };
   pedirPrevia(op.previa).then(function(r){
-    if (b) b.disabled = false;
+    suelta();
     if (op.directoSinCorreo && !hayCorreos(r) && !r.nota){ op.hacer(b); return; }
+    /* Mientras se armaba la vista previa se abrió otra cosa: la pregunta no le
+       cae encima a lo que se esté escribiendo ahí. */
+    if (CAJON.abierto && CAJON.n !== n){
+      avisar("«" + op.titulo + "»: no se hizo nada, porque abriste otra cosa mientras se preparaba. Vuelve a pulsarlo cuando quieras."); return;
+    }
     cajonAbrir({ ey: op.ey || "Antes de confirmar", titulo: op.titulo,
       cuerpo: (op.intro || "") + '<p class="pn-h3">Lo que se envía</p>' + htmlCorreos(r) + '<p class="pn-error" id="pn-err"></p>' });
     var manda = hayCorreos(r);
     cajonPie('<button type="button" class="pn-b1" id="pn-ok">' + esc(manda ? (op.botonCorreo || "Confirmar y enviar") : (op.boton || "Confirmar")) + "</button>" +
-      '<button type="button" class="pn-b2" data-pn-cerrar="1">Cancelar</button>');
+      '<button type="button" class="pn-b2" id="pn-cancelar">Cancelar</button>');
+    document.getElementById("pn-cancelar").addEventListener("click", function(){ if (op.volver) op.volver(); else cajonCerrar(); });
     document.getElementById("pn-ok").addEventListener("click", function(){
       var ok = this; ok.disabled = true; errorEnCajon("");
-      Promise.resolve(op.hacer(ok)).then(function(cerrar){ if (cerrar) cajonCerrar(); else ok.disabled = false; });
+      Promise.resolve(op.hacer(ok)).then(function(cerrar){
+        if (!document.contains(ok)) return;
+        if (cerrar) cajonCerrar(); else ok.disabled = false;
+      });
     });
   }).catch(function(x){
-    if (b) b.disabled = false;
+    suelta();
     /* Sin vista previa no se manda a ciegas: es justo lo que esto evita. Si fue
        la sesión, «recarga» borraría lo escrito: se dice el otro camino. */
     avisoError(x && x.sesion
@@ -41951,6 +42457,7 @@ function confirmarPeligro(op){
     if (op.motivo && !m){ pnMarcar("pn-motivo", "Escribe el motivo: sin él no se hace."); document.getElementById("pn-motivo").focus(); return; }
     var ok = this; ok.disabled = true; errorEnCajon("");
     Promise.resolve(op.hacer(m, ok)).then(function(cerrar){
+      if (!document.contains(ok)) return;
       if (cerrar){ if (op.volver) op.volver(); else cajonCerrar(); } else ok.disabled = false;
     });
   });
@@ -41958,12 +42465,13 @@ function confirmarPeligro(op){
 /* Un POST que devuelve JSON: true si salió bien; si no, dice por qué en el
    cajón (o en un aviso) y devuelve false. */
 function postPanel(url, cuerpo, metodo){
+  var n = CAJON.n;
   return fetch(url, { method: metodo || "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo || {}) })
     .then(conEstado).then(function(r){
       if (r.http >= 200 && r.http < 300 && !(r.d && r.d.error)) return r.d || {};
-      errorEnCajon((r.d && (r.d.ayuda || r.d.error)) || "No se pudo (HTTP " + r.http + ").");
+      errorDe(n, (r.d && (r.d.ayuda || r.d.error)) || "No se pudo (HTTP " + r.http + ").");
       return null;
-    }).catch(function(x){ errorEnCajon(msgFallo(x)); return null; });
+    }).catch(function(x){ errorDe(n, msgFallo(x)); return null; });
 }
 
 /* UNA LISTA QUE NO LLEGA NO ESTA VACIA. Hasta el 28 sep 2026 cada bandeja hacia
@@ -41994,6 +42502,9 @@ function falloCarga(donde, http, d){
   /* Varios sitios a la vez: la portada y la seccion Salud salen de la misma
      respuesta, y las dos tienen que decir que no llego. */
   if (Array.isArray(donde)){ donde.forEach(function(x){ falloCarga(x, http, d); }); return; }
+  /* Las secciones vacías recordadas de la última visita no se pueden confirmar:
+     el menú se ve entero. */
+  if (donde === "salud" && !HOY && VACIAS.length){ VACIAS = []; aplicarVacias(); }
   var el = document.getElementById(donde);
   if (!el) return;
   var sinSesion = http === 0 || http === 401 || http === 403 || !d;
@@ -42076,25 +42587,63 @@ function pintarResumen(d){
   });
   var n = function(k){ return Number((por[k] || {}).n || 0); };
   var c = function(k){ return Number((por[k] || {}).centavos || 0); };
-  var pagN = n("aprobada") + n("en_distribucion") + n("entregada") - otrasN;
-  var pagC = c("aprobada") + c("en_distribucion") + c("entregada");
-  var celdas = [
-    [pesos(pagC), pagN + (pagN === 1 ? " aporte pagado en pesos" : " aportes pagados en pesos") + " · el dinero está en la cuenta"]];
-  Object.keys(otras).sort().reverse().forEach(function(m){ var y = otras[m];
-    celdas.push([dinero(y.c, m), y.n + (y.n === 1 ? " aporte pagado" : " aportes pagados") + " en " + m + " · sin convertir"]); });
-  celdas = celdas.concat([
-    [String(n("reportada")), "transferencias por verificar · " + pesos(c("reportada")) + " según el donante"],
-    [String(Number(d.certificados_pendientes || 0)), "certificados por emitir"],
-    [String(n("entregada")), "entregados"],
-    [String(n("intencion")), "intentos sin pagar · no es dinero"],
-    [String(n("rechazada")), "rechazados"]
-  ]);
-  box.innerHTML = celdas.map(function(x){ return "<div><b>" + esc(x[0]) + "</b><small>" + esc(x[1]) + "</small></div>"; }).join("");
+  /* EL DINERO, EN UNA LÍNEA (25 dic 2026). Eran siete fichas grandes antes de
+     la primera fila: las que cuentan son ahora filtros (pintarChipsAportes) y
+     aquí queda solo lo que está en la cuenta, cada moneda por su lado. */
+  var pagTodos = n("aprobada") + n("en_distribucion") + n("entregada"), pagN = pagTodos - otrasN;
+  var dineroL = [];
+  var decir = function(monto, cuantos){ dineroL.push("<b>" + esc(monto) + "</b> en " + cuantos + (dineroL.length ? "" : cuantos === 1 ? " aporte pagado" : " aportes pagados")); };
+  if (pagN) decir(pesos(c("aprobada") + c("en_distribucion") + c("entregada")), pagN);
+  Object.keys(otras).sort().reverse().forEach(function(m){ decir(dinero(otras[m].c, m), otras[m].n); });
+  var todos = 0; Object.keys(por).forEach(function(k){ todos += n(k); });
+  box.innerHTML = dineroL.length ? dineroL.join(" · ") : todos ? "Todavía no hay aportes pagados." : "";
+  AP_CIFRAS.n = { "": todos, confirmados: pagTodos, reportada: n("reportada"), cert_por_emitir: Number(d.certificados_pendientes || 0),
+    sin_pagar: n("intencion") + n("pendiente") + n("error"), rechazada: n("rechazada") };
+  pintarChipsAportes();
 }
+/* LAS CIFRAS QUE FILTRAN (25 dic 2026). Cada ficha lleva el MISMO filtro que
+   cuenta su número, así la cifra y la lista no se contradicen: por eso «Intentos
+   sin pagar» suma también lo pendiente y lo que dio error en la pasarela, y al
+   tocarla se limpia lo demás. Las que están en cero no salen, salvo la que está
+   puesta. «entregar» lo cuenta contarPorEntregar. */
+var AP_CIFRAS = { n: null, entregar: null };
+var AP_CHIPS = [["", "Todos"], ["confirmados", "Pagados"], ["reportada", "Por verificar"], ["cert_por_emitir", "Certificados por emitir"],
+  ["por_entregar", "Por entregar"], ["sin_pagar", "Intentos sin pagar"], ["rechazada", "Rechazados"]];
+function chipAporteOn(k){ return k ? TB_APORTES.f.estado === k : !tablaFiltrada(TB_APORTES); }
+function pintarChipsAportes(){
+  var box = document.getElementById("ap-chips"); if (!box) return;
+  if (!AP_CIFRAS.n || !AP_CIFRAS.n[""]){ ponerSiCambia(box, ""); return; }
+  var ae = document.activeElement, foco = ae && box.contains(ae) ? ae.getAttribute("data-ap-chip") : null;
+  ponerSiCambia(box, AP_CHIPS.map(function(x){
+    var on = chipAporteOn(x[0]), cu = x[0] === "por_entregar" ? AP_CIFRAS.entregar : AP_CIFRAS.n[x[0]];
+    if (!cu && !on) return "";
+    return '<button type="button" class="pn-chip" data-ap-chip="' + x[0] + '" aria-pressed="' + (on ? "true" : "false") + '">' + esc(x[1]) +
+      (cu == null ? "" : " <b>" + numCO(cu) + "</b>") + "</button>";
+  }).join(""));
+  if (foco != null){ var b = box.querySelector('[data-ap-chip="' + foco + '"]'); if (b) b.focus(); }
+}
+/* Los dirigidos por entregar no vienen en el resumen: se cuentan con el mismo
+   filtro que abre su ficha. */
+function contarPorEntregar(){
+  fetch("/api/admin/aportes?estado=por_entregar&por=1").then(conEstado).then(function(r){
+    if (r.http !== 200 || !r.d || r.d.error) return;
+    AP_CIFRAS.entregar = Number(r.d.total || 0); pintarChipsAportes();
+  }).catch(function(){ /* sin el número no sale la ficha; el filtro sigue en «Estado» */ });
+}
+document.addEventListener("click", function(e){
+  var b = e.target && e.target.closest ? e.target.closest("[data-ap-chip]") : null; if (!b) return;
+  var k = b.getAttribute("data-ap-chip");
+  /* Tocar la que ya está puesta la quita; si además había una búsqueda u otro
+     filtro, primero se queda ella sola, que es lo que cuenta su número. */
+  var f = TB_APORTES.f, sola = !TB_APORTES.q && !Object.keys(f).some(function(x){ return x !== "estado" && f[x]; });
+  TB_APORTES.deCola = null;
+  filtrarAportes(chipAporteOn(k) && sola ? "" : k);
+  pintarChipsAportes();
+});
 
 function accion(a){
   if (a.estado === "aprobada") return '<button class="copy" data-guia="' + esc(a.guia) + '" data-a="en_distribucion">A distribución</button>';
-  if (a.estado === "en_distribucion") return '<button class="copy" data-guia="' + esc(a.guia) + '" data-a="entregada">Marcar entregada</button>';
+  if (a.estado === "en_distribucion") return '<button class="copy" data-guia="' + esc(a.guia) + '" data-a="entregada">Marcar entregada…</button>';
   /* Conciliar solo donde tiene sentido: un aporte que se quedó sin confirmar.
      Es el rescate para cuando el pago ocurrió y el webhook no llegó — pasó el 12
      de agosto con GG-2026-001001, cobrada en Wompi y sin confirmar aquí. */
@@ -42141,7 +42690,7 @@ function celdaCert(a){
        tramite entero se completo y el donante no tiene nada— asi que grita. */
     if (FIRMA_ACTIVA && Number(a.cert_firmas || 0) >= 2 && !a.cert_enviado){
       return enlace + '<br><strong style="color:#A84D00">firmado, no salió</strong>' +
-        (a.correo ? '<br><button class="copy" data-cenviar="' + esc(a.certificado) + '">Reenviar al donante</button>' : "") + anular;
+        (a.correo ? '<br><button class="copy" data-cenviar="' + esc(a.certificado) + '">Enviar al donante</button>' : "") + anular;
     }
     /* Flujo apagado y emitido sin enviar: antes no habia como mandarlo despues. */
     if (!FIRMA_ACTIVA && !a.cert_enviado && a.correo){
@@ -42221,14 +42770,21 @@ function celDonante(tel){
    firma bajo juramento—; lo que desaparece es el ir y volver. Sin atajo de
    teclado: el botón recibe el foco cuando todo está listo, y nada más.
    CERT_SEGUIDO = { guias, i, hechos } o null si se abrió uno suelto. */
-var CERT_SEGUIDO = null;
+var CERT_SEGUIDO = null, CERT_EN = null, CERT_SOLO = false; /* CERT_EN: el que muestra el cajón */
 /* op.solo: sin cola (lo abre el encadenado de una transferencia recién
    confirmada, que es un trámite de un solo aporte). */
 function abrirCert(guia, op){
   op = op || {};
-  CERT_SEGUIDO = null;
+  CERT_SEGUIDO = null; CERT_SOLO = !!op.solo;
   traerCert(guia);
   if (!op.solo) colaCert(guia);
+}
+/* La tanda de los que se acaban de confirmar en lote. Sus filas se vuelven a
+   pedir: las guardadas todavía dicen «por verificar». */
+function abrirCertsDe(guias){
+  guias.forEach(function(g){ delete FILAS[g]; });
+  CERT_SEGUIDO = guias.length > 1 ? { guias: guias, i: 0, hechos: 0 } : null; CERT_SOLO = true;
+  traerCert(guias[0]);
 }
 /* La cola sale del filtro «por emitir» de Aportes, en pesos y del más viejo al
    más nuevo, con el abierto primero. Llega después de pintar: el cajón no
@@ -42238,11 +42794,14 @@ function colaCert(guia){
     var l = (r.http === 200 && r.d && r.d.aportes) || [];
     var guias = l.map(function(a){ return a.guia; });
     if (guias.indexOf(guia) < 0 || guias.length < 2) return;
+    /* Quién firma llega también aquí: sin esto, si el primero no carga, los
+       demás salían sin «Firmarlo yo ahora». */
+    FIRMA_ACTIVA = !!r.d.firma_activa; FIRMANTE = r.d.firmante || null;
     l.forEach(function(a){ if (!FILAS[a.guia]) FILAS[a.guia] = a; });
-    var ok = document.getElementById("c-ok");
-    if (!ok || ok.getAttribute("data-emitir") !== guia) return;
+    if (!CAJON.abierto || CERT_EN !== guia) return;
     CERT_SEGUIDO = { guias: [guia].concat(guias.filter(function(g){ return g !== guia; })), i: 0, hechos: 0 };
-    marcarCola();
+    var no = document.querySelector("#pn-cajon-cuerpo [data-cno]");
+    if (no) certNoCargo(guia, no.textContent); else marcarCola();
   }).catch(function(){ /* sin cola se emite igual, uno suelto */ });
 }
 /* «(2 de 7)» en el botón y «Saltar este» a su lado. */
@@ -42268,16 +42827,27 @@ function siguienteCert(){
   }
   traerCert(s.guias[s.i]);
 }
+/* Si uno no carga, la tanda no se pierde (25 dic 2026). */
+function certNoCargo(guia, t){
+  var s = CERT_SEGUIDO, hay = s && s.i + 1 < s.guias.length;
+  cajonCuerpo('<p class="pn-error" role="alert" data-cno="1">' + esc(t) + "</p>" + (hay ? '<p class="mu">Queda en «Certificados por emitir». Puedes seguir con los demás.</p>' : ""));
+  cajonPie('<button type="button" class="pn-b1" data-creintenta="' + esc(guia) + '">Reintentar</button>' +
+    (hay ? '<button type="button" class="pn-b2" data-csig="1">Seguir con el siguiente</button>' : "") +
+    '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>');
+}
 function traerCert(guia){
   if (FILAS[guia]){ pintarCert(guia, FILAS[guia]); return; }
   cajonAbrir({ ey: "Certificado de donación", titulo: "Emitir certificado · " + guia, cuerpo: '<p class="mu">Cargando el aporte…</p>' });
+  CERT_EN = guia;
+  var n = CAJON.n, sigue = function(){ return CAJON.abierto && CAJON.n === n; };
   fetch("/api/admin/aportes?guia=" + encodeURIComponent(guia)).then(conEstado).then(function(r){
+    if (!sigue()) return; /* ya se abrió otra cosa */
     var f = r.d && r.d.aportes && r.d.aportes[0];
-    if (r.http !== 200 || !f){ cajonCuerpo('<p class="pn-error">No se pudo cargar ' + esc(guia) + ".</p>"); return; }
+    if (r.http !== 200 || !f){ certNoCargo(guia, "No se pudo cargar " + guia + "."); return; }
     FIRMA_ACTIVA = !!r.d.firma_activa; FIRMANTE = r.d.firmante || null;
     FILAS[guia] = f;
     pintarCert(guia, f);
-  }).catch(function(){ cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
+  }).catch(function(){ if (sigue()) certNoCargo(guia, "No se pudo cargar " + guia + ": revisa la conexión."); });
 }
 function pintarCert(guia, a){
   var pre = a.cert_pre || {};
@@ -42341,6 +42911,7 @@ function pintarCert(guia, a){
     pie: '<button type="button" class="pn-b1" id="c-ok" data-emitir="' + esc(guia) + '" data-rotulo="Emitir" disabled>' + esc(rotuloCert("Emitir")) + "</button>" +
          botonFicha(a.correo, a.telefono, guia) +
          '<button type="button" class="pn-b2" data-pn-cerrar="1">Cancelar</button>' });
+  CERT_EN = guia;
   if (CERT_SEGUIDO) marcarCola();
   previaCert(guia);
 }
@@ -42350,6 +42921,9 @@ function pintarCert(guia, a){
 function certListo(b, base){
   b.setAttribute("data-rotulo", base);
   b.disabled = false; b.textContent = rotuloCert(base);
+  /* Medio segundo desde que está LISTO, no desde que se abrió: en una tanda, el
+     clic impaciente sobre el anterior emitía el siguiente sin leerlo. */
+  if (!b.hasAttribute("data-listo")){ b.setAttribute("data-listo", "1"); CAJON.desde = Date.now(); }
   var ae = document.activeElement, escribiendo = ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);
   if (!escribiendo && pnValor("c-nombre") && pnValor("c-doc") && pnValor("c-ciudad")) b.focus();
 }
@@ -42388,6 +42962,14 @@ document.addEventListener("click", function(e){
     siguienteCert(); return;
   }
   if (e.target.closest("[data-csig]")){ siguienteCert(); return; }
+  var cre = e.target.closest("[data-creintenta]");
+  if (cre){
+    var gRe = cre.getAttribute("data-creintenta");
+    traerCert(gRe); if (!CERT_SEGUIDO && !CERT_SOLO) colaCert(gRe);
+    return;
+  }
+  var ct = e.target.closest("[data-ctanda]");
+  if (ct){ abrirCertsDe(ct.getAttribute("data-ctanda").split(" ")); return; }
 });
 /* El correo que saldría al emitir, si se marcó «Enviarlo». Con la firma
    encendida no sale nada al emitir, y la vista previa lo dice. */
@@ -42509,10 +43091,10 @@ function esTramoCert(f){ return Object.prototype.hasOwnProperty.call(CERT_FILTRO
 var CERT_PROXIMOS = [];
 /* Poner un tramo en la lista: se limpia todo lo demás, porque la cifra de la
    franja es de TODOS los aportes y la lista tiene que dar el mismo número. */
-function filtrarCert(filtro){
-  if (!esTramoCert(filtro)) return;
+function filtrarCert(filtro){ if (esTramoCert(filtro)) filtrarAportes(filtro); }
+function filtrarAportes(estado){
   TB_APORTES.q = ""; Object.keys(TB_APORTES.f).forEach(function(k){ TB_APORTES.f[k] = ""; });
-  TB_APORTES.f.estado = filtro; TB_APORTES.pagina = 1;
+  TB_APORTES.f.estado = estado; TB_APORTES.pagina = 1;
   if (TB_APORTES.armada){ tablaBarra(TB_APORTES); tablaRefrescar(TB_APORTES); }
 }
 document.addEventListener("click", function(e){
@@ -42561,19 +43143,42 @@ function pintarEstadoCert(d){
   if (n(c.revision)) partes.push(ir(n(c.revision), "cert_revision", " sin respaldo"));
   partes.push(esc(n(c.vivos) + " emitidos en total"));
   if (n(c.sin_pedir)) partes.push(ir(n(c.sin_pedir), "cert_sin_pedir", " pagadas que no lo pidieron") + " (también se pueden emitir)");
-  if (n(c.drive)) partes.push(ir(n(c.drive), "cert_drive", " hechos en Drive"));
+  /* El filtro solo encuentra los que tienen aporte: si hay números sueltos, la
+     cifra no es el enlace (25 dic 2026: «10 hechos» daba cero filas). */
+  var su = c.drive_sueltos || [];
+  if (n(c.drive)) partes.push(!su.length ? ir(n(c.drive), "cert_drive", " hechos en Drive") : esc(n(c.drive) + " hechos en Drive") +
+    (su.length >= 40 || n(c.drive) > su.length ? ' (<button type="button" class="cert-ir" data-cfiltro="cert_drive">ver los que tienen aporte</button>)' : ""));
   (c.proximos || []).forEach(function(p){ partes.push(esc("el próximo para donaciones de " + p.anio + " es el " + p.numero)); });
-  box.innerHTML = "<p>" + linea1 + "</p>" + '<p class="mu">' + partes.join(" · ") + ".</p>" +
-    '<p class="mu">¿Vas a hacer un certificado a mano, en Drive? Reserva su número aquí ANTES de redactarlo, para que nadie más lo use ' +
-    '(si el aporte está en el panel, desde su fila). <button class="copy" type="button" data-cdrive="">Reservar un número para Drive&hellip;</button> ' +
+  /* Los números de Drive sin aporte van plegados (25 dic 2026): eran diez
+     botones «quitar» seguidos, encima de la lista, para algo que se usa una vez. */
+  var ab = document.getElementById("cert-sueltos"), abierto = !!(ab && ab.open);
+  ponerSiCambia(box, "<p>" + linea1 + "</p><p>" + partes.join(" · ") + ".</p>" +
+    "<p>¿Vas a hacer un certificado a mano, en Drive? Reserva su número aquí ANTES de redactarlo, para que nadie más lo use " +
+    '(si el aporte está en el panel, ábrelo y resérvalo desde ahí). <button class="copy" type="button" data-cdrive="">Reservar un número para Drive&hellip;</button> ' +
     '<button class="copy" type="button" data-cdrive-viejo="">Registrar uno ya usado&hellip;</button></p>' +
-    ((c.drive_sueltos || []).length ? '<p class="mu">Números de Drive sin aporte en el panel: ' + c.drive_sueltos.map(function(x){
-      return esc(x) + ' <button class="copy" type="button" data-cdrive-quitar="' + esc(x) + '">quitar</button>'; }).join(" · ") + "</p>" : "") +
-    (n(c.reportadas_piden)
-      ? '<p><strong>' + esc(String(n(c.reportadas_piden))) + (n(c.reportadas_piden) === 1 ? " transferencia pide certificado y sigue" : " transferencias piden certificado y siguen") +
-        ' sin verificar.</strong> Confírmalas contra el extracto en <a href="#finanzas/transferencias">Transferencias</a>: sin eso no hay recibo ni certificado.</p>'
-      : "");
+    (su.length ? '<details class="cert-sueltos" id="cert-sueltos"><summary>' + (su.length >= 40 ? "Los 40 números de Drive más recientes" :
+      su.length + (su.length === 1 ? " número de Drive" : " números de Drive")) + " sin aporte en el panel</summary><ul>" + su.map(function(x){
+      return "<li>" + esc(x) + ' <button class="copy" type="button" data-cdrive-quitar="' + esc(x) + '" aria-label="Quitar la marca de ' + esc(x) + '">quitar</button></li>'; }).join("") + "</ul></details>" : ""));
+  ab = document.getElementById("cert-sueltos"); if (ab && abierto) ab.open = true;
+  /* FUERA, SOLO LO QUE ESTÁ MAL O URGE (25 dic 2026): lo demás es consulta y
+     vive plegado. «Esperando firma» no está aquí a propósito: es el estado
+     correcto, y la fila de cada uno trae su botón a quien le toca firmar. */
+  var urge = document.getElementById("cert-urge"); if (!urge) return;
+  var l = [];
+  if (n(c.revision)) l.push("<strong>" + ir(n(c.revision), "cert_revision", n(c.revision) === 1 ? " certificado sin respaldo" : " certificados sin respaldo") +
+    ".</strong> El pago se cayó después de emitir: revisa y anula.");
+  /* La cifra no es el enlace: la lista de «sin enviar» trae también los que
+     esperan firma, y prometer un número que no da confunde. */
+  if (d.firma_activa && n(c.sin_salir)) l.push("<strong>" + n(c.sin_salir) + (n(c.sin_salir) === 1 ? " certificado firmado no salió" : " certificados firmados no salieron") +
+    ".</strong> Envíalo desde su fila: " + '<button type="button" class="cert-ir" data-cfiltro="cert_sin_enviar">ver los que están sin enviar</button>.');
+  if (!d.firma_activa && n(c.sin_enviar)) l.push("<strong>" + ir(n(c.sin_enviar), "cert_sin_enviar", n(c.sin_enviar) === 1 ? " certificado emitido sin enviar" : " certificados emitidos sin enviar") + ".</strong>");
+  if (n(c.reportadas_piden)) l.push("<strong>" + esc(String(n(c.reportadas_piden))) + (n(c.reportadas_piden) === 1 ? " transferencia pide certificado y sigue" : " transferencias piden certificado y siguen") +
+    ' sin verificar.</strong> Sin confirmarla no hay recibo ni certificado: <a href="#finanzas/transferencias">ir a Transferencias</a>.');
+  ponerSiCambia(urge, l.length ? '<div class="tb-aviso">' + l.map(function(x){ return "<div>" + x + "</div>"; }).join("") + "</div>" : "");
 }
+/* La franja se arma con cada respuesta de la lista: si dice lo mismo, no se
+   toca (no pierde el foco ni se vuelve a leer en voz alta). */
+function ponerSiCambia(el, h){ if (el.gg_h !== h){ el.gg_h = h; el.innerHTML = h; } }
 
 /* Firmar: el mismo acto que en /firma, con la sesion del panel. */
 function firmarCert(num){
@@ -42599,7 +43204,7 @@ document.addEventListener("click", function(e){
           if (!f || !f.ok){ errorEnCajon("No quedó firmado: " + ((f && (f.ayuda || f.error)) || "sin respuesta")); return false; }
           avisar(f.completo
             ? (f.enviado ? "Firmado. Con las dos firmas, salió a " + (f.correo || "el donante") + "."
-                         : "Firmado por los dos, pero el correo no salió: usa «Reenviar al donante».")
+                         : "Firmado por los dos, pero el correo no salió: usa «Enviar al donante» en su fila.")
             : "Firmado. Sale al donante cuando firme " + (FIRMANTE === "rl" ? "la Revisora Fiscal" : "el Representante Legal") + ".",
             { tono: f.completo && !f.enviado ? "error" : "" });
           cargarAportes(); cargarSalud();
@@ -42693,9 +43298,12 @@ function cerrarCert(hecho){
   var pdf = "/api/admin/certificado/" + encodeURIComponent(hecho.numero) + ".pdf";
   var s = CERT_SEGUIDO;
   /* Solo cuenta y avanza si lo emitido es lo que está en pantalla. Si el
-     cajón ya muestra otro aporte, se avisa del número y no se toca el cajón. */
-  if (s && hecho.guia && s.guias[s.i] !== hecho.guia){
-    avisar(hecho.numero + " emitido para " + hecho.guia + ".", { enlace: { href: pdf, texto: "Ver PDF" }, ms: 12000 });
+     cajón se cerró o ya muestra otra cosa, se avisa y no se toca. */
+  if (hecho.guia && !(CAJON.abierto && CERT_EN === hecho.guia)){
+    avisar(hecho.numero + " emitido para " + hecho.guia + (hecho.enviado ? " y enviado a " + (hecho.correo || "quien donó") + "."
+      : hecho.ayuda ? ". " + hecho.ayuda : hecho.espera_firma ? ". Sale cuando lo firmen los dos."
+      : !hecho.correo ? ". No tiene correo: entrégaselo tú." : hecho.sin_pedir ? ", sin enviar." : ". El correo NO salió: mira Sistema › Correos."),
+      { enlace: { href: pdf, texto: "Ver PDF" }, ms: 15000, tono: hecho.firma_fallo || (!hecho.enviado && !hecho.ayuda && !hecho.espera_firma && !hecho.sin_pedir && hecho.correo) ? "error" : "" });
     return;
   }
   if (s) s.hechos++;
@@ -42853,9 +43461,9 @@ document.addEventListener("click", function(e){
 
   var ok = e.target.closest("[data-emitir]");
   if (ok){
-    errorEnCajon("");
+    errorEnCajon(""); ["c-nombre", "c-doc", "c-ciudad"].forEach(function(k){ pnMarcar(k, ""); });
     ok.disabled = true; ok.textContent = "Emitiendo…";
-    var guiaEm = ok.getAttribute("data-emitir");
+    var guiaEm = ok.getAttribute("data-emitir"), sigueEm = cajonVivo();
     var sl = document.getElementById("c-saltar"); if (sl) sl.disabled = true;
     var env = document.getElementById("c-enviar");
     fetch("/api/admin/certificado/" + encodeURIComponent(ok.getAttribute("data-emitir")), {
@@ -42870,6 +43478,10 @@ document.addEventListener("click", function(e){
       })
     }).then(conEstado)
       .then(function(res){
+        if (res.http !== 200 && !sigueEm()){
+          avisoError("No se emitió el certificado de " + guiaEm + ". " + (res.d.ayuda || "Ábrelo otra vez: falta o cambió algún dato."));
+          return;
+        }
         if (res.http !== 200){
           /* El error se muestra en el formulario y NO se cierra: quien emite
              tiene que ver qué faltó, no adivinarlo tras un diálogo que se fue. */
@@ -42879,9 +43491,13 @@ document.addEventListener("click", function(e){
               " respecto de lo que validó la pasarela. Escribe el motivo y vuelve a emitir.");
             var cm = document.getElementById("c-motivo"); if (cm) cm.focus();
           } else {
+            var CASILLA = { nombre: ["c-nombre", "el nombre"], doc_numero: ["c-doc", "el número de documento"], ciudad: ["c-ciudad", "el domicilio"] };
+            var sinDato = (res.d.faltan || []).filter(function(k){ return CASILLA[k]; });
             errorEnCajon(res.d.faltan
-              ? "Faltan datos obligatorios: " + res.d.faltan.join(", ") + "."
+              ? (res.d.faltan.length === 1 ? "Falta " : "Faltan ") + juntarY(res.d.faltan.map(function(k){ return CASILLA[k] ? CASILLA[k][1] : k; })) + " de quien donó."
               : (res.d.ayuda || ("No se pudo emitir (" + (res.d.error || res.http) + ").")));
+            sinDato.forEach(function(k){ pnMarcar(CASILLA[k][0], "Escribe " + CASILLA[k][1] + "."); });
+            if (sinDato.length) document.getElementById(CASILLA[sinDato[0]][0]).focus();
           }
           ok.disabled = false; ok.textContent = rotuloCert(ok.getAttribute("data-rotulo") || "Emitir");
           if (sl) sl.disabled = false;
@@ -42908,7 +43524,7 @@ document.addEventListener("click", function(e){
             if (f && f.ok){
               res.d.ayuda = f.completo
                 ? (f.enviado ? "Emitido y firmado. Con las dos firmas, salió a " + (f.correo || "el donante") + "."
-                             : "Emitido y firmado por los dos, pero el correo no salió: usa «Reenviar al donante».")
+                             : "Emitido y firmado por los dos, pero el correo no salió: usa «Enviar al donante» en su fila.")
                 : "Emitido y firmado por ti. Sale al donante cuando firme " + (FIRMANTE === "rl" ? "la Revisora Fiscal" : "el Representante Legal") + ".";
             } else {
               res.d.firma_fallo = true;
@@ -42927,44 +43543,30 @@ document.addEventListener("click", function(e){
       .catch(function(x){
         ok.disabled = false; ok.textContent = "Reintentar";
         if (sl) sl.disabled = false;
-        errorEnCajon(msgFallo(x) + " Volver a pulsar no emite un segundo certificado: si el primero alcanzó a salir, te dirá su número.");
+        var tx = msgFallo(x) + " Volver a pulsar no emite un segundo certificado: si el primero alcanzó a salir, te dirá su número.";
+        if (sigueEm()) errorEnCajon(tx); else avisoError(guiaEm + ": " + tx);
       });
     return;
   }
 
   var b = e.target.closest("[data-guia]");
   if (b){
+    var guiaM = b.getAttribute("data-guia"), aM = b.getAttribute("data-a");
+    if (aM === "entregada"){ confirmarEntregada(guiaM, CAJON.abierto && !!b.closest("#pn-cajon")); return; }
     /* Si falla, el botón vuelve a su texto (14 dic 2026): antes se quedaba en
        «…» y la persona no sabía si había pasado algo. */
     var antes = b.textContent;
     b.disabled = true; b.textContent = "…";
-    fetch("/api/admin/aporte/" + encodeURIComponent(b.getAttribute("data-guia")) + "/estado", {
-      method: "POST", headers: {"content-type":"application/json"},
-      body: JSON.stringify({ estado: b.getAttribute("data-a") })
-    /* LA RESPUESTA SE LEE. Antes era «.then(function(){ ... })» sin argumento:
-       el panel recargaba la bandeja pasara lo que pasara, así que un 409
-       —marcar «entregada» algo que nadie pagó— se veía igual que un acierto, y
-       el aviso nuevo de «no hay acta para esto» se habría perdido igual. */
-    }).then(conEstado)
-      .then(function(res){
-        var d = res.d;
-        if (res.http < 200 || res.http >= 300 || (d && d.error)){
-          /* El servidor ya no deja retroceder ni repetir un paso: si la tabla
-             estaba vieja, se recarga para que se vea el estado de verdad. */
-          avisoError((d && d.ayuda) || "No se pudo cambiar el estado: recarga la tabla y vuelve a intentarlo.");
-          b.disabled = false; b.textContent = antes; cargarAportes(); return;
-        }
-        /* Desde el cajón del aporte, el cajón SE QUEDA (18 dic 2026) y se
-           vuelve a pintar con el estado nuevo: «A distribución» y enseguida
-           «Marcar entregada», sin volver a buscar el aporte. Antes se cerraba
-           y había que abrirlo otra vez para el segundo paso. */
-        if (CAJON.abierto && b.closest("#pn-cajon")) abrirAportePorGuia(b.getAttribute("data-guia"));
-        else if (CAJON.abierto) cajonCerrar();
-        if (d && d.aviso) avisar(d.aviso, { tono: "error" });
-        else avisar(b.getAttribute("data-guia") + (b.getAttribute("data-a") === "entregada" ? " quedó entregado." : " pasó a distribución."));
-        cargarResumen(); cargarAportes(); cargarSalud();
-      })
-      .catch(function(x){ b.disabled = false; b.textContent = antes; avisoError(msgFallo(x)); });
+    moverAporte(guiaM, aM).then(function(ok){
+      if (!ok){ b.disabled = false; b.textContent = antes; return; }
+      /* Desde el cajón del aporte, el cajón SE QUEDA (18 dic 2026) y se
+         vuelve a pintar con el estado nuevo: «A distribución» y enseguida
+         «Marcar entregada…», sin volver a buscar el aporte. Antes se cerraba
+         y había que abrirlo otra vez para el segundo paso. */
+      if (CAJON.abierto && b.closest("#pn-cajon")) abrirAportePorGuia(guiaM);
+      else if (CAJON.abierto) cajonCerrar();
+    });
+    return;
   }
 
   /* Conciliar contra la API de Wompi: en el cajón, con el número de
@@ -42972,6 +43574,69 @@ document.addEventListener("click", function(e){
   var cn = e.target.closest("[data-conc]");
   if (cn){ abrirConciliar(cn.getAttribute("data-conc")); return; }
 });
+
+/* MOVER UN APORTE. Promesa con true si quedó. LA RESPUESTA SE LEE: antes el
+   panel recargaba la bandeja pasara lo que pasara, así que un 409 —marcar
+   «entregada» algo que nadie pagó— se veía igual que un acierto, y el aviso de
+   «no hay acta para esto» se habría perdido igual. */
+function moverAporte(guia, a, sabe){
+  var n = CAJON.n, mal = function(t){ errorDe(n, t); return false; };
+  return fetch("/api/admin/aporte/" + encodeURIComponent(guia) + "/estado", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ estado: a })
+  }).then(conEstado).then(function(res){
+    var d = res.d;
+    if (res.http < 200 || res.http >= 300 || (d && d.error)){
+      /* El servidor ya no deja retroceder ni repetir un paso: si la tabla
+         estaba vieja, se recarga para que se vea el estado de verdad. */
+      cargarAportes();
+      return mal((d && d.ayuda) || "No se pudo cambiar el estado: recarga la tabla y vuelve a intentarlo.");
+    }
+    /* Si la pregunta ya lo dijo, el aviso no lo repite en rojo. */
+    if (d && d.aviso && !sabe) avisar(d.aviso, { tono: "error" });
+    else avisar(guia + (a === "entregada" ? " quedó entregado." + (d && d.aviso ? " Falta publicar su acta." : "") : " pasó a distribución."),
+      a === "en_distribucion" ? { deshacer: function(){
+        postPanel("/api/admin/aporte/" + encodeURIComponent(guia) + "/estado", { estado: "aprobada", deshacer: true }).then(function(x){
+          if (!x) return;
+          avisar(guia + " vuelve a estar «Pagado»."); cargarResumen(); cargarAportes(); cargarSalud();
+          /* También si ya estaba abierta la pregunta de «Marcar entregada»: ese
+             paso ya no toca. */
+          if (CAJON.abierto && (document.querySelector('#pn-cajon [data-guia="' + guia + '"]') ||
+              document.getElementById("pn-cajon-t").textContent === "Marcar entregada " + guia)) abrirAportePorGuia(guia);
+        });
+      } } : {});
+    cargarResumen(); cargarAportes(); cargarSalud();
+    return true;
+  }).catch(function(x){ return mal(msgFallo(x)); });
+}
+/* «ENTREGADA» PREGUNTA ANTES (25 dic 2026). No tiene vuelta, cambia lo que lee
+   el donante, y su botón aparece en el mismo punto donde un momento antes
+   estaba «A distribución»: un doble clic la dejaba entregada. El lote ya
+   preguntaba. */
+function confirmarEntregada(guia, desdeCajon){
+  var sabe = false;
+  confirmarSimple({ ey: "Aporte", titulo: "Marcar entregada " + guia, sinVuelta: true,
+    detalle: "<p>Su rastreo público va a decir «Entregada» desde ahora. <strong>No se deshace.</strong> No le escribe a nadie.</p>" +
+      '<div id="me-acta"><p class="mu">Mirando si su acta ya está publicada…</p></div>',
+    boton: "Marcar entregada",
+    volver: desdeCajon ? function(){ abrirAportePorGuia(guia); } : null,
+    hacer: function(){ return moverAporte(guia, "entregada", sabe); } });
+  /* SI HAY ACTA SE DICE ANTES, y no después de lo que no se deshace: es la
+     misma pregunta que hace el rastreo de quien donó. */
+  var pinta = function(h){ var c = document.getElementById("me-acta"); if (c) c.innerHTML = h; };
+  fetch("/api/admin/aportes?guia=" + encodeURIComponent(guia)).then(conEstado).then(function(r){
+    var f = r.http === 200 && r.d && r.d.aportes && r.d.aportes[0];
+    if (!f) throw new Error("sin aporte");
+    var dir = f.modo === "dirigida" && f.destino_id ? String(f.destino_id) : "";
+    return fetch("/api/entregas?limite=1" + (dir ? "&destino=" + encodeURIComponent(dir) : "")).then(conEstado).then(function(x){
+      if (x.http !== 200 || !x.d || !x.d.entregas) throw new Error("sin actas");
+      var e = x.d.entregas[0];
+      if (e){ pinta('<p class="pn-bien">Ya hay un acta publicada' + (dir ? " con ese destino" : "") + ": " + esc(e.numero) + ", del " + esc(fechaCorta(e.fecha)) + ".</p>"); return; }
+      sabe = true;
+      pinta('<p class="pn-nota"><strong>Todavía no hay acta publicada' + (dir ? " con el destino «" + esc(dir) + "»" : "") + ".</strong> Quien donó va a leer «Entregada» sin ninguna evidencia debajo. " +
+        '<a href="#entregas">Ir a Actas de entrega</a></p>');
+    });
+  }).catch(function(){ pinta('<p class="mu">No se pudo mirar si su acta está publicada. Revísalo en Actas de entrega antes de marcar.</p>'); });
+}
 
 /* ---------------- transferencias por verificar ---------------- */
 /* Lo que reporto cada donante, para PROPONERLO al confirmar: la fecha y el
@@ -42987,11 +43652,13 @@ var REPORTADAS = {};
 function abrirConfirmarTransferencia(g, op){
   if (REPORTADAS[g]){ pintarConfirmar(g, REPORTADAS[g], op); return; }
   cajonAbrir({ ey: "Transferencia por verificar", titulo: "Confirmar " + g, cuerpo: '<p class="mu">Cargando…</p>' });
+  var sigue = cajonVivo();
   fetch("/api/admin/reportadas").then(conEstado).then(function(r){
     ((r.d && r.d.reportadas) || []).forEach(function(a){ REPORTADAS[a.guia] = a; });
+    if (!sigue()) return;
     if (REPORTADAS[g]) pintarConfirmar(g, REPORTADAS[g], op);
     else cajonCuerpo('<p class="pn-error">' + esc(g) + " ya no está esperando verificación: puede que alguien la haya confirmado o descartado.</p>");
-  }).catch(function(){ cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
+  }).catch(function(){ if (sigue()) cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
 }
 function hoyCO(){ return new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10); }
 function pintarConfirmar(g, a, op){
@@ -43045,18 +43712,21 @@ function enviarConfirmacion(g, b){
   var a = REPORTADAS[g] || {};
   var ref = pnValor("t-ref"), fecha = pnValor("t-fecha"), monto = soloDigitos(pnValor("t-monto"));
   var montoRep = a.monto_centavos ? String(Math.round(a.monto_centavos / 100)) : "";
-  var bien = true;
-  pnMarcar("t-ref", ref ? "" : "Escribe el número del comprobante.");
-  if (!ref) bien = false;
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(fecha)){ pnMarcar("t-fecha", "Elige la fecha del movimiento."); bien = false; }
-  else if (fecha > hoyCO()){ pnMarcar("t-fecha", "Un movimiento del extracto no puede ser de una fecha futura."); bien = false; }
-  else pnMarcar("t-fecha", "");
-  if (!monto || Number(monto) < 1){ pnMarcar("t-monto", "Escribe el monto que entró, en pesos."); bien = false; }
-  else pnMarcar("t-monto", "");
+  var falta = [], marca = function(id, corto, t){ pnMarcar(id, t); if (t) falta.push([id, corto]); };
+  marca("t-ref", "el número del comprobante", ref ? "" : "Escribe el número del comprobante.");
+  marca("t-fecha", "la fecha del movimiento", !/^\\d{4}-\\d{2}-\\d{2}$/.test(fecha) ? "Elige la fecha del movimiento."
+    : fecha > hoyCO() ? "Un movimiento del extracto no puede ser de una fecha futura." : "");
+  marca("t-monto", "el monto que entró", !monto || Number(monto) < 1 ? "Escribe el monto que entró, en pesos." : "");
   var difiere = monto && montoRep && monto !== montoRep;
   document.getElementById("t-mdiv").hidden = !difiere;
-  if (difiere && !pnValor("t-mmot")){ pnMarcar("t-mmot", "El monto no coincide con el reportado: di por qué."); bien = false; }
-  if (!bien){ errorEnCajon("Revisa los campos marcados."); return; }
+  marca("t-mmot", "por qué el monto no coincide", difiere && !pnValor("t-mmot") ? "El monto no coincide con el reportado: di por qué." : "");
+  /* El campo a la vista y con el foco (25 dic 2026): el error va al final del
+     cajón, y en el celular no se veía ningún campo marcado. */
+  if (falta.length){
+    errorEnCajon("Revisa " + juntarY(falta.map(function(x){ return x[1]; })) + ".");
+    var c1 = document.getElementById(falta[0][0]); c1.scrollIntoView({ block: "center" }); c1.focus({ preventScroll: true });
+    return;
+  }
   errorEnCajon("");
   b.disabled = true; b.textContent = "Confirmando…";
   fetch("/api/admin/transferencia/" + encodeURIComponent(g) + "/confirmar", {
@@ -43276,9 +43946,9 @@ function antiguedad(d){
    cabecera. Las direcciones viejas (#dinero, #conta/sec-vencimientos,
    #sec-aportes…) siguen funcionando: las llevan correos ya enviados. */
 var VISTAS = {
-  "hoy": { area: "Inicio", titulo: "Hoy",
+  "hoy": { area: "Diario", titulo: "Hoy",
     linea: "Lo que espera a una persona, de lo más grave a lo que puede esperar a la semana." },
-  "tareas": { area: "Inicio", titulo: "Tareas",
+  "tareas": { area: "Diario", titulo: "Tareas",
     linea: "Lo que hay que hacer, con o sin alguien: con fecha, prioridad y área. Lo de hoy y lo vencido también sale en «Hoy».",
     accion: ["Nueva tarea", "ta-nueva"] },
   "legal/documentos": { area: "Rendir cuentas", titulo: "Documentos legales",
@@ -43299,7 +43969,7 @@ var VISTAS = {
   "meal/indicadores": { area: "Rendir cuentas", titulo: "Indicadores MEAL",
     linea: "Los indicadores de la fundación, cada valor con su fuente y su corte. El sistema sugiere lo que la base ya sabe; una persona lo registra.",
     accion: ["Registrar una medición", "mel-medir"] },
-  "meal/red": { area: "Revisar y aprobar", titulo: "Indicadores de la red",
+  "meal/red": { area: "Atender", titulo: "Indicadores de la red",
     linea: "Lo que cada fundación mide de su trabajo, periodo a periodo, con su fuente y su corte. Se revisa aquí y no se publica." },
   "cuentas/boletin": { area: "Rendir cuentas", titulo: "Boletín a donantes",
     linea: "Noticias para quien autorizó recibirlas: se redactan, se prueban y se mandan por tandas, con su enlace de baja." },
@@ -43316,9 +43986,9 @@ var VISTAS = {
     linea: "El extracto de Bancolombia, que es la cifra que manda: lo importado y cada movimiento.", accion: ["Importar un extracto", "bk-importar"] },
   "finanzas/conciliar": { area: "Cuidar el dinero", titulo: "Conciliar con el banco",
     linea: "Cada movimiento del extracto con lo que lo explica: aportes, egresos, comisiones o un motivo." },
-  "finanzas/aportes": { area: "Cuidar el dinero", titulo: "Aportes",
+  "finanzas/aportes": { area: "Diario", titulo: "Aportes",
     linea: "Todo lo que ha entrado, con su recibo y su certificado. Toca una fila para verlo entero." },
-  "finanzas/transferencias": { area: "Cuidar el dinero", titulo: "Transferencias por verificar",
+  "finanzas/transferencias": { area: "Diario", titulo: "Transferencias por verificar",
     linea: "Quien dice que transfirió. Se confirma contra el extracto del banco y entonces sale su recibo." },
   "finanzas/pagos": { area: "Cuidar el dinero", titulo: "Pagos sin aporte",
     linea: "Dinero que entró sin guía: cobros del enlace directo de Wompi y abonos del extracto registrados a mano." },
@@ -43341,17 +44011,17 @@ var VISTAS = {
     linea: "Lo que cada fundación cambia de su ficha pública desde su portal. Al aprobar, con el inglés, se publica sola." },
   "alianzas/dar": { area: "Acompañar la red", titulo: "Dar y recibir",
     linea: "Lo que cada fundación ofrece y necesita, para cruzarla con otra o con una empresa. No se publica fuera de la red." },
-  "alianzas/fundaciones": { area: "Acompañar la red", titulo: "Fundaciones",
+  "alianzas/fundaciones": { area: "Diario", titulo: "Fundaciones",
     linea: "Cada fundación con su estado, su contacto, su acceso al portal, sus documentos y sus donaciones. Se abre y se edita." },
-  "revisar": { area: "Revisar y aprobar", titulo: "Bandeja de revisión",
+  "revisar": { area: "Atender", titulo: "Bandeja de revisión",
     linea: "Todo lo que espera una decisión del equipo, de lo más viejo a lo más nuevo. Cada fila abre el cajón de siempre." },
-  "alianzas/apadrinamiento": { area: "Revisar y aprobar", titulo: "Apadrinamiento",
+  "alianzas/apadrinamiento": { area: "Atender", titulo: "Apadrinamiento",
     linea: "Las unidades que las fundaciones ofrecen para apadrinar cada mes: verificar el costo, aprobar y publicar." },
   "alianzas/ofrecimientos": { area: "Atender", titulo: "Ofrecimientos en especie",
     linea: "Lo que llega por el formulario de la brigada para donar en especie." },
   "alianzas/socialfest": { area: "Atender", titulo: "Social Fest",
     linea: "Empresas, fundaciones y profesionales que llegaron desde Social Fest 2026, cada uno con su ficha, sus notas y su próximo paso." },
-  "personas/contactos": { area: "Acompañar la red", titulo: "Contactos",
+  "personas/contactos": { area: "Diario", titulo: "Contactos",
     linea: "Cada persona y organización que la base conoce, con todo lo suyo en una ficha: donaciones, carnet, red, voluntariado, correos y notas." },
   "personas/voluntariado": { area: "Acompañar la red", titulo: "Voluntariado",
     linea: "Jornadas de voluntariado, de la convocatoria al cierre.", accion: ["Nueva jornada", "j-nueva"] },
@@ -43366,7 +44036,9 @@ var VISTAS = {
   "sistema/salud": { area: "Sistema", titulo: "Salud",
     linea: "Dónde se cae la donación, si el cobro y el correo dan señales de vida, y la operación diaria." },
   "sistema/correos": { area: "Sistema", titulo: "Correos",
-    linea: "Todo lo que el sitio intentó mandar, con lo que pasó. Lo que no salió se reenvía desde aquí, con la vista previa primero." }
+    linea: "Todo lo que el sitio intentó mandar, con lo que pasó. Lo que no salió se reenvía desde aquí, con la vista previa primero." },
+  "herramientas": { area: "Sistema", titulo: "Sin usar todavía",
+    linea: "Secciones que aún no tienen nada, fuera del menú para que no estorben. En cuanto una tenga algo, vuelve sola a su sitio." }
 };
 /* Las secciones que COMPARTEN la bandeja de inscripciones, y el filtro que
    cada una le pone. */
@@ -43412,13 +44084,15 @@ function mostrar(ruta){
   if (ruta.vieja) history.replaceState(null, "", "#" + vista);
   document.querySelectorAll(".pn-vista").forEach(function(s){ s.hidden = s !== sec; });
   document.querySelectorAll("[data-pn-ir]").forEach(function(a){
-    var on = a.getAttribute("data-pn-ir") === vista;
+    /* «Informes del año» es un enlace para seis direcciones (data-pn-tambien). */
+    var on = a.getAttribute("data-pn-ir") === vista || (" " + a.getAttribute("data-pn-tambien") + " ").indexOf(" " + vista + " ") >= 0;
     a.classList.toggle("on", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
   abrirGrupoDe(vista);
-  var cambio = VISTA !== vista;
+  var cambio = VISTA !== vista, antes = VISTA;
   VISTA = vista;
+  vaciasAlSalir(antes, cambio);
   pintarCabecera();
   filtrarInscripciones(vista, ruta.filtro);
   filtrarFase4(vista, ruta.filtro);
@@ -43510,10 +44184,9 @@ function filtrarFase5(vista, f){
     /* Y los tramos del certificado (18 dic 2026), como cert_por_emitir. */
     /* Un tramo del certificado limpia la búsqueda y los demás filtros, igual
        que desde la franja: la lista tiene que dar el número de la carta. */
-    if (esTramoCert(f)){ filtrarCert(f); return; }
-    if (f !== "por_entregar") return;
-    TB_APORTES.f.estado = f; TB_APORTES.pagina = 1;
-    if (TB_APORTES.armada){ tablaBarra(TB_APORTES); tablaRefrescar(TB_APORTES); }
+    /* «Por entregar» también (25 dic 2026): con una búsqueda vieja puesta, su
+       ficha decía 1 y la lista salía vacía. */
+    if (esTramoCert(f) || f === "por_entregar") filtrarAportes(f);
     return;
   }
   var t = vista === "tareas" ? TB_TAREAS : vista === "legal/documentos" ? TB_DOCS : null;
@@ -43537,17 +44210,14 @@ document.addEventListener("click", function(e){
 });
 
 /* ==== LOS GRUPOS PLEGABLES DEL MENÚ (18 dic 2026) ====
-   Sebas: «es muy tedioso». La barra tenía 47 enlaces abiertos y lo diario
-   (Aportes, Transferencias, Conciliar, Regalos) se perdía entre informes del
-   año y pantallas de octubre. Ahora lo diario va arriba, en «Diario», y cada
+   Sebas: «es muy tedioso». Lo diario va arriba, siempre a la vista, y cada
    grupo de abajo se pliega con su nombre:
-   · por defecto, plegados; se abre solo el grupo de la sección en la que se
-     está (si esa sección no está ya en «Diario»), y eso no se guarda: al
-     salir de esa sección el grupo vuelve a como estaba;
+   · se abre solo el grupo de la sección en la que se está, y eso no se guarda:
+     al salir de esa sección el grupo vuelve a como estaba;
    · lo que Sebas abra o cierre con la mano se recuerda en ESTE navegador
      (localStorage, solo el nombre del grupo y abierto/cerrado: ningún dato);
    · plegado, el grupo muestra la suma de sus insignias, en rojo si hay algo
-     urgente. No se cuenta lo que ya se ve en «Diario», para no avisar dos veces.
+     urgente, para que nada quede escondido.
    Ninguna dirección cambia: los marcadores y los enlaces de correos viejos
    siguen sirviendo. */
 var GRUPOS_CLAVE = "gg-panel-grupos";
@@ -43556,12 +44226,11 @@ function grupoPoner(g, abierto){
   var b = g.querySelector(".pn-gb"), l = g.querySelector(".pn-gl"); if (!b || !l) return;
   b.setAttribute("aria-expanded", abierto ? "true" : "false"); l.hidden = !abierto;
 }
-/* «Cuidar el dinero» viene ABIERTO en la pantalla ancha: es el grupo que más
-   se usa fuera de «Diario» (Banco, Egresos, Proveedores, Membresías), y
-   plegado le costaba a Sebas un clic más del que costaba antes del menú
-   corto. En el teléfono, plegado como los demás: ahí el ahorro es el menú
-   corto. Lo que Sebas abra o cierre a mano manda sobre esto. */
-var GRUPOS_ABIERTOS = { dinero: true };
+/* «Atender» y «Cuidar el dinero» vienen ABIERTOS en la pantalla ancha: son los
+   que más se usan fuera de «Diario», caben sin bajar, y plegados costaban un
+   clic más. En el teléfono, plegados como los demás. Lo que Sebas abra o
+   cierre a mano manda sobre esto. */
+var GRUPOS_ABIERTOS = { atender: true, dinero: true };
 function aplicarGrupos(){
   var s = gruposGuardados();
   var ancho = !!(window.matchMedia && window.matchMedia("(min-width: 901px)").matches);
@@ -43570,21 +44239,17 @@ function aplicarGrupos(){
     grupoPoner(g, typeof s[k] === "boolean" ? s[k] : ancho && GRUPOS_ABIERTOS[k] === true);
   });
 }
-function enDiario(vista){ return !!document.querySelector('.pn-diario [data-pn-ir="' + vista + '"]'); }
 function abrirGrupoDe(vista){
   /* Primero, cada grupo como lo dejó Sebas: el que se abrió solo por la
      sección anterior se vuelve a plegar al salir de ella. */
   aplicarGrupos();
-  if (enDiario(vista)) return;
-  var a = document.querySelector('[data-pn-grupo] [data-pn-ir="' + vista + '"]');
+  var a = document.querySelector('.pn-gl [data-pn-ir="' + vista + '"], .pn-gl [data-pn-tambien~="' + vista + '"]');
   var g = a && a.closest("[data-pn-grupo]"); if (g) grupoPoner(g, true);
 }
 function pintarGrupos(){
   document.querySelectorAll("[data-pn-grupo]").forEach(function(g){
     var n = 0, urge = false;
     g.querySelectorAll(".pn-gl [data-pn-n]").forEach(function(x){
-      var a = x.closest("[data-pn-ir]");
-      if (a && enDiario(a.getAttribute("data-pn-ir"))) return;
       var v = Number(x.textContent) || 0; n += v;
       if (v && x.classList.contains("urge")) urge = true;
     });
@@ -43603,6 +44268,86 @@ document.addEventListener("click", function(e){
 });
 aplicarGrupos();
 
+/* ==== LO QUE NO SE USA TODAVÍA (25 dic 2026) ====
+   La mitad del menú llevaba a pantallas vacías: para dar con Banco había que
+   leer Proveedores, Tarjetas del HUB o Social Fest. El servidor dice qué
+   secciones no tienen ni una fila («vacias», ver VACIA_SI_FALTA) y el menú las
+   saca y las reúne en «Sin usar todavía». Lo que NUNCA se esconde:
+   · la sección que se está viendo;
+   · la que tiene un pendiente (su insignia), diga lo que diga la lista;
+   · nada, si la lista no llegó: sin respuesta, el menú se ve entero.
+   Se recuerda la última lista en ESTE navegador (nombres de secciones, ningún
+   dato) para que el menú no salga largo y se encoja al llegar la respuesta. */
+var VACIAS_CLAVE = "gg-panel-vacias", VACIAS = [];
+try { VACIAS = JSON.parse(localStorage.getItem(VACIAS_CLAVE) || "[]"); } catch (e) {}
+if (!Array.isArray(VACIAS)) VACIAS = [];
+function sinUsar(){
+  return VACIAS.filter(function(v){
+    if (!Object.prototype.hasOwnProperty.call(VISTAS, v)) return false;
+    var n = document.querySelector('#pn-lado [data-pn-n="' + v + '"]');
+    return !(n && n.textContent);
+  });
+}
+function aplicarVacias(){
+  var l = sinUsar();
+  document.querySelectorAll("#pn-lado .pn-gl [data-pn-ir]").forEach(function(a){
+    var v = a.getAttribute("data-pn-ir");
+    /* Ni la que se está viendo, ni la que tiene el foco del teclado encima. */
+    a.hidden = v !== VISTA && a !== document.activeElement && l.indexOf(v) >= 0;
+  });
+  document.querySelectorAll("#pn-lado [data-pn-grupo]").forEach(function(g){ g.hidden = !g.querySelector(".pn-it:not([hidden])"); });
+  var s = document.getElementById("pn-sinusar"), n = document.getElementById("pn-sinusar-n");
+  if (s) s.hidden = !l.length && VISTA !== "herramientas";
+  if (n) n.textContent = l.length ? " (" + l.length + ")" : "";
+  if (VISTA === "herramientas") pintarHerramientas(l);
+}
+/* La lista que trae la misma respuesta que pinta «Hoy». */
+function recibirVacias(d){
+  if (!d) return;
+  VACIAS = Array.isArray(d.vacias) ? d.vacias : [];
+  try { localStorage.setItem(VACIAS_CLAVE, JSON.stringify(VACIAS)); } catch (e) {}
+  aplicarVacias();
+}
+/* Al salir de una sección que estaba vacía puede que ya no lo esté: se deja a
+   la vista y se vuelve a preguntar, en vez de esconderla con lo recién creado. */
+function vaciasAlSalir(antes, cambio){
+  var i = cambio && antes ? VACIAS.indexOf(antes) : -1;
+  if (i >= 0){ VACIAS.splice(i, 1); cargarSalud(); }
+  aplicarVacias();
+}
+/* Una fila creada desde OTRA sección (el proveedor que nace dentro de un
+   egreso): su lista la trae y la sección vuelve al menú sin esperar. */
+function yaTieneAlgo(v){
+  var i = VACIAS.indexOf(v); if (i < 0) return;
+  VACIAS.splice(i, 1); aplicarVacias();
+}
+function pintarHerramientas(l){
+  var c = document.getElementById("hr-caja"); if (!c) return;
+  if (!l.length){
+    if (HOY) c.innerHTML = '<p class="mu">Todas las secciones están en el menú.</p>';
+    return;
+  }
+  var areas = [], por = {};
+  document.querySelectorAll("#pn-lado .pn-gl [data-pn-ir]").forEach(function(a){
+    var v = a.getAttribute("data-pn-ir"); if (l.indexOf(v) < 0) return;
+    var ar = VISTAS[v].area; if (!por[ar]){ por[ar] = []; areas.push(ar); }
+    por[ar].push(v);
+  });
+  c.innerHTML = areas.map(function(ar){
+    return '<h2 class="pn-h2">' + esc(ar) + '</h2><ul class="hr-lista">' + por[ar].map(function(v){
+      var x = VISTAS[v];
+      return '<li><div><a href="#' + esc(v) + '">' + esc(x.titulo) + "</a><p>" + esc(x.linea) + "</p></div>" +
+        (x.accion ? '<button type="button" class="pn-b2" data-hr-empezar="' + esc(v) + '">' + esc(x.accion[0]) + "</button>" : "") + "</li>";
+    }).join("") + "</ul>";
+  }).join("");
+}
+/* Empezar abre la sección Y su formulario: lo que se guarde se ve ahí mismo. */
+document.addEventListener("click", function(e){
+  var b = e.target && e.target.closest ? e.target.closest("[data-hr-empezar]") : null; if (!b) return;
+  var v = b.getAttribute("data-hr-empezar"); if (!VISTAS[v] || !VISTAS[v].accion) return;
+  history.pushState(null, "", "#" + v); mostrar(rutaDeHash(location.hash)); abrirForma(VISTAS[v].accion[1]);
+});
+
 /* La barra lateral en el teléfono. */
 function cerrarMenu(){
   var l = document.getElementById("pn-lado"), b = document.getElementById("pn-menu");
@@ -43610,7 +44355,11 @@ function cerrarMenu(){
   if (l) l.classList.remove("abierto");
   if (b) b.setAttribute("aria-expanded", "false");
   if (v) v.hidden = true;
+  var c = document.querySelector(".pn-cuerpo"); if (c) c.inert = false;
 }
+/* Si la ventana se ensancha con el menú abierto, el menú deja de ser un cajón:
+   se cierra, o lo de detrás se quedaría sin responder. */
+if (window.matchMedia) window.matchMedia("(min-width:901px)").addEventListener("change", function(){ cerrarMenu(); });
 /* Cerrar y devolver el foco a «Menú», que es de donde vino quien lo abrió. */
 function cerrarMenuVolver(){
   cerrarMenu();
@@ -43631,6 +44380,8 @@ document.addEventListener("click", function(e){
        menú abierto tapaba «Menú» y no había forma de cerrarlo sin cambiar de
        sección; el foco se quedaba atrás, debajo del menú. */
     var vl = document.getElementById("pn-lado-velo"); if (vl) vl.hidden = !abre;
+    /* Con el menú encima, Tab no se va a lo que tapa. */
+    document.querySelector(".pn-cuerpo").inert = abre;
     if (abre){ var on = l.querySelector(".pn-it.on") || l.querySelector("a[href]"); if (on) on.focus(); }
     return;
   }
@@ -43638,7 +44389,8 @@ document.addEventListener("click", function(e){
   if (e.target.id === "pn-lado-velo" || e.target.closest("#pn-lado-x")){ cerrarMenuVolver(); return; }
   /* Tocar la sección en la que ya se está no cambia la dirección, así que
      mostrar() no corre y el menú se quedaba abierto: se cierra aquí. */
-  if (e.target.closest("#pn-lado a[href]")) cerrarMenu();
+  var enl = e.target.closest("#pn-lado a[href]");
+  if (enl){ if (menuAbierto() && enl.classList.contains("on")) cerrarMenuVolver(); else cerrarMenu(); }
   /* La acción principal de una cabecera abre su formulario y lo trae a la vista. */
   var ab = e.target.closest("[data-pn-abre]");
   if (ab){
@@ -43773,6 +44525,8 @@ function pintarInsignias(pend){
       (REGALOS_SIN_ENTREGAR === 1 ? " regalo por entregar" : " regalos por entregar");
   });
   pintarGrupos();
+  /* Después de las insignias: una sección con un pendiente no se esconde. */
+  recibirVacias(HOY);
 }
 
 /* LA CABECERA de la sección abierta: área, título, una línea, lo que espera
@@ -43798,7 +44552,9 @@ function pintarCabecera(){
   }
   meta.innerHTML = pend.filter(function(c){ return COLA_MOD[c.clave] === VISTA; }).map(function(c){
     var urg = c.banda === "urgente";
-    return '<span class="' + (urg ? "urge" : "") + '"><b>' + c.n + "</b> " + esc((COLA_ES[c.clave] || c.clave).toLowerCase()) +
+    /* El nombre primero y el número después: al revés decía «1 donaciones
+       dirigidas por entregar» y ponía PayPal y HUB en minúscula. */
+    return '<span class="' + (urg ? "urge" : "") + '">' + esc(COLA_ES[c.clave] || c.clave) + ": <b>" + c.n + "</b>" +
       (c.dias != null ? " · la más vieja " + esc(antiguedad(c.dias)) : c.cuando ? " · " + esc(c.cuando) : "") + "</span>";
   }).join(" &middot; ");
 }
@@ -43810,10 +44566,10 @@ function pintarCabecera(){
    atrasada a una fundación quedaba por encima de una casa donde un ingeniero
    dijo que corre.
 
-   Cada cola es una carta con sus filas más viejas y la acción ahí mismo
-   cuando el panel ya sabe hacerla (confirmar una transferencia, emitir un
-   certificado, abrir un caso, marcar un vencimiento); si no, «Ver todo» lleva
-   a su sección. Las alarmas van arriba de todo y no son una cola: dicen que el
+   Cada cola enseña sus tres filas más viejas con la acción ahí mismo cuando
+   el panel ya sabe hacerla (confirmar una transferencia, emitir un
+   certificado, abrir un caso, marcar un vencimiento); si no, «Abrir» lleva a
+   su sección. Las alarmas van arriba de todo y no son una cola: dicen que el
    sitio le promete algo a alguien que no se está cumpliendo. */
 var BANDAS = [
   ["urgente", "Urgente", "Personas en riesgo, documentos sin respaldo y promesas que ya pasaron su plazo."],
@@ -43836,6 +44592,7 @@ function textoArreglo(c){
   /* «Tarea › Sección · …» (ítem 44): la tarea ya va encima de la carta. */
   var r = t.match(/^[^·›]+ › [^·]+· *(.*)$/);
   if (r) t = r[1];
+  t = t.replace(/^(Tareas|Contactos) · /, "");
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 function accionesItem(clave, it){
@@ -43864,8 +44621,8 @@ function accionesItem(clave, it){
        "casos_respondieron", "conceptos_sin_respaldo", "visitadas_sin_materiales"].indexOf(clave) >= 0)
     return '<button type="button" class="pn-b2" data-hoy="caso" data-id="' + id + '">Abrir caso</button>';
   if (clave === "terreno_sin_atender")
-    return '<a class="pn-b2" href="/api/triage/inspeccion/' + id + '.pdf" target="_blank" rel="noopener">PDF</a>' +
-      '<button type="button" class="pn-b1" data-hoy="atender" data-id="' + id + '">Ya la atendimos…</button>';
+    return '<button type="button" class="pn-b1" data-hoy="atender" data-id="' + id + '">Ya la atendimos…</button>' +
+      '<a class="pn-b2" href="/api/triage/inspeccion/' + id + '.pdf" target="_blank" rel="noopener">PDF</a>';
   if (clave === "vencimientos_por_atender")
     return '<button type="button" class="pn-b1" data-hoy="ob" data-oest="hecho" data-oclave="' + esc(it.clave) + '" data-ofecha="' + esc(it.fecha) +
       '" data-nombre="' + esc((it.corto || it.titulo) + " · " + (it.periodo || "")) + '">Hecho</button>' +
@@ -43889,7 +44646,7 @@ function accionesItem(clave, it){
   if (clave === "tareas_pendientes")
     return '<button type="button" class="pn-b1" data-hoy="tarea-hecha" data-id="' + id + '" data-nombre="' + nombre + '">Hecha</button>' +
       '<button type="button" class="pn-b2" data-hoy="tarea-posponer" data-id="' + id + '" data-fecha="' + esc(it.fecha || "") + '" data-nombre="' + nombre + '">Posponer…</button>' +
-      '<button type="button" class="pn-b2" data-hoy="tarea-abrir" data-id="' + id + '">Abrir</button>';
+      filaMas(['<button type="button" class="pn-b2" data-hoy="tarea-abrir" data-id="' + id + '">Abrir</button>'], it.titulo);
   if (clave === "documentos_vencidos" || clave === "documentos_por_vencer")
     return '<button type="button" class="pn-b2" data-hoy="doc-abrir" data-id="' + id + '">Abrir</button>';
   if (clave === "documentos_faltantes")
@@ -43902,7 +44659,7 @@ function accionesItem(clave, it){
   if (clave === "seguimientos_pendientes")
     return '<button type="button" class="pn-b1" data-hoy="seg-hecho" data-id="' + id + '" data-nombre="' + esc(it.detalle || "") + '">Hecho</button>' +
       '<button type="button" class="pn-b2" data-hoy="seg-posponer" data-id="' + id + '" data-fecha="' + esc(it.fecha || "") + '" data-nombre="' + esc(it.detalle || "") + '">Posponer…</button>' +
-      (it.clave ? '<button type="button" class="pn-b2" data-hoy="ficha" data-clave="' + esc(it.clave) + '">Ficha</button>' : "");
+      filaMas([it.clave ? '<button type="button" class="pn-b2" data-hoy="ficha" data-clave="' + esc(it.clave) + '">Ficha</button>' : ""], it.titulo);
   /* 14 dic 2026: las colas de dinero y de la red que salían sin botón. El acta
      llega con el destino del aporte ya escrito, tal cual lo tiene el aporte:
      teclearlo a mano era copiar un id que solo se veía aquí. */
@@ -43915,9 +44672,26 @@ function accionesItem(clave, it){
   if (clave === "dirigidos_por_entregar")
     return (it.estado ? accion({ guia: String(it.id == null ? "" : it.id), estado: it.estado }).replace('class="copy"', 'type="button" class="pn-b1"') : "") +
       '<button type="button" class="pn-b2" data-hoy="aporte" data-id="' + id + '">Abrir</button>';
-  if (["convenios_por_firmar", "convenios_en_curso", "fundaciones_detenidas", "voluntarios_detenidos"].indexOf(clave) >= 0)
+  /* La ficha de la fundación, que dice en qué va su solicitud y trae el paso;
+     la de contacto lo tenía al final (25 dic 2026). */
+  if (clave === "fundaciones_detenidas")
+    return '<button type="button" class="pn-b2" data-fz-abrir="' + id + '">Abrir ficha</button>';
+  if (["convenios_por_firmar", "convenios_en_curso", "voluntarios_detenidos"].indexOf(clave) >= 0)
     return it.clave ? '<button type="button" class="pn-b2" data-hoy="ficha" data-clave="' + esc(it.clave) + '" data-insc="' + id + '">Abrir ficha</button>' : "";
   return "";
+}
+/* TODA FILA TIENE SALIDA (25 dic 2026). Seis colas —matrículas, mensajes,
+   avisos de PayPal, actas en borrador…— pintaban filas sin nada que tocar:
+   había que ver el nombre, bajar al «Ver todo» y volver a buscarlo. Lo que no
+   tiene acción propia abre su sección, con el mismo filtro de su cola. */
+function rutaCola(c){
+  var v = COLA_MOD[c.clave];
+  return v && v !== "hoy" && VISTAS[v] ? "#" + v + (COLA_FILTRO[c.clave] ? "/" + COLA_FILTRO[c.clave] : "") : "";
+}
+function pantallaCola(c){ return c.destino && c.destino.charAt(0) === "/" ? c.destino : ""; }
+function salidaItem(c, titulo){
+  var r = rutaCola(c) || pantallaCola(c);
+  return r ? '<a class="pn-b2" href="' + esc(r) + '" aria-label="Abrir: ' + esc(titulo) + '">Abrir</a>' : "";
 }
 /* «Cuadra con el extracto» en las filas de «Transferencias sin verificar».
    Una sola petición por repintado de «Hoy», y solo si la carta está. */
@@ -43947,48 +44721,224 @@ function pistasExtractoHoy(){
     }
   }).catch(function(){ /* la pista es un adorno: sin ella, la fila es la de siempre */ });
 }
-function cartaCola(c){
-  var vista = COLA_MOD[c.clave];
-  var cuando = c.cuando || (c.dias === 0 ? "la más vieja llegó hoy" : c.dias != null ? "la más vieja " + antiguedad(c.dias) : "");
+/* ==== LO QUE DICE CADA FILA (25 dic 2026) ====
+   Ningún identificador interno a la vista: «retencion-350|2026-10-23»,
+   «estatutos», «2026-11» o «PAYMENT.SALE.COMPLETED» no le dicen nada a nadie.
+   Solo se enseñan los números públicos (GG-, CD-, CV-, AE-, RG-, IV-…); las
+   fechas y los periodos se dicen como los diría una persona. */
+var NUM_PUBLICO = /^[A-Z]{2,3}-\\d{4}-\\d/;
+var HOY_PAYPAL = { COMPLETED: "Pago recibido por PayPal", REFUNDED: "Pago devuelto en PayPal", REVERSED: "Pago reversado en PayPal", DENIED: "Pago rechazado en PayPal" };
+var HOY_PAYPAL_PASA = { firma_invalida: "la firma no es de PayPal: no se procesó", verificacion_indeterminada: "no se pudo comprobar la firma",
+  sin_regla: "llegó y nadie lo atiende", reversa_sin_aporte: "le devolvieron dinero a algo que no está en el libro",
+  donacion_sin_guia: "donación del botón sin guía: hay que registrarla a mano", sin_registro: "sin membresía ni aporte a su nombre",
+  suscripcion_desconocida: "sin membresía a su nombre", ok: "sin membresía a su nombre" };
+var HOY_TRIM = ["enero a marzo", "abril a junio", "julio a septiembre", "octubre a diciembre"];
+function hoyFechas(s){
+  return String(s == null ? "" : s).replace(/(^|[^\\w-])(20\\d{2}-(?:0[1-9]|1[0-2])-\\d{2})(?![\\w-])/g, function(m, a, f){ return a + fechaCorta(f); });
+}
+function hoyPeriodos(s){
+  return hoyFechas(s)
+    .replace(/(20\\d{2})-T([1-4])(?![\\w-])/g, function(m, y, q){ return HOY_TRIM[q - 1] + " de " + y; })
+    .replace(/(20\\d{2})-S([12])(?![\\w-])/g, function(m, y, q){ return (q === "1" ? "enero a junio" : "julio a diciembre") + " de " + y; })
+    .replace(/(^|[^\\w-])(20\\d{2})-(0[1-9]|1[0-2])(?![\\w-])/g, function(m, a, y, n){ return a + MESES_LARGOS[n - 1] + " de " + y; });
+}
+/* Un nombre de los de la base («sonrisas-al-mar-2») sin sus guiones. Solo si
+   TODO el texto es de esa forma: lo que escribió una persona no se toca. */
+function hoySinGuiones(s){
+  s = String(s == null ? "" : s);
+  if (!/^[a-z0-9]+([-_][a-z0-9]+)*$/.test(s)) return s;
+  return s.replace(/-(\\d{4})-(0[1-9]|1[0-2])$/, function(m, y, n){ return ", " + MESES_LARGOS[n - 1] + " de " + y; }).replace(/[-_]/g, " ");
+}
+function mayuscula(s){ s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); }
+function juntarY(l){ return l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " y " + l[l.length - 1]; }
+function filaHoy(c, it){
+  var k = c.clave, id = String(it.id == null ? "" : it.id), t = String(it.titulo || ""), d = String(it.detalle || "");
+  /* Si no consta que el aviso sea de PayPal, no se dice «pago recibido». */
+  if (k === "paypal_sin_casa"){ t = (!/^(firma_inv|verificacion_ind)/.test(d) && /^PAYMENT/.test(t) && HOY_PAYPAL[t.split(".").pop()]) || "Aviso de PayPal";
+    d = HOY_PAYPAL_PASA[d] || (/^error/.test(d) ? "se quedó a medias: llegó y no se procesó" : d.replace(/_/g, " ")); }
+  else if (k === "ipn_por_registrar") t = "Donación por el botón de PayPal" + (/^(subscr|recurring)/.test(t) ? ", mensual" : "");
+  else if (k === "correos_fallidos" || k === "correos_sin_cupo" || k === "entregas_en_borrador") t = mayuscula(hoySinGuiones(t));
+  /* El destino, tal como lo escribieron: la cola pide revisar cómo está escrito
+     y ninguna otra pantalla lo enseña (la tabla de actas no lo trae). */
+  else if (k === "actas_sin_donante"){ t = mayuscula(hoySinGuiones(t)); d = d ? "destino escrito: «" + d + "»" : ""; }
+  else if (k === "dirigidos_por_entregar" || k === "entregadas_sin_acta" || k === "suscripciones_sin_aprobar") d = hoySinGuiones(d);
+  else if (k === "documentos_faltantes") t = mayuscula(t.replace(/^Falta: /, ""));
+  else if (k === "board_informe_sin_enviar") t = t.replace(" " + id, "");
+  /* Un periodo («2026-11») solo se traduce donde lo escribe el sistema. Una
+     referencia del banco, una matrícula o el título de una tarea son de quien
+     los escribió: «ref. 4821-07» salía como «ref. julio de 4821». */
+  if (/^(vencimientos|documentos|meal|board|extracto)_/.test(k)){ t = hoyPeriodos(t); d = hoyPeriodos(d); }
+  else if (k === "banco_sin_conciliar") d = d.replace(/^([^·]*· )(\\d{4}-\\d{2}-\\d{2})(?= |$)/, function(m, a, f){ return a + fechaCorta(f); });
+  else if (!/^(transferencias|ingenieros)_/.test(k)){ t = hoyFechas(t); d = hoyFechas(d); }
+  var det = [], num = NUM_PUBLICO.test(id);
+  if (!t){ t = num ? id : "Sin nombre"; num = false; }
+  if (num) det.push(id);
+  /* En documentos y vencimientos, lo que ya dice el título sobra («Estatutos
+     vigentes · Estatutos»). En lo demás no se quita nada: la ciudad de una
+     fundación dice algo aunque su nombre también la traiga. */
+  if (/^(documentos|vencimientos)_/.test(k)) d = d.split(" · ").filter(function(x){ return sinTildes(t).indexOf(sinTildes(x)) < 0 && sinTildes(x).indexOf(sinTildes(t)) !== 0; }).join(" · ");
+  if (d) det.push(d);
+  /* Con «moneda», cada monto en la suya (14 dic 2026): pesos() pintaba
+     dólares como pesos. */
+  if (it.monto != null && it.monto !== "") det.push(it.moneda ? dinero(it.monto, it.moneda) : pesos(it.monto));
+  return { k: id, titulo: t, det: det.join(" · "), cuando: hoyPeriodos(it.cuando) || (it.t ? antiguedad(diasDesde(it.t)) : ""),
+    vencida: it.cuando ? /^venci[dó]/.test(it.cuando) : c.plazo != null && !!it.t && diasDesde(it.t) > c.plazo,
+    acc: accionesItem(k, it) || salidaItem(c, t) };
+}
+/* LOS VENCIDOS QUE SE REPITEN, EN UNA FILA (25 dic 2026). La retención de
+   septiembre, la de octubre y la de noviembre eran tres filas iguales con seis
+   botones. Solo se juntan los que ya vencieron: uno que todavía no vence sigue
+   en su fila, porque marcarlo junto con los otros diría algo que aún no pasó. */
+function vencidosDe(items, clave){ return (items || []).filter(function(x){ return x.clave === clave && /^vencida/.test(x.cuando || ""); }); }
+function periodosDe(l){
+  var y = (/ \\d{4}$/.exec(l[0].periodo || "") || [""])[0];
+  var igual = y && l.every(function(x){ return String(x.periodo || "").slice(-y.length) === y; });
+  return juntarY(l.map(function(x){ return igual ? String(x.periodo).slice(0, -y.length) : String(x.periodo || ""); })) + (igual ? y : "");
+}
+function filaVarios(l){
+  var a = l[0], n = l.length, uno = "";
+  l.forEach(function(x){
+    uno += '<div class="hoy-uno-f"><span>' + esc(x.periodo + " · " + x.cuando) + "</span><div>" + accionesItem("vencimientos_por_atender", x) + "</div></div>";
+  });
+  var bot = function(est, cls, t){
+    return '<button type="button" class="' + cls + '" data-hoy="ob-varios" data-oest="' + est + '" data-oclave="' + esc(a.clave) + '">' + t + " en los " + n + "…</button>";
+  };
+  return { k: a.clave, titulo: String(a.titulo || ""), det: [periodosDe(l), a.entidad || String(a.detalle || "").split(" · ").pop()].filter(Boolean).join(" · "),
+    cuando: a.cuando.replace("vencida hace", "vencidas desde hace"), antes: a.cuando, vencida: true, acc: bot("hecho", "pn-b1", "Hecho") + bot("no_aplica", "pn-b2", "No aplicó"),
+    extra: '<details class="fila-mas hoy-uno" data-hoy-det="uno-' + esc(a.clave) + '"' + (HOY_DET["uno-" + a.clave] ? " open" : "") + "><summary>Uno por uno</summary><div>" + uno + "</div></details>" };
+}
+function filasDeCola(c){
+  var items = c.items || [], ya = {}, out = [];
+  items.forEach(function(it){
+    if (c.clave === "vencimientos_por_atender"){
+      if (ya[it.clave] && /^vencida/.test(it.cuando || "")) return;
+      var l = vencidosDe(items, it.clave);
+      if (l.length > 1 && l.indexOf(it) >= 0){ ya[it.clave] = true; out.push(filaVarios(l)); return; }
+    }
+    out.push(filaHoy(c, it));
+  });
+  return out;
+}
+/* TRES FILAS POR COLA (25 dic 2026) y «Ver las otras N», que las abre ahí
+   mismo. Lo que se abre queda abierto al repintar. */
+var HOY_FILAS = 3, HOY_ABIERTAS = {}, HOY_DET = {};
+function textoOtras(c, n, abierta){
+  if (abierta) return "Ver solo las primeras " + HOY_FILAS;
+  /* Si el servidor no mandó todas, «las otras» sería mentira. */
+  if (c.n > (c.items || []).length) return n === 1 ? "Ver la siguiente" : "Ver las " + n + " siguientes";
+  return n === 1 ? "Ver la otra" : "Ver las otras " + n;
+}
+function colaHoy(c){
+  var filas = filasDeCola(c), idc = "ho-" + c.clave, nombre = COLA_ES[c.clave] || c.clave;
+  var sobran = filas.length - HOY_FILAS;
+  /* «Ver la otra» ocupa lo mismo que la fila que esconde. */
+  if (sobran === 1 && c.n <= (c.items || []).length) sobran = 0;
+  var tope = filas.length - Math.max(0, sobran), abierta = sobran > 0 && !!HOY_ABIERTAS[c.clave];
+  var cuando = hoyPeriodos(String(c.cuando || "").replace(/^trimestre /, "")) ||
+    (c.dias === 0 ? "la más vieja llegó hoy" : c.dias != null ? "la más vieja " + antiguedad(c.dias) : "");
   var plazo = c.plazo != null
-    ? (c.vencida ? " · plazo de " : " · plazo ") + c.plazo + (c.plazo === 1 ? " día" : " días") + (c.vencida ? " vencido" : "") : "";
+    ? (c.vencida ? "plazo de " : "plazo ") + c.plazo + (c.plazo === 1 ? " día" : " días") + (c.vencida ? " vencido" : "") : "";
   /* Plazo cero (los próximos pasos de las fichas, Fase 4): la fecha ES el
      plazo, así que se dice qué tan atrasado va el más viejo. */
   if (c.plazo === 0){
-    cuando = c.dias === 0 ? "para hoy" : c.dias === 1 ? "el más atrasado era para ayer" : c.dias != null ? "el más atrasado lleva " + c.dias + " días vencido" : "";
+    var laT = c.clave === "tareas_pendientes";
+    cuando = c.dias === 0 ? "para hoy" : c.dias == null ? "" : (laT ? "la más atrasada " : "el más atrasado ") +
+      (c.dias === 1 ? "era para ayer" : "lleva " + c.dias + " días " + (laT ? "vencida" : "vencido"));
     plazo = "";
   }
-  var items = c.items || [];
-  var lis = items.map(function(it){
-    var det = [];
-    /* El número de la fila solo si dice algo (GG-…, CV-…); un id interno no. */
-    if (it.titulo && String(it.titulo) !== String(it.id) && !/^[0-9]+$/.test(String(it.id))) det.push(String(it.id));
-    if (it.detalle) det.push(String(it.detalle));
-    /* Con «moneda», cada monto en la suya (14 dic 2026): pesos() pintaba
-       dólares como pesos. */
-    if (it.monto != null && it.monto !== "") det.push(it.moneda ? dinero(it.monto, it.moneda) : pesos(it.monto));
-    var t = it.cuando || (it.t ? antiguedad(diasDesde(it.t)) : "");
-    return '<li class="hoy-it"><div class="hoy-it-q"><strong>' + esc(it.titulo || it.id) + "</strong>" +
-      (det.length ? "<small>" + esc(det.join(" · ")) + "</small>" : "") + "</div>" +
-      '<div class="hoy-it-d">' + (t ? '<span class="hoy-it-t">' + esc(t) + "</span>" : "") + accionesItem(c.clave, it) + "</div></li>";
+  /* La primera fila ES la más vieja: si ya dice «hace 107 días», la cola no lo
+     repite encima. En rojo sale cada fila que pasó su plazo. */
+  if (filas.length && filas[0].cuando && c.plazo !== 0 && (!c.cuando || cuando === filas[0].cuando || cuando === filas[0].antes)) cuando = "";
+  var dice = [cuando, plazo].filter(Boolean).join(" · ");
+  var ruta = rutaCola(c), pant = pantallaCola(c), v = ruta ? VISTAS[COLA_MOD[c.clave]] : null;
+  var enl = (ruta ? '<a class="hoy-todo" href="' + esc(ruta) + '" title="' + esc(v.area + " › " + v.titulo) + '">Ver todo (' + c.n + ')<span class="pn-oculto">: ' + esc(nombre) + "</span></a>" : "") +
+    (pant ? '<a class="hoy-todo" href="' + esc(pant) + '">' + esc(DESTINO_ES[pant] || "Abrir") + "</a>" : "");
+  var lis = filas.map(function(f, i){
+    return '<li class="hoy-it' + ((f.acc.match(/<(button|a) /g) || []).length > 1 ? " doble" : "") + (f.extra ? " varios" : "") + '" tabindex="-1" data-hoy-f="' + esc(c.clave + "|" + f.k) + '"' +
+      (i >= tope && !abierta ? " hidden" : "") + '><div class="hoy-it-q"><span class="hoy-it-n"><strong>' + esc(f.titulo) + "</strong>" +
+      (f.det ? " <small" + (f.cuando ? ' class="con"' : "") + ">" + esc(f.det) + "</small>" : "") + "</span>" +
+      (f.cuando ? ' <span class="hoy-it-t' + (f.vencida ? " vencida" : "") + '">' + esc(f.cuando) + "</span>" : "") + "</div>" +
+      (f.acc ? '<div class="hoy-it-d">' + f.acc + "</div>" : "") + (f.extra || "") + "</li>";
   }).join("");
-  var enlaces = (vista ? '<a class="hoy-todo" href="#' + vista + (COLA_FILTRO[c.clave] ? "/" + COLA_FILTRO[c.clave] : "") + '">Ver todo (' + c.n + ")</a>" : "") +
-    (c.destino && c.destino.charAt(0) === "/" ? ' &nbsp;<a class="hoy-todo" href="' + esc(c.destino) + '">' + esc(DESTINO_ES[c.destino] || "Abrir") + "</a>" : "");
-    var tarea = vista && VISTAS[vista] ? VISTAS[vista].area : "";
-  return '<article class="hoy-carta">' + (tarea ? '<p class="hoy-tarea">' + esc(tarea) + "</p>" : "") + '<header class="hoy-ccab"><h3>'  + esc(COLA_ES[c.clave] || c.clave) + "</h3>" +
-    '<span class="hoy-cn" aria-label="' + c.n + ' pendientes">' + c.n + "</span></header>" +
-    (cuando || plazo ? '<p class="hoy-cuando' + (c.vencida ? " vencida" : "") + '">' + esc(cuando + plazo) + "</p>" : "") +
-    (lis ? '<ul class="hoy-items">' + lis + "</ul>" : "") +
-    (c.n > items.length && items.length ? '<p class="hoy-mas">y ' + (c.n - items.length) + " más</p>" : "") +
-    '<div class="hoy-cpie"><small>' + esc(textoArreglo(c)) + "</small><span>" + enlaces + "</span></div></article>";
+  /* Juntar los vencidos puede dejar tres filas o menos sin que hayan llegado
+     todos: lo que falta también se dice. */
+  var faltan = lis && sobran <= 0 && (ruta || pant) ? c.n - (c.items || []).length : 0;
+  return '<article class="hoy-cola" aria-labelledby="' + idc + '"><div class="hoy-ccab"><div class="hoy-cflujo"><div class="hoy-ct"><h3 id="' + idc + '" tabindex="-1">' + esc(nombre) + "</h3>" +
+    '<span class="hoy-cn">' + c.n + '<span class="pn-oculto"> ' + (c.n === 1 ? "pendiente" : "pendientes") + "</span></span></div>" +
+    (dice ? '<span class="hoy-cuando' + (c.vencida ? " vencida" : "") + '">' + esc(dice) + "</span>" : "") +
+    '<p class="hoy-ayuda">' + esc(textoArreglo(c)) + '</p></div><div class="hoy-cenl">' + enl + "</div></div>" +
+    (lis ? '<ul class="hoy-items" id="' + idc + '-l">' + lis + "</ul>" : "") +
+    (sobran > 0 ? '<p class="hoy-otras"><button type="button" id="' + idc + '-b" data-hoy-otras="' + esc(c.clave) + '" aria-expanded="' + abierta + '" aria-controls="' + idc + '-l">' +
+      esc(textoOtras(c, sobran, abierta)) + "</button>" +
+      (c.n > (c.items || []).length && (ruta || pant) ? '<a class="hoy-todo" href="' + esc(ruta || pant) + '"' + (abierta ? "" : " hidden") + ">Ver todo (" + c.n + ")</a>" : "") + "</p>" : "") +
+    (faltan > 0 ? '<p class="hoy-otras"><a class="hoy-todo" href="' + esc(ruta || pant) + '">Ver ' + faltan + ' más<span class="pn-oculto">: ' + esc(nombre) + "</span></a></p>" : "") + "</article>";
 }
+document.addEventListener("click", function(e){
+  var b = e.target.closest ? e.target.closest("[data-hoy-otras]") : null; if (!b) return;
+  var k = b.getAttribute("data-hoy-otras"), abre = !HOY_ABIERTAS[k];
+  HOY_ABIERTAS[k] = abre;
+  var c = ((HOY && HOY.cola) || []).filter(function(x){ return x.clave === k; })[0];
+  var l = document.getElementById("ho-" + k + "-l"); if (!c || !l) return;
+  var extra = [].slice.call(l.children, HOY_FILAS);
+  extra.forEach(function(li){ li.hidden = !abre; });
+  b.setAttribute("aria-expanded", abre ? "true" : "false");
+  b.textContent = textoOtras(c, extra.length, abre);
+  if (b.nextElementSibling) b.nextElementSibling.hidden = !abre;
+  /* El foco va a la primera fila que apareció, y a la FILA y no a su botón: un
+     Enter de más no puede marcar nada. Al cerrar se queda en el botón. */
+  if (abre && extra[0]) extra[0].focus({ preventScroll: true });
+  else if (b.scrollIntoView) b.scrollIntoView({ block: "nearest" });
+});
+document.addEventListener("toggle", function(e){
+  var k = e.target && e.target.getAttribute ? e.target.getAttribute("data-hoy-det") : null;
+  if (k) HOY_DET[k] = e.target.open;
+}, true);
+/* EL FOCO SOBREVIVE AL REPINTAR (25 dic 2026). Cada acción repinta «Hoy»
+   entero: con teclado, marcar una fila devolvía el foco al principio de la
+   página y había que recorrer todo otra vez para la siguiente. Se guarda qué
+   control tenía el foco (al deshabilitarlo, el navegador lo suelta) y después
+   se busca, en este orden: el mismo control, su fila, la que quedó en su
+   puesto, su cola, la cola que quedó en ese puesto o el título. */
+var HOY_FOCO = null;
+function firmaHoy(el){
+  var caja = document.getElementById("decisiones");
+  if (!el || !el.closest || !caja || !caja.contains(el)) return null;
+  var f = el.closest("[data-hoy-f]"), a = el.closest(".hoy-cola"), h = a && a.querySelector("h3");
+  return { id: el.id || "", html: el === f ? "" : el.outerHTML, fila: f ? f.getAttribute("data-hoy-f") : "", i: f ? [].indexOf.call(f.parentNode.children, f) : -1,
+    cola: h ? h.id : "", j: a ? [].indexOf.call(caja.querySelectorAll(".hoy-cola"), a) : -1 };
+}
+function buscarFirma(m){
+  var caja = document.getElementById("decisiones");
+  if (m.id && document.getElementById(m.id)) return document.getElementById(m.id);
+  var a = m.cola && document.getElementById(m.cola); a = a ? a.closest(".hoy-cola") : null;
+  if (a && m.i >= 0){
+    var l = [].slice.call(a.querySelectorAll("[data-hoy-f]")), vis = l.filter(function(x){ return !x.hidden; });
+    var f = vis.filter(function(x){ return x.getAttribute("data-hoy-f") === m.fila; })[0];
+    var x = f && m.html ? [].slice.call(f.querySelectorAll("button,a,summary")).filter(function(y){ return y.outerHTML === m.html; })[0] : null;
+    /* Dentro de un «Más» que se repintó cerrado no cabe el foco: va a su «Más». */
+    var mas = x && x.tagName !== "SUMMARY" ? x.closest("details:not([open])") : null;
+    if (f) return mas ? mas.querySelector("summary") : x || f;
+    if (vis.length) return vis[Math.min(m.i, vis.length - 1)];
+  }
+  if (a) return a.querySelector("h3");
+  var t = caja.querySelectorAll(".hoy-cola h3");
+  return t.length ? t[Math.min(Math.max(m.j, 0), t.length - 1)] : document.getElementById("pn-cab-t");
+}
+document.addEventListener("focusin", function(e){
+  var m = firmaHoy(e.target);
+  if (m) HOY_FOCO = m;
+  else if (!e.target.closest || !e.target.closest("#pn-cajon,#pn-avisos")) HOY_FOCO = null;
+});
+document.addEventListener("pointerdown", function(e){
+  if (e.target.closest && !e.target.closest("#decisiones,#pn-cajon,#pn-avisos")) HOY_FOCO = null;
+});
 /* ==== REGALOS EN DIARIO (22 dic 2026) ====
    «Regalos de diciembre» se queda en «Diario» mientras la campaña no esté
    cerrada, le queden regalos financiados, comprados o despachados sin
    entregar, o tenga algo en sus colas de «Hoy» (donantes sin su correo, cartas
    por revisar, campaña sin cerrar, datos por eliminar: esta última sale 30 días
-   antes del plazo, así que el enlace vuelve solo cuando toca borrar). Si no, se oculta; en
-   «Otras pantallas» está siempre. La señal es la misma respuesta de
+   antes del plazo, así que el enlace vuelve solo cuando toca borrar). Si no, se oculta y queda en
+   «Sistema y más». La señal es la misma respuesta de
    /api/admin/salud que pinta «Hoy»: un booleano y conteos, ningún regalo.
    NACE OCULTO y se recuerda la última respuesta en este navegador: oculto
    es su estado de casi todo el año, es el último de «Diario» (al aparecer no
@@ -44001,6 +44951,8 @@ var REGALOS_SIN_ENTREGAR = 0;
 function ponerRegalosDiario(ver){
   var a = document.getElementById("pn-diario-regalos"); if (!a) return;
   a.hidden = !ver;
+  /* En un solo sitio a la vez: en «Diario» o en «Otras pantallas». */
+  var o = document.getElementById("pn-otras-regalos"); if (o) o.hidden = ver;
 }
 function pintarRegalosDiario(d, pend){
   var r = d.regalos || {};
@@ -44025,17 +44977,73 @@ function pintarHoy(d){
     h += '<p class="hoy-alarma"><strong>Ningún correo ha salido de verdad.</strong> Quien donó, se ofreció o aplicó no recibió nada.</p>';
   BANDAS.forEach(function(b){
     var l = pend.filter(function(c){ return (c.banda || "semana") === b[0]; }).sort(ordenCola);
+    /* Una franja sin nada no ocupa sitio (25 dic 2026). */
+    if (!l.length) return;
     var n = 0; l.forEach(function(c){ n += c.n; });
     h += '<section class="hoy-banda hoy-' + b[0] + '" aria-labelledby="hb-' + b[0] + '">' +
       '<header class="hoy-bcab"><h2 id="hb-' + b[0] + '">' + esc(b[1]) + "</h2><span>" +
-      (l.length ? n + (n === 1 ? " pendiente" : " pendientes") + " · " : "") + esc(b[2]) + "</span></header>" +
-      (l.length ? '<div class="hoy-cartas">' + l.map(cartaCola).join("") + "</div>" : '<p class="hoy-nada">Nada pendiente.</p>') +
-      "</section>";
+      n + (n === 1 ? " pendiente" : " pendientes") + " · " + esc(b[2]) + "</span></header>" +
+      '<div class="hoy-lista">' + l.map(colaHoy).join("") + "</div></section>";
   });
+  if (!pend.length) h += '<p class="hoy-nada">Todo al día.</p>';
+  /* El foco, y el sitio al que vuelve el cajón al cerrarse, se buscan otra vez
+     en lo recién pintado (ver firmaHoy). Si la persona está en otra parte, no
+     se le quita nada. */
+  var act = document.activeElement, perdido = !act || act === document.body || caja.contains(act);
+  var vuelve = CAJON.abierto ? firmaHoy(CAJON.volver) || (CAJON.volver === document.body ? HOY_FOCO : null) : null;
+  var foco = perdido && !CAJON.abierto ? firmaHoy(act) || HOY_FOCO : null;
   caja.innerHTML = h;
+  if (vuelve) CAJON.volver = buscarFirma(vuelve);
+  if (foco && VISTA === "hoy"){ var el = buscarFirma(foco); if (el) el.focus({ preventScroll: true }); }
 }
 
-/* Las acciones de las cartas de «Hoy». Usan las mismas rutas de siempre. */
+/* «Hecho en los 3…» (25 dic 2026): cada periodo se marca por la ruta de
+   siempre, uno por uno. Si uno falla, los otros quedan y se dice cuál fue; lo
+   marcado se puede deshacer, menos lo que ya había marcado otra persona, que
+   no es nuestro para borrar. */
+function marcarVarias(l, estado){
+  var r = { bien: [], mal: [] };
+  return l.reduce(function(p, x){
+    return p.then(function(){
+      return fetch("/api/admin/obligaciones", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ clave: x.clave, fecha: x.fecha, estado: estado, nota: "" }) }).then(conEstado).then(function(q){
+          if (q.http >= 200 && q.http < 300 && q.d && !q.d.error) r.bien.push({ x: x, ya: !!q.d.ya_estaba });
+          else r.mal.push({ x: x, por: (q.d && (q.d.ayuda || q.d.error)) || "HTTP " + q.http });
+        }).catch(function(e){ r.mal.push({ x: x, por: msgFallo(e) }); });
+    });
+  }, Promise.resolve()).then(function(){ return r; });
+}
+function falloVarias(r){ return "No se pudo con " + juntarY(r.mal.map(function(m){ return m.x.periodo; })) + ". " + r.mal[0].por; }
+function refrescarVencimientos(){ cargarSalud(); if (PEDIDAS["ob-filas"]) cargarVencimientos(); }
+function confirmarVarias(clave, estado){
+  var cola = ((HOY && HOY.cola) || []).filter(function(c){ return c.clave === "vencimientos_por_atender"; })[0];
+  var l = vencidosDe(cola && cola.items, clave), n = l.length; if (!n) return;
+  var hecho = estado === "hecho", corto = l[0].corto || l[0].titulo;
+  confirmarSimple({ ey: "Vencimientos", titulo: (hecho ? "Hecho en los " : "No aplicó en los ") + n + " periodos",
+    detalle: "<p>«" + esc(l[0].titulo) + "» queda con la marca <strong>«" + (hecho ? "Hecho" : "No aplicó") + "»</strong> en estos periodos:</p><ul class='tb-lote-lista'>" +
+      l.map(function(x){ return "<li>" + esc(x.periodo + " · " + x.cuando) + "</li>"; }).join("") +
+      '</ul><p class="pn-nota">Marcar no presenta ni paga nada: solo los quita de los pendientes. Se puede deshacer. Si alguno va distinto, cancela y usa «Uno por uno».</p>',
+    boton: hecho ? "Marcar los " + n + " como hechos" : "Marcar que no aplicó en los " + n,
+    hacer: function(){
+      return marcarVarias(l, estado).then(function(r){
+        refrescarVencimientos();
+        if (!r.bien.length){ errorEnCajon(falloVarias(r)); return false; }
+        var suyos = r.bien.filter(function(b){ return !b.ya; }).map(function(b){ return b.x; });
+        var per = periodosDe(r.bien.map(function(b){ return b.x; }));
+        avisar("«" + corto + "» · " + per + (hecho ? ": marcado como hecho." : ": marcado como «no aplicó»."), suyos.length ? { deshacer: function(){
+          marcarVarias(suyos, "pendiente").then(function(r2){
+            if (r2.bien.length) avisar("«" + corto + "» · " + periodosDe(r2.bien.map(function(b){ return b.x; })) + ": vuelve a estar pendiente.");
+            if (r2.mal.length) avisoError(falloVarias(r2));
+            refrescarVencimientos();
+          });
+        } } : {});
+        if (r.mal.length) avisoError(falloVarias(r) + " Lo demás sí quedó marcado.");
+        return true;
+      });
+    } });
+}
+
+/* Las acciones de las filas de «Hoy». Usan las mismas rutas de siempre. */
 document.addEventListener("click", function(e){
   if (!e.target.closest) return;
   var b = e.target.closest("[data-hoy]");
@@ -44071,6 +45079,7 @@ document.addEventListener("click", function(e){
     return;
   }
   if (que === "bd-informe"){ abrirInformeBoard(id); return; }
+  if (que === "ob-varios"){ confirmarVarias(b.getAttribute("data-oclave"), b.getAttribute("data-oest")); return; }
   if (que === "ob"){
     var clave = b.getAttribute("data-oclave"), fecha = b.getAttribute("data-ofecha"), est = b.getAttribute("data-oest");
     var nom = b.getAttribute("data-nombre");
@@ -44100,7 +45109,7 @@ var CONFIG_ES = { RESEND_API_KEY: "la llave del servicio de correo", WOMPI_PRIVA
   FIRMA_RL_EMAIL: "el correo del Representante Legal", FIRMA_RF_EMAIL: "el correo de la Revisora Fiscal" };
 function cargarSalud(){
   if (PEDIDAS["tb-revisar"]) cargarRevisar();
-  pedirJSON("/api/admin/salud?items=1", ["decisiones", "salud"]).then(function(d){
+  pedirJSON("/api/admin/salud?items=1", ["decisiones", "salud"].concat(HOY ? [] : ["hr-caja"])).then(function(d){
     /* Se pinta con los MISMOS datos y sin una petición más: «Hoy», las
        insignias, las cabeceras y esta sección salen del mismo /api/admin/salud. */
     pintarHoy(d);
@@ -44305,16 +45314,16 @@ function listaVoluntario(i, x){
   var req = pasosDe(x);
   var n = req.filter(function(k){ return hechos[k]; }).length;
   var terreno = x.nivel === "hub" || x.nivel === "mixto";
-  var h = '<div class="vpasos"><small><strong>' + (n === req.length
+  /* Cuántos van, a la vista; los pasos, al tocarlo (25 dic 2026). Son hasta seis
+     botones por persona y casi siempre se marcan una sola vez. */
+  return pliegueFila("vol-" + i.id, n === req.length
       ? (terreno ? "Lista para su primera jornada" : "Lista para empezar en la sede")
-      : "Antes de empezar: " + n + " de " + req.length) + '</strong></small>';
-  h += req.map(function(k){
+      : "Antes de empezar: " + n + " de " + req.length, req.map(function(k){
     var hecho = hechos[k];
-    return '<br><button class="copy" data-vpaso="' + i.id + '" data-paso="' + k + '" data-hecho="' + (hecho ? "0" : "1") + '"'
+    return '<button type="button" class="pn-b2" data-vpaso="' + i.id + '" data-paso="' + k + '" data-hecho="' + (hecho ? "0" : "1") + '"'
       + (hecho ? ' title="Marcado el ' + esc(enCO(hecho.en, 10)) + ' por ' + esc(hecho.por || "?") + '"' : "") + '>'
       + (hecho ? "✓ " : "○ ") + esc(k === "acuerdo" && !terreno ? "Acuerdo firmado" : PASO_ES[k]) + "</button>";
-  }).join("");
-  return h + "</div>";
+  }).join(""));
 }
 /* ---- el convenio de una fundacion (paso 4) ----
    La lista del Anexo 1 llega YA ARMADA del servidor (i.convenio, de
@@ -44378,7 +45387,15 @@ var CONV_ABIERTO = {};
 document.addEventListener("toggle", function(e){
   var d = e.target;
   if (d && d.getAttribute && d.hasAttribute("data-cdet")) CONV_ABIERTO[d.getAttribute("data-cdet")] = d.open;
+  if (d && d.getAttribute && d.hasAttribute("data-pliegue")) PLIEGUES[d.getAttribute("data-pliegue")] = d.open;
 }, true);
+/* Un pliegue de una fila que RECUERDA si estaba abierto (25 dic 2026): marcar un
+   paso o atar una casa vuelve a pintar la tabla, y si se cerrara habría que
+   abrirlo otra vez en cada toque. «resumen» y «cuerpo» llegan ya escapados. */
+var PLIEGUES = {};
+function pliegueFila(clave, resumen, cuerpo){
+  return '<details class="fila-mas" data-pliegue="' + esc(clave) + '"' + (PLIEGUES[clave] ? " open" : "") + "><summary>" + resumen + "</summary><div>" + cuerpo + "</div></details>";
+}
 
 /* La fila de detalle, debajo de la de la inscripcion. Vacia si no hay convenio
    en curso. */
@@ -44387,7 +45404,7 @@ function detalleConvenio(i){
   if (!c || i.estado !== "convenio") return "";
   var f = c.firmado;
   var abierto = CONV_ABIERTO[i.id];
-  var h = '<tr class="conv-tr"><td colspan="7"><details class="conv-det" data-cdet="' + i.id + '"' + (abierto ? " open" : "") + ">"
+  var h = '<tr class="conv-tr"><td colspan="6"><details class="conv-det" data-cdet="' + i.id + '"' + (abierto ? " open" : "") + ">"
     + '<summary><strong>Convenio de ' + esc(i.nombre || "") + "</strong>"
     + ' <span class="mu">· documentos del Anexo 1, formularios en línea, texto y firma</span></summary>';
   h += '<div class="conv-cuerpo">';
@@ -44540,7 +45557,9 @@ var VENTANA_CSS = "<style>:root{--ink:#191813;--mu:#5C636F;--bd:#DAD3C3;--bg:#F3
 function verConvenio(id){
   cajonAbrir({ ancho: true, ey: "Convenio en línea", titulo: "Cargando…", cuerpo: '<p class="mu">Cargando…</p>',
     pie: '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
+  var sigue = cajonVivo();
   fetch("/api/admin/inscripcion/" + encodeURIComponent(id) + "/convenio-en-linea").then(conEstado).then(function(res){
+    if (!sigue()) return;
     if (res.http >= 300 || !res.d || res.d.error){ cajonCuerpo('<p class="pn-error">' + esc((res.d && (res.d.ayuda || res.d.error)) || "No se pudo cargar.") + "</p>"); return; }
     var d = res.d;
     var forms = (d.formularios || []).map(function(f){
@@ -44574,7 +45593,7 @@ function verConvenio(id){
         " · sha256 <code>" + esc(d.texto.sha256) + "</code>" : "<strong>Falta subir el texto del convenio.</strong>") + "</p>" +
       forms + '<p class="pn-h3">Archivos del Anexo 1</p>' +
       (arch ? '<table class="pn-tabla"><tbody>' + arch + "</tbody></table>" : '<p class="mu">Sin archivos subidos.</p>'));
-  }).catch(function(){ cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
+  }).catch(function(){ if (sigue()) cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
 }
 /* Rechazar un archivo del Anexo 1 (la fundación ve el motivo tal cual), o
    aceptarlo de nuevo. Los dos vuelven a la ficha del convenio. */
@@ -44618,11 +45637,14 @@ var ESP_ING = { estructural:"Ing. estructural", civil:"Ing. civil", geotecnia:"G
 /* Lo que se resume en la columna del medio es DISTINTO por tipo, y a propósito:
    de un voluntario lo primero es si pisa territorio (dispara dos protocolos); de
    una fundación, a cuántos llega y cómo lleva la cuenta (decide si su cifra se
-   publica exacta o con «≈»); de una empresa, qué modalidad pidió. */
+   publica exacta o con «≈»); de una empresa, qué modalidad pidió.
+   Lo que no se sabe NO se escribe (25 dic 2026): una solicitud vieja salía con
+   «? —», «cuenta: no dice» y «constitución: no dice», tres líneas para no decir
+   nada. */
 function resumenInscripcion(tipo, x, i){
   if (tipo === "contacto") return '<div style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:56ch">' + esc(x.mensaje || "") + "</div>";
   if (tipo === "voluntario"){
-    var p = [esc(x.oficio || "?") + " · " + esc(NIVEL_ES[x.nivel] || x.nivel || "?")];
+    var p = [x.oficio, NIVEL_ES[x.nivel] || x.nivel].filter(Boolean).map(function(v){ return esc(v); });
     if (x.protocolo_cuidado) p.push("<strong>protocolo de cuidado</strong>");
     if (x.protocolo_imagen) p.push("<strong>protocolo de imagen</strong>");
     /* El de un evento ya lleva su chip en la columna de tipo; aquí solo la
@@ -44641,9 +45663,13 @@ function resumenInscripcion(tipo, x, i){
     /* La matrícula va primero y en grande porque es lo ÚNICO que hay que ir a
        verificar antes de aprobar. Y se dice que está sin verificar hasta que
        alguien la busque en el COPNIA: un dato declarado no es un hecho. */
-    var g = ['<strong>Matrícula ' + esc(x.matricula || "?") + '</strong>'];
-    g.push(esc(ESP_ING[x.especialidad] || x.especialidad || "?")
-      + (x.especialidad_otra ? " · " + esc(x.especialidad_otra) : ""));
+    var g = [];
+    if (x.matricula) g.push("<strong>Matrícula " + esc(x.matricula) + "</strong>" + (porVerificar(i, x)
+      ? "<br><small>" + '<button type="button" class="ct-link" data-mat="' + esc(x.matricula) + '">Copiar</button> · ' +
+        '<a href="' + COPNIA_URL + '" target="_blank" rel="noopener">Consultar en el COPNIA</a>' +
+        "<br>Pégala en «Número de Matrícula»</small>" : ""));
+    var esp = [ESP_ING[x.especialidad] || x.especialidad, x.especialidad_otra].filter(Boolean).map(function(v){ return esc(v); }).join(" · ");
+    if (esp) g.push(esp);
     /* La formación va en su propia línea y no mezclada con la disponibilidad:
        es lo que se lee para decidir qué casos ofrecerle, y «otros conocimientos»
        puede traer justo lo que falta —bahareque, tapia, trato con comunidad—. */
@@ -44655,25 +45681,27 @@ function resumenInscripcion(tipo, x, i){
     var men = [];
     if (x.experiencia) men.push(esc(x.experiencia) + " de experiencia");
     if (x.disponibilidad) men.push(esc(x.disponibilidad));
-    if (!x.matricula_verificada) men.push('<strong style="color:#A84D00">verificar en COPNIA</strong>');
     return g.join("<br>") + (men.length ? "<br><small>" + men.join(" · ") + "</small>" : "");
   }
   if (tipo === "fundacion"){
-    var menor = ["cuenta: " + esc(x.conteo || "no dice")];
+    var menor = [];
+    if (x.conteo) menor.push("cuenta: " + esc(x.conteo));
     if (x.programa) menor.push("programa: " + esc(x.programa));
     /* Si esta constituida decide que version del convenio firma (paso 4), asi
        que se ve desde el primer dia, con el NIT si lo dio. La version la
        calcula el servidor. */
     var cv = i && i.convenio;
-    /* El rol en la red (11 nov 2026). Las solicitudes viejas no lo traen: son «recibe». */
-    var rolTxt = ROL_ES[x.rol] || "recibe";
-    if (x.rol && x.rol !== "recibe" && x.aporta && x.aporta.length) rolTxt += ": " + x.aporta.map(function(k){ return esc(k); }).join(", ");
-    var legal = "en la red: " + rolTxt + " · " + esc(PERS_ES[x.personeria] || "constitución: no dice") + (x.nit ? " · NIT " + esc(x.nit) : "")
-      + (cv && cv.nombre_variante && i.estado !== "convenio" ? " · convenio: " + esc(cv.nombre_variante) : "");
-    return esc(x.atiende || "?") + " — " +
-      (x.poblacion || []).map(function(k){ return esc(POB_ES[k] || k); }).join(", ") +
-      "<br><small>" + menor.join(" · ") + "</small>" +
-      "<br><small>" + legal + "</small>" + (i ? listaConvenio(i) : "");
+    /* El rol en la red (11 nov 2026). Las solicitudes viejas no lo traen: son
+       «recibe», y no se escribe porque nadie lo eligió. */
+    var legal = [];
+    if (ROL_ES[x.rol]) legal.push("en la red: " + ROL_ES[x.rol] + (x.rol !== "recibe" && x.aporta && x.aporta.length
+      ? ": " + x.aporta.map(function(k){ return esc(k); }).join(", ") : ""));
+    if (PERS_ES[x.personeria]) legal.push(esc(PERS_ES[x.personeria]));
+    if (x.nit) legal.push("NIT " + esc(x.nit));
+    if (cv && cv.nombre_variante && i.estado !== "convenio" && !(i.estado === "vinculada" && cv.firmado)) legal.push("convenio: " + esc(cv.nombre_variante));
+    var aQuien = [esc(x.atiende || ""), (x.poblacion || []).map(function(k){ return esc(POB_ES[k] || k); }).join(", ")].filter(Boolean).join(" — ");
+    return [aQuien, menor.length ? "<small>" + menor.join(" · ") + "</small>" : "", legal.length ? "<small>" + legal.join(" · ") + "</small>" : ""]
+      .filter(Boolean).join("<br>") + (i ? listaConvenio(i) : "");
   }
   /* La empresa del formulario corto de un evento no eligió modalidades:
      dijo qué le interesa. Se muestra eso, y que el resto falta a propósito. */
@@ -44715,12 +45743,71 @@ function filaTope(d, columnas, que, consejo){
     + "</td></tr>";
 }
 
+/* EL NOMBRE DE LA COLUMNA EN CADA CELDA (25 dic 2026). En el celular las listas
+   .med-tbl se vuelven tarjetas y la cabecera no se ve: cada celda lleva el suyo
+   en data-label. Se copia de la cabecera en vez de escribirse a mano en quince
+   tablas, donde una columna nueva se quedaría sin nombre y nadie lo notaría.
+   No lo llevan el título de la tarjeta, las columnas que se explican solas
+   (med-c y med-sn) ni la de los botones. La que solo trae «—» no sale en la
+   tarjeta (med-nada): en la tabla llena el hueco, ahí no dice nada. */
+function medEtiquetas(t){
+  var th = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0].cells : [];
+  for (var b = 0; b < t.tBodies.length; b++) for (var f = 0; f < t.tBodies[b].rows.length; f++){
+    var c = t.tBodies[b].rows[f].cells;
+    if (c.length !== th.length) continue;
+    for (var k = 0; k < c.length; k++){
+      if (c[k].hasAttribute("data-label")) continue;
+      var n = th[k].textContent.trim(), corta = th[k].classList.contains("med-c");
+      if (k && c[k].textContent.trim() === "—" && !c[k].querySelector("button,a,input,select")) c[k].classList.add("med-nada");
+      if (corta) c[k].classList.add("med-c");
+      if (!n || n === "Acción") c[k].classList.add("med-acc");
+      else if (th[k].classList.contains("med-sn")) c[k].classList.add("med-sn");
+      else if (k && !corta){
+        c[k].setAttribute("data-label", n);
+        /* El nombre largo ocupa dos renglones al lado del dato. */
+        if (n.length > 13) c[k].classList.add("med-dos");
+      }
+    }
+  }
+}
+/* EL FOCO DE QUIEN VA CON EL TECLADO (25 dic 2026). Marcar o filtrar vuelve a
+   pintar la lista y el foco se perdía: había que recorrer el panel otra vez
+   desde arriba por cada fila. Se recuerda la fila y, repintada, se vuelve a su
+   pliegue o a su «Más»; nunca al botón principal, para que una tecla de más no
+   avance otra solicitud. Con el ratón no pasa nada (detail trae los toques). */
+var FOCO_LISTA = null;
+document.addEventListener("click", function(e){
+  if (e.detail || !e.target.closest) return;
+  var t = e.target.closest(".med-tbl,.pn-chips"), sec = t && t.closest(".pn-vista"), fila = e.target.closest("tr"), p = e.target.closest("[data-pliegue]");
+  if (sec) FOCO_LISTA = { sec: sec, tabla: Array.prototype.indexOf.call(sec.querySelectorAll(".med-tbl"), t), fila: fila ? fila.rowIndex : 0, pliegue: p ? p.getAttribute("data-pliegue") : "" };
+}, true);
+document.addEventListener("keydown", function(){ if (!CAJON.abierto) FOCO_LISTA = null; }, true);
+document.addEventListener("pointerdown", function(){ FOCO_LISTA = null; }, true);
+function volverFoco(){
+  var f = FOCO_LISTA, ae = document.activeElement;
+  if (!f || CAJON.abierto || f.sec.hidden || (ae !== document.body && ae.id !== "pn-cab-t")) return;
+  var t = f.sec.querySelectorAll(".med-tbl")[f.tabla], r = t && t.rows[Math.min(f.fila, t.rows.length - 1)];
+  var a = r && ((f.pliegue && r.querySelector('[data-pliegue="' + CSS.escape(f.pliegue) + '"]>summary')) ||
+    r.lastElementChild.querySelector(".fila-mas>summary") || r.querySelector("button,a,summary"));
+  a = a || f.sec.querySelector('.pn-chips [aria-pressed="true"]');
+  if (a) a.focus();
+}
+/* Las tablas se repintan enteras y desde muchos sitios: se mira qué cambió en
+   vez de pedirle a cada una que se acuerde. Corre antes de que se pinte. */
+new MutationObserver(function(cambios){
+  var ya = [];
+  cambios.forEach(function(m){
+    var t = m.target.closest ? m.target.closest(".med-tbl") : null;
+    (t ? [t] : m.target.querySelectorAll ? Array.prototype.slice.call(m.target.querySelectorAll(".med-tbl")) : []).forEach(function(x){
+      if (ya.indexOf(x) < 0){ ya.push(x); medEtiquetas(x); }
+    });
+  });
+  volverFoco();
+}).observe(document.getElementById("pn-contenido"), { childList: true, subtree: true });
+
 var ETIQ_INSC = { voluntario:"Voluntarios", fundacion:"Fundaciones", empresa:"Empresas",
                   ingeniero:"Ingenieros", apadrinamiento:"Apadrinamientos", contacto:"Mensajes" };
 
-/* Los botones del filtro. El de «matriculas por verificar» va PRIMERO y con su
-   contador: es el unico que bloquea que el concepto de un ingeniero llegue a una
-   familia, asi que es lo que hay que ver al abrir la bandeja. */
 /* LOS PLAZOS DE LA BANDEJA, los mismos de las colas de «Hoy» (adminSalud). */
 var PLAZO_INSC = { fundacion: 2, empresa: 2, contacto: 2, apadrinamiento: 3, voluntario: 5 };
 var ESTADO_INSC_ES = { nueva: "Nueva", en_revision: "En revisión", aceptada: "Aceptada",
@@ -44795,7 +45882,7 @@ function fechaConPlazo(i){
   var vencida = d > PLAZO_INSC[i.tipo];
   return '<br><small' + (vencida ? ' style="color:var(--err);font-weight:700"' : ' class="mu"') + '>'
     + (d === 0 ? "hoy" : "hace " + d + (d === 1 ? " día" : " días"))
-    + (vencida ? " · plazo " + PLAZO_INSC[i.tipo] + " vencido" : "") + "</small>";
+    + (vencida ? "<br>plazo: " + PLAZO_INSC[i.tipo] + " días" : "") + "</small>";
 }
 
 /* «Social Fest: N empresas · N fundaciones · N profesionales». El número
@@ -44814,22 +45901,38 @@ function pintarEventosInsc(d){
   p.innerHTML = partes.join("<br>");
 }
 
+/* LOS FILTROS, dichos como cifras que se tocan (25 dic 2026). Solo salen los
+   tipos que tienen alguna solicitud: con doce solicitudes, media fila de
+   botones llevaba a una lista vacía. Sin ninguna, no hay filtros. En
+   «Ingenieros» solo van los suyos. Si el conteo no llegó (porTipo null), salen
+   todos y sin número: esconder un tipo con solicitudes es peor que enseñar uno
+   de más. */
 function pintarFiltrosInsc(d){
   pintarEventosInsc(d);
   var c = document.getElementById("i-filtros"); if (!c) return;
-  var b = function(tipo, pend, texto, extra){
-    var on = (INSC_TIPO === tipo && INSC_PEND === pend);
-    return '<button class="copy" data-ifil="' + tipo + '" data-ipend="' + pend + '"'
-         + (on ? ' style="background:var(--acc);color:#fff"' : "") + '>'
-         + texto + (extra || "") + "</button>";
+  var por = d.porTipo, soloIng = VISTA === "personas/ingenieros";
+  var n = function(k){ return por && por[k] ? por[k].n : 0; };
+  var total = 0, nuevas = 0;
+  for (var t in ETIQ_INSC) if (ETIQ_INSC.hasOwnProperty(t)){
+    total += n(t);
+    if (t !== "ingeniero" && por && por[t]) nuevas += por[t].nuevas;
+  }
+  var b = function(tipo, pend, texto, cuantas, pista){
+    var on = pend ? INSC_PEND === pend : (!INSC_PEND && INSC_TIPO === tipo);
+    return '<button type="button" class="pn-chip" data-ifil="' + tipo + '" data-ipend="' + pend + '" aria-pressed="' + on + '"'
+         + (pista ? ' title="' + pista + '"' : "") + ">" + texto + (cuantas == null ? "" : " <b>" + cuantas + "</b>") + "</button>";
   };
-  /* «Sin responder» va primero: es la que tiene plazo. */
-  var h = b("", "respuesta", "Sin responder, las más viejas primero");
-  h += " " + b("ingeniero", "matricula", "Matrículas por verificar",
-            d.sinVerificar ? " (" + d.sinVerificar + ")" : " (0)");
-  h += " " + b("", "", "Todas");
-  for (var k in ETIQ_INSC) if (ETIQ_INSC.hasOwnProperty(k)) h += " " + b(k, "", ETIQ_INSC[k]);
+  var h = "";
+  if (!por || (soloIng ? n("ingeniero") : total)){
+    h = soloIng ? b("ingeniero", "", "Todos", por ? n("ingeniero") : null)
+                : b("", "", "Todas", por ? total : null) + b("", "respuesta", "Sin responder", por ? nuevas : null, "Las más viejas primero");
+    if (!por || n("ingeniero") || INSC_PEND === "matricula") h += b("ingeniero", "matricula", "Matrículas por verificar", d.sinVerificar || 0, "Las más viejas primero");
+    if (!soloIng) for (var k in ETIQ_INSC) if (ETIQ_INSC.hasOwnProperty(k) && (!por || n(k) || INSC_TIPO === k)) h += b(k, "", ETIQ_INSC[k], por ? n(k) : null);
+  }
+  /* Repintar se llevaba el foco de quien filtra con el teclado. */
+  var enFoco = c.contains(document.activeElement);
   c.innerHTML = h;
+  if (enFoco){ var act = c.querySelector('[aria-pressed="true"]'); if (act) act.focus(); }
 }
 
 /* La cabecera con la pagina y sus dos botones. Sustituye a «filaTope», que solo
@@ -44838,7 +45941,7 @@ function paginaInsc(d){
   var n = (d.inscripciones || []).length;
   var hay = (d.desde + n) < (d.total || 0);
   if (!d.desde && !hay) return "";
-  return '<tr><td colspan="7" style="background:var(--amberl);font-size:13px">'
+  return '<tr><td colspan="6" style="background:var(--amberl);font-size:13px">'
     + "<strong>" + (d.desde + 1) + "&ndash;" + (d.desde + n) + " de " + d.total + "</strong> &middot; "
     + (d.desde > 0 ? '<button class="copy" data-ipag="' + Math.max(0, d.desde - d.tope) + '">&larr; anteriores</button> ' : "")
     + (hay ? '<button class="copy" data-ipag="' + (d.desde + d.tope) + '">ver las siguientes ' + Math.min(d.tope, d.total - d.desde - n) + ' &rarr;</button>' : "")
@@ -44854,13 +45957,17 @@ function inscFiltro(tipo, pend){
 }
 function inscPagina(d){ INSC_DESDE = Number(d) || 0; cargarInscripciones(); }
 
+/* Dos filtros seguidos: vale la respuesta del último, no la que llegue de última
+   (salían las filas de uno bajo la ficha encendida del otro). */
+var INSC_SEQ = 0;
 function cargarInscripciones(){
+  var vez = ++INSC_SEQ;
   var q = "?desde=" + INSC_DESDE
         + (INSC_TIPO ? "&tipo=" + encodeURIComponent(INSC_TIPO) : "")
         + (INSC_PEND ? "&pendiente=" + encodeURIComponent(INSC_PEND) : "")
         + (INSC_ORIGEN ? "&origen=" + encodeURIComponent(INSC_ORIGEN) : "");
   pedirJSON("/api/admin/inscripciones" + q, "i-filas").then(function(d){
-    var tb = document.getElementById("i-filas"); if (!tb) return;
+    var tb = document.getElementById("i-filas"); if (!tb || vez !== INSC_SEQ) return;
     var l = d.inscripciones || [];
     pintarFiltrosInsc(d);
     /* Pagina que se quedo vacia —suprimiste su unica fila— no es «no ha
@@ -44870,11 +45977,12 @@ function cargarInscripciones(){
       INSC_DESDE = Math.max(0, INSC_DESDE - (d.tope || 200)); cargarInscripciones(); return;
     }
     if (!l.length){
-      tb.innerHTML = '<tr><td colspan="7">' +
+      tb.innerHTML = '<tr><td colspan="6">' +
         (INSC_PEND === "matricula" ? "Ninguna matrícula esperando verificación. Está todo al día."
          : INSC_PEND === "respuesta" ? "Nadie esperando respuesta. Está todo al día."
+         : INSC_TIPO === "ingeniero" && VISTA === "personas/ingenieros" ? "Todavía no se ha postulado ningún ingeniero. Llegan solos desde el formulario de Mira Mi Casa."
          : INSC_TIPO ? "No hay postulaciones de ese tipo."
-         : "Todavía no ha aplicado nadie.") + "</td></tr>";
+         : "Todavía no ha aplicado nadie. Lo que llegue por los formularios del sitio y por la página de Contacto sale aquí solo.") + "</td></tr>";
       return;
     }
     tb.innerHTML = paginaInsc(d) + l.map(function(i){
@@ -44910,7 +46018,7 @@ function cargarInscripciones(){
       /* Un mensaje no se acepta: se responde y se cierra. */
       var esMsj = i.tipo === "contacto";
       var siguiente = esMsj ? (i.estado === "archivada" ? null : ["archivada","Respondido"])
-                    : i.estado === "nueva" ? ["en_revision","En revisión"]
+                    : i.estado === "nueva" ? ["en_revision","Pasar a revisión"]
                     : i.estado === "en_revision" ? ["aceptada","Aceptar"]
                     : (i.estado === "aceptada" && esFund) ? ["visitada","Visita hecha"]
                     : (i.estado === "visitada" && esFund && fichaEnviada) ? ["convenio","Iniciar convenio"]
@@ -44923,21 +46031,41 @@ function cargarInscripciones(){
       var cerrar = i.estado === "archivada" ? ["en_revision","Reabrir"]
                  : (i.estado === "aceptada" || i.estado === "visitada" || i.estado === "convenio" || i.estado === "vinculada")
                    ? ["archivada","Archivar"] : null;
-      /* El enlace del cuestionario se muestra para poder reenviarlo a mano si el
-         correo no llego: el token ya existe y esconderlo no lo hace mas secreto. */
-      /* «esFund» desde el 29 sep 2026: el token de un voluntario menor es el
-         de la autorizacion de su acudiente, no un cuestionario. */
-      var ficha = (esFund && i.estado === "visitada" && i.token)
-        ? '<br><small><a href="/ficha/' + esc(i.token) + '" target="_blank" rel="noopener">enlace</a>' +
-          (i.ficha_estado
-            ? ' · <button class="copy" data-verficha="' + i.id + '">ver respuestas (' + esc(i.ficha_estado) + ")</button>"
-            : " · sin abrir") + "</small>"
-        /* Despues de la visita el enlace ya no abre (la ficha enviada no se
-           reescribe), pero las respuestas siguen haciendo falta: de ahi sale el
-           objeto de partners.json, que es justo lo que se arma al vincular. */
-        : ((i.estado === "convenio" || i.estado === "vinculada") && i.ficha_estado)
-        ? '<br><small><button class="copy" data-verficha="' + i.id + '">ver respuestas (' + esc(i.ficha_estado) + ")</button></small>"
-        : "";
+      if (espera && i.estado === "visitada" && i.ficha_estado) espera += " (" + i.ficha_estado + ")";
+      else if (espera && i.estado === "visitada" && i.token) espera += " (sin abrir)";
+      /* UNA ACCIÓN A LA VISTA POR FILA (25 dic 2026): la que toca ahora. Con un
+         ingeniero sin comprobar es su matrícula, que es lo que lo tiene
+         detenido; moverlo de estado no le abre nada. Lo demás va en «Más», y
+         con ello «Suprimir…», que sigue estando SIEMPRE, en cualquier estado:
+         quien pide que le borren sus datos no tiene por qué haber llegado a
+         «aceptada». */
+      var mover = function(a, clase){
+        return '<button type="button" class="' + clase + '" data-ins="' + i.id + '" data-e="' + a[0] + '" data-de="' + esc(i.estado) + '" data-nombre="' + esc(i.nombre || "") + '">' + a[1] + "</button>";
+      };
+      var porVer = porVerificar(i, x);
+      var ahora = porVer ? botonVerificar(i, "pn-b1") : siguiente ? mover(siguiente, "pn-b1")
+                : espera ? '<small class="mu">' + espera + "</small>" : "";
+      var mas = [];
+      if (porVer && siguiente) mas.push(mover(siguiente, "pn-b2"));
+      if (i.tipo === "ingeniero" && x.matricula && !porVer) mas = mas.concat(accionesMatricula(i, x));
+      /* Las respuestas siguen haciendo falta después de la visita: de ahí sale
+         lo que se arma al vincular. El enlace del cuestionario solo mientras
+         abre (una ficha enviada no se reescribe), para reenviarlo a mano si el
+         correo no llegó. «esFund» desde el 29 sep 2026: el token de un
+         voluntario menor es el de la autorización de su acudiente. */
+      if (i.ficha_estado && ((esFund && i.estado === "visitada" && i.token) || i.estado === "convenio" || i.estado === "vinculada"))
+        mas.push('<button type="button" class="pn-b2" data-verficha="' + i.id + '">Ver respuestas (' + esc(i.ficha_estado) + ")</button>");
+      if (esFund && i.estado === "visitada" && i.token)
+        mas.push('<a class="pn-b2" href="/ficha/' + esc(i.token) + '" target="_blank" rel="noopener">Enlace del cuestionario</a>');
+      /* El portal (0052): desde «aceptada» la fundación puede entrar. */
+      if (esFund && (i.estado === "aceptada" || i.estado === "visitada" || i.estado === "convenio" || i.estado === "vinculada"))
+        mas.push('<button type="button" class="pn-b2" data-portal="' + i.id + '">Portal…</button>');
+      /* El portal de empresa (17 nov 2026): desde «aceptada» también. */
+      if (esEmp && ((i.estado === "aceptada" && x.formato !== "evento") || i.estado === "convenio" || i.estado === "vinculada"))
+        mas.push('<button type="button" class="pn-b2" data-portal-invitar="' + i.id + '">Enviar enlace del portal</button>');
+      /* En un mensaje, «Respondido» ya es archivarlo: no se repite. */
+      if (cerrar && !(siguiente && siguiente[0] === cerrar[0])) mas.push(mover(cerrar, "pn-b2"));
+      mas.push('<button type="button" class="pn-b2 pn-peligro" data-insborrar="' + i.id + '" data-nombre="' + esc(i.nombre || "") + '" data-tipo="' + esc(TIPO_ES[i.tipo] || i.tipo) + '">Suprimir…</button>');
       /* La web la escribe quien aplica, así que solo se vuelve enlace si es
          http(s). Una URL con esquema javascript: escapada sigue ejecutándose al
          hacer clic, y este panel lo abre una persona con sesión de Access. */
@@ -44947,32 +46075,18 @@ function cargarInscripciones(){
       } else if (x.web) { enlaces.push(esc(x.web)); }
       if (x.instagram) enlaces.push(esc(x.instagram));
       var det = (esFund || esEmp) ? detalleConvenio(i) : "";
+      var donde = [i.telefono, i.ciudad].filter(Boolean).map(function(v){ return esc(v); }).join(" · ");
       return "<tr" + (det ? ' class="con-det"' : "") + ">" +
-        "<td>" + esc(TIPO_ES[i.tipo] || i.tipo) + chipOrigen(x) + "</td>" +
-        "<td><strong>" + esc(i.nombre||"") + "</strong>" +
-          (x.lider ? "<br><small>" + esc(x.lider) + (x.cargo ? " · " + esc(x.cargo) : "") + "</small>" : "") +
-          (x.contacto ? "<br><small>" + esc(x.contacto) + (x.cargo && !x.lider ? " · " + esc(x.cargo) : "") + "</small>" : "") + "</td>" +
+        "<td><strong>" + esc(i.nombre||"") + "</strong><br><small>" + esc(TIPO_ES[i.tipo] || i.tipo) +
+          (x.lider ? " · " + esc(x.lider) + (x.cargo ? ", " + esc(x.cargo) : "") : "") +
+          (x.contacto ? " · " + esc(x.contacto) + (x.cargo && !x.lider ? ", " + esc(x.cargo) : "") : "") + "</small>" + chipOrigen(x) + "</td>" +
         "<td>" + resumenInscripcion(i.tipo, x, i) + "</td>" +
-        "<td>" + esc(i.email||"") + (i.telefono ? "<br><small>" + esc(i.telefono) + "</small>" : "") +
-          (i.ciudad ? "<br><small>" + esc(i.ciudad) + "</small>" : "") +
+        "<td>" + esc(i.email||"") + (donde ? "<br><small>" + donde + "</small>" : "") +
           (enlaces.length ? "<br><small>" + enlaces.join(" · ") + "</small>" : "") +
           (i.tipo === "ingeniero" ? "" : borradorRespuesta(i, x)) + "</td>" +
-        "<td>" + esc(enCO(i.creada_en, 10)) + fechaConPlazo(i) + "</td>" +
+        "<td>" + esc(fechaCorta(enCO(i.creada_en, 10))) + fechaConPlazo(i) + "</td>" +
         "<td>" + esc(esMsj && i.estado === "archivada" ? "Respondido" : ESTADO_INSC_ES[i.estado] || i.estado) + (i.tipo === "ingeniero" ? "<br>" + selloMatricula(x) : "") + "</td>" +
-        "<td>" + (siguiente ? '<button class="btn btn-g" data-ins="' + i.id + '" data-e="' + siguiente[0] + '" data-de="' + esc(i.estado) + '" data-nombre="' + esc(i.nombre || "") + '">' + siguiente[1] + '</button>'
-                  : espera ? '<small class="mu">' + espera + "</small>" : "—") +
-          (i.tipo === "ingeniero" ? accionesMatricula(i, x) : "") +
-          ficha +
-          /* El portal (0052): desde «aceptada» la fundación puede entrar. */
-          ((esFund && (i.estado === "aceptada" || i.estado === "visitada" || i.estado === "convenio" || i.estado === "vinculada"))
-            ? '<br><small><button class="copy" data-portal="' + i.id + '">Portal…</button></small>' : "") +
-          /* El portal de empresa (17 nov 2026): desde «aceptada» también. */
-          ((esEmp && ((i.estado === "aceptada" && x.formato !== "evento") || i.estado === "convenio" || i.estado === "vinculada"))
-            ? '<br><small><button class="copy" data-portal-invitar="' + i.id + '">Enviar enlace del portal</button></small>' : "") +
-          (cerrar ? '<br><small><button class="copy" data-ins="' + i.id + '" data-e="' + cerrar[0] + '" data-de="' + esc(i.estado) + '" data-nombre="' + esc(i.nombre || "") + '">' + cerrar[1] + '</button></small>' : "") +
-          /* La supresion va SIEMPRE, en cualquier estado: quien pide que le
-             borren sus datos no tiene por que haber llegado a «aceptada». */
-          '<br><small><button class="copy pn-peligro" data-insborrar="' + i.id + '" data-nombre="' + esc(i.nombre || "") + '" data-tipo="' + esc(TIPO_ES[i.tipo] || i.tipo) + '">Suprimir…</button></small>' + "</td>" +
+        "<td>" + ahora + filaMas(mas, i.nombre) + "</td>" +
       "</tr>" + det;
     }).join("");
   });
@@ -44982,25 +46096,41 @@ function cargarInscripciones(){
 var CAT_ES = { agua:"Agua segura", alimento:"Comida sin cocina", higiene:"Higiene y dignidad",
   panales:"Pañales", descanso:"Descanso", energia:"Luz y carga", brigada:"Equipo de brigada", otra:"Otra" };
 
+/* EL ESTADO Y EL PASO DE UNA CASA, para la fila y para su ficha (25 dic 2026):
+   la ficha no decía en qué iba ni ofrecía nada de lo que ofrecía la fila. */
+var CLAS_CASO_ES = { urgente:"Visita urgente", programada:"Visita programada", no_requiere:"No requiere visita", inevaluable:"No se pudo evaluar" };
+var EST_CASO_ES = { recibido:"Recibido", en_revision:"En revisión", clasificado:"Clasificado", visitado:"Visitado", cerrado:"Cerrado", descartado:"Descartado" };
+function cuantos(n, uno, varios){ return n + " " + (Number(n) === 1 ? uno : varios); }
+/* «visitado -> cerrado · motivo», en palabras. */
+function movCasoES(t){
+  return String(t).replace(/^([a-z_]+) -> ([a-z_]+)/, function(_, a, b){ return (EST_CASO_ES[a] || a) + " → " + (EST_CASO_ES[b] || b); });
+}
+function pasosCaso(c, enFicha){
+  var fin = c.estado === "cerrado" || c.estado === "descartado";
+  var mueve = function(ce, texto){ return '<button type="button" class="pn-b2" data-caso="' + esc(c.numero) + '" data-ce="' + ce + '">' + texto + "</button>"; };
+  var concepto = c.estado === "clasificado" || (c.estado === "visitado" && c.clasificacion && c.clasificacion !== "inevaluable");
+  return '<span class="ob-acc">' + (concepto && !c.avisada && !c.sin_respaldo
+      ? '<button type="button" class="pn-b1" data-avisado="' + esc(c.numero) + '" title="Registra que ya le contaste el concepto a la familia">Ya le avisé</button>' : "") +
+    (enFicha ? "" : '<button type="button" class="pn-b2" data-abrir="' + esc(c.numero) + '">Abrir</button>') +
+    (fin ? mueve("en_revision", "Reabrir") + "</span>"
+      : "</span>" + filaMas([c.estado === "visitado" ? "" : mueve("visitado", "Visitada…"), mueve("cerrado", "Cerrar…"), mueve("descartado", "Descartar…")], c.numero));
+}
 function cargarCasos(){
   pedirJSON("/api/admin/casos", "cs-filas").then(function(d){
     var tb = document.getElementById("cs-filas"); if (!tb) return;
     var l = d.casos || [];
     if (!l.length){ tb.innerHTML = '<tr><td colspan="7">Todavía no hay casos.</td></tr>'; return; }
-    var ET = { urgente:"Visita urgente", programada:"Visita programada",
-               no_requiere:"No requiere visita", inevaluable:"No se pudo evaluar" };
-    var EST = { recibido:"Recibido", en_revision:"En revisión", clasificado:"Clasificado",
-                visitado:"Visitado", cerrado:"Cerrado", descartado:"Descartado" };
     tb.innerHTML = filaTope(d, 7, "casos") + l.map(function(c){
       var pr = c.clasificacion
-        ? '<strong>' + esc(ET[c.clasificacion] || c.clasificacion) + '</strong>'
+        ? '<strong>' + esc(CLAS_CASO_ES[c.clasificacion] || c.clasificacion) + '</strong>'
           + (c.ing ? '<br><small>por ' + esc(c.ing) + '</small>' : '')
         : '<small>sin evaluar</small>';
       /* Dos ingenieros no coinciden. Se muestra la MÁS GRAVE, que es lo
          prudente, pero eso no resuelve nada: alguien tiene que leer las dos
          notas antes de mover una brigada por esta casa. */
       if (c.discrepa) pr += '<br><small style="color:#A84D00"><strong>en discrepancia</strong></small>';
-      var casa = esc(c.material || "?") + " · " + (c.pisos || "?") + " piso(s) · " + c.medios + " foto(s)"
+      if (c.sin_respaldo && c.estado !== "cerrado" && c.estado !== "descartado") pr += '<br><small style="color:#A84D00">falta una matrícula verificada: todavía no se le cuenta a la familia</small>';
+      var casa = esc(c.material || "?") + " · " + (c.pisos ? cuantos(c.pisos, "piso", "pisos") : "pisos sin dato") + " · " + cuantos(c.medios, "foto", "fotos")
         + (c.danio_previo ? '<br><small>tenía grietas antes</small>' : '')
         + (c.heridos ? '<br><small>hubo heridos</small>' : '')
         + (c.habitada ? '' : '<br><small>desocupada</small>');
@@ -45012,23 +46142,16 @@ function cargarCasos(){
         if (i > -1) mov = '<br><small>' + esc(String(c.ultimo).slice(i + 3, i + 83)) + '</small>';
       }
       var fin = c.estado === "cerrado" || c.estado === "descartado";
-      var acc = '<button class="copy" data-abrir="' + esc(c.numero) + '">Abrir</button> ' + (fin
-        ? '<button class="copy" data-caso="' + esc(c.numero) + '" data-ce="en_revision">Reabrir</button>'
-        : (c.estado === "visitado" ? "" :
-            '<button class="copy" data-caso="' + esc(c.numero) + '" data-ce="visitado">Visitada</button> ') +
-          '<button class="copy" data-caso="' + esc(c.numero) + '" data-ce="cerrado">Cerrar…</button> ' +
-          '<button class="copy" data-caso="' + esc(c.numero) + '" data-ce="descartado">Descartar…</button>');
-      /* EL BOTON QUE APAGA LA ALERTA. Solo sobre un caso ya clasificado del que
-         no consta que la familia se haya enterado — que es justo lo que cuenta
-         la cola concepto_sin_avisar. Sin el, esa cola seria un numero rojo que
-         nunca baja, y una alerta que no se puede cerrar ensena a ignorar el
-         panel entero.
+      /* «Abrir» a la vista y lo demás en «Más» (25 dic 2026).
+         EL BOTON QUE APAGA LA ALERTA va además a la vista, y solo sobre un caso
+         con concepto (visitado o no) del que no consta que la familia se haya enterado — que
+         es justo lo que cuenta la cola concepto_sin_avisar. Sin el, esa cola
+         seria un numero rojo que nunca baja, y una alerta que no se puede
+         cerrar ensena a ignorar el panel entero (ver pasosCaso).
          SIN COMILLAS INVERTIDAS: este comentario vive DENTRO de la plantilla
          del panel, y una sola la corta. El gate lo atrapa, pero cuesta menos
          no ponerla. */
-      if (c.estado === "clasificado" && !c.avisada){
-        acc += ' <button class="copy" data-avisado="' + esc(c.numero) + '" title="Registra que ya le contaste el concepto a la familia">Ya le avis\u00e9</button>';
-      }
+      var acc = pasosCaso(c);
       return "<tr" + (fin ? ' style="opacity:.55"' : "") + ">" +
         "<td><strong>" + esc(c.numero) + "</strong><br><small>" + esc(enCO(c.creado_en, 10)) + "</small>" +
           (c.dup ? '<br><small style="color:#A84D00"><strong>mismo teléfono que ' + esc(c.dup) + "</strong></small>" : "") + "</td>" +
@@ -45037,7 +46160,7 @@ function cargarCasos(){
         "<td>" + esc(c.contacto_nombre) + "<br><small>" + esc(c.contacto_tel) +
           (c.contacto_email ? " · " + esc(c.contacto_email) : "") + "</small></td>" +
         "<td>" + casa + "</td>" +
-        "<td>" + esc(EST[c.estado] || c.estado) + (c.consent_publico ? '<br><small>autoriza publicar</small>' : "") +
+        "<td>" + esc(EST_CASO_ES[c.estado] || c.estado) + (c.consent_publico ? '<br><small>autoriza publicar</small>' : "") +
           (c.reco ? '<br><small>' + esc(c.reco.slice(0,60)) + '</small>' : "") + mov + "</td>" +
         "<td>" + acc + "</td>" +
         "</tr>";
@@ -45061,9 +46184,11 @@ function abrirCaso(numero){
   /* LA FICHA SE ABRE EN EL CAJÓN, ancho, al lado de la lista: antes se
      pintaba debajo de la tabla y había que ir a buscarla. */
   cajonAbrir({ ancho: true, ey: "Caso de Mira Mi Casa", titulo: numero, cuerpo: '<p class="mu">Abriendo ' + esc(numero) + "…</p>" });
-  var caja = document.getElementById("pn-cajon-cuerpo");
-  fetch("/api/admin/caso/" + encodeURIComponent(numero)).then(function(r){ return r.json(); }).then(function(d){
-    if (d.error){ caja.innerHTML = '<p class="mu">No se pudo abrir: ' + esc(d.error) + "</p>"; return; }
+  var caja = document.getElementById("pn-cajon-cuerpo"), n = CAJON.n;
+  fetch("/api/admin/caso/" + encodeURIComponent(numero)).then(conEstado).then(function(r){
+    var d = r.d || { error: "vacio" };
+    if (n !== CAJON.n || !CAJON.abierto) return; /* ya se abrió otra cosa */
+    if (d.error){ casoNoAbre(numero, "No se pudo abrir " + numero + "."); return; }
     CASO_ABIERTO = numero;
     var c = d.caso || {};
 
@@ -45160,7 +46285,7 @@ function abrirCaso(numero){
 
     var hist = (d.historial || []).map(function(h){
       return "<li><small>" + esc(enCO(h.otorgado_en, 16)) + " · " + esc(h.sujeto) + " — " +
-        esc(String(h.detalle).replace("caso " + numero + " ", "")) + "</small></li>";
+        esc(movCasoES(String(h.detalle).replace("caso " + numero + " ", ""))) + "</small></li>";
     }).join("");
     /* Y SI EL HISTORIAL NO CABE ENTERO, SE DICE. Un rastro de auditoria
        recortado en silencio deja de ser un rastro: quien lo lee no puede saber
@@ -45170,8 +46295,14 @@ function abrirCaso(numero){
            + d.historial_total + ".</b> Los anteriores no caben en esta ficha.</small></li>" + hist;
     }
 
+    c.numero = numero;
     caja.innerHTML =
       "<div>" +
+        /* En qué va y qué sigue, antes que nada: lo mismo que ofrece su fila. */
+        '<div class="pn-nota"><p style="margin:0 0 8px"><strong>' + esc(EST_CASO_ES[c.estado] || c.estado) + "</strong> · " +
+          esc(c.clasificacion ? CLAS_CASO_ES[c.clasificacion] || c.clasificacion : "sin evaluar") +
+          (c.sin_respaldo ? " · falta una matrícula verificada: todavía no se le cuenta a la familia" : "") + "</p>" + pasosCaso(c, true) + "</div>" +
+        '<p class="pn-h3">Corregir los datos</p>' +
         '<p class="mu" style="font-size:13px;margin-bottom:16px">Corrige lo que la familia escribió mal — un teléfono ' +
         'con un dígito de menos o una dirección a medias es la diferencia entre encontrar la casa y no encontrarla. ' +
         '<strong>Los cambios quedan en el historial</strong> con tu correo, y se guarda qué campos tocaste, nunca los valores.</p>' +
@@ -45262,7 +46393,13 @@ function abrirCaso(numero){
         (visitas ? '<h4 style="margin-bottom:8px">Visitas de terreno</h4><ul style="margin:0 0 22px 16px">' + visitas + "</ul>" : "") +
         (hist ? '<h4 style="margin-bottom:8px">Historial</h4><ul style="margin:0 0 4px 16px">' + hist + "</ul>" : "") +
       "</div>";
-  });
+    fichaFija();
+  }).catch(function(x){ if (n === CAJON.n && CAJON.abierto) casoNoAbre(numero, msgFallo(x)); });
+}
+/* Sin conexión se quedaba en «Abriendo…» para siempre (25 dic 2026). */
+function casoNoAbre(numero, t){
+  cajonCuerpo('<p class="pn-error" role="alert">' + esc(t) + "</p>");
+  cajonPie('<button type="button" class="pn-b1" data-abrir="' + esc(numero) + '">Reintentar</button><button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>');
 }
 
 function cerrarCaso(){ cajonCerrar(); }
@@ -45298,14 +46435,20 @@ function guardarCaso(numero){
       err.style.display = "block";
       err.textContent = d.error === "sin_cambios" ? "No cambiaste nada." :
         (d.ayuda || "No se pudo guardar: recarga la ficha e inténtalo otra vez.");
+      /* Nada que guardar: el paso de arriba ya no tiene qué esperar. */
+      if (d.error === "sin_cambios" && document.contains(btn)){ fichaFija(); sinGuardar(btn); }
+      if (!document.contains(btn) && d.error !== "sin_cambios") avisoError(numero + " no se guardó. " + err.textContent);
       var fc = d.campo ? document.getElementById("f-" + d.campo) : null;
       if (fc) fc.focus();
       return;
     }
-    cargarCasos(); abrirCaso(numero); cargarSalud();
+    cargarCasos(); cargarSalud();
+    avisar("Datos de " + numero + " guardados.");
+    if (document.contains(btn)) abrirCaso(numero); /* si ya la cerraste, no vuelve a abrirse */
   }).catch(function(x){
     btn.disabled = false; btn.textContent = "Guardar";
     err.style.display = "block"; err.textContent = msgFallo(x);
+    if (!document.contains(btn)) avisoError(numero + ": " + err.textContent);
   });
 }
 
@@ -45321,7 +46464,7 @@ var COPNIA_URL = "https://tramites.copnia.gov.co/Copnia_Microsite/CertificateOfG
 
 function selloMatricula(x){
   if (!x.matricula) return '<small style="color:var(--err)">sin matrícula</small>';
-  if (x.matricula_verificada === 1 || x.matricula_verificada === true) {
+  if (matVerificada(x)) {
     return '<small style="color:var(--g)"><strong>matrícula verificada</strong>'
          + (x.matricula_verificada_en ? "<br>" + esc(enCO(x.matricula_verificada_en, 10)) : "")
          + (x.matricula_verificada_por ? "<br>" + esc(x.matricula_verificada_por) : "")
@@ -45330,23 +46473,27 @@ function selloMatricula(x){
   return '<small style="color:var(--amber)"><strong>sin verificar</strong><br>su concepto no sale solo</small>';
 }
 
+/* La matrícula que falta comprobar es LO QUE TOCA con ese ingeniero: copiar el
+   número y abrir el COPNIA van junto a la matrícula, y «Marcar verificada» es
+   el botón de la fila. Archivado o ya verificado, todo eso pasa a «Más». */
+function matVerificada(x){ return x.matricula_verificada === 1 || x.matricula_verificada === true; }
+function porVerificar(i, x){ return !!(i && i.tipo === "ingeniero" && x.matricula && !matVerificada(x) && i.estado !== "archivada"); }
+function botonVerificar(i, clase){
+  return '<button type="button" class="' + clase + '" data-mver="' + i.id + '" data-v="1">Marcar verificada</button>';
+}
 function accionesMatricula(i, x){
-  if (!x.matricula) return "";
-  var ver = (x.matricula_verificada === 1 || x.matricula_verificada === true);
-  return '<div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;align-items:flex-start">'
-       + '<a href="' + COPNIA_URL + '" target="_blank" rel="noopener">Consultar en el COPNIA</a>'
-       + '<button class="copy" data-mat="' + esc(x.matricula) + '">Copiar matrícula ' + esc(x.matricula) + '</button>'
-       + '<small class="mu">Pégala en «Número de Matrícula»</small>'
-       + '<button class="copy" data-mver="' + i.id + '" data-v="' + (ver ? "0" : "1") + '">'
-       + (ver ? "Quitar verificación" : "Marcar verificada") + '</button>'
-       /* REENVIAR EL AVISO. Solo aparece si ya está verificado, porque decirle
-          «ya puedes entrar» a quien no lo está es mandarlo a un rechazo de
-          Access. Existe por Camila y David, verificados el 22 de agosto cuando
-          ese correo no existía: llevan días con la puerta abierta sin saberlo, y
-          verificarlos otra vez no serviría porque ya lo están. */
-       + (ver ? '<button class="copy" data-mavisar="' + i.id + '">Avisarle que ya puede entrar</button>'
-              + '<small class="mu">Le manda el correo con la dirección del triaje</small>' : "")
-       + '</div>';
+  var ver = matVerificada(x);
+  return [
+    '<a class="pn-b2" href="' + COPNIA_URL + '" target="_blank" rel="noopener">Consultar en el COPNIA</a>',
+    '<button type="button" class="pn-b2" data-mat="' + esc(x.matricula) + '" title="Pégala en «Número de Matrícula»">Copiar matrícula ' + esc(x.matricula) + "</button>",
+    /* REENVIAR EL AVISO. Solo aparece si ya está verificado, porque decirle
+       «ya puedes entrar» a quien no lo está es mandarlo a un rechazo de
+       Access. Existe por Camila y David, verificados el 22 de agosto cuando
+       ese correo no existía: llevan días con la puerta abierta sin saberlo, y
+       verificarlos otra vez no serviría porque ya lo están. */
+    ver ? '<button type="button" class="pn-b2" data-mavisar="' + i.id + '" title="Le manda el correo con la dirección del triaje">Avisarle que ya puede entrar</button>' : botonVerificar(i, "pn-b2"),
+    ver ? '<button type="button" class="pn-b2" data-mver="' + i.id + '" data-v="0">Quitar verificación</button>' : ""
+  ];
 }
 
 var RESPALDO = null;
@@ -45538,14 +46685,29 @@ function moverCaso(num, dest, motivo){
   return postPanel("/api/admin/caso/" + encodeURIComponent(num) + "/estado", { estado: dest, motivo: motivo }).then(function(d){
     if (!d) return false;
     var reabre = dest === "cerrado" || dest === "descartado";
-    avisar(num + (dest === "cerrado" ? " quedó cerrado." : dest === "descartado" ? " quedó descartado." : dest === "visitado" ? " quedó como visitada." : " vuelve a estar en revisión."),
-      reabre ? { deshacer: function(){ moverCaso(num, "en_revision", ""); } } : {});
+    avisar(num + (dest === "cerrado" ? " quedó cerrado." : dest === "descartado" ? " quedó descartado." : dest === "visitado" ? " quedó como visitada."
+      : d.estado === "visitado" ? " vuelve a la lista como visitada." : d.estado === "clasificado" ? " vuelve a la lista, con su concepto." : " vuelve a estar en revisión."),
+      reabre ? { deshacer: function(){
+        moverCaso(num, "en_revision", "").then(function(ok){ if (ok && CASO_ABIERTO === num) alDia(function(){ abrirCaso(num); }); });
+      } } : {});
     if (PEDIDAS["cs-filas"]) cargarCasos();
     cargarSalud();
     return true;
   });
 }
+/* Desde la ficha de una casa se vuelve a su ficha, al guardar y al cancelar. */
 function abrirMoverCaso(num, dest){
+  var fic = CASO_ABIERTO === num;
+  var cancela = '<button type="button" class="pn-b2" ' + (fic ? 'data-abrir="' + esc(num) + '"' : 'data-pn-cerrar="1"') + ">Cancelar</button>";
+  if (dest === "visitado"){
+    cajonAbrir({ ey: "Caso de Mira Mi Casa", titulo: "Visitada " + num,
+      cuerpo: "<p>Deja constancia de que alguien estuvo en la casa. No le escribe a la familia ni dice nada sobre la vivienda.</p>" +
+        "<p><strong>Revisa que sea esta casa:</strong> la marca no se quita desde el panel.</p>" +
+        pnCampo("cm-mot", "¿Qué se encontró en la visita?", "", { area: true, ayuda: "Queda en el registro con tu correo: es la única constancia de que se estuvo." }) +
+        '<p class="pn-error" id="pn-err"></p>',
+      pie: '<button type="button" class="pn-b1" id="cm-ok" data-cmover="' + esc(num) + '" data-cdest="visitado"' + (fic ? ' data-cficha="1"' : "") + ">Marcar visitada</button>" + cancela, foco: "cm-mot" });
+    return;
+  }
   var cerrar = dest === "cerrado";
   cajonAbrir({ ey: "Caso de Mira Mi Casa", titulo: (cerrar ? "Cerrar " : "Descartar ") + num,
     cuerpo: "<p>" + (cerrar
@@ -45555,8 +46717,7 @@ function abrirMoverCaso(num, dest){
         ayuda: "Queda en el registro con tu correo: es lo que va a leer quien pregunte mañana." + (cerrar ? "" : " Si es un duplicado, escribe el número del caso que sigue (CV-…).") }) +
       '<p class="pn-h3">Lo que se envía</p><div id="cm-previa"><p class="mu">Mirando qué correo saldría…</p></div>' +
       '<p class="pn-error" id="pn-err"></p>',
-    pie: '<button type="button" class="pn-b1" id="cm-ok" data-cmover="' + esc(num) + '" data-cdest="' + esc(dest) + '">' + (cerrar ? "Cerrar el caso" : "Descartar el caso") + "</button>" +
-      '<button type="button" class="pn-b2" data-pn-cerrar="1">Cancelar</button>', foco: "cm-mot" });
+    pie: '<button type="button" class="pn-b1" id="cm-ok" data-cmover="' + esc(num) + '" data-cdest="' + esc(dest) + '"' + (fic ? ' data-cficha="1"' : "") + ">" + (cerrar ? "Cerrar el caso" : "Descartar el caso") + "</button>" + cancela, foco: "cm-mot" });
   previaCaso(num, dest);
 }
 function previaCaso(num, dest){
@@ -45594,9 +46755,13 @@ document.addEventListener("click", function(e){
   var b = e.target.closest("[data-cmover]");
   if (b){
     var mot = pnValor("cm-mot");
-    if (!mot){ pnMarcar("cm-mot", "Escribe qué pasó: sin motivo no se cierra."); return; }
+    if (!mot){ pnMarcar("cm-mot", b.getAttribute("data-cdest") === "visitado" ? "Escribe qué se encontró: sin eso no queda constancia de la visita." : "Escribe qué pasó: sin motivo no se cierra."); return; }
     b.disabled = true;
-    moverCaso(b.getAttribute("data-cmover"), b.getAttribute("data-cdest"), mot).then(function(ok){ b.disabled = false; if (ok) cajonCerrar(); });
+    var numC = b.getAttribute("data-cmover");
+    moverCaso(numC, b.getAttribute("data-cdest"), mot).then(function(ok){
+      b.disabled = false; if (!ok || !document.contains(b)) return;
+      if (b.getAttribute("data-cficha")) abrirCaso(numC); else cajonCerrar();
+    });
     return;
   }
   var at = e.target.closest("[data-atender]");
@@ -45677,11 +46842,11 @@ document.addEventListener("click", function(e){
      afirmando algo que paso fuera del sistema, y queda su nombre detras. */
   var av = e.target.closest("[data-avisado]");
   if (av){
-    var numA = av.getAttribute("data-avisado");
+    var numA = av.getAttribute("data-avisado"), vuelveA = CASO_ABIERTO === numA ? function(){ abrirCaso(numA); } : null;
     confirmarSimple({ ey: "Mira Mi Casa", titulo: "Ya le contaste a la familia de " + numA,
       detalle: "<p>Registra que el concepto de su casa ya se le contó a la familia por otro canal (casi siempre WhatsApp). " +
         "No le envía nada a nadie.</p><p><strong>Solo si de verdad ya lo hiciste:</strong> queda en el registro con tu nombre y el caso sale de la alerta.</p>",
-      boton: "Sí, ya se lo conté",
+      boton: "Sí, ya se lo conté", volver: vuelveA,
       hacer: function(){
         return postPanel("/api/admin/caso/" + encodeURIComponent(numA) + "/avisado", { canal: "whatsapp" }).then(function(d){
           if (!d) return false;
@@ -45701,10 +46866,12 @@ document.addEventListener("click", function(e){
     var num = cs.getAttribute("data-caso");
     var dest = cs.getAttribute("data-ce");
     /* Cerrar y descartar piden motivo y le avisan a la familia si dejó correo:
-       van al cajón con el correo a la vista. Lo demás se hace directo. */
-    if (dest === "cerrado" || dest === "descartado"){ abrirMoverCaso(num, dest); return; }
+       van al cajón con el correo a la vista. «Visitada» también pide nota —qué
+       se encontró—: iba directo y sin ella, y el servidor la rechazaba siempre
+       (25 dic 2026). Reabrir se hace directo. */
+    if (dest === "cerrado" || dest === "descartado" || dest === "visitado"){ abrirMoverCaso(num, dest); return; }
     cs.disabled = true;
-    moverCaso(num, dest, "").then(function(){ cs.disabled = false; });
+    moverCaso(num, dest, "").then(function(ok){ cs.disabled = false; if (ok && CASO_ABIERTO === num) abrirCaso(num); });
     return;
   }
   /* Copiar la matrícula: es el paso que evita teclear mal un número de siete
@@ -45890,7 +47057,7 @@ function verificarMatricula(id, quiere){
     if (!d) return false;
     /* SI EL AVISO NO SALIÓ, SE DICE: la verificación sí quedó guardada —eso es
        lo que abre la puerta— pero la persona sigue sin saberlo. */
-    if (d.aviso === "fallo") avisoError("Quedó verificada, pero el correo de aviso NO salió. Usa «Avisarle que ya puede entrar» en su fila.");
+    if (d.aviso === "fallo") avisoError("Quedó verificada, pero el correo de aviso NO salió. Usa «Avisarle que ya puede entrar», en «Más» de su fila.");
     else if (d.aviso === "simulado") avisar("Quedó verificada. El correo quedó como simulado: falta la llave del servicio de correo, así que la persona no recibió nada.");
     else avisar(quiere ? "Matrícula verificada. Se le avisó por correo." : "Verificación retirada.");
     cargarInscripciones(); cargarSalud();
@@ -45898,6 +47065,11 @@ function verificarMatricula(id, quiere){
   });
 }
 
+/* Lo que sigue con la solicitud de una fundación, o null si no hay un paso
+   único. Lo usan su ficha y la de contacto. */
+function sigueSolicitud(estado){
+  return estado === "nueva" ? ["en_revision", "Pasar a revisión"] : estado === "en_revision" ? ["aceptada", "Aceptar"] : null;
+}
 /* MOVER UNA INSCRIPCIÓN DE ESTADO. Varios pasos le escriben a la fundación
    (Aceptar, Visita hecha, Iniciar convenio, Marcar vinculada) y hasta la Fase 1
    lo hacían sin decirlo. Ahora se pregunta primero al servidor qué correos
@@ -45906,12 +47078,14 @@ function verificarMatricula(id, quiere){
    archivar desde «En revisión» se deshace reabriendo, y al revés. */
 function moverInscripcion(id, estado, b, op){
   op = op || {};
-  var nombre = op.nombre || ("#" + id);
+  var nombre = op.nombre || ("#" + id), nPide = CAJON.n;
   var etiqueta = String(op.etiqueta || ESTADO_INSC_ES[estado] || estado).replace(/…$/, "");
   confirmarConCorreo({ origen: b, directoSinCorreo: true, previa: { accion: "inscripcion", id: id, estado: estado },
-    ey: "Solicitudes a la red", titulo: etiqueta + " · " + nombre,
+    ey: "Solicitudes a la red", titulo: etiqueta + " · " + nombre, volver: op.volver,
     intro: "<p>«" + esc(nombre) + "» pasa a <strong>" + esc(ESTADO_INSC_ES[estado] || estado) + "</strong>.</p>",
     hacer: function(boton){
+      /* El cajón de esta solicitud: el de la pregunta, o el que había al pulsar. */
+      var n = boton && boton.id === "pn-ok" ? CAJON.n : nPide;
       if (boton) boton.disabled = true;
       return fetch("/api/admin/inscripcion/" + encodeURIComponent(id) + "/estado", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ estado: estado })
@@ -45919,7 +47093,7 @@ function moverInscripcion(id, estado, b, op){
         if (boton) boton.disabled = false;
         if (res.http < 200 || res.http >= 300 || (res.d && res.d.error)){
           var t = (res.d && (res.d.ayuda || res.d.error)) || "No se pudo.";
-          if (CAJON.abierto) errorEnCajon(t); else avisoError(t);
+          errorDe(n, t);
           cargarInscripciones();
           return false;
         }
@@ -45940,8 +47114,9 @@ function moverInscripcion(id, estado, b, op){
         if (PEDIDAS["i-filas"]) cargarInscripciones();
         if (PEDIDAS["o-filas"]) cargarOfrecimientos();
         cargarSalud();
+        if (op.despues) op.despues(CAJON.abierto && CAJON.n === n);
         return true;
-      }).catch(function(x){ if (boton) boton.disabled = false; errorEnCajon(msgFallo(x)); return false; });
+      }).catch(function(x){ if (boton) boton.disabled = false; errorDe(n, msgFallo(x)); return false; });
     } });
 }
 
@@ -46165,25 +47340,32 @@ function pintarEntregas(l, sobre){
          publica, y su esquema dice «NUNCA dirección de una familia». Un número de
          caso no es una dirección, pero abre una ficha que sí la tiene, así que se
          queda del lado privado. */
-      '<td data-label="Casas">' +
+      /* Los números, a la vista; atar y quitar, plegados (25 dic 2026): había un
+         campo de texto por acta. El pliegue se queda abierto al atar, porque una
+         entrega cubre muchas casas y se anotan una tras otra. */
+      '<td data-label="Casas"><div>' +
         (e.casos && e.casos.length
-          ? e.casos.map(function(k){
-              return '<div style="white-space:nowrap"><small>' + esc(k) + "</small> " +
-                (nula ? "" : '<button class="copy" data-desatar="' + esc(e.numero) + '" data-caso="' + esc(k) + '">quitar</button>') + "</div>";
-            }).join("")
+          ? e.casos.map(function(k){ return "<small>" + esc(k) + "</small>"; }).join("<br>")
           : '<small class="mu">ninguna</small>') +
-        (nula ? "" :
-          '<div style="margin-top:6px;white-space:nowrap"><input class="ecaso" data-para="' + esc(e.numero) + '" ' +
+        (nula ? "" : pliegueFila("casas-" + e.numero, e.casos && e.casos.length ? "Atar o quitar" : "Atar una casa",
+          '<input class="ecaso" data-para="' + esc(e.numero) + '" aria-label="Caso que cubre el acta ' + esc(e.numero) + '" ' +
           'placeholder="CV-2026-000001" style="width:170px;font-size:16px"> ' +
-          '<button class="copy" data-atar="' + esc(e.numero) + '">atar</button></div>') +
-      "</td>" +
+          '<button type="button" class="pn-b2" data-atar="' + esc(e.numero) + '">atar</button>' +
+          (e.casos || []).map(function(k){
+            return ' <button type="button" class="pn-b2" data-desatar="' + esc(e.numero) + '" data-caso="' + esc(k) + '">Quitar ' + esc(k) + "</button>";
+          }).join(""))) +
+      "</div></td>" +
       '<td data-label="Estado">' + (nula
         ? "anulada<br><small>" + esc(e.anulada_motivo || "") + "</small>"
         : (pub ? "publicada" : '<strong style="color:#A84D00">borrador</strong>')) + "</td>" +
+      /* Publicar es lo que sigue en un borrador; lo que lo saca del sitio o lo
+         anula va en «Más». Sin el verde de lo principal: publica al primer
+         toque, sin preguntar. */
       '<td data-label="Acción">' + (nula ? "—" :
-        '<button class="copy toca" data-pub="' + esc(e.numero) + '" data-v="' + (pub ? "0" : "1") + '">' +
-        (pub ? "Despublicar" : "Publicar") + "</button>" +
-        ' <button class="copy toca pn-peligro" data-anu="' + esc(e.numero) + '">Anular…</button>') + "</td>" +
+        (pub ? "" : !nf ? '<small class="mu">Sube la foto del acta para publicarla</small>'
+          : '<button type="button" class="pn-b2 toca" data-pub="' + esc(e.numero) + '" data-v="1">Publicar</button>') +
+        filaMas([pub ? '<button type="button" class="pn-b2 toca" data-pub="' + esc(e.numero) + '" data-v="0">Despublicar</button>' : "",
+          '<button type="button" class="pn-b2 toca pn-peligro" data-anu="' + esc(e.numero) + '">Anular…</button>'], e.numero)) + "</td>" +
     "</tr>";
   }).join("");
 }
@@ -46313,7 +47495,12 @@ document.addEventListener("click", function(e){
         if (res.http !== 200){
           err.textContent = res.d.faltan ? ("Faltan datos: " + res.d.faltan.map(function(k){ return E_FALTAN_ES[k] || k; }).join(", ") + ".")
                         : (res.d.ayuda || ("No se pudo registrar (" + (res.d.error||res.http) + ")."));
-          err.style.display = "block"; return;
+          err.style.display = "block";
+          /* En el celular quedaba debajo de lo visible: parecía que no pasaba nada. */
+          var pf = (res.d.faltan || [])[0]; pf = pf && document.getElementById("e-" + pf.replace("_id", ""));
+          if (pf) pf.focus({ preventScroll: true });
+          err.scrollIntoView({ block: "center" });
+          return;
         }
         /* El aviso NO es un error: el acta quedo registrada. Se enseña en el
            mismo sitio pero en ambar, que es como este panel dice «mira esto»
@@ -46339,7 +47526,7 @@ document.addEventListener("click", function(e){
       .catch(function(){
         b.disabled = false; b.textContent = "Registrar";
         err.textContent = "No llegó la respuesta, y puede que el acta sí haya quedado registrada. Antes de volver a intentarlo, mírala en la lista de «Entregas»: cada registro gasta un número de acta.";
-        err.style.display = "block";
+        err.style.display = "block"; err.scrollIntoView({ block: "center" });
         cargarEntregas();
       });
     return;
@@ -46361,6 +47548,7 @@ document.addEventListener("click", function(e){
           ? "No encontré el acta " + numP + ": recarga la lista."
           : "No se pudo " + verbo + " el acta " + numP + ". Recarga la lista y vuelve a intentarlo."));
         else if (d && d.aviso) avisar(d.aviso);
+        else avisar(quiere ? "Acta " + numP + " publicada: ya la ve quien donó." : "Acta " + numP + " fuera del sitio.");
         cargarEntregas(); cargarSalud(); })
       .catch(function(){
         avisoError("No llegó la respuesta al " + verbo + " el acta " + numP + ". Mira la lista: si no cambió, vuelve a intentarlo.");
@@ -46903,7 +48091,7 @@ function guardarJornada(p, id, boton, msg){
    se declara más abajo en el archivo y todavía no existe a esta altura. */
 var TB_JORNADAS = null;
 var CFG_JORNADAS = { id: "tb-jornadas", titulo: "Jornadas", orden: "fecha", dir: "desc",
-  buscar: "Jornada, empresa o anfitriona",
+  buscar: "Jornada, empresa o anfitriona", tarjetas: ["nombre", "fecha"],
   texto: function(j){ return [j.nombre, j.empresa, j.anfitriona_nombre, j.fecha, PUERTA_ES[j.puerta]].join(" "); },
   filtros: [
     { k: "estado", t: "Estado", opciones: function(){ return opcionesDe(ESTADO_J_ES); }, valor: function(j){ return j.estado; } },
@@ -46930,7 +48118,7 @@ var CFG_JORNADAS = { id: "tb-jornadas", titulo: "Jornadas", orden: "fecha", dir:
     return { etiqueta: "Sin canceladas, en el filtro", celdas: { personas: numCO(p), horas: numCO(h) } };
   },
   nota: function(){ return "La fila abre la jornada debajo de la tabla: su ficha, sus personas, el cierre y las encuestas."; },
-  vacio: { titulo: "Todavía no hay jornadas.", texto: "La primera se crea con «Nueva jornada», arriba." },
+  vacio: { accion: true, titulo: "Todavía no hay jornadas.", texto: "La primera se crea con «Nueva jornada», arriba." },
   etiquetaFila: function(j){ return "Abrir la jornada " + j.nombre; },
   abrir: function(j){ abrirJornada(j.id); }
 };
@@ -46941,6 +48129,16 @@ function cargarJornadas(){
     J_LISTAS.fundaciones = d.fundaciones || [];
     J_LISTAS.empresas = d.empresas || [];
     J_LISTAS.completas = d.fundaciones_completas !== false;
+    /* «Nueva jornada» desde «Sin usar todavía» abre el formulario antes de que
+       lleguen las listas: se llenan los dos desplegables, sin tocar lo escrito. */
+    if (J_FORM_NUEVA){
+      var tmp = document.createElement("div");
+      tmp.innerHTML = formJornada("jn-", leerJornada("jn-"));
+      ["anfitriona", "empresa_inscripcion"].forEach(function(k){
+        var s = document.getElementById("jn-" + k), n = tmp.querySelector("#jn-" + k), v = s && s.value;
+        if (s && n){ s.innerHTML = n.innerHTML; s.value = v; }
+      });
+    }
     if (document.getElementById("vol-ind")) pintarIndicadores("vol-ind", d.indicadores || {}, "Indicadores de voluntariado · todo el panel", false);
     pintarFormNueva();
     tablaCargar(TB_JORNADAS, d.jornadas || []);
@@ -47482,13 +48680,22 @@ function pintarVencimientos(){
       return d.tiene_archivo ? '<a href="/api/admin/documento/' + d.id + '/archivo">' + esc(d.titulo) + "</a>"
         : '<button type="button" class="ct-link" data-doc-ver="' + d.id + '">' + esc(d.titulo) + " (sin archivo)</button>";
     }).join("<br>");
-    var acc = x.marca
-      ? '<button type="button" class="copy" data-obdeshacer="' + i + '">Deshacer</button>'
-        + (x.marca.estado === "hecho" ? ' <button type="button" class="copy" data-obdoc="' + i + '">Adjuntar lo presentado…</button>' : "")
-      : '<input class="ob-nota" id="ob-nota-' + i + '" maxlength="500" autocomplete="off" placeholder="Nota (opcional)" aria-label="Nota para ' + esc(x.corto + ' · ' + x.periodo) + '">'
-        + '<span class="ob-acc"><button type="button" class="copy" data-obhecho="' + i + '">Hecho</button>'
-        + '<button type="button" class="copy" data-obna="' + i + '">No aplicó este periodo</button>'
-        + '<button type="button" class="copy" data-tarea-nueva="obligacion" data-ref="' + esc(x.clave + "|" + x.fecha) + '" data-ref-nombre="' + esc(x.corto + " · " + x.periodo) + '" data-area="legal">Crear tarea</button></span>';
+    /* «Hecho» y «No aplicó», a la vista; la nota y la tarea, en «Más» (25 dic
+       2026). La nota se guarda con la marca aunque «Más» esté cerrado. En lo ya
+       marcado queda a la vista lo que sigue: adjuntar lo presentado si falta. */
+    var acc, cual = x.corto + " · " + x.periodo, nom = esc(cual);
+    if (x.marca){
+      var des = '<button type="button" class="pn-b2" data-obdeshacer="' + i + '">Deshacer</button>';
+      var adj = x.marca.estado === "hecho" ? '<button type="button" class="pn-b2" data-obdoc="' + i + '">Adjuntar lo presentado…</button>' : "";
+      acc = adj && !docs ? adj + filaMas([des], cual) : des + filaMas([adj], cual);
+    } else {
+      acc = '<span class="ob-acc"><button type="button" class="pn-b2" data-obhecho="' + i + '">Hecho</button>'
+        + '<button type="button" class="pn-b2" data-obna="' + i + '" title="No aplicó este periodo">No aplicó</button></span>'
+        + filaMas([
+            '<input class="ob-nota" id="ob-nota-' + i + '" maxlength="500" autocomplete="off" placeholder="Nota (opcional)" aria-label="Nota para ' + nom + ': se guarda al marcar">',
+            '<button type="button" class="pn-b2" data-tarea-nueva="obligacion" data-ref="' + esc(x.clave + "|" + x.fecha) + '" data-ref-nombre="' + nom + '" data-area="legal">Crear tarea</button>'
+          ], cual);
+    }
     if (docs) acc = '<small>Presentado: ' + docs + "</small><br>" + acc;
     return '<tr class="' + cls + '"><td>' + fecha + '</td><td>' + esc(x.entidad) + '</td><td>' + que
       + '</td><td>' + estado + '</td><td>' + acc + '</td></tr>';
@@ -47506,7 +48713,17 @@ function marcarObligacion(i, estado, boton, confirmado){
   }
   var n = document.getElementById("ob-nota-" + i);
   postJ("/api/admin/obligaciones", { clave: x.clave, fecha: x.fecha, estado: estado, nota: n ? n.value : "" }, "ob-msg", boton, function(){
-    egMsg("ob-msg", (estado === "pendiente" ? "Vuelve a estar pendiente: " : "Guardado: ") + x.corto + " · " + x.periodo + ".", true);
+    var cual = x.corto + " · " + x.periodo;
+    egMsg("ob-msg", estado === "pendiente" ? "Vuelve a estar pendiente: " + cual + "." : "", true);
+    /* Con «Deshacer», como en «Hoy» (25 dic 2026). Y lo de hace más de 30 días
+       deja de salir al marcarlo: se dice dónde quedó. */
+    var todo = document.getElementById("ob-todo"), lejos = x.dias < -30 && !(todo && todo.checked);
+    if (estado !== "pendiente") avisar("«" + cual + "» " + (estado === "hecho" ? "marcado como hecho." : "marcado como «no aplicó».") +
+      (lejos ? " Ya no sale en esta lista porque es de hace más de 30 días: para verlo, marca «Ver todo el calendario»." : ""), { ms: lejos ? 15000 : 0, deshacer: function(){
+        postPanel("/api/admin/obligaciones", { clave: x.clave, fecha: x.fecha, estado: "pendiente", nota: "" }).then(function(d2){
+          if (d2){ avisar("«" + cual + "» vuelve a estar pendiente."); refrescarVencimientos(); }
+        });
+      } });
     /* La portada tambien: la cola de «Hoy» y su insignia salen de /salud. */
     cargarVencimientos(); cargarSalud();
   });
@@ -47548,10 +48765,19 @@ var FIN_ETIQ = { medio: {}, tipo: {}, estado: {}, categoria: {} };
 function tablaNueva(cfg){
   var t = { cfg: cfg, todas: null, vista: [], filas: [], total: 0, pagina: 1, por: cfg.por || 25,
             orden: cfg.orden || "", dir: cfg.dir || "desc", q: "", f: {}, seq: 0, resp: null, opc: null, armada: false,
-            sel: {}, desmarcadas: {}, marca: {} };
+            sel: {}, desmarcadas: {}, marca: {}, focoFila: "" };
   (cfg.filtros || []).forEach(function(x){ t.f[x.k] = x.def || ""; });
   TABLAS[cfg.id] = t;
   return t;
+}
+/* Las acciones de segunda fila de una lista: «» si no hay ninguna. Recibe el
+   HTML de los botones, ya escapado por quien los arma. */
+function filaMas(botones, nombre){
+  var b = (botones || []).filter(Boolean);
+  /* Con una sola acción, «Más» ocupa lo mismo que ella y cuesta un clic. Lo
+     peligroso sí se queda guardado. */
+  if (b.length === 1 && b[0].indexOf("pn-peligro") < 0) return b[0];
+  return b.length ? '<details class="fila-mas"><summary aria-label="Más acciones' + (nombre ? " de " + esc(nombre) : "") + '">Más</summary><div>' + b.join("") + "</div></details>" : "";
 }
 function sinTildes(s){ return String(s == null ? "" : s).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase(); }
 function opcionesDe(mapa){ return Object.keys(mapa || {}).map(function(k){ return [k, mapa[k]]; }); }
@@ -47579,6 +48805,60 @@ function tablaFiltrada(t){
   if (t.q) return true;
   return (t.cfg.filtros || []).some(function(x){ return (t.f[x.k] || "") !== (x.def || ""); });
 }
+/* POCOS DATOS, POCOS CONTROLES (25 dic 2026). La base real tiene 29 aportes
+   y casi veinte secciones vacías, y todas enseñaban cinco a nueve filtros, la
+   cabecera y el paginador. La regla, para todas las tablas:
+   · sin ninguna fila, solo el mensaje y el botón de empezar;
+   · con TB_POCAS filas o menos y sin filtro puesto, la barra no sale (lo de
+     cfg.extra sí);
+   · con más, el buscador y el primer filtro; los demás, en «Filtros», que se
+     abre solo si llega alguno puesto.
+   La barra SÍ sale con pocas filas si el filtro de siempre («Vigentes»,
+   «Pendientes») está tapando alguna: sin él no habría cómo verla. */
+var TB_POCAS = 8;
+function tablaLista(t){ return t.cfg.servidor ? !!t.resp : !!t.todas; }
+function tablaNada(t){ return tablaLista(t) && (t.cfg.servidor ? !t.total && !tablaFiltrada(t) : !t.todas.length); }
+function tablaTapadas(t){ return t.cfg.servidor || !t.todas || tablaFiltrada(t) ? 0 : t.todas.length - t.vista.length; }
+/* Los filtros puestos de los que viven en «Filtros» (el primero ya se ve). */
+function tablaPuestos(t){ return (t.cfg.filtros || []).slice(1).filter(function(x){ return (t.f[x.k] || "") !== (x.def || ""); }); }
+function tablaFirma(t){ return tablaPuestos(t).map(function(x){ return x.k + "=" + t.f[x.k]; }).join("&"); }
+/* Lo que ordena: las columnas, más lo que quedó dentro de otra columna y se
+   sigue pudiendo ordenar (cfg.ordenes). */
+function tablaOrdenes(c){ return c.columnas.filter(function(k){ return k.t && k.orden !== false; }).concat(c.ordenes || []); }
+function tablaOrdenHTML(t){
+  var c = t.cfg, act = t.orden ? t.orden + ":" + t.dir : "";
+  return '<label for="' + c.id + '-ord">Ordenar por<select id="' + c.id + '-ord" data-tb-ord="' + c.id + '">' +
+    (c.orden ? "" : '<option value="">Como llega</option>') + tablaOrdenes(c).map(function(k){
+      return [["asc", "↑"], ["desc", "↓"]].map(function(d){
+        var v = k.k + ":" + d[0];
+        return '<option value="' + esc(v) + '"' + (v === act ? " selected" : "") + ">" + esc(k.t + " " + d[1]) + "</option>";
+      }).join("");
+    }).join("") + "</select></label>";
+}
+function tablaAccion(t){
+  var s = document.getElementById(t.cfg.id); s = s && s.closest("[data-vista]");
+  var v = s && VISTAS[s.getAttribute("data-vista")];
+  return v && v.accion ? '<button type="button" class="pn-b1" data-pn-abre="' + esc(v.accion[1]) + '">' + esc(v.accion[0]) + "</button>" : "";
+}
+/* Qué se ve de la barra. Se decide después de cada pintada, sin repintarla:
+   quien está escribiendo en el buscador no pierde el foco ni el campo. */
+function tablaHerramientas(t){
+  var c = t.cfg, caja = document.getElementById(c.id), b = document.getElementById(c.id + "-barra"); if (!caja || !b) return;
+  var nada = tablaNada(t), ae = document.activeElement;
+  var usar = tablaLista(t) && !nada && (tablaFiltrada(t) || (c.servidor ? t.total : t.todas.length) > TB_POCAS || tablaTapadas(t) > 0 ||
+    !!(ae && b.contains(ae) && ae.matches("[data-tb-q],[data-tb-f],[data-tb-ord]")));
+  caja.classList.toggle("tb-nada", nada);
+  b.classList.toggle("tb-solo", !usar);
+  b.hidden = !usar && (nada || !tablaLista(t) || !c.extra);
+  var m = b.querySelector("[data-tb-mas]");
+  if (m){
+    var n = tablaPuestos(t).length;
+    m.textContent = ((c.filtros || []).length > 1 ? "Filtros" : "Ordenar") + (n ? " (" + n + ")" : "");
+    m.setAttribute("aria-expanded", t.mas ? "true" : "false");
+  }
+  var lim = b.querySelector("[data-tb-limpiar]"); if (lim) lim.hidden = !tablaFiltrada(t);
+  var o = b.querySelector("[data-tb-ord]"); if (o && o !== ae) o.value = t.orden ? t.orden + ":" + t.dir : "";
+}
 function tablaFiltroHTML(t, x){
   var v = t.f[x.k] || "", id = t.cfg.id + "-f-" + x.k;
   if (x.tipo === "fecha"){
@@ -47596,9 +48876,9 @@ function tablaFiltroHTML(t, x){
 function tablaArmar(t, caja){
   if (!caja) return;
   var c = t.cfg;
-  caja.innerHTML = '<div class="tb-barra" id="' + c.id + '-barra"></div><p class="tb-aviso" id="' + c.id + '-aviso"></p>' +
+  caja.innerHTML = '<div class="tb-barra' + (c.buscar || (c.filtros || []).length || c.extra ? "" : " tb-solo-m") + '" id="' + c.id + '-barra" hidden></div><p class="tb-aviso" id="' + c.id + '-aviso"></p>' +
     (c.lote ? '<div class="tb-lote" id="' + c.id + '-lote" hidden></div>' : "") +
-    '<div class="tb-caja"><table class="tb-t' + (c.tarjetas ? " tb-tarjetas" : "") + '"' + (c.titulo ? ' aria-label="' + esc(c.titulo) + '"' : "") + ">" +
+    '<div class="tb-caja"><table class="tb-t tb-tarjetas"' + (c.titulo ? ' aria-label="' + esc(c.titulo) + '"' : "") + ">" +
     '<thead id="' + c.id + '-cab"></thead><tbody id="' + c.id + '-cuerpo"><tr><td class="mu" colspan="' + c.columnas.length +
     '">Pidiendo la lista…</td></tr></tbody><tfoot id="' + c.id + '-tot"></tfoot></table></div>' +
     '<div class="tb-pie" id="' + c.id + '-pie"></div>';
@@ -47609,11 +48889,21 @@ function tablaArmar(t, caja){
    repintarla en cada tecla le quitaría el foco al buscador. */
 function tablaBarra(t){
   var c = t.cfg, b = document.getElementById(c.id + "-barra"); if (!b) return;
-  b.innerHTML = (c.buscar ? '<label class="tb-q" for="' + c.id + '-q">Buscar<input type="search" id="' + c.id + '-q" data-tb-q="' + c.id +
+  var f = c.filtros || [], mas = f.slice(1), hay = mas.length > 0 || tablaOrdenes(c).length > 1, firma = tablaFirma(t);
+  /* Un filtro que llega puesto (desde «Hoy» o un enlace) abre «Filtros»; si ya
+     lo cerraste a mano con esos mismos puestos, se queda cerrado. Y si se abrió
+     solo, se cierra solo cuando ese filtro ya no está. */
+  if (firma && firma !== t.masCerrado){ if (!t.mas) t.masSolo = true; t.mas = true; }
+  else if (!firma && t.masSolo){ t.mas = false; t.masSolo = false; }
+  b.innerHTML = (c.buscar ? '<label class="tb-q" for="' + c.id + '-q"><span class="pn-oculto">Buscar</span><input type="search" id="' + c.id + '-q" data-tb-q="' + c.id +
       '" value="' + esc(t.q) + '" placeholder="' + esc(c.buscar) + '" autocomplete="off" spellcheck="false"></label>' : "") +
-    (c.filtros || []).map(function(x){ return tablaFiltroHTML(t, x); }).join("") +
-    '<button type="button" class="pn-b2" data-tb-limpiar="' + c.id + '"' + (tablaFiltrada(t) ? "" : " hidden") + ">Limpiar filtros</button>" +
-    '<span class="tb-sep"></span>' + (c.extra ? c.extra(t) : "");
+    (f.length ? tablaFiltroHTML(t, f[0]) : "") +
+    (hay ? '<button type="button" class="pn-b2' + (mas.length ? "" : " tb-solo-m") + '" data-tb-mas="' + c.id + '" aria-controls="' + c.id + '-mas" aria-expanded="false">Filtros</button>' : "") +
+    '<button type="button" class="pn-b2" data-tb-limpiar="' + c.id + '" hidden>Limpiar filtros</button>' +
+    (c.extra ? '<span class="tb-extra">' + c.extra(t) + "</span>" : "") +
+    (hay ? '<div class="tb-mas" id="' + c.id + '-mas"' + (t.mas ? "" : " hidden") + ">" + mas.map(function(x){ return tablaFiltroHTML(t, x); }).join("") +
+      tablaOrdenHTML(t) + "</div>" : "");
+  tablaHerramientas(t);
 }
 function tablaCargar(t, filas){ t.todas = filas || []; tablaRefrescar(t); }
 function tablaRefrescar(t){
@@ -47639,7 +48929,7 @@ function tablaFiltrarCliente(t){
     }
     return true;
   });
-  var col = c.columnas.filter(function(k){ return k.k === t.orden; })[0];
+  var col = tablaOrdenes(c).filter(function(k){ return k.k === t.orden; })[0];
   if (col && col.valor){
     var s = t.dir === "asc" ? 1 : -1;
     l.sort(function(a, b){
@@ -47689,8 +48979,29 @@ function tablaPedirServidor(t){
     falloCarga(c.id + "-cuerpo", 0, null);
   });
 }
+/* EL FOCO NO SE PIERDE AL REPINTAR (25 dic 2026). Ordenar, pasar de página o
+   elegir todas rehace la tabla, y quien iba con el teclado volvía al principio
+   de la página. Se anota en qué estaba y se le devuelve su igual. */
+function tablaFocoDe(t){
+  var ae = document.activeElement, caja = document.getElementById(t.cfg.id);
+  if (!ae || !ae.matches || !caja || !caja.contains(ae)) return "";
+  if (ae.matches("[data-tb-orden]")) return '[data-tb-orden][data-k="' + ae.getAttribute("data-k") + '"]';
+  if (ae.matches("[data-tb-pag]")) return '[data-tb-pag][data-d="' + ae.getAttribute("data-d") + '"]:not([disabled])|[data-tb-pag]:not([disabled])';
+  if (ae.matches("[data-tb-por]")) return "[data-tb-por]";
+  if (ae.matches("[data-tb-todas]")) return (ae.closest("thead") ? "thead" : ".tb-lote") + " [data-tb-todas]";
+  if (ae.matches("[data-tb-nada]")) return ".tb-lote button:not([disabled])|thead [data-tb-todas]";
+  var fila = ae.closest("tr[data-tb-fila]");
+  return fila ? tablaFocoFila(fila.getAttribute("data-i")) : "";
+}
+function tablaFocoFila(i){ return 'tr[data-tb-fila][data-i="' + i + '"]|tr[data-tb-fila]|.tb-vacio button'; }
+function tablaFocoVolver(t, foco){
+  var ae = document.activeElement, caja = document.getElementById(t.cfg.id);
+  if (!foco || !caja || (ae && ae !== document.body && !(ae.closest && ae.closest("[hidden]")))) return;
+  foco.split("|").some(function(q){ var x = caja.querySelector(q); if (x) x.focus({ preventScroll: true }); return !!x; });
+}
 function tablaPintar(t){
-  var c = t.cfg;
+  var c = t.cfg, foco = tablaFocoDe(t) || t.focoFila;
+  t.focoFila = "";
   var cab = document.getElementById(c.id + "-cab"), cuerpo = document.getElementById(c.id + "-cuerpo");
   var tot = document.getElementById(c.id + "-tot"), pie = document.getElementById(c.id + "-pie");
   if (!cuerpo || !cab) return;
@@ -47698,17 +49009,21 @@ function tablaPintar(t){
      en las tablas con cfg.lote y mientras su cfg.lote.activo lo diga. */
   var lote = loteActivo(t), mas = lote ? 1 : 0;
   if (lote) lotePodar(t);
-  cab.innerHTML = "<tr>" + (lote ? loteCabecera(t) : "") + c.columnas.map(function(k){
+  cab.innerHTML = !t.filas.length ? "" : "<tr>" + (lote ? loteCabecera(t) : "") + c.columnas.map(function(k){
     var sort = t.orden === k.k ? (t.dir === "asc" ? "ascending" : "descending") : "";
     var dentro = k.orden === false ? "<span>" + esc(k.t) + "</span>"
       : '<button type="button" data-tb-orden="' + c.id + '" data-k="' + esc(k.k) + '">' + esc(k.t) + "</button>";
-    return '<th scope="col"' + (k.num ? ' class="num"' : "") + (sort ? ' aria-sort="' + sort + '"' : "") + ">" + dentro + "</th>";
+    return '<th scope="col"' + (k.num ? ' class="num"' : k.fija ? ' class="tb-fija"' : "") + (sort ? ' aria-sort="' + sort + '"' : "") + ">" + dentro + "</th>";
   }).join("") + "</tr>";
   if (!t.filas.length){
-    var nada = c.servidor ? (!t.total && !tablaFiltrada(t)) : !(t.todas || []).length;
-    var v = nada ? c.vacio : { titulo: "Nada con estos filtros.", texto: "Prueba con otro rango de fechas o quita algún filtro.", limpiar: true };
+    var nada = tablaNada(t), tapadas = tablaTapadas(t);
+    /* Vacía solo porque el filtro de siempre las tapa («Pendientes», con todas
+       hechas): «Limpiar» no haría nada, así que se dice y se ofrece verlas. */
+    var v = nada ? c.vacio : tapadas ? { titulo: c.alDia || "Nada en «" + tablaDefTexto(t) + "».", texto: tapadas === 1 ? "Hay 1 en otro estado." : "Hay " + numCO(tapadas) + " en otros estados." }
+      : { titulo: "Nada con estos filtros.", texto: "Prueba con otras palabras o quita algún filtro." };
     cuerpo.innerHTML = '<tr><td class="tb-vacio" colspan="' + (c.columnas.length + mas) + '"><b>' + esc(v.titulo) + "</b><span>" + esc(v.texto || "") +
-      "</span>" + (v.limpiar ? '<button type="button" class="pn-b2" data-tb-limpiar="' + c.id + '">Limpiar filtros</button>' : "") + "</td></tr>";
+      "</span>" + (nada ? (v.accion ? tablaAccion(t) : "") : tapadas ? '<button type="button" class="pn-b2" data-tb-todo="' + c.id + '">Ver todo</button>'
+        : '<button type="button" class="pn-b2" data-tb-limpiar="' + c.id + '">Limpiar filtros</button>') + "</td></tr>";
   } else {
     cuerpo.innerHTML = t.filas.map(function(r, i){
       var cls = c.claseFila ? c.claseFila(r) : "";
@@ -47718,8 +49033,12 @@ function tablaPintar(t){
           /* 14 dic 2026: data-label es el nombre de la columna que la tarjeta del
              teléfono pinta encima de cada celda; «tarjetas» dice qué columnas
              suben arriba (ver .tb-tarjetas en la hoja). */
-          var cl = (k.num ? "num" : k.nw ? "nw" : "") + (c.tarjetas && c.tarjetas.indexOf(k.k) >= 0 ? " tb-arriba" : "");
-          return '<td data-label="' + esc(k.t) + '"' + (cl ? ' class="' + cl.trim() + '"' : "") + ">" + k.celda(r) + "</td>";
+          /* 25 dic 2026: en todas las tablas. La primera de «tarjetas» es el
+             título; la segunda va a su derecha; «ancha» ocupa el renglón. */
+          var h = k.celda(r), ar = (c.tarjetas || []).indexOf(k.k);
+          var cl = (k.num ? "num" : k.nw ? "nw" : "") + (ar === 0 ? " tb-arriba" : ar > 0 ? " tb-arriba2" : k.ancha ? " tb-ancha" : "") +
+            (k.fija ? " tb-fija" : "") + (String(h).replace(/<[^>]*>/g, "").trim() === "—" ? " tb-raya" : "");
+          return '<td data-label="' + esc(k.t) + '"' + (cl ? ' class="' + cl.trim() + '"' : "") + ">" + h + "</td>";
         }).join("") + "</tr>" + (lote ? loteNotaFila(t, r, c.columnas.length + 1) : "");
     }).join("");
   }
@@ -47740,21 +49059,31 @@ function tablaPintar(t){
   }
   var paginas = Math.max(1, Math.ceil(t.total / t.por));
   var ini = t.total ? (t.pagina - 1) * t.por + 1 : 0, fin = Math.min(t.total, t.pagina * t.por);
-  if (pie) pie.innerHTML = "<span>" + (t.total ? "Mostrando " + ini + "–" + fin + " de " + numCO(t.total) : "Sin filas") + "</span>" +
-    '<span class="tb-nav">' + (paginas > 1
-      ? '<button type="button" class="pn-b2" data-tb-pag="' + c.id + '" data-p="' + (t.pagina - 1) + '"' + (t.pagina <= 1 ? " disabled" : "") + ">Anterior</button>" +
+  /* «Filas por página» solo cuando hay más de 25, y con una sola página de
+     pocas filas no se dice nada: se cuentan de un vistazo. */
+  var nav = (paginas > 1
+      ? '<button type="button" class="pn-b2" data-tb-pag="' + c.id + '" data-d="ant" data-p="' + (t.pagina - 1) + '"' + (t.pagina <= 1 ? " disabled" : "") + ">Anterior</button>" +
         "<span>Página " + t.pagina + " de " + paginas + "</span>" +
-        '<button type="button" class="pn-b2" data-tb-pag="' + c.id + '" data-p="' + (t.pagina + 1) + '"' + (t.pagina >= paginas ? " disabled" : "") + ">Siguiente</button>"
-      : "") +
-    '<label>Filas por página <select data-tb-por="' + c.id + '" aria-label="Filas por página">' + [25, 50, 100].map(function(n){
-      return '<option value="' + n + '"' + (n === t.por ? " selected" : "") + ">" + n + "</option>";
-    }).join("") + "</select></label></span>" +
+        '<button type="button" class="pn-b2" data-tb-pag="' + c.id + '" data-d="sig" data-p="' + (t.pagina + 1) + '"' + (t.pagina >= paginas ? " disabled" : "") + ">Siguiente</button>"
+      : "") + (t.total > 25
+      ? '<label>Filas por página <select data-tb-por="' + c.id + '" aria-label="Filas por página">' + [25, 50, 100].map(function(n){
+          return '<option value="' + n + '"' + (n === t.por ? " selected" : "") + ">" + n + "</option>";
+        }).join("") + "</select></label>" : "");
+  if (pie) pie.innerHTML = tablaNada(t) ? "" :
+    (paginas > 1 || t.total > TB_POCAS ? "<span>Mostrando " + ini + "–" + fin + " de " + numCO(t.total) + "</span>" : "") +
+    (nav ? '<span class="tb-nav">' + nav + "</span>" : "") +
     '<p class="tb-nota">' + (c.nota ? c.nota(t) : "") + "</p>";
   var av = document.getElementById(c.id + "-aviso");
   if (av) av.innerHTML = c.aviso ? c.aviso(t) : "";
-  var lim = document.querySelector("#" + c.id + "-barra [data-tb-limpiar]");
-  if (lim) lim.hidden = !tablaFiltrada(t);
+  tablaHerramientas(t);
   if (c.lote) tablaLotePintar(t);
+  tablaFocoVolver(t, foco);
+}
+/* El nombre del filtro de siempre: «Vigentes», «Pendientes», «Actuales». */
+function tablaDefTexto(t){
+  return (t.cfg.filtros || []).filter(function(x){ return x.def; }).map(function(x){
+    return ((x.opciones || []).filter(function(o){ return o[0] === x.def; })[0] || ["", x.t])[1];
+  }).join(" y ");
 }
 function tablaAbrirFila(fila){
   var t = TABLAS[fila.getAttribute("data-tb-fila")]; if (!t) return;
@@ -47773,6 +49102,12 @@ document.addEventListener("change", function(e){
   if (f){
     var t = TABLAS[f.getAttribute("data-tb-f")]; if (!t) return;
     t.f[f.getAttribute("data-k")] = f.value; t.pagina = 1; tablaRefrescar(t); return;
+  }
+  var ord = e.target.closest("[data-tb-ord]");
+  if (ord){
+    var t1 = TABLAS[ord.getAttribute("data-tb-ord")]; if (!t1) return;
+    var od = String(ord.value || "").split(":");
+    t1.orden = od[0]; t1.dir = od[1] || t1.cfg.dir || "desc"; t1.pagina = 1; tablaRefrescar(t1); return;
   }
   var p = e.target.closest("[data-tb-por]");
   if (p){ var t2 = TABLAS[p.getAttribute("data-tb-por")]; if (!t2) return; t2.por = Number(p.value) || 25; t2.pagina = 1; tablaRefrescar(t2); }
@@ -47797,16 +49132,34 @@ document.addEventListener("click", function(e){
     var caja = document.getElementById(t2.cfg.id); var sc = caja && caja.querySelector(".tb-caja"); if (sc) sc.scrollTop = 0;
     return;
   }
+  var ma = e.target.closest("[data-tb-mas]");
+  if (ma){
+    var t4 = TABLAS[ma.getAttribute("data-tb-mas")]; if (!t4) return;
+    t4.mas = !t4.mas; t4.masSolo = false; t4.masCerrado = t4.mas ? "" : tablaFirma(t4);
+    var pm = document.getElementById(t4.cfg.id + "-mas"); if (pm) pm.hidden = !t4.mas;
+    ma.setAttribute("aria-expanded", t4.mas ? "true" : "false");
+    return;
+  }
+  /* «Ver todo»: el filtro de siempre pasa a su última opción, que es «Todos». */
+  var td = e.target.closest("[data-tb-todo]");
+  if (td){
+    var t5 = TABLAS[td.getAttribute("data-tb-todo")]; if (!t5) return;
+    (t5.cfg.filtros || []).forEach(function(x){ if (x.def) t5.f[x.k] = x.opciones[x.opciones.length - 1][0]; });
+    t5.pagina = 1; t5.focoFila = td === document.activeElement ? tablaFocoFila(0) : ""; tablaBarra(t5); tablaRefrescar(t5); return;
+  }
   var lim = e.target.closest("[data-tb-limpiar]");
   if (lim){
     var t3 = TABLAS[lim.getAttribute("data-tb-limpiar")]; if (!t3) return;
     t3.q = ""; (t3.cfg.filtros || []).forEach(function(x){ t3.f[x.k] = x.def || ""; }); t3.pagina = 1;
-    tablaBarra(t3); tablaRefrescar(t3); return;
+    t3.mas = false; t3.focoFila = lim === document.activeElement ? tablaFocoFila(0) : ""; tablaBarra(t3); tablaRefrescar(t3); return;
   }
   /* La fila abre el detalle, salvo que el clic fuera en algo que ya hace
      otra cosa (un botón, un enlace, una casilla). */
   var fila = e.target.closest("tr[data-tb-fila]");
-  if (fila && !e.target.closest("a,button,input,select,label,textarea,summary")) tablaAbrirFila(fila);
+  if (fila && !e.target.closest("a,button,input,select,label,textarea,summary,.fila-mas")) tablaAbrirFila(fila);
+  /* «Hecha» o «A distribución» se apagan mientras guardan y sueltan el foco. */
+  else if (fila && e.target.closest("button") && TABLAS[fila.getAttribute("data-tb-fila")])
+    TABLAS[fila.getAttribute("data-tb-fila")].focoFila = tablaFocoFila(fila.getAttribute("data-i"));
 });
 document.addEventListener("keydown", function(e){
   if (e.key !== "Enter" && e.key !== " ") return;
@@ -47867,9 +49220,11 @@ function loteNotaFila(t, r, cols){
 function tablaLotePintar(t){
   var c = t.cfg, L = c.lote, el = document.getElementById(c.id + "-lote");
   if (!el) return;
-  if (!loteActivo(t)){ el.hidden = true; el.innerHTML = ""; return; }
+  if (!loteActivo(t) || !loteVisibles(t).length){ el.hidden = true; el.innerHTML = ""; return; }
   var sel = loteElegidas(t), n = sel.length;
-  var h = '<span class="tb-lote-n">' + (n ? "<strong>" + numCO(n) + (n === 1 ? " elegida" : " elegidas") + "</strong>"
+  /* En el teléfono no hay cabecera, y con ella se iba «elegir todas». */
+  var h = '<label class="tb-lote-todas tb-solo-m"><input type="checkbox" data-tb-todas="' + c.id + '"' + (loteTodasMarcadas(t) ? " checked" : "") + "> Elegir todas</label>" +
+    '<span class="tb-lote-n">' + (n ? "<strong>" + numCO(n) + (n === 1 ? " elegida" : " elegidas") + "</strong>"
     : (L.vacio || "Marca las casillas para actuar sobre varias a la vez.")) + "</span>";
   L.acciones.forEach(function(a, i){
     var ok = sel.filter(function(r){ return !a.elegible || !a.elegible(r); }).length;
@@ -47891,8 +49246,7 @@ function loteMarcar(t, k, on){
   if (on){ t.sel[k] = r; delete t.desmarcadas[k]; } else { delete t.sel[k]; t.desmarcadas[k] = true; }
   var cajas = document.querySelectorAll('[data-tb-sel="' + t.cfg.id + '"]');
   for (var i = 0; i < cajas.length; i++) if (cajas[i].getAttribute("data-k") === k) cajas[i].checked = !!on;
-  var todas = document.querySelector('[data-tb-todas="' + t.cfg.id + '"]');
-  if (todas) todas.checked = loteTodasMarcadas(t);
+  document.querySelectorAll('[data-tb-todas="' + t.cfg.id + '"]').forEach(function(x){ x.checked = loteTodasMarcadas(t); });
   tablaLotePintar(t);
 }
 document.addEventListener("change", function(e){
@@ -47985,22 +49339,24 @@ function ficha(pares){
     return "<dt>" + esc(p[0]) + "</dt><dd>" + p[1] + "</dd>";
   }).join("") + "</dl>";
 }
-function celdaPersona(nombre, correo){ return esc(nombre || "—") + (correo ? "<small>" + esc(correo) + "</small>" : ""); }
+function celdaPersona(nombre, correo){ return esc(nombre || "—") + (correo ? '<small class="tb-correo' + (String(correo).length > 26 ? " largo" : "") + '">' + esc(correo).replace("@", "@<wbr>") + "</small>" : ""); }
 
 /* ==== CONFIRMAR Y PEDIR UN TEXTO, EN EL CAJÓN (Fase 2) ====
    Lo que quedaba en window.confirm y window.prompt. confirmarSimple es para lo
    que se puede volver a hacer (desmarcar, reabrir, renovar); lo que destruye
    sigue yendo por confirmarPeligro, en rojo. «volver» regresa a la ficha
-   desde la que se abrió. */
+   desde la que se abrió. «sinVuelta»: no se deshace, así que el foco va al
+   título y no al botón que confirma. */
 function confirmarSimple(op){
   cajonAbrir({ ey: op.ey || "Antes de confirmar", titulo: op.titulo,
     cuerpo: (op.detalle || "") + '<p class="pn-error" id="pn-err"></p>',
     pie: '<button type="button" class="pn-b1" id="pn-ok">' + esc(op.boton || "Confirmar") + "</button>" +
-      '<button type="button" class="pn-b2" id="pn-cancelar">Cancelar</button>', foco: "pn-ok" });
+      '<button type="button" class="pn-b2" id="pn-cancelar">Cancelar</button>', foco: op.sinVuelta ? null : "pn-ok" });
   document.getElementById("pn-cancelar").addEventListener("click", function(){ if (op.volver) op.volver(); else cajonCerrar(); });
   document.getElementById("pn-ok").addEventListener("click", function(){
     var ok = this; ok.disabled = true; errorEnCajon("");
     Promise.resolve(op.hacer(ok)).then(function(cerrar){
+      if (!document.contains(ok)) return;
       if (cerrar){ if (op.volver) op.volver(); else cajonCerrar(); } else ok.disabled = false;
     });
   });
@@ -48017,6 +49373,7 @@ function pedirTexto(op){
     if (op.obligatorio && !v){ pnMarcar("pn-texto", op.faltaTexto || "Escríbelo: sin esto no se hace."); document.getElementById("pn-texto").focus(); return; }
     var ok = this; ok.disabled = true; errorEnCajon("");
     Promise.resolve(op.hacer(v, ok)).then(function(cerrar){
+      if (!document.contains(ok)) return;
       if (cerrar){ if (op.volver) op.volver(); else cajonCerrar(); } else ok.disabled = false;
     });
   });
@@ -48123,6 +49480,50 @@ function reciboAporte(a){
   return r;
 }
 var CONFIRMACION_ES = { wompi: "La pasarela (aviso de Wompi)", manual: "Una persona, contra el extracto", conciliada: "Wompi, consultado a mano desde el panel" };
+/* EL SIGUIENTE PASO DE UN APORTE (25 dic 2026). La fila llegaba a llevar cinco
+   botones y no decía cuál tocaba. Ahora lleva UNO como mucho: el primero de esta
+   lista que se pueda hacer. El orden es de lo que hace daño a lo que puede
+   esperar: un certificado sin respaldo, dinero por confirmar, un papel que
+   pidieron, tu firma, un papel hecho que no llegó, y al final la entrega. Un
+   intento sin pagar no trae botón: no es un pendiente.
+   No decide qué se PUEDE hacer —eso lo decide el servidor—, solo qué se enseña:
+   celdaCert y accion, con todo lo demás, siguen en el cajón del aporte. */
+function pasoAporte(a){
+  var pagado = confirmadoAporte(a), firmas = Number(a.cert_firmas || 0), sinSalir = !!a.certificado && !a.cert_enviado;
+  if (a.certificado && a.cert_revision) return { t: "Anular…", at: "data-anular", v: a.certificado, peligro: true };
+  if (a.estado === "reportada") return { t: "Confirmar…", at: 'data-hoy="conf" data-id', v: a.guia };
+  if (pagado && a.quiere_certificado && !a.certificado && !a.cert_drive)
+    return String(a.moneda || "COP").toUpperCase() === "COP" ? { t: "Emitir…", at: "data-cert", v: a.guia } : { t: "Hacerlo en Drive…", at: "data-cdrive", v: a.guia };
+  if (sinSalir && FIRMA_ACTIVA && firmas < 2 && ((FIRMANTE === "rl" && !Number(a.cert_rl)) || (FIRMANTE === "rf" && !Number(a.cert_rf))))
+    return { t: "Firmar…", at: "data-cfirmar", v: a.certificado };
+  if (sinSalir && a.correo && (!FIRMA_ACTIVA || firmas >= 2)) return { t: "Enviar al donante", at: "data-cenviar", v: a.certificado };
+  if (a.estado === "aprobada" && a.destino_id) return { t: "A distribución", at: 'data-a="en_distribucion" data-guia', v: a.guia };
+  if (a.estado === "en_distribucion") return { t: "Marcar entregada…", at: 'data-a="entregada" data-guia', v: a.guia };
+  return null;
+}
+/* En qué va su certificado, en texto: el número con su PDF y una palabra. */
+function certificadoTexto(a){
+  if (a.certificado){
+    var firmas = Number(a.cert_firmas || 0), mano = a.correo ? "" : ": sin correo, entrégalo tú", mal = false, t;
+    if (a.cert_revision){ t = "sin respaldo"; mal = true; }
+    else if (a.cert_enviado) t = "enviado";
+    else if (FIRMA_ACTIVA && firmas < 2) t = "esperando firma · " + firmas + " de 2";
+    else if (FIRMA_ACTIVA){ t = "firmado, no salió" + mano; mal = true; }
+    else t = "no se ha enviado" + mano;
+    return '<span><a href="/api/admin/certificado/' + esc(a.certificado) + '.pdf" target="_blank" rel="noopener">' + esc(a.certificado) + "</a><small" +
+      (mal ? ' class="tb-mal"' : "") + ">" + esc(t) + "</small></span>";
+  }
+  if (a.cert_drive) return "<span>" + esc(a.cert_drive) + "<small>hecho en Drive</small></span>";
+  if (!a.quiere_certificado) return "";
+  if (a.estado === "reportada") return "<span><small>pide certificado</small></span>";
+  return confirmadoAporte(a) && String(a.moneda || "COP").toUpperCase() !== "COP" ? "<span><small>pidió certificado en " + esc(String(a.moneda).toUpperCase()) + "</small></span>" : "";
+}
+function celdaPaso(a){
+  var p = pasoAporte(a), t = certificadoTexto(a);
+  if (!p && !t) return "";
+  return '<div class="tb-paso">' + t + (p ? '<button type="button" class="' + (p.peligro ? "copy pn-peligro" : "copy") + '" ' + p.at + '="' + esc(p.v) +
+    '" aria-label="' + esc(p.t + " " + a.guia) + '">' + esc(p.t) + "</button>" : "") + "</div>";
+}
 var TB_APORTES = tablaNueva({ id: "tb-aportes", titulo: "Aportes", servidor: true, url: "/api/admin/aportes",
   orden: "fecha", dir: "desc", por: 25,
   /* En el teléfono, cada aporte es una tarjeta con el estado y el monto arriba:
@@ -48148,20 +49549,22 @@ var TB_APORTES = tablaNueva({ id: "tb-aportes", titulo: "Aportes", servidor: tru
     { k: "fecha", t: "Fecha", dir: "desc", nw: true, celda: function(a){
       return esc(a.fecha || "") + (!confirmadoAporte(a) && a.estado !== "reportada" ? "<small>se abrió</small>" : ""); } },
     { k: "donante", t: "Donante", celda: function(a){ return celdaPersona(a.donante, a.correo); } },
-    { k: "medio", t: "Medio", celda: function(a){ return esc(FIN_ETIQ.medio[a.medio] || a.medio || ""); } },
-    { k: "destino", t: "Destino", celda: function(a){ return esc(destinoAporte(a)); } },
+    /* El medio va debajo del destino (25 dic 2026): nueve columnas no cabían a
+       1.280 px y las que se cortaban eran las dos que se usan. */
+    { k: "destino", t: "Destino", celda: function(a){
+      return esc(destinoAporte(a)) + (a.medio && a.medio !== "sin_medio" ? "<small>" + esc(FIN_ETIQ.medio[a.medio] || a.medio) + "</small>" : ""); } },
     { k: "estado", t: "Estado", celda: estadoAporteHTML },
     { k: "monto", t: "Monto", num: true, celda: montoAporteHTML },
-    { k: "cert", t: "Certificado", orden: false, celda: function(a){ return celdaCert(a); } },
-    { k: "acc", t: "Acción", orden: false, celda: function(a){ return accion(a) || ""; } }
+    { k: "paso", t: "Siguiente paso", orden: false, ancha: true, fija: true, celda: celdaPaso }
   ],
+  ordenes: [{ k: "medio", t: "Medio" }, { k: "tipo", t: "Tipo" }],
   etiquetaFila: function(a){ return "Abrir el aporte " + a.guia; },
   filasDe: function(d){ return d.aportes || []; },
   alRecibir: function(d){
     FIRMA_ACTIVA = !!d.firma_activa; FIRMANTE = d.firmante || null;
     if (d.etiquetas) FIN_ETIQ = d.etiquetas;
     (d.aportes || []).forEach(function(a){ FILAS[a.guia] = a; });
-    pintarEstadoCert(d);
+    pintarEstadoCert(d); pintarChipsAportes();
   },
   totales: function(t){
     var c = (t.resp && t.resp.totales && t.resp.totales.confirmados) || [], n = 0;
@@ -48197,6 +49600,7 @@ function cargarAportes(){
   var caja = document.getElementById("tb-aportes");
   if (!TB_APORTES.armada) tablaArmar(TB_APORTES, caja);
   tablaRefrescar(TB_APORTES);
+  contarPorEntregar();
 }
 /* MOVER EN LOTE (18 dic 2026). Cada aporte va por POST /aporte/<guía>/estado,
    el mismo de su botón, y el servidor sigue aplicando PASOS uno por uno: solo
@@ -48307,16 +49711,21 @@ function abrirAporte(a){
     ]) +
     '<p class="pn-h3">Recibo y certificado</p>' + ficha([["Recibo", reciboAporte(a)], ["Certificado", celdaCert(a)]]) +
     '<p><a class="pn-b2" href="/?g=' + encodeURIComponent(a.guia) + '#rastrea" target="_blank" rel="noopener">Ver el rastreo que ve el donante</a></p>';
-  var acc = accion(a);
+  /* EL MISMO PASO QUE LA FILA, en verde (25 dic 2026): la fila decía «Emitir…» y
+     el cajón ofrecía en verde «A distribución», que no tiene vuelta. Lo que
+     además se puede hacer queda al lado, sin verde. */
+  var paso = pasoAporte(a), acc = accion(a);
+  if (paso && acc && paso.at.indexOf("data-guia") >= 0) acc = "";
   /* UNA TRANSFERENCIA POR VERIFICAR, CON SU BOTÓN (14 dic 2026). accion() no
      devuelve nada para «reportada», así que el cajón decía «falta confirmarla
      contra el extracto» y solo ofrecía «Crear tarea» y «Cerrar». Este botón
      abre en el mismo cajón la confirmación que usan «Hoy» y Transferencias:
      el oyente de data-hoy="conf" llama a abrirConfirmarTransferencia. */
   var verif = a.estado === "reportada"
-    ? '<button type="button" class="pn-b1" data-hoy="conf" data-id="' + esc(a.guia) + '">Confirmar contra el extracto…</button>' : "";
+    ? '<button type="button" class="pn-b1" data-hoy="conf" data-id="' + esc(a.guia) + '">Confirmar contra el extracto…</button>'
+    : paso ? '<button type="button" class="pn-b1' + (paso.peligro ? " pn-peligro" : "") + '" ' + paso.at + '="' + esc(paso.v) + '">' + esc(paso.t) + "</button>" : "";
   cajonAbrir({ ey: "Aporte", titulo: a.guia + " · " + dinero(a.monto_centavos, a.moneda), cuerpo: h,
-    pie: verif + (acc ? acc.replace('class="copy"', 'class="pn-b1"') : "") +
+    pie: verif + (acc ? acc.replace('class="copy"', 'type="button" class="pn-b2"') : "") +
       '<button type="button" class="pn-b2" data-tarea-nueva="aporte" data-ref="' + esc(a.guia) + '" data-ref-nombre="' + esc(a.guia + (a.donante ? " · " + a.donante : "")) +
       '" data-area="finanzas">Crear tarea</button>' +
       botonFicha(a.correo, a.telefono, a.guia) +
@@ -48376,15 +49785,17 @@ document.addEventListener("click", function(e){
 var TB_TRANSF = tablaNueva({ id: "tb-transferencias", titulo: "Transferencias por verificar", orden: "creada", dir: "asc",
   buscar: "Guía, nombre, correo o referencia",
   texto: function(a){ return [a.guia, a.nombre, a.email, a.telefono, a.referencia_pago, a.proyecto, a.destino_id].join(" "); },
+  tarjetas: ["donante", "monto"],
   filtros: [
+    /* 18 dic 2026: lo que dice el extracto de cada una, y los pedidos de
+       regalos que nadie pagó (para descartarlos juntos al cerrar la campaña).
+       25 dic 2026: el del extracto va primero, que es el que se queda a la vista. */
+    { k: "ext", t: "En el extracto", opciones: [["cuadra", "Cuadra con un abono"], ["revisar", "Hay que mirarla"], ["no", "Aún no aparece"]],
+      prueba: function(a, v){ return estadoExtracto(a) === v; } },
     { k: "cert", t: "Certificado", opciones: [["si", "Lo pide"], ["no", "No lo pide"]], prueba: function(a, v){ return (a.quiere_certificado ? "si" : "no") === v; } },
     { k: "comp", t: "Comprobante", opciones: [["si", "Subido"], ["no", "Sin subir"]], prueba: function(a, v){ return (a.comprobante ? "si" : "no") === v; } },
     { k: "desde", t: "Reportada desde", tipo: "fecha", fecha: function(a){ return enCO(a.creada_en, 10); } },
     { k: "hasta", t: "Hasta", tipo: "fecha", fecha: function(a){ return enCO(a.creada_en, 10); } },
-    /* 18 dic 2026: lo que dice el extracto de cada una, y los pedidos de
-       regalos que nadie pagó (para descartarlos juntos al cerrar la campaña). */
-    { k: "ext", t: "En el extracto", opciones: [["cuadra", "Cuadra con un abono"], ["revisar", "Hay que mirarla"], ["no", "Aún no aparece"]],
-      prueba: function(a, v){ return estadoExtracto(a) === v; } },
     { k: "reg", t: "Pedido de regalos", opciones: [["vencida", "Con la reserva vencida"], ["si", "Todos los pedidos de regalos"]],
       prueba: function(a, v){ return !!a.regalos && (v === "si" || !!a.regalos.vencida); } }
   ],
@@ -48392,22 +49803,26 @@ var TB_TRANSF = tablaNueva({ id: "tb-transferencias", titulo: "Transferencias po
     { k: "guia", t: "Guía", nw: true, valor: function(a){ return a.guia; }, celda: function(a){
       return "<strong>" + esc(a.guia) + "</strong>" + (a.dias >= 3 ? '<small class="tb-mal">esperando ' + a.dias + " días</small>" : "<small>" + esc(antiguedad(a.dias)) + "</small>") +
         (a.regalos ? "<small" + (a.regalos.vencida ? ' class="tb-mal">pedido ' + esc(a.regalos.ref) + " · reserva vencida" : ">pedido de regalos " + esc(a.regalos.ref)) + "</small>" : ""); } },
-    { k: "creada", t: "Reportada", valor: function(a){ return a.creada_en; }, celda: function(a){
-      return esc(enCO(a.creada_en, 16)) + (a.fecha_pago ? "<small>dice que transfirió el " + esc(a.fecha_pago) + "</small>" : ""); } },
-    { k: "donante", t: "Donante", valor: function(a){ return a.nombre; }, celda: function(a){ return celdaPersona(a.nombre, a.email); } },
+    { k: "donante", t: "Donante", ancha: true, valor: function(a){ return a.nombre; }, celda: function(a){
+      return celdaPersona(a.nombre, a.email) + (a.quiere_certificado ? "<small>pide certificado</small>" : ""); } },
+    /* 25 dic 2026: diez columnas no cabían a 1.280 px y se cortaba «Confirmar…».
+       Lo que contó el donante va junto: cuándo, para qué, su referencia y su
+       comprobante. Por destino y referencia se sigue ordenando en «Filtros». */
+    { k: "creada", t: "Lo que reportó", ancha: true, valor: function(a){ return a.creada_en; }, celda: function(a){
+      return esc(fechaCorta(enCO(a.creada_en, 10))) + (a.fecha_pago ? "<small>dice que transfirió el " + esc(fechaCorta(a.fecha_pago)) + "</small>" : "") +
+        "<small>para " + esc(destinoAporte(a)) + "</small>" + (a.referencia_pago ? '<small class="tb-correo' + (String(a.referencia_pago).length > 26 ? " largo" : "") + '">ref. ' + esc(a.referencia_pago) + "</small>" : "") +
+        "<small>" + (a.comprobante ? '<a href="/api/admin/comprobante/' + esc(a.guia) + '" target="_blank" rel="noopener">ver el comprobante</a>'
+          : '<span class="tb-mal">sin comprobante</span>') + "</small>"; } },
     /* 18 dic 2026: lo que dijo el donante junto a lo que dice el banco, a la
        vista sin deslizar la tabla de lado. */
     { k: "monto", t: "Según el donante", num: true, valor: function(a){ return Number(a.monto_centavos || 0); }, celda: function(a){ return pesos(a.monto_centavos); } },
-    { k: "ext", t: "En el extracto", valor: function(a){ return { cuadra: 0, revisar: 1, no: 2 }[estadoExtracto(a)]; }, celda: celdaExtracto },
-    { k: "destino", t: "Destino", valor: destinoAporte, celda: function(a){ return esc(destinoAporte(a)); } },
-    { k: "ref", t: "Referencia", valor: function(a){ return a.referencia_pago; }, celda: function(a){ return esc(a.referencia_pago || "—"); } },
-    { k: "comp", t: "Comprobante", orden: false, celda: function(a){ return a.comprobante
-      ? '<a href="/api/admin/comprobante/' + esc(a.guia) + '" target="_blank" rel="noopener">ver</a>' : '<span class="tb-mal">sin subir</span>'; } },
-    { k: "cert", t: "Cert.", valor: function(a){ return a.quiere_certificado ? 1 : 0; }, celda: function(a){ return a.quiere_certificado ? "lo pide" : "—"; } },
-    { k: "acc", t: "Acción", orden: false, celda: function(a){
-      return '<button type="button" class="pn-b1" data-conf="' + esc(a.guia) + '">Confirmar…</button> ' +
-        '<button type="button" class="copy pn-peligro" data-desc="' + esc(a.guia) + '">Descartar…</button>'; } }
+    { k: "ext", t: "En el extracto", ancha: true, valor: function(a){ return { cuadra: 0, revisar: 1, no: 2 }[estadoExtracto(a)]; }, celda: celdaExtracto },
+    { k: "acc", t: "", orden: false, ancha: true, fija: true, celda: function(a){
+      return '<button type="button" class="pn-b1" data-conf="' + esc(a.guia) + '" aria-label="Confirmar… ' + esc(a.guia) + '">Confirmar…</button>' +
+        filaMas(['<button type="button" class="copy pn-peligro" data-desc="' + esc(a.guia) + '">Descartar…</button>'], a.guia); } }
   ],
+  ordenes: [{ k: "destino", t: "Destino", valor: destinoAporte }, { k: "ref", t: "Referencia", valor: function(a){ return a.referencia_pago; } },
+    { k: "cert", t: "Certificado", valor: function(a){ return a.quiere_certificado ? 1 : 0; } }],
   /* EN LOTE (18 dic 2026). Vienen elegidas solo las que cuadran con UN abono
      que no le sirve a nadie más y que trae su referencia; la que cuadra sin
      referencia se elige al escribirla en su fila. Las acciones son las de la
@@ -48501,19 +49916,21 @@ function confirmarLoteTransfer(l, fuera, t){
   var conCorreo = l.filter(function(a){ return !!a.email; }).length;
   var filas = l.map(function(a){
     var m = a.extracto.mov;
-    return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.nombre || "—") + "</small></td>" +
+    return "<tr><td><strong>" + esc(a.guia) + "</strong><br><small>" + esc(a.nombre || "—") + "</small>" +
+      /* El correo va con el nombre y no en una cuarta columna, que en el celular
+         quedaba fuera de la vista. */
+      "<br><small>" + (a.email ? "recibo a " + esc(a.email) : '<span class="tb-mal">sin correo: no sale recibo</span>') + "</small></td>" +
       '<td class="num">' + pesos(a.monto_centavos) + "<br><small>" + esc(a.fecha_pago ? "el " + fechaCorta(a.fecha_pago) : "sin fecha") + "</small></td>" +
       '<td class="num">' + pesos(m.valor_centavos) + "<br><small>" + esc(fechaCorta(m.fecha) + " · ref. " + refLote(a)) + "</small>" +
-      (a.extracto.dias > 3 ? '<br><small class="tb-mal">a ' + esc(String(a.extracto.dias)) + " días de lo que dijo el donante</small>" : "") + "</td>" +
-      "<td>" + (a.email ? esc(a.email) : '<span class="tb-mal">sin correo: no sale recibo</span>') + "</td></tr>";
+      (a.extracto.dias > 3 ? '<br><small class="tb-mal">a ' + esc(String(a.extracto.dias)) + " días de lo que dijo el donante</small>" : "") + "</td></tr>";
   }).join("");
   var suma = 0; l.forEach(function(a){ suma += Number(a.extracto.mov.valor_centavos || 0); });
   confirmarSimple({ ey: "Transferencias por verificar",
     titulo: "Confirmar " + (l.length === 1 ? "1 transferencia" : numCO(l.length) + " transferencias") + " contra el extracto",
-    detalle: "<p>Cada una se confirma por la misma ruta que su cajón, una detrás de otra. El servidor vuelve a comprobar en cada una que siga esperando, que el abono siga sin conciliar y por el mismo monto, y que su referencia no haya confirmado ya otra guía. Quedan con la fecha, el monto y la referencia <strong>del extracto</strong>, y el abono queda conciliado.</p>" +
+    detalle: "<p>Quedan con la fecha, el monto y la referencia <strong>del extracto</strong>, y sus abonos, conciliados. Cada una se vuelve a comprobar antes de confirmarla.</p>" +
       '<p class="pn-nota"><strong>' + (conCorreo === 1 ? "Sale 1 recibo" : "Salen " + numCO(conCorreo) + " recibos") + "</strong>, cada uno al correo de su fila. Confirmar no se deshace.</p>" +
-      '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Guía</th><th scope="col" class="num">Reportó</th><th scope="col" class="num">El extracto</th><th scope="col">El recibo va a</th></tr></thead><tbody>' +
-      filas + '</tbody><tfoot><tr><td>Total</td><td></td><td class="num">' + pesos(suma) + "</td><td></td></tr></tfoot></table></div>" +
+      '<div class="rp-tw"><table class="pn-tabla"><thead><tr><th scope="col">Guía</th><th scope="col" class="num">Reportó</th><th scope="col" class="num">El extracto</th></tr></thead><tbody>' +
+      filas + '</tbody><tfoot><tr><td>Total</td><td></td><td class="num">' + pesos(suma) + "</td></tr></tfoot></table></div>" +
       loteFueraHTML(fuera, nombreTransfer) +
       '<p class="pn-h3">Así se ve uno de los recibos (' + esc(l[0].guia) + ')</p><div id="lt-previa"><p class="mu">Armando el recibo…</p></div>',
     boton: "Confirmar " + numCO(l.length) + (conCorreo ? " y enviar " + numCO(conCorreo) + (conCorreo === 1 ? " recibo" : " recibos") : ""),
@@ -48523,12 +49940,13 @@ function confirmarLoteTransfer(l, fuera, t){
         return lotePost("/api/admin/transferencia/" + encodeURIComponent(a.guia) + "/confirmar",
           { referencia: refLote(a), fecha: m.fecha, monto: String(Math.round(m.valor_centavos / 100)), movimiento_id: m.id });
       }, function(i, n){ ok.textContent = "Confirmando " + (i + 1) + " de " + n + "…"; }).then(function(res){
-        var cert = res.hechos.filter(function(a){ return !!a.quiere_certificado; }).length;
+        var tanda = res.hechos.filter(function(a){ return !!a.quiere_certificado; }).map(function(a){ return a.guia; }), cert = tanda.length;
         res.hechos.forEach(function(a){ delete REPORTADAS[a.guia]; delete LOTE_REF[a.guia]; });
         loteResultado(t, { ey: "Transferencias por verificar", titulo: "Así quedó la confirmación",
           hechos: function(n){ return n === 1 ? "1 confirmada y conciliada con el extracto; su recibo salió." : numCO(n) + " confirmadas y conciliadas con el extracto; sus recibos salieron."; },
           nombre: nombreTransfer,
-          extra: cert ? "<p>" + (cert === 1 ? "1 pidió certificado: queda" : numCO(cert) + " pidieron certificado: quedan") + " en «Certificados por emitir», en «Hoy».</p>" : "" }, res);
+          extra: cert ? "<p>" + (cert === 1 ? "1 pidió certificado: queda" : numCO(cert) + " pidieron certificado: quedan") + " en «Certificados por emitir», en «Hoy».</p>" : "",
+          pie: cert ? '<button type="button" class="pn-b1" data-ctanda="' + esc(tanda.join(" ")) + '">' + (cert === 1 ? "Emitir ese certificado…" : "Emitir esos " + cert + ", uno por uno…") + "</button>" : "" }, res);
         cargarReportadas(); cargarResumen(); cargarAportes(); recargarBanco();
         return false;
       });
@@ -48598,7 +50016,7 @@ function descartarLoteTransfer(l, fuera, t){
 var ORIGEN_PAGO_ES = { wompi: "Wompi · enlace directo", banco: "Registrado desde el extracto" };
 function fechaPago(p){ return p.origen === "banco" ? p.fecha : enCO(p.recibido_en, 10); }
 var TB_PAGOS = tablaNueva({ id: "tb-pagos", titulo: "Pagos sin aporte", orden: "recibido", dir: "desc",
-  buscar: "Referencia, nombre o correo",
+  buscar: "Referencia, nombre o correo", tarjetas: ["donante", "monto"],
   texto: function(p){ return [p.referencia, p.transaction_id, p.nombre, p.correo, p.metodo, p.nota, p.mov_descripcion].join(" "); },
   filtros: [
     { k: "origen", t: "Origen", opciones: opcionesDe(ORIGEN_PAGO_ES), valor: function(p){ return p.origen; } },
@@ -48666,7 +50084,7 @@ function cargarSueltos(){
 var ESTADO_SUS_ES = { aprobacion_pendiente: "Por aprobar", activa: "Activa", suspendida: "Suspendida",
   cancelada: "Cancelada", expirada: "Vencida" };
 var TB_SUS = tablaNueva({ id: "tb-suscripciones", titulo: "Membresías internacionales", orden: "", dir: "desc",
-  buscar: "Nombre, correo o nivel",
+  buscar: "Nombre, correo o nivel", tarjetas: ["miembro", "monto"],
   texto: function(s){ return [s.id, s.nombre, s.email, s.nivel, s.destino_nombre].join(" "); },
   filtros: [
     { k: "estado", t: "Estado", opciones: opcionesDe(ESTADO_SUS_ES), valor: function(s){ return s.estado; } },
@@ -48715,7 +50133,7 @@ function cargarSuscripciones(){
 /* ---- Carnets de miembro y de honor ---- */
 var ESTADO_CARNET_ES = { vigente: "Vigente", vencido: "Vencido", revocado: "Revocado" };
 var TB_MIEMBROS = tablaNueva({ id: "tb-miembros", titulo: "Carnets", orden: "", dir: "desc",
-  buscar: "Carnet, código de verificación, nombre o correo",
+  buscar: "Carnet, código de verificación, nombre o correo", tarjetas: ["miembro", "estado"],
   texto: function(m){ return [m.codigo, m.verif_fmt, m.verif, m.nombre, m.email, m.distincion_txt, m.distincion_contexto].join(" "); },
   filtros: [
     { k: "estado", t: "Estado", opciones: opcionesDe(ESTADO_CARNET_ES), valor: function(m){ return m.estado; } },
@@ -48740,7 +50158,7 @@ var TB_MIEMBROS = tablaNueva({ id: "tb-miembros", titulo: "Carnets", orden: "", 
     var v = 0, h = 0; t.vista.forEach(function(m){ if (m.estado === "vigente") v++; if (m.solo_honor) h++; });
     return v + " vigentes y " + h + " solo de honor en el filtro. Un carnet no es dinero: aquí no se suma nada.";
   },
-  vacio: { titulo: "Ningún carnet todavía.", texto: "Los carnets nacen con la primera cuota de una membresía o con «Emitir carnet de honor»." },
+  vacio: { accion: true, titulo: "Ningún carnet todavía.", texto: "Los carnets nacen con la primera cuota de una membresía o con «Emitir carnet de honor»." },
   etiquetaFila: function(m){ return "Abrir el carnet " + m.codigo; },
   abrir: function(m){ abrirCarnet(m); }
 });
@@ -48851,7 +50269,7 @@ var MEDIO_PAGO_ES = { transferencia: "Transferencia", efectivo: "Efectivo", tarj
 function categoriaEg(e){ return (FIN_ETIQ.categoria || {})[e.concepto_ret || "no_aplica"] || e.concepto_ret || "—"; }
 function retenidoEg(e){ return Number(e.retefuente_centavos || 0) + Number(e.reteica_centavos || 0); }
 var TB_EGRESOS = tablaNueva({ id: "tb-egresos", titulo: "Egresos", orden: "fecha", dir: "desc",
-  buscar: "Número, proveedor, concepto o documento",
+  buscar: "Número, proveedor, concepto o documento", tarjetas: ["proveedor", "total"],
   texto: function(e){ return [e.numero, e.proveedor, e.documento, e.concepto, e.centro, e.entrega, e.soporte_numero].join(" "); },
   filtros: [
     { k: "estado", t: "Estado", def: "vigentes", sinTodos: true, opciones: [["vigentes", "Vigentes"], ["anulados", "Anulados"], ["todos", "Todos"]],
@@ -48871,14 +50289,14 @@ var TB_EGRESOS = tablaNueva({ id: "tb-egresos", titulo: "Egresos", orden: "fecha
     { k: "fecha", t: "Fecha", dir: "desc", nw: true, valor: function(e){ return e.fecha; }, celda: function(e){ return esc(e.fecha); } },
     { k: "proveedor", t: "Proveedor", valor: function(e){ return e.proveedor; }, celda: function(e){
       return esc(e.proveedor || "?") + (e.documento ? "<small>" + esc(e.tipo_doc || "") + " " + esc(e.documento) + "</small>" : ""); } },
-    { k: "concepto", t: "Concepto", valor: function(e){ return e.concepto; }, celda: function(e){
+    { k: "total", t: "Total", num: true, valor: function(e){ return Number(e.total_centavos || 0); }, celda: function(e){ return esc(deCentavos(e.total_centavos)); } },
+    { k: "concepto", t: "Concepto", ancha: true, valor: function(e){ return e.concepto; }, celda: function(e){
       return esc(e.concepto) + (e.meritoria ? "" : "<small>no meritoria</small>"); } },
     { k: "cat", t: "Categoría", valor: categoriaEg, celda: function(e){ return esc(categoriaEg(e)); } },
     { k: "centro", t: "Centro", valor: function(e){ return e.centro; }, celda: function(e){ return esc(e.centro || "—"); } },
     { k: "papel", t: "Soporte", valor: function(e){ return e.soporte; }, celda: function(e){
       return e.soporte === "sin_soporte" ? '<span class="tb-mal">sin papel</span>'
         : esc(SOPORTE_ES[e.soporte] || e.soporte) + (e.tiene_archivo ? "" : "<small>sin archivo guardado</small>"); } },
-    { k: "total", t: "Total", num: true, valor: function(e){ return Number(e.total_centavos || 0); }, celda: function(e){ return esc(deCentavos(e.total_centavos)); } },
     { k: "ret", t: "Retenido", num: true, valor: retenidoEg, celda: function(e){ var r = retenidoEg(e); return r ? esc(deCentavos(r)) : '<span class="mu">—</span>'; } }
   ],
   claseFila: function(e){ return e.anulado_en ? "tb-gris" : ""; },
@@ -48892,7 +50310,7 @@ var TB_EGRESOS = tablaNueva({ id: "tb-egresos", titulo: "Egresos", orden: "fecha
   extra: function(){ return '<button type="button" class="pn-b2" id="eg-csv">Descargar para el contador</button>'; },
   aviso: function(t){ var d = t.resp; return d && d.total > (d.egresos || []).length
     ? "<strong>Faltan " + (d.total - d.egresos.length) + " egresos por mostrar</strong> · el libro tiene más filas de las que el panel trae: usa el archivo para el contador." : ""; },
-  vacio: { titulo: "Todavía no hay egresos registrados.", texto: "Cada peso que sale se registra con «Registrar un egreso», arriba, con su soporte." },
+  vacio: { accion: true, titulo: "Todavía no hay egresos registrados.", texto: "Cada peso que sale se registra con «Registrar un egreso», arriba, con su soporte." },
   etiquetaFila: function(e){ return "Abrir el egreso " + e.numero; },
   abrir: function(e){ abrirEgreso(e); }
 });
@@ -48945,7 +50363,7 @@ function abrirEgreso(e){
 
 /* ---- Proveedores ---- */
 var TB_PROV = tablaNueva({ id: "tb-proveedores", titulo: "Proveedores", orden: "nombre", dir: "asc",
-  buscar: "Nombre o documento",
+  buscar: "Nombre o documento", tarjetas: ["nombre", "total"],
   texto: function(p){ return [p.nombre, p.documento, p.email, p.ciudad].join(" "); },
   filtros: [
     { k: "factura", t: "Factura", opciones: [["si", "Obligado a facturar"], ["no", "No factura (documento soporte)"]], prueba: function(p, v){ return (p.factura ? "si" : "no") === v; } },
@@ -48989,6 +50407,7 @@ function cargarProveedores(){
   fetch("/api/admin/proveedores").then(conEstado).then(function(res){
     if (res.http !== 200 || !res.d || res.d.error){ falloCarga("tb-proveedores-cuerpo", res.http, res.d); return; }
     var l = res.d.proveedores || [];
+    if (l.length) yaTieneAlgo("finanzas/proveedores");
     if (res.d.categorias) FIN_ETIQ.categoria = res.d.categorias;
     /* El desplegable del formulario de egresos sale de la misma lista. */
     var sel = document.getElementById("eg-prov");
@@ -49013,7 +50432,7 @@ function selloIpn(e){
 }
 function ipnCuenta(e){ return !!e.verificado && e.resultado !== "prueba"; }
 var TB_IPN = tablaNueva({ id: "tb-ipn", titulo: "Donaciones por el botón de PayPal", orden: "recibido", dir: "desc",
-  buscar: "Nombre, correo o destino",
+  buscar: "Nombre, correo o destino", tarjetas: ["donante", "monto"],
   texto: function(e){ return [e.nombre, e.correo, e.destino, e.txn_type, e.clave].join(" "); },
   filtros: [
     { k: "tipo", t: "Tipo", opciones: [["unico", "Único"], ["mensual", "Mensual"]], prueba: function(e, v){ return (e.recurrente ? "mensual" : "unico") === v; } },
@@ -49038,7 +50457,7 @@ var TB_IPN = tablaNueva({ id: "tb-ipn", titulo: "Donaciones por el botón de Pay
   nota: function(){ return "Solo suma lo que PayPal verificó y no es una prueba. Va en la moneda que cobró PayPal: no se convierte a pesos."; },
   aviso: function(t){ var d = t.resp; return d && d.total > (d.ipn || []).length
     ? "<strong>Faltan " + (d.total - d.ipn.length) + " avisos por mostrar</strong> · se enseñan los " + d.ipn.length + " más recientes." : ""; },
-  vacio: { titulo: "Ninguna todavía.", texto: "Si el botón ya recibió donaciones y esto sigue vacío, el notify_url no está puesto en PayPal." },
+  vacio: { titulo: "Ninguna todavía.", texto: "Si el botón ya recibió donaciones y esto sigue vacío, a PayPal le falta la dirección a la que tiene que avisar." },
   abrir: function(e){
     cajonAbrir({ ey: "Botón de PayPal", titulo: (e.nombre || e.correo || e.clave) + " · " + (e.monto_centavos != null ? dinero(e.monto_centavos, e.moneda) : ""),
       cuerpo: ficha([["Recibido", esc(enCO(e.recibido_en, 16))], ["Tipo", esc(e.txn_type || e.estado || "—") + (e.recurrente ? " · mensual" : "")],
@@ -49065,7 +50484,7 @@ function quePasaPps(e){
   return ["pago", "Pago sin suscripción: registrar a mano"];
 }
 var TB_PPS = tablaNueva({ id: "tb-pps", titulo: "Avisos de PayPal sin registro", orden: "recibido", dir: "desc",
-  buscar: "Correo, evento o tipo",
+  buscar: "Correo, evento o tipo", tarjetas: ["que", "monto"],
   texto: function(e){ return [e.correo, e.evento_id, e.tipo, e.suscripcion, e.resultado].join(" "); },
   filtros: [
     { k: "que", t: "Qué pasa", opciones: [["firma", "Firma inválida o sin comprobar"], ["medias", "Se quedó a medias"], ["regla", "Evento sin regla"],
@@ -49315,6 +50734,7 @@ var BANCO = { d: null, conc: null, destinos: null, etiq: { motivos: {}, medios: 
 var ESTADO_MOV_ES = { sin_conciliar: "Sin conciliar", conciliado: "Conciliado", ignorado: "Ignorado" };
 var SUG_ES = { transferencia: "Transferencia directa", reportada: "Transferencia reportada, sin verificar", sin_guia: "Pago sin guía ya registrado",
   wompi: "Lote de Wompi", paypal: "Retiro de PayPal", egreso: "Egreso", ignorar: "Dejar fuera" };
+function periodoLote(l){ return l.periodo_desde && l.periodo_hasta ? l.periodo_desde + " a " + l.periodo_hasta : "Sin periodo escrito"; }
 function valorBanco(c){ var v = Number(c || 0); return (v < 0 ? "−" : "+") + pesos(Math.abs(v)); }
 function signoClase(c){ return Number(c || 0) < 0 ? "bk-menos" : "bk-mas"; }
 function etiqBanco(d){ if (d && d.etiquetas) BANCO.etiq = d.etiquetas; }
@@ -49340,7 +50760,7 @@ function recargarBanco(){
 
 /* ---- Banco: los movimientos y las importaciones ---- */
 var TB_MOVS = tablaNueva({ id: "tb-movs", titulo: "Movimientos del extracto", orden: "fecha", dir: "desc",
-  buscar: "Descripción, referencia o monto",
+  buscar: "Descripción, referencia o monto", tarjetas: ["desc", "valor"],
   texto: function(m){ return [m.descripcion, m.referencia, m.oficina, m.cuenta, m.fecha, Math.round(Math.abs(m.valor_centavos) / 100), resumenEnlaces(m)].join(" "); },
   filtros: [
     { k: "estado", t: "Estado", opciones: opcionesDe(ESTADO_MOV_ES), valor: function(m){ return m.estado; } },
@@ -49370,19 +50790,19 @@ var TB_MOVS = tablaNueva({ id: "tb-movs", titulo: "Movimientos del extracto", or
   nota: function(){ return "Las cifras son las del extracto: abonos en verde, cargos en negro. Toca un movimiento para ver qué lo explica o para conciliarlo."; },
   aviso: function(t){ var d = t.resp; return d && d.total > (d.movimientos || []).length
     ? "<strong>Se muestran los " + d.movimientos.length + " más recientes de " + numCO(d.total) + ".</strong> Acota por fechas para ver los anteriores." : ""; },
-  vacio: { titulo: "Todavía no hay extracto importado.", texto: "Descarga el extracto de la Sucursal Virtual de Bancolombia en CSV e impórtalo con «Importar un extracto»." },
+  vacio: { accion: true, titulo: "Todavía no hay extracto importado.", texto: "Descarga el extracto de la Sucursal Virtual de Bancolombia en CSV e impórtalo con «Importar un extracto»." },
   etiquetaFila: function(m){ return "Abrir el movimiento del " + m.fecha; },
   abrir: function(m){ abrirMovimiento(m.id); }
 });
-var TB_LOTES = tablaNueva({ id: "tb-lotes", titulo: "Importaciones", orden: "importado", dir: "desc",
+var TB_LOTES = tablaNueva({ id: "tb-lotes", titulo: "Importaciones", orden: "importado", dir: "desc", tarjetas: ["archivo", "importado"],
   texto: function(l){ return [l.archivo, l.cuenta, l.importado_por].join(" "); },
   columnas: [
     { k: "importado", t: "Importado", nw: true, valor: function(l){ return l.importado_en; }, celda: function(l){
       return esc(enCO(l.importado_en, 16)) + "<small>" + esc(l.importado_por || "") + "</small>"; } },
     { k: "archivo", t: "Archivo", valor: function(l){ return l.archivo; }, celda: function(l){
       return esc(l.archivo || "—") + "<small>" + esc(l.cuenta) + (l.deshecho_en ? " · deshecha" : "") + "</small>"; } },
-    { k: "periodo", t: "Periodo del extracto", valor: function(l){ return l.periodo_desde; }, celda: function(l){
-      return esc(l.periodo_desde + " a " + l.periodo_hasta) + "<small>movimientos del " + esc(l.primera_fecha || "") + " al " + esc(l.ultima_fecha || "") + "</small>"; } },
+    { k: "periodo", t: "Periodo del extracto", ancha: true, valor: function(l){ return l.periodo_desde; }, celda: function(l){
+      return esc(periodoLote(l)) + "<small>movimientos del " + esc(l.primera_fecha || "") + " al " + esc(l.ultima_fecha || "") + "</small>"; } },
     { k: "nuevos", t: "Nuevos", num: true, valor: function(l){ return Number(l.nuevos); }, celda: function(l){ return numCO(l.nuevos); } },
     { k: "repetidos", t: "Ya estaban", num: true, valor: function(l){ return Number(l.repetidos); }, celda: function(l){ return numCO(l.repetidos); } },
     { k: "errores", t: "Con error", num: true, valor: function(l){ return Number(l.errores); }, celda: function(l){
@@ -49412,7 +50832,7 @@ function cargarBanco(){
 function abrirLote(l){
   var puede = !l.deshecho_en && !Number(l.resueltos || 0);
   cajonAbrir({ ey: "Importación del extracto", titulo: (l.archivo || "Lote " + l.id),
-    cuerpo: ficha([["Cuenta", esc(l.cuenta)], ["Periodo", esc(l.periodo_desde + " a " + l.periodo_hasta)],
+    cuerpo: ficha([["Cuenta", esc(l.cuenta)], ["Periodo", esc(periodoLote(l))],
       ["Movimientos", esc("del " + (l.primera_fecha || "") + " al " + (l.ultima_fecha || ""))],
       ["Renglones", numCO(l.filas) + " leídos · " + numCO(l.nuevos) + " nuevos · " + numCO(l.repetidos) + " ya estaban · " + numCO(l.errores) + " con error"],
       ["Saldo final", l.saldo_final_centavos == null ? "sin columna de saldo" : pesos(l.saldo_final_centavos)],
@@ -49599,7 +51019,7 @@ function textoSugerencia(s){
     (s.diferencia_centavos ? " · comisión " + pesos(s.diferencia_centavos) : "");
 }
 var TB_CONC = tablaNueva({ id: "tb-conc", titulo: "Movimientos sin conciliar", orden: "fecha", dir: "asc",
-  buscar: "Descripción, referencia o monto",
+  buscar: "Descripción, referencia o monto", tarjetas: ["desc", "valor"],
   texto: function(m){ return [m.descripcion, m.referencia, m.cuenta, m.fecha, Math.round(Math.abs(m.valor_centavos) / 100), textoSugerencia(mejorSugerencia(m))].join(" "); },
   filtros: [
     { k: "signo", t: "Tipo", opciones: [["credito", "Abonos (entra)"], ["debito", "Cargos (sale)"]], valor: function(m){ return m.valor_centavos > 0 ? "credito" : "debito"; } },
@@ -49614,15 +51034,17 @@ var TB_CONC = tablaNueva({ id: "tb-conc", titulo: "Movimientos sin conciliar", o
       return esc(m.descripcion || "—") + "<small>" + esc([m.referencia ? "ref. " + m.referencia : "", m.cuenta].filter(Boolean).join(" · ")) + "</small>"; } },
     { k: "valor", t: "Valor", num: true, valor: function(m){ return Number(m.valor_centavos); }, celda: function(m){
       return '<span class="' + signoClase(m.valor_centavos) + '">' + esc(valorBanco(m.valor_centavos)) + "</span>"; } },
-    { k: "sug", t: "Lo que sugiere el panel", orden: false, celda: function(m){
+    { k: "sug", t: "Lo que sugiere el panel", orden: false, ancha: true, celda: function(m){
       var s = mejorSugerencia(m);
       if (!s) return '<span class="mu">Nada lo explica solo · ábrelo para conciliarlo a mano</span>';
       return '<span class="bk-conf ' + (s.confianza === "alta" ? "alta" : "") + '">' + (s.confianza === "alta" ? "confianza alta" : "revisar") + "</span> " +
         esc(textoSugerencia(s)) + "<small>" + esc(s.explicacion || "") + "</small>"; } },
-    { k: "acc", t: "", orden: false, celda: function(m){
+    /* Un botón por fila (25 dic 2026): con sugerencia, aceptarla; sin ella,
+       abrirlo. Abrir uno que sí tiene sugerencia es tocar su fila. */
+    { k: "acc", t: "", orden: false, ancha: true, fija: true, celda: function(m){
       var s = mejorSugerencia(m);
-      return (s ? '<button type="button" class="pn-b1" data-bk-aceptar="' + esc(m.id) + '">' + (s.tipo === "reportada" ? "Confirmar…" : "Aceptar") + "</button> " : "") +
-        '<button type="button" class="pn-b2" data-bk-abrir="' + esc(m.id) + '">Abrir</button>'; } }
+      return s ? '<button type="button" class="pn-b1" data-bk-aceptar="' + esc(m.id) + '">' + (s.tipo === "reportada" ? "Confirmar…" : "Aceptar") + "</button>"
+        : '<button type="button" class="pn-b2" data-bk-abrir="' + esc(m.id) + '">Abrir</button>'; } }
   ],
   totales: function(t){
     var ab = 0, ca = 0;
@@ -49690,16 +51112,18 @@ function deshacerMovimiento(id){
 var MOV = null;
 function abrirMovimiento(id){
   cajonAbrir({ ancho: true, ey: "Movimiento del extracto", titulo: "Cargando…", cuerpo: '<p class="mu">Cargando…</p>' });
+  var sigue = cajonVivo();
   fetch("/api/admin/banco/movimiento/" + encodeURIComponent(id)).then(conEstado).then(function(r){
+    if (!sigue()) return;
     if (r.http !== 200 || !r.d || r.d.error){ cajonCuerpo('<p class="pn-error">' + esc((r.d && (r.d.ayuda || r.d.error)) || "No se pudo cargar.") + "</p>"); return; }
     etiqBanco(r.d);
     MOV = { d: r.d, sel: [], res: [] };
     pintarMovimiento();
-  }).catch(function(){ cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
+  }).catch(function(){ if (sigue()) cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
 }
 function filaItem(i, boton){
   return "<tr><td><strong>" + esc(i.ref) + "</strong><small>" + esc(BANCO.etiq.enlaces[i.tipo] || i.tipo) + "</small></td><td>" + esc(i.titulo || "") +
-    "</td><td class=\\"nw\\">" + esc(i.fecha || "") + '</td><td class="num">' + dinero(i.monto_centavos, i.moneda) + "</td>" + (boton != null ? "<td>" + boton + "</td>" : "") + "</tr>";
+    (i.fecha ? "<small>" + esc(i.fecha) + "</small>" : "") + '</td><td class="num">' + dinero(i.monto_centavos, i.moneda) + "</td>" + (boton != null ? "<td>" + boton + "</td>" : "") + "</tr>";
 }
 function pintarMovimiento(){
   var d = MOV.d, m = d.movimiento, cred = m.valor_centavos > 0, E = BANCO.etiq;
@@ -49730,7 +51154,7 @@ function pintarMovimiento(){
         '<span class="bk-conf ' + (s.confianza === "alta" ? "alta" : "") + '">' + (s.confianza === "alta" ? "confianza alta" : "revisar") + "</span></div>" +
         "<p>" + esc(s.explicacion || "") + "</p>" +
         ((s.items || []).length ? '<table class="pn-tabla"><tbody>' + s.items.map(function(it){ return filaItem(it); }).join("") + "</tbody>" +
-          (s.diferencia_centavos ? '<tfoot><tr><td colspan="3">' + (s.tipo === "wompi" ? "Comisión de la pasarela" : "Diferencia") + '</td><td class="num">−' + pesos(s.diferencia_centavos) + "</td></tr></tfoot>" : "") +
+          (s.diferencia_centavos ? '<tfoot><tr><td colspan="2">' + (s.tipo === "wompi" ? "Comisión de la pasarela" : "Diferencia") + '</td><td class="num">−' + pesos(s.diferencia_centavos) + "</td></tr></tfoot>" : "") +
           "</table>" : "") +
         '<button type="button" class="pn-b1" data-bk-sug="' + i + '">' + (s.tipo === "reportada" ? "Confirmar la transferencia…" : s.tipo === "ignorar" ? "Dejar fuera" : "Aceptar") + "</button></div>";
     }).join("") : '<p class="mu">El panel no encontró nada que lo explique solo. Concílialo a mano, déjalo fuera con su motivo' + (cred ? " o regístralo como pago sin guía" : "") + ".</p>");
@@ -50000,8 +51424,8 @@ function bloqueBanco(b, nom){
    · Correos: la tabla de todo lo que el sistema mandó, con «Reenviar» para lo
      que no salió (vista previa primero) y «Resuelto a mano». */
 var TIPO_SEG_ES = { nota: "Nota", llamada: "Llamada", whatsapp: "WhatsApp", correo: "Correo desde Gmail", reunion: "Reunión", otro: "Otro" };
-var PUERTA_ES = { empresa: "Empresa", fundacion: "Fundación", profesional: "Profesional" };
-var ESTADO_INSC_ES = { nueva: "Nueva, sin responder", en_revision: "En revisión", aceptada: "Aceptada", visitada: "Visitada",
+var PUERTA_SF_ES = { empresa: "Empresa", fundacion: "Fundación", profesional: "Profesional" };
+var ESTADO_RED_ES = { nueva: "Nueva, sin responder", en_revision: "En revisión", aceptada: "Aceptada", visitada: "Visitada",
   convenio: "En convenio", vinculada: "Vinculada", archivada: "Archivada", rechazada: "Rechazada" };
 var CT_ETIQ = { donante: "Donante", miembro: "Miembro", honor: "Honor", fundacion: "Fundación", empresa: "Empresa",
   voluntario: "Voluntario", ingeniero: "Ingeniero", padrino: "Padrino", especie: "Ofrece en especie", socialfest: "Social Fest",
@@ -50026,7 +51450,7 @@ function filtroSeguimiento(c, v){
 }
 
 var TB_CONTACTOS = tablaNueva({ id: "tb-contactos", titulo: "Contactos", orden: "ultima", dir: "desc",
-  buscar: "Nombre, correo, teléfono o etiqueta",
+  buscar: "Nombre, correo, teléfono o etiqueta", tarjetas: ["nombre", "ultima"],
   texto: textoContacto,
   filtros: [
     { k: "etiqueta", t: "Tipo", opciones: function(){ return opcionesDe(CT_ETIQ); }, prueba: function(c, v){ return (c.etiquetas || []).indexOf(v) >= 0; } },
@@ -50054,19 +51478,19 @@ var TB_CONTACTOS = tablaNueva({ id: "tb-contactos", titulo: "Contactos", orden: 
   abrir: function(c){ abrirContacto(c.clave); }
 });
 var TB_SF = tablaNueva({ id: "tb-socialfest", titulo: "Social Fest", orden: "ultima", dir: "desc",
-  buscar: "Nombre, correo o teléfono",
+  buscar: "Nombre, correo o teléfono", tarjetas: ["nombre", "estado"],
   texto: textoContacto,
   filtros: [
-    { k: "puerta", t: "Puerta", opciones: opcionesDe(PUERTA_ES), prueba: function(c, v){ return c.sf && c.sf.puerta === v; } },
-    { k: "estado", t: "Estado en la red", opciones: opcionesDe(ESTADO_INSC_ES), prueba: function(c, v){ return c.sf && c.sf.estado === v; } },
+    { k: "puerta", t: "Puerta", opciones: opcionesDe(PUERTA_SF_ES), prueba: function(c, v){ return c.sf && c.sf.puerta === v; } },
+    { k: "estado", t: "Estado en la red", opciones: opcionesDe(ESTADO_RED_ES), prueba: function(c, v){ return c.sf && c.sf.estado === v; } },
     { k: "seg", t: "Próximo paso", opciones: [["con", "Con próximo paso"], ["vencidos", "Para hoy o vencidos"], ["sin", "Sin próximo paso"]], prueba: filtroSeguimiento }
   ],
   columnas: [
     { k: "nombre", t: "Quién", valor: function(c){ return c.nombre; }, celda: function(c){
       return "<strong>" + esc(c.nombre) + "</strong><small>" + esc(c.email || c.tel || "") + "</small>"; } },
-    { k: "puerta", t: "Puerta", valor: function(c){ return c.sf ? c.sf.puerta : ""; }, celda: function(c){ return esc(c.sf ? (PUERTA_ES[c.sf.puerta] || c.sf.puerta || "—") : "—"); } },
+    { k: "puerta", t: "Puerta", valor: function(c){ return c.sf ? c.sf.puerta : ""; }, celda: function(c){ return esc(c.sf ? (PUERTA_SF_ES[c.sf.puerta] || c.sf.puerta || "—") : "—"); } },
     { k: "estado", t: "En la red", valor: function(c){ return c.sf ? c.sf.estado : ""; }, celda: function(c){
-      return c.sf ? esc(ESTADO_INSC_ES[c.sf.estado] || c.sf.estado) : "—"; } },
+      return c.sf ? esc(ESTADO_RED_ES[c.sf.estado] || c.sf.estado) : "—"; } },
     { k: "etiquetas", t: "Relación", orden: false, celda: function(c){ return chipsEtiquetas((c.etiquetas || []).filter(function(e){ return e !== "socialfest"; })); } },
     { k: "ultima", t: "Último movimiento", dir: "desc", nw: true, valor: function(c){ return c.ultima; }, celda: function(c){ return esc(c.ultima ? fechaCorta(c.ultima) : "—"); } },
     { k: "prox", t: "Próximo paso", valor: function(c){ return c.prox ? c.prox.fecha : ""; }, celda: function(c){ return proximoHTML(c.prox); } }
@@ -50076,6 +51500,7 @@ var TB_SF = tablaNueva({ id: "tb-socialfest", titulo: "Social Fest", orden: "ult
     return sin ? sin + (sin === 1 ? " no tiene" : " no tienen") + " próximo paso anotado: el seguimiento después del evento vive en su ficha." : "Todos tienen un próximo paso anotado.";
   },
   aviso: function(t){
+    if (!(t.todas || []).length) return "";
     var p = { empresa: 0, fundacion: 0, profesional: 0 };
     (t.todas || []).forEach(function(c){ if (c.sf && p[c.sf.puerta] != null) p[c.sf.puerta]++; });
     return "<strong>Social Fest 2026</strong> · " + p.empresa + (p.empresa === 1 ? " empresa · " : " empresas · ") + p.fundacion +
@@ -50136,8 +51561,9 @@ function abrirContacto(clave, op){
   op = op || {};
   CT_FICHA = { clave: clave, resaltar: op.inscripcion || null, desde: op.desde || null };
   cajonAbrir({ ancho: true, ey: "Contacto", titulo: "Cargando la ficha…", cuerpo: '<p class="mu">Juntando lo que la base sabe…</p>' });
+  var n = CAJON.n;
   fetch("/api/admin/contacto?k=" + encodeURIComponent(clave)).then(conEstado).then(function(r){
-    if (!CAJON.abierto || !CT_FICHA || CT_FICHA.clave !== clave) return;
+    if (!CAJON.abierto || CAJON.n !== n || !CT_FICHA || CT_FICHA.clave !== clave) return;
     if (r.http !== 200 || !r.d || r.d.error){
       document.getElementById("pn-cajon-t").textContent = "Ficha no encontrada";
       cajonCuerpo('<p class="pn-error">' + esc((r.d && (r.d.ayuda || r.d.error)) || "No se pudo cargar (HTTP " + r.http + ").") + "</p>");
@@ -50149,9 +51575,11 @@ function abrirContacto(clave, op){
     if (r.d.menor) busOlvidar("contacto", [clave].concat(r.d.claves || []));
     else busReciente("contacto", clave, r.d.nombre || clave);
     pintarContacto(r.d);
-  }).catch(function(){ cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
+  }).catch(function(){ if (CAJON.abierto && CAJON.n === n) cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
 }
-function recargarFicha(){ if (CT_FICHA && CAJON.abierto) abrirContacto(CT_FICHA.clave, { inscripcion: CT_FICHA.resaltar, desde: CT_FICHA.desde }); }
+function recargarFicha(){
+  if (CT_FICHA && CAJON.abierto) alDia(function(){ abrirContacto(CT_FICHA.clave, { inscripcion: CT_FICHA.resaltar, desde: CT_FICHA.desde }); });
+}
 function enlacesContacto(d){
   var l = [];
   (d.emails || []).forEach(function(e){ l.push('<a href="mailto:' + esc(e) + '">' + esc(e) + "</a>"); });
@@ -50170,12 +51598,20 @@ function pintarContacto(d){
   document.getElementById("pn-cajon-ey").textContent = d.org ? "Organización" : "Persona";
   document.getElementById("pn-cajon-t").textContent = d.nombre;
   var h = '<div class="ct-cab">' + chipsEtiquetas(d.etiquetas) + "</div>";
+  /* LO QUE ESPERA, ARRIBA (25 dic 2026): buscar una fundación y pulsar Enter
+     abría esta ficha con «Nueva, sin responder» al final, fuera de la vista. */
+  (d.red || []).forEach(function(i){
+    var sg = i.tipo === "fundacion" ? sigueSolicitud(i.estado) : null; if (!sg) return;
+    h += '<div class="pn-nota"><p style="margin:0 0 8px"><strong>' + esc(ESTADO_RED_ES[i.estado] || i.estado) + "</strong> · solicitud a la red del " + esc(fechaCorta(enCO(i.creada_en, 10))) + '</p><span class="ob-acc">' +
+      '<button type="button" class="pn-b1" data-ct-sigue="' + i.id + '" data-de="' + esc(i.estado) + '" data-nombre="' + esc(i.nombre || d.nombre) + '">' + sg[1] + "</button>" +
+      '<button type="button" class="pn-b2" data-fz-abrir="' + i.id + '">Ver la solicitud</button></span></div>';
+  });
   h += ficha([
     ["Correo", enlacesContacto(d) + ((d.emails || []).length ? "<small>Se abre en tu correo: el panel no le escribe a nadie.</small>" : "")],
     ["Teléfono", telsContacto(d)],
     ["Documento", (d.documentos || []).map(esc).join("<br>")],
     ["También aparece como", (d.nombres || []).filter(function(n){ return n !== d.nombre; }).map(esc).join("<br>")],
-    ["Social Fest", d.sf ? esc((PUERTA_ES[d.sf.puerta] || d.sf.puerta || "sin puerta") + " · " + (ESTADO_INSC_ES[d.sf.estado] || d.sf.estado)) : ""],
+    ["Social Fest", d.sf ? esc((PUERTA_SF_ES[d.sf.puerta] || d.sf.puerta || "sin puerta") + " · " + (ESTADO_RED_ES[d.sf.estado] || d.sf.estado)) : ""],
     ["Último movimiento", esc(d.ultima ? fechaCorta(d.ultima) : "—")]
   ]);
 
@@ -50268,7 +51704,7 @@ function pintarContacto(d){
     }
     if ((d.suscripciones || []).length){
       hd += '<p class="ct-sub">Membresía internacional (PayPal)</p><ul class="ct-lista">' + d.suscripciones.map(function(s){
-        return "<li>" + esc(s.nivel || "membresía") + " · " + dinero(s.monto_centavos, s.moneda) + " al mes · " + esc(s.estado) + "<small>" + s.cobros + " cobro(s)</small></li>";
+        return "<li>" + esc(s.nivel || "membresía") + " · " + dinero(s.monto_centavos, s.moneda) + " al mes · " + esc((ESTADO_SUS_ES[s.estado] || s.estado || "").toLowerCase()) + "<small>" + cuantos(s.cobros, "cobro", "cobros") + "</small></li>";
       }).join("") + "</ul>";
     }
     if ((d.certificados || []).length){
@@ -50284,11 +51720,11 @@ function pintarContacto(d){
     h += seccionFicha("En la red", '<ul class="ct-lista">' + d.red.map(function(i){
       var c = i.convenio;
       var conv = c ? (c.completo ? '<span class="tb-conf">convenio firmado por ambas partes</span>' : c.firmado ? "convenio firmado" :
-        "convenio en curso · " + (c.faltan ? c.faltan + " documento(s) por recibir" : "documentos completos") + (c.fundacion_acepto ? " · la fundación ya aceptó" : "") +
+        "convenio en curso · " + (c.faltan ? cuantos(c.faltan, "documento", "documentos") + " por recibir" : "documentos completos") + (c.fundacion_acepto ? " · la fundación ya aceptó" : "") +
         (c.certificado_vencido ? ' · <span class="tb-mal">certificado de existencia vencido</span>' : "")) : "";
       return '<li class="' + (CT_FICHA && CT_FICHA.resaltar === i.id ? "ct-resalta" : "") + '"><strong>' + esc(TIPO_ES[i.tipo] || i.tipo) + "</strong> · " + esc(i.nombre || "") +
-        " · " + esc(ESTADO_INSC_ES[i.estado] || i.estado) +
-        "<small>" + esc(["entró " + enCO(i.creada_en, 10), i.origen_nombre ? "desde " + i.origen_nombre + (i.puerta ? " (" + (PUERTA_ES[i.puerta] || i.puerta) + ")" : "") : "",
+        " · " + esc(ESTADO_RED_ES[i.estado] || i.estado) +
+        "<small>" + esc(["entró " + enCO(i.creada_en, 10), i.origen_nombre ? "desde " + i.origen_nombre + (i.puerta ? " (" + (PUERTA_SF_ES[i.puerta] || i.puerta) + ")" : "") : "",
           i.nit ? "NIT " + i.nit : "", i.contacto ? "contacto: " + i.contacto + (i.cargo ? ", " + i.cargo : "") : "",
           i.matricula ? "matrícula " + i.matricula + (i.matricula_verificada ? " (verificada)" : " (sin verificar)") : "", i.oficio || ""].filter(Boolean).join(" · ")) + "</small>" +
         (conv ? "<small>" + conv + "</small>" : "") +
@@ -50335,6 +51771,7 @@ function pintarContacto(d){
     '" data-area="' + (d.org ? "alianzas" : "personas") + '">Crear tarea</button>' +
     '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' +
     '<p class="pn-pie-nota">Todo lo de esta ficha es interno. Las notas no salen en ninguna pantalla pública ni en ningún correo.</p>');
+  fichaFija();
   if (CT_FICHA && CT_FICHA.resaltar){ var r = document.querySelector("#pn-cajon .ct-resalta"); if (r) r.scrollIntoView({ block: "center" }); }
 }
 /* Lo que se abre DESDE la ficha (un aporte, un carnet, un correo, un
@@ -50356,12 +51793,18 @@ function guardarSeguimiento(b){
       b.disabled = false;
       if (r.http !== 200 || !r.d || r.d.error){
         var campo = { fecha: "sg-fecha", resumen: "sg-resumen", proximo: "sg-prox", proximo_fecha: "sg-proxf" }[r.d && r.d.campo];
-        if (campo) pnMarcar(campo, r.d.ayuda || r.d.error); else if (e) e.textContent = (r.d && (r.d.ayuda || r.d.error)) || "No se pudo guardar.";
+        var tx = (r.d && (r.d.ayuda || r.d.error)) || "No se pudo guardar.";
+        if (!document.contains(b)) avisoError("La nota de " + d.nombre + " no se guardó. " + tx);
+        else if (campo) pnMarcar(campo, tx); else if (e) e.textContent = tx;
         return;
       }
       avisar(cuerpo.proximo_fecha ? "Guardado. El próximo paso sale en «Hoy» el " + fechaCorta(cuerpo.proximo_fecha) + "." : "Guardado en la ficha.");
-      recargarFicha(); refrescarContactos();
-    }).catch(function(x){ b.disabled = false; if (e) e.textContent = msgFallo(x); });
+      if (document.contains(b)){ fichaFija(); recargarFicha(); }
+      refrescarContactos();
+    }).catch(function(x){
+      b.disabled = false;
+      if (!document.contains(b)) avisoError("La nota de " + d.nombre + " no se guardó. " + msgFallo(x)); else if (e) e.textContent = msgFallo(x);
+    });
 }
 function accionSeguimiento(id, cuerpo){
   return fetch("/api/admin/seguimiento/" + id, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) })
@@ -50457,7 +51900,9 @@ document.addEventListener("click", function(e){
 /* Abrir un aporte o un carnet que no está en la tabla abierta: se pide su
    fila con la misma forma que la lista y se abre el mismo cajón. */
 function abrirAportePorGuia(guia){
+  var n = CAJON.n;
   fetch("/api/admin/aportes?guia=" + encodeURIComponent(guia) + "&meta=1").then(conEstado).then(function(r){
+    if (n !== CAJON.n) return; /* mientras cargaba se abrió otra cosa */
     var a = r.d && r.d.aportes && r.d.aportes[0];
     if (r.http !== 200 || !a){ avisoError("No se pudo abrir " + guia + "."); return; }
     if (r.d.etiquetas) FIN_ETIQ = r.d.etiquetas;
@@ -50495,7 +51940,7 @@ function estadoCorreoHTML(c){
   return '<span class="mu">' + t + "</span>";
 }
 var TB_CORREOS = tablaNueva({ id: "tb-correos", titulo: "Correos", servidor: true, url: "/api/admin/correos", orden: "fecha", dir: "desc", por: 25,
-  buscar: "Destinatario, asunto o guía",
+  buscar: "Destinatario, asunto o guía", tarjetas: ["para", "resultado"],
   filtros: [
     { k: "estado", t: "Estado", opciones: [["por_atender", "Por atender (falló o sin cupo)"], ["enviado", "Enviado"], ["fallo", "Falló"],
       ["simulado", "Simulado (no salió)"], ["sin_cupo", "Sin cupo del día"], ["sin_destino", "Sin buzón configurado"], ["resueltos", "Ya atendidos"]] },
@@ -50508,7 +51953,7 @@ var TB_CORREOS = tablaNueva({ id: "tb-correos", titulo: "Correos", servidor: tru
     { k: "para", t: "Para", celda: function(c){ return esc(c.para) + (c.guia ? "<small>" + esc(c.guia) + "</small>" : ""); } },
     { k: "etiqueta", t: "Qué", celda: function(c){ return esc(c.asunto || "(sin asunto)") + "<small>" + esc(c.etiqueta) + "</small>"; } },
     { k: "resultado", t: "Estado", celda: estadoCorreoHTML },
-    { k: "acc", t: "", orden: false, celda: function(c){
+    { k: "acc", t: "", orden: false, ancha: true, fija: true, celda: function(c){
       return (c.resultado === "fallo" || c.resultado === "sin_cupo") && !c.resuelto && c.reenviable
         ? '<button type="button" class="pn-b1" data-co-reenviar="' + c.id + '">Reenviar…</button>' : ""; } }
   ],
@@ -50525,7 +51970,9 @@ function cargarCorreos(){
 function abrirCorreo(id, op){
   op = op || {};
   cajonAbrir({ ey: "Correo", titulo: "Cargando…", cuerpo: '<p class="mu">Leyendo el registro…</p>' });
+  var sigue = cajonVivo();
   fetch("/api/admin/correo/" + id).then(conEstado).then(function(r){
+    if (!sigue()) return;
     if (r.http !== 200 || !r.d || r.d.error){ cajonCuerpo('<p class="pn-error">' + esc((r.d && (r.d.ayuda || r.d.error)) || "No se pudo cargar.") + "</p>"); return; }
     var d = r.d, c = d.correo;
     document.getElementById("pn-cajon-t").textContent = (c.asunto || c.etiqueta);
@@ -50559,7 +52006,7 @@ function abrirCorreo(id, op){
       if (d.reenviable) reenviarCorreo(c.id, null);
       else if (d.atender) errorCorreo(d.no);
     }
-  }).catch(function(){ cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
+  }).catch(function(){ if (sigue()) cajonCuerpo('<p class="pn-error">No se pudo cargar: revisa la conexión.</p>'); });
 }
 function errorCorreo(t){ if (t) avisar("No se puede reenviar desde aquí: " + t, { tono: "error" }); }
 function refrescarCorreos(){ if (TB_CORREOS.armada) tablaRefrescar(TB_CORREOS); cargarSalud(); }
@@ -50611,21 +52058,50 @@ document.addEventListener("click", function(e){
    servidor y sin tildes, y enseña los resultados por grupos debajo de la
    casilla. Flechas para moverse, Enter para abrir, Esc para cerrar. «/» o
    Ctrl/Cmd+K llevan a la casilla desde cualquier parte del panel. */
-var BUS = { seq: 0, reloj: null, items: [], activo: -1, q: "" };
+var BUS = { seq: 0, reloj: null, items: [], activo: -1, q: "", vista: "", eligio: false, abrir: false, lista: 0 };
+/* ¿LO PINTADO ES LO ESCRITO? (25 dic 2026). Entre teclear y que llegue la
+   respuesta, la lista sigue siendo la de antes: Enter abría la ficha de OTRA
+   persona. Ahora Enter solo abre si la lista es la de lo escrito, o si se
+   escogió con las flechas; si no, espera la respuesta y abre su primera. */
+function busFresca(){ return BUS.items.length > 0 && BUS.vista === String((document.getElementById("q") || {}).value || "").trim(); }
+function busEnter(){
+  if (BUS.activo >= 0 && (BUS.eligio || busFresca())){ busAbrir(BUS.items[BUS.activo]); return; }
+  clearTimeout(BUS.reloj); BUS.abrir = true; busPedir();
+}
 function busCaja(){ return document.getElementById("busca-res"); }
+/* Una frase en lugar de la lista: «Buscando…», o por qué no se pudo. */
+function busDice(t){
+  BUS.items = []; BUS.activo = -1;
+  var c = busCaja(), q = document.getElementById("q"); if (!c) return;
+  c.innerHTML = '<p class="bus-nada" role="status">' + esc(t) + "</p>"; c.hidden = false;
+  if (q) q.removeAttribute("aria-activedescendant");
+}
 function busCerrar(){
   var c = busCaja(); if (c){ c.hidden = true; c.innerHTML = ""; }
-  BUS.items = []; BUS.activo = -1;
+  BUS.items = []; BUS.activo = -1; BUS.eligio = BUS.abrir = false;
+  /* Lo que venga en camino ya no pinta: la lista reaparecía encima de la ficha
+     recién abierta. */
+  clearTimeout(BUS.reloj); BUS.seq++;
   var q = document.getElementById("q"); if (q){ q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); }
 }
 function busPintar(d){
   var c = busCaja(); if (!c) return;
   var q = document.getElementById("q");
-  BUS.items = []; BUS.activo = -1;
+  BUS.items = []; BUS.activo = -1; BUS.eligio = false; BUS.vista = d.pedido || "";
   var h = "";
   if (d.tipo === "corto"){ busCerrar(); return; }
-  var ir = busIrA(d.q || "");
-  (ir.length ? [{ grupo: "Ir a", items: ir }] : []).concat(d.grupos || []).forEach(function(g){
+  var ir = busIrA(d.q || ""), sec = ir.length ? [{ grupo: "Ir a", items: ir }] : [], gr = d.grupos || [];
+  /* «rut» lleva a Documentos legales, salvo que haya alguien que se llame Rut. */
+  var n = " " + sinTildes(d.q || "").trim() + " ";
+  /* Solo «Personas», y ella la primera: un egreso pagado a la DIAN no puede
+     ganarle a Vencimientos, ni Ruth a Rut. */
+  var gente = gr.filter(function(g){ return g.grupo === "Personas"; })[0];
+  var suya = ir.length && ir[0].palabra && gente ? gente.items.filter(function(it){ return (" " + sinTildes(it.titulo) + " ").indexOf(n) >= 0; }) : [];
+  if (suya.length){
+    var antes = { grupo: gente.grupo, mas: gente.mas, items: suya.concat(gente.items.filter(function(it){ return suya.indexOf(it) < 0; })) };
+    gr = [antes].concat(gr.filter(function(g){ return g !== gente; }));
+  }
+  (suya.length ? gr.concat(sec) : sec.concat(gr)).forEach(function(g){
     h += '<div class="bus-g" role="group" aria-label="' + esc(g.grupo) + '"><p class="bus-gt">' + esc(g.grupo) + "</p>";
     g.items.forEach(function(it){
       var i = BUS.items.length; BUS.items.push(it);
@@ -50635,10 +52111,12 @@ function busPintar(d){
     if (g.mas) h += '<p class="bus-mas">y ' + g.mas + " más: escribe un poco más para afinar</p>";
     h += "</div>";
   });
-  if (!BUS.items.length) h = '<p class="bus-nada">Nada con «' + esc(d.q) + '». Se busca por nombre, correo, teléfono, documento o NIT, y por cualquier número (GG-, EG-, AE-, MB-, CV-, VC-, IV-, CD-) o código de verificación.</p>';
+  if (!BUS.items.length) h = '<p class="bus-nada">Nada con «' + esc(d.q) + '». Se busca por nombre, correo, teléfono, documento o NIT, y por cualquier número (GG-, EG-, AE-, MB-, CV-, VC-, IV-, CD-) o código de verificación. Para ir a una sección, escribe su nombre.</p>';
   c.innerHTML = h; c.hidden = false;
   if (q) q.setAttribute("aria-expanded", "true");
   if (BUS.items.length) busMarcar(0);
+  var abre = BUS.abrir && document.activeElement === q; BUS.abrir = false;
+  if (abre && BUS.items.length) busAbrir(BUS.items[0]);
 }
 function busMarcar(i){
   if (!BUS.items.length) return;
@@ -50654,7 +52132,9 @@ function busAbrir(it){
   if (!it) return;
   var a = it.abrir || {};
   busCerrar();
-  var q = document.getElementById("q"); if (q) q.blur();
+  /* La casilla queda vacía: lo siguiente que se escribía se pegaba a lo anterior
+     («mariadian»). Lo abierto está en «Abiertos hace poco». */
+  var q = document.getElementById("q"); if (q){ q.value = ""; q.blur(); }
   if (a.tipo === "contacto") abrirContacto(a.id, { inscripcion: a.inscripcion });
   else if (a.tipo === "aporte") abrirAportePorGuia(a.id);
   else if (a.tipo === "carnet") abrirCarnetPorCodigo(a.id);
@@ -50699,7 +52179,7 @@ function busIrA(q){
   /* Primero lo que coincide con el NOMBRE del enlace que Sebas ve; después lo
      que solo coincide con el título de la sección («banco» lleva a Banco y no
      a Conciliar, cuyo título también dice «banco»). */
-  var l = [], l2 = [], vistos = {};
+  var l0 = [], l = [], lp = [], l1 = [], l2 = [], vistos = {};
   document.querySelectorAll("#pn-lado a.pn-it[href]").forEach(function(a){
     var href = a.getAttribute("href"); if (vistos[href]) return;
     var nom = a.firstChild && a.firstChild.nodeType === 3 ? a.firstChild.nodeValue.trim() : "";
@@ -50707,10 +52187,35 @@ function busIrA(q){
     var porNombre = (" " + sinTildes(nom)).indexOf(" " + n) >= 0;
     if (!porNombre && (" " + sinTildes(v ? v.titulo : "")).indexOf(" " + n) < 0) return;
     vistos[href] = true;
-    (porNombre ? l : l2).push({ titulo: "Ir a " + nom, detalle: v ? v.area : "Otra pantalla del panel", abrir: k ? { tipo: "ir", id: k } : { tipo: "ir", url: href } });
+    (!porNombre ? l2 : sinTildes(nom).indexOf(n) === 0 ? l : l1).push({ titulo: "Ir a " + (porNombre ? nom : v.titulo), detalle: v ? v.area : "Otra pantalla del panel", abrir: k ? { tipo: "ir", id: k } : { tipo: "ir", url: href } });
   });
-  return l.concat(l2).slice(0, 4);
+  /* Y las secciones sin enlace propio: cinco de los seis informes del año. */
+  Object.keys(VISTAS).forEach(function(k){
+    if (vistos["#" + k] || (" " + sinTildes(VISTAS[k].titulo)).indexOf(" " + n) < 0) return;
+    l2.push({ titulo: "Ir a " + VISTAS[k].titulo, detalle: VISTAS[k].area, abrir: { tipo: "ir", id: k } });
+  });
+  /* Y LA PALABRA QUE UNO USA, aunque la sección se llame distinto (25 dic
+     2026): «dian» no llevaba a ningún lado, y «certificado» llevaba a la
+     pantalla de firma. Se pide la palabra casi entera para que un nombre de
+     persona no arrastre secciones. */
+  BUS_PALABRAS.forEach(function(p){
+    var pal = p[0].split(" "), justa = pal.indexOf(n) >= 0;
+    if (vistos["#" + p[1]] && !justa) return;
+    if (!justa && !(n.length > 3 && pal.some(function(w){ return w.indexOf(n) === 0 && n.length >= w.length - 1; }))) return;
+    vistos["#" + p[1]] = true;
+    var v = VISTAS[p[1].split("/").slice(0, 2).join("/")], no = function(x){ return x.abrir.id !== p[1]; };
+    /* La palabra justa va de primera: «rut» no es «Ruta confidencial». */
+    if (justa){ l = l.filter(no); l1 = l1.filter(no); l2 = l2.filter(no); }
+    (justa ? l0 : lp).push({ titulo: "Ir a " + (p[2] || v.titulo), detalle: v.area, palabra: true, abrir: { tipo: "ir", id: p[1] } });
+  });
+  return l0.concat(l, lp, l1, l2).slice(0, 4);
 }
+var BUS_PALABRAS = [
+  ["certificado certificados tributario", "finanzas/aportes/cert_por_emitir", "Certificados por emitir"],
+  ["impuesto impuestos dian ica retencion renta exogena industria", "finanzas/vencimientos"],
+  ["extracto extractos bancolombia", "finanzas/banco"], ["jornada jornadas", "personas/voluntariado"],
+  ["rut estatutos asamblea camara", "legal/documentos"], ["mmc vivienda viviendas", "mmc/casas"]
+];
 /* «RECIENTES» (18 dic 2026). Con la casilla vacía, el buscador enseña lo
    último que se abrió (6 como mucho): volver al aporte o a la ficha de hace un
    rato es un clic. Se guarda en ESTE navegador solo el tipo, la guía o la
@@ -50749,25 +52254,34 @@ document.addEventListener("focusin", function(e){
 function busPedir(){
   var q = (document.getElementById("q") || {}).value || "";
   q = q.trim();
-  if (q === BUS.q && BUS.items.length) return;
+  /* Lo pintado ya es esto: se sueltan las respuestas viejas que sigan en camino. */
+  if (busFresca()){ BUS.seq++; if (BUS.abrir) busAbrir(BUS.items[Math.max(0, BUS.activo)]); return; }
   BUS.q = q;
   if (q.length < 2){ busCerrar(); if (!q && document.activeElement && document.activeElement.id === "q") busRecientes(); return; }
   var seq = ++BUS.seq;
+  if (BUS.abrir) busDice("Buscando «" + q + "»…");
+  /* Sin respuesta en diez segundos se dice, en vez de dejar el Enter mudo. */
+  setTimeout(function(){
+    if (seq !== BUS.seq || BUS.lista === seq) return;
+    BUS.seq++; BUS.abrir = false; BUS.vista = ""; busDice("La búsqueda está tardando demasiado. Revisa la conexión y pulsa Enter para intentarlo otra vez.");
+  }, 10000);
   fetch("/api/admin/buscar?q=" + encodeURIComponent(q)).then(conEstado).then(function(r){
     if (seq !== BUS.seq) return;
+    BUS.lista = seq;
     if (r.http !== 200 || !r.d || r.d.error){
-      var c = busCaja(); if (c){ c.innerHTML = '<p class="bus-nada">No se pudo buscar (HTTP ' + r.http + "). Si llevas rato con el panel abierto, recarga la página.</p>"; c.hidden = false; }
+      BUS.abrir = false; busDice("No se pudo buscar (HTTP " + r.http + "). Si llevas rato con el panel abierto, recarga la página.");
       return;
     }
+    r.d.pedido = q;
     busPintar(r.d);
   }).catch(function(){
     if (seq !== BUS.seq) return;
-    var c = busCaja(); if (c){ c.innerHTML = '<p class="bus-nada">No se pudo buscar. Revisa la conexión.</p>'; c.hidden = false; }
+    BUS.lista = seq; BUS.abrir = false; busDice("No se pudo buscar. Revisa la conexión.");
   });
 }
 document.addEventListener("input", function(e){
   if (!e.target || e.target.id !== "q") return;
-  clearTimeout(BUS.reloj);
+  clearTimeout(BUS.reloj); BUS.eligio = BUS.abrir = false;
   BUS.reloj = setTimeout(busPedir, 250);
 });
 document.addEventListener("focusin", function(e){
@@ -50776,14 +52290,11 @@ document.addEventListener("focusin", function(e){
 document.addEventListener("keydown", function(e){
   var enQ = e.target && e.target.id === "q";
   if (enQ){
-    if (e.key === "ArrowDown"){ e.preventDefault(); busMarcar(BUS.activo + 1); return; }
-    if (e.key === "ArrowUp"){ e.preventDefault(); busMarcar(BUS.activo - 1); return; }
+    if (e.key === "ArrowDown"){ e.preventDefault(); BUS.eligio = true; busMarcar(BUS.activo + 1); return; }
+    if (e.key === "ArrowUp"){ e.preventDefault(); BUS.eligio = true; busMarcar(BUS.activo - 1); return; }
     if (e.key === "Escape"){ if (BUS.items.length || !busCaja().hidden){ e.preventDefault(); busCerrar(); } else e.target.blur(); return; }
     if (e.key === "Enter"){
-      e.preventDefault();
-      if (BUS.activo >= 0) busAbrir(BUS.items[BUS.activo]);
-      else { clearTimeout(BUS.reloj); BUS.q = ""; busPedir(); }
-      return;
+      e.preventDefault(); busEnter(); return;
     }
     return;
   }
@@ -50801,7 +52312,7 @@ document.addEventListener("click", function(e){
   if (!e.target.closest("#buscador") && !e.target.closest("#busca-res")){ var c = busCaja(); if (c && !c.hidden) busCerrar(); }
 });
 document.addEventListener("submit", function(e){
-  if (e.target && e.target.id === "buscador"){ e.preventDefault(); if (BUS.activo >= 0) busAbrir(BUS.items[BUS.activo]); else { BUS.q = ""; busPedir(); } }
+  if (e.target && e.target.id === "buscador"){ e.preventDefault(); busEnter(); }
 });
 
 /* Las acciones de «Hoy» de esta fase: reenviar un correo que no salió, y el
@@ -50868,15 +52379,15 @@ function refTareaHTML(r){
 }
 function botonesTarea(r){
   if (r.origen === "ficha"){
-    return '<button type="button" class="pn-b1" data-ta-seg-hecho="' + r.id + '" data-nombre="' + esc(r.titulo) + '">Hecho</button> ' +
-      '<button type="button" class="pn-b2" data-ta-seg-posponer="' + r.id + '" data-fecha="' + esc(r.fecha) + '" data-nombre="' + esc(r.titulo) + '">Posponer…</button>';
+    return '<span class="ob-acc"><button type="button" class="pn-b1" data-ta-seg-hecho="' + r.id + '" data-nombre="' + esc(r.titulo) + '">Hecho</button>' +
+      filaMas(['<button type="button" class="pn-b2" data-ta-seg-posponer="' + r.id + '" data-fecha="' + esc(r.fecha) + '" data-nombre="' + esc(r.titulo) + '">Posponer…</button>'], r.titulo) + "</span>";
   }
   if (r.estado !== "pendiente") return '<button type="button" class="pn-b2" data-ta-reabrir="' + r.id + '" data-nombre="' + esc(r.titulo) + '">Reabrir</button>';
-  return '<button type="button" class="pn-b1" data-ta-hecha="' + r.id + '" data-nombre="' + esc(r.titulo) + '">Hecha</button> ' +
-    '<button type="button" class="pn-b2" data-ta-posponer="' + r.id + '" data-fecha="' + esc(r.fecha) + '" data-nombre="' + esc(r.titulo) + '">Posponer…</button>';
+  return '<span class="ob-acc"><button type="button" class="pn-b1" data-ta-hecha="' + r.id + '" data-nombre="' + esc(r.titulo) + '">Hecha</button>' +
+    filaMas(['<button type="button" class="pn-b2" data-ta-posponer="' + r.id + '" data-fecha="' + esc(r.fecha) + '" data-nombre="' + esc(r.titulo) + '">Posponer…</button>'], r.titulo) + "</span>";
 }
 var TB_TAREAS = tablaNueva({ id: "tb-tareas", titulo: "Tareas", orden: "fecha", dir: "asc",
-  buscar: "Tarea, detalle o vínculo",
+  buscar: "Tarea, detalle o vínculo", tarjetas: ["titulo", "fecha"], alDia: "Ninguna tarea pendiente.",
   texto: function(r){ return [r.titulo, r.detalle, r.ref_nombre, r.ref_id, TA_AREAS[r.area]].join(" "); },
   filtros: [
     { k: "estado", t: "Estado", def: "pendiente", sinTodos: true, opciones: [["pendiente", "Pendientes"], ["hecha", "Hechas"], ["cancelada", "Canceladas"], ["todas", "Todas"]],
@@ -50904,16 +52415,16 @@ var TB_TAREAS = tablaNueva({ id: "tb-tareas", titulo: "Tareas", orden: "fecha", 
     { k: "area", t: "Área", valor: function(r){ return TA_AREAS[r.area] || r.area; }, celda: function(r){ return esc(TA_AREAS[r.area] || r.area); } },
     { k: "prioridad", t: "Prioridad", valor: function(r){ return r.prioridad === "alta" ? 0 : 1; }, dir: "asc", celda: function(r){
       return r.prioridad === "alta" ? '<span class="tb-mal">alta</span>' : '<span class="mu">normal</span>'; } },
-    { k: "ref", t: "Vínculo", orden: false, celda: function(r){ return refTareaHTML(r) || '<span class="mu">—</span>'; } },
+    { k: "ref", t: "Vínculo", orden: false, ancha: true, celda: function(r){ return refTareaHTML(r) || '<span class="mu">—</span>'; } },
     { k: "estado", t: "Estado", valor: function(r){ return r.estado; }, celda: function(r){
       return esc(TA_EST[r.estado] || r.estado) + (r.recurrencia && r.recurrencia !== "ninguna" ? "<small>" + esc(TA_REC[r.recurrencia]) + "</small>" : "") +
         (r.pospuesta ? "<small>pospuesta " + r.pospuesta + (r.pospuesta === 1 ? " vez" : " veces") + "</small>" : ""); } },
-    { k: "acc", t: "", orden: false, celda: botonesTarea }
+    { k: "acc", t: "", orden: false, ancha: true, fija: true, celda: botonesTarea }
   ],
   claseFila: function(r){ return r.estado !== "pendiente" ? "tb-gris" : ""; },
   nota: function(){ return "La fila abre la tarea para editarla. Un próximo paso de una ficha se edita en su ficha. Las tareas no se borran: se cancelan."; },
   aviso: function(){ return TA.d && TA.d.cortada ? "<strong>La lista se cortó</strong> · hay más tareas de las que el panel trae: filtra o busca." : ""; },
-  vacio: { titulo: "No hay tareas todavía.", texto: "Anota la primera con «+ Tarea», arriba, desde cualquier sección." },
+  vacio: { accion: true, titulo: "No hay tareas todavía.", texto: "Anota la primera con «+ Tarea», arriba, desde cualquier sección." },
   etiquetaFila: function(r){ return "Abrir la tarea " + r.titulo; },
   abrir: function(r){ if (r.origen === "ficha") abrirContacto(r.ref_id); else abrirTarea(r.t); }
 });
@@ -51163,7 +52674,7 @@ function venceDoc(x){
   return esc(fechaCorta(x.fecha_vencimiento)) + "<small>" + esc(d < 0 ? "venció hace " + (-d) + (d === -1 ? " día" : " días") : d === 0 ? "vence hoy" : "en " + d + (d === 1 ? " día" : " días")) + "</small>";
 }
 var TB_DOCS = tablaNueva({ id: "tb-docs", titulo: "Documentos", orden: "vence", dir: "asc",
-  buscar: "Título, entidad, tipo o año",
+  buscar: "Título, entidad, tipo o año", tarjetas: ["titulo", "estado"],
   texto: function(x){ return [x.titulo, x.entidad, nombreTipoDoc(x.tipo), x.periodo, x.nota].join(" "); },
   filtros: [
     { k: "estado", t: "Estado", def: "actuales", sinTodos: true,
@@ -51194,7 +52705,7 @@ var TB_DOCS = tablaNueva({ id: "tb-docs", titulo: "Documentos", orden: "vence", 
   ],
   claseFila: function(x){ return x.estado === "anulado" || x.estado === "reemplazado" ? "tb-gris" : ""; },
   nota: function(){ return "La fila abre el documento: su archivo, sus fechas y su historia. Los archivos son privados: solo se descargan desde aquí."; },
-  vacio: { titulo: "Todavía no hay documentos registrados.", texto: "Empieza por los huecos de arriba: estatutos, RUT y el certificado de la Cámara." },
+  vacio: { accion: true, titulo: "Todavía no hay documentos registrados.", texto: "Empieza por los huecos de arriba: estatutos, RUT y el certificado de la Cámara." },
   etiquetaFila: function(x){ return "Abrir el documento " + x.titulo; },
   abrir: function(x){ abrirDocumento(x); }
 });
@@ -51220,22 +52731,35 @@ function pintarEsperados(d){
   var caja = document.getElementById("doc-esperados"); if (!caja) return;
   var l = d.esperados || [];
   var faltan = l.filter(function(e){ return e.estado === "falta"; }).length;
+  /* Una línea por documento, y solo lo que falta o toca ya (25 dic 2026): eran
+     diez cajas con veinte botones, y las de marzo del otro año pesaban igual que
+     las que ya debían estar. Lo demás queda plegado, dicho con su número. */
+  var fila = function(e){
+    var cls = e.estado === "falta" ? "venc" : e.estado === "pendiente" && e.toca ? "hoy" : "";
+    var doc = e.documento_id ? (d.documentos || []).filter(function(x){ return x.id === e.documento_id; })[0] : null;
+    var que = e.estado === "lleno" ? "Registrado: " + (doc ? doc.titulo + " · " + (DOC_ESTADO_CORTO[doc.estado] || doc.estado) + (doc.tiene_archivo ? "" : " · sin archivo") : "")
+      : e.estado === "no_aplica" ? "No aplica" + (doc && doc.nota ? ": " + doc.nota : "")
+      : e.estado === "falta" ? (e.para ? "Falta · debía estar el " + fechaCorta(e.para) : "Falta")
+      : "Para el " + fechaCorta(e.para);
+    var datos = ' data-periodo="' + esc(e.periodo || "") + '" data-titulo="' + esc(e.titulo) + '"';
+    var acc = e.documento_id
+      ? '<button type="button" class="pn-b2" data-doc-ver="' + e.documento_id + '">' + (sinArch(e) ? "Subir el archivo…" : "Ver") + "</button>"
+      : '<button type="button" class="pn-b2" data-doc-falta="' + esc(e.tipo) + '"' + datos + ">Registrar…</button>" +
+        filaMas(['<button type="button" class="pn-b2" data-doc-noaplica="' + esc(e.tipo) + '"' + datos + ">No aplica…</button>"], e.titulo);
+    return '<li class="' + cls + '"><div><strong>' + esc(e.titulo) + "</strong> <small>" + esc(que) + '</small></div><div class="ct-acc">' + acc + "</div></li>";
+  };
+  /* Registrado y sin archivo sigue a la vista: el papel todavía no está aquí. */
+  var sinArch = function(e){ var x = e.estado === "lleno" && (d.documentos || []).filter(function(y){ return y.id === e.documento_id; })[0]; return !!x && !x.tiene_archivo; };
+  var ya = l.filter(function(e){ return e.estado === "falta" || (e.estado === "pendiente" && e.toca) || sinArch(e); });
+  var luego = l.filter(function(e){ return e.estado === "pendiente" && !e.toca; });
+  var listos = l.filter(function(e){ return e.estado !== "falta" && e.estado !== "pendiente" && !sinArch(e); });
+  var resto = [luego.length ? luego.length + " para más adelante" : "", listos.length ? listos.length + (listos.length === 1 ? " ya resuelto" : " ya resueltos") : ""].filter(Boolean).join(" · ");
+  var abierto = caja.querySelector("details.pn-como[open]");
   caja.innerHTML = '<h2 class="pn-h2" style="margin-top:0">Lo que siempre tiene que haber</h2><p class="pn-sub">' +
     (faltan ? faltan + (faltan === 1 ? " documento falta" : " documentos faltan") + ". " : "Nada falta. ") +
     "Se llenan registrando un documento de ese tipo (y de ese año), o con «No aplica».</p>" +
-    '<ul class="ct-prox">' + l.map(function(e){
-      var cls = e.estado === "falta" ? "venc" : e.estado === "pendiente" && e.toca ? "hoy" : "";
-      var doc = e.documento_id ? (d.documentos || []).filter(function(x){ return x.id === e.documento_id; })[0] : null;
-      var que = e.estado === "lleno" ? "Registrado: " + (doc ? doc.titulo + " · " + (DOC_ESTADO_CORTO[doc.estado] || doc.estado) + (doc.tiene_archivo ? "" : " · sin archivo") : "")
-        : e.estado === "no_aplica" ? "No aplica" + (doc && doc.nota ? ": " + doc.nota : "")
-        : e.estado === "falta" ? (e.para ? "Falta · debía estar el " + fechaCorta(e.para) : "Falta")
-        : "Para el " + fechaCorta(e.para);
-      var acc = e.documento_id
-        ? '<button type="button" class="pn-b2" data-doc-ver="' + e.documento_id + '">Ver</button>'
-        : '<button type="button" class="pn-b1" data-doc-falta="' + esc(e.tipo) + '" data-periodo="' + esc(e.periodo || "") + '" data-titulo="' + esc(e.titulo) + '">Registrar…</button>' +
-          '<button type="button" class="pn-b2" data-doc-noaplica="' + esc(e.tipo) + '" data-periodo="' + esc(e.periodo || "") + '" data-titulo="' + esc(e.titulo) + '">No aplica…</button>';
-      return '<li class="' + cls + '"><div><strong>' + esc(e.titulo) + "</strong><small>" + esc(que) + '</small></div><div class="ct-acc">' + acc + "</div></li>";
-    }).join("") + "</ul>";
+    (ya.length ? '<ul class="doc-lista">' + ya.map(fila).join("") + "</ul>" : "") +
+    (resto ? '<details class="pn-como"' + (abierto ? " open" : "") + "><summary>" + resto + '</summary><div><ul class="doc-lista">' + luego.concat(listos).map(fila).join("") + "</ul></div></details>" : "");
 }
 function pintarConveniosDoc(d){
   var caja = document.getElementById("doc-convenios"); if (!caja) return;
@@ -51389,7 +52913,7 @@ function guardarDocumento(x, b){
       }
       var id = x ? x.id : r.d.id;
       if (!f){
-        avisar(x ? "Documento guardado." : "Documento registrado" + (x ? "." : ", sin archivo todavía."));
+        avisar(x ? "Documento guardado." : "Documento registrado. Falta subir su archivo: queda a la vista en «Documentos legales».");
         cajonCerrar(); refrescarDocumentos(); if (PEDIDAS["ob-filas"]) cargarVencimientos();
         return;
       }
@@ -51480,7 +53004,7 @@ function melEstadoHTML(x){
     (s && s.valor != null && !s.no && !s.ya_registrada ? "<small>sugerido: " + esc(melNum(s.valor, x.unidad)) + "</small>" : "");
 }
 var TB_MEL = tablaNueva({ id: "tb-mel", titulo: "Indicadores", orden: "numero", dir: "asc",
-  buscar: "Nombre, fuente o línea",
+  buscar: "Nombre, fuente o línea", tarjetas: ["nombre"],
   texto: function(x){ return [x.numero, x.nombre, x.fuente, x.linea, x.unidad, x.meta_2027].join(" "); },
   filtros: [
     { k: "estado", t: "Estado", opciones: [["pendiente", "Pendiente este periodo"], ["al_dia", "Al día"], ["por_evento", "Por evento"], ["aun_no", "Sin periodo exigible aún"]],
@@ -51510,7 +53034,7 @@ var TB_MEL = tablaNueva({ id: "tb-mel", titulo: "Indicadores", orden: "numero", 
     return v < l.length ? "<strong>Batería en borrador</strong> · " + v + " de " + l.length + " indicadores validados. Se validan desde «Editar el indicador»." : "";
   },
   nota: function(){ return "Cada valor lleva su fuente y su corte. Un periodo se exige cuando termina: el trimestre en curso no está pendiente. La fila abre el indicador con su historia."; },
-  vacio: { titulo: "No hay indicadores.", texto: "La migración 0045 siembra los doce del borrador." },
+  vacio: { titulo: "No hay indicadores.", texto: "Los doce del borrador se cargan cuando se prepara la base. Si esto sale vacío, avisa a quien mantiene el sitio." },
   etiquetaFila: function(x){ return "Abrir el indicador " + x.numero; },
   abrir: function(x){ abrirIndicador(x); }
 });
@@ -51698,7 +53222,7 @@ function formIndicador(x){
 var BD = { d: null };
 var BD_EST_CLASE = { enviado: "vigente", parcial: "por_vencer", fallido: "vencido", simulado: "no_aplica", enviando: "por_vencer" };
 var TB_BOARD = tablaNueva({ id: "tb-board", titulo: "Asesores del Board", orden: "nombre", dir: "asc",
-  buscar: "Nombre o perfil",
+  buscar: "Nombre o perfil", tarjetas: ["nombre", "estado"],
   texto: function(x){ return [x.nombre, x.perfil].join(" "); },
   filtros: [
     { k: "activo", t: "Estado", def: "si", sinTodos: true, opciones: [["si", "Activos"], ["no", "Desactivados"], ["todos", "Todos"]],
@@ -51715,11 +53239,11 @@ var TB_BOARD = tablaNueva({ id: "tb-board", titulo: "Asesores del Board", orden:
   claseFila: function(x){ return x.activo ? "" : "tb-gris"; },
   aviso: function(){ return BD.d && !BD.d.con_tabla ? "<strong>Falta aplicar la migración 0045</strong> · sin ella no se guardan asesores ni envíos." : ""; },
   nota: function(){ return "El Board asesora y recomienda; no aprueba ni dirige. El correo de cada asesor es dato personal: solo se usa para escribirle desde aquí."; },
-  vacio: { titulo: "Todavía no hay asesores registrados.", texto: "Añádelos con «Añadir asesor», arriba." },
+  vacio: { accion: true, titulo: "Todavía no hay asesores registrados.", texto: "Añádelos con «Añadir asesor», arriba." },
   etiquetaFila: function(x){ return "Abrir la ficha de " + x.nombre; },
   abrir: function(x){ formAsesor(x); }
 });
-var TB_ENVIOS = tablaNueva({ id: "tb-board-envios", titulo: "Envíos al Board", orden: "creado", dir: "desc",
+var TB_ENVIOS = tablaNueva({ id: "tb-board-envios", titulo: "Envíos al Board", orden: "creado", dir: "desc", tarjetas: ["tipo", "estado"],
   columnas: [
     { k: "creado", t: "Fecha", nw: true, valor: function(x){ return x.creado; }, celda: function(x){
       return esc(enCO(x.creado, 16)) + (x.enviado_por ? "<small>" + esc(x.enviado_por) + "</small>" : ""); } },
@@ -52207,7 +53731,7 @@ function qjEstado(x, ruta){
 function tablaQuejas(ruta){
   var conf = ruta === "confidencial";
   return tablaNueva({ id: conf ? "tb-qjc" : "tb-qj", titulo: conf ? "Ruta confidencial" : "Quejas, sugerencias y felicitaciones",
-    orden: "creado", dir: "desc", buscar: "Número, código o texto",
+    orden: "creado", dir: "desc", buscar: "Número, código o texto", tarjetas: ["categoria", "estado"], alDia: "Ninguna solicitud por responder.",
     texto: function(x){ return [x.id, x.codigo, x.mensaje, x.nombre].join(" "); },
     filtros: [
       { k: "estado", t: "Estado", def: "abiertas", sinTodos: true,
@@ -52223,7 +53747,7 @@ function tablaQuejas(ruta){
       { k: "categoria", t: "Tipo", valor: function(x){ return x.categoria; }, celda: function(x){
         return "<strong>" + esc(qjDe(ruta, "categorias", x.categoria)) + "</strong>" +
           (x.relacionado ? "<small>" + esc(qjDe(ruta, "relacionado", x.relacionado)) + "</small>" : ""); } },
-      { k: "mensaje", t: "Mensaje", orden: false, celda: function(x){
+      { k: "mensaje", t: "Mensaje", orden: false, ancha: true, celda: function(x){
         var m = String(x.mensaje || "");
         return esc(m.length > 110 ? m.slice(0, 110) + "…" : m); } },
       { k: "estado", t: "Estado", valor: function(x){ return (qjAbierta(x) ? "0" : "1") + (x.vence || ""); }, celda: function(x){ return qjEstado(x, ruta); } },
@@ -52235,7 +53759,7 @@ function tablaQuejas(ruta){
       if (!d) return "";
       if (!d.con_tabla) return "<strong>Falta aplicar la migración 0046</strong> · sin ella el formulario público no guarda nada.";
       if (conf && !d.focal_configurado) return "<strong>Sin punto focal designado</strong> · esta ruta la ve cualquiera que entre a /admin y su aviso llega a contacto@. " +
-        "La separación de verdad empieza cuando se configure QUEJAS_PUNTO_FOCAL.";
+        "La separación de verdad empieza cuando se diga quién es el punto focal (es un ajuste del servidor: QUEJAS_PUNTO_FOCAL).";
       return "";
     },
     nota: function(){
@@ -52244,7 +53768,7 @@ function tablaQuejas(ruta){
       return esc(p + (conf ? " El contenido de esta ruta nunca sale por correo ni entra a «Hoy»." : " El contenido nunca sale por correo: se lee aquí."));
     },
     vacio: { titulo: conf ? "No ha llegado ningún reporte por esta ruta." : "Todavía no ha llegado ninguna solicitud.",
-      texto: "Llegan desde el formulario público de #quejas." },
+      texto: "Llegan desde la página «Quejas y sugerencias» del sitio." },
     etiquetaFila: function(x){ return "Abrir la solicitud n.º " + x.id; },
     abrir: function(x){ abrirQueja(x, ruta); }
   });
@@ -52257,7 +53781,7 @@ function pedirQuejas(ruta, t, caja){
     QJ[ruta] = d;
     if (!d.permitido){
       caja.innerHTML = '<p class="carga-fallo"><strong>Esta ruta solo la abre el punto focal de salvaguarda.</strong> ' +
-        "Tu sesión no está en QUEJAS_PUNTO_FOCAL. Es la separación del mecanismo: nadie fuera del punto focal lee estos reportes, por si uno lo involucra.</p>";
+        "Tu correo no es el del punto focal. Es la separación del mecanismo: nadie fuera del punto focal lee estos reportes, por si uno lo involucra.</p>";
       return d;
     }
     tablaBarra(t);
@@ -52354,25 +53878,34 @@ function cargarFundaciones(){
     FZ = d;
     var caja = document.getElementById("tb-fund"); if (!caja) return;
     var L = d.fundaciones || [];
+    var dia = function(v){ return esc(fechaCorta(String(v || "").slice(0, 10))); };
+    /* La fila entera abre la ficha, como en las otras tablas (25 dic 2026).
+       «Abrir» se queda: es la entrada con el teclado. Los nombres de la red se
+       dicen con palabras, no con su identificador. */
     var h = '<div class="med-tw"><table class="med-tbl"><thead><tr>' +
-      '<th scope="col">Fundación</th><th scope="col">Estado</th><th scope="col">Contacto</th><th scope="col">Portal</th>' +
+      '<th scope="col">Fundación</th><th scope="col" class="med-c">Estado</th><th scope="col" class="med-sn">Contacto</th><th scope="col">Portal</th>' +
       '<th scope="col">Perfil y documentos</th><th scope="col">Donaciones</th><th scope="col"></th></tr></thead><tbody>';
     h += L.length ? L.map(function(f){
-      var aviso = (f.perfil_por_revisar ? " · perfil por revisar" : "") + (f.docs_por_revisar ? " · " + f.docs_por_revisar + " doc. por revisar" : "");
-      return "<tr><td><strong>" + esc(f.nombre) + "</strong>" + (f.red_nombre ? "<br><small>en la red: " + esc(f.red_id) + "</small>" : '<br><small class="mu">sin vínculo con partners.json</small>') + "</td>" +
-        "<td>" + esc(FZ_EST[f.estado] || f.estado) + "<br><small>desde " + esc(f.creada_en) + "</small></td>" +
-        "<td>" + esc(f.email || "") + (f.telefono ? "<br><small>" + esc(f.telefono) + "</small>" : "") + (f.ciudad ? "<br><small>" + esc(f.ciudad) + "</small>" : "") + "</td>" +
-        "<td>" + (f.correos ? f.correos + " correo(s) más" : '<span class="mu">solo el de la solicitud</span>') + "<br><small>" + (f.ultima ? "última entrada " + esc(f.ultima) : "no ha entrado") + "</small>" +
+      var docs = [f.docs ? f.docs + (f.docs === 1 ? " documento" : " documentos") : "sin documentos",
+        f.perfil_por_revisar ? "perfil por revisar" : "", f.docs_por_revisar ? f.docs_por_revisar + " por revisar" : ""].filter(Boolean).join(" · ");
+      var donde = [f.telefono, f.ciudad].filter(Boolean).map(function(v){ return esc(v); }).join(" · ");
+      return '<tr data-fz-fila="' + f.id + '"><td><strong>' + esc(f.nombre) + "</strong><br><small>" + (f.red_nombre
+          ? "en la red" + (f.red_nombre !== f.nombre && f.red_nombre !== String(f.red_id).toLowerCase() ? " como " + esc(f.red_nombre) : "")
+          : "sin vínculo con la red") + "</small></td>" +
+        "<td>" + esc(FZ_EST[f.estado] || f.estado) + "<br><small>aplicó el " + dia(f.creada_en) + "</small></td>" +
+        "<td>" + esc(f.email || "") + (donde ? "<br><small>" + donde + "</small>" : "") + "</td>" +
+        "<td>" + (f.ultima ? "Entró " + dia(f.ultima) : '<span class="mu">No ha entrado</span>') +
+          (f.correos ? "<br><small>" + f.correos + (f.correos === 1 ? " correo más" : " correos más") + "</small>" : "") +
           (f.portal_tema || f.portal_saludo ? "<br><small>" + (f.portal_tema ? "tema: " + esc(fzTemaNombre(d.temas, f.portal_tema)) : "sin tema propio") + (f.portal_saludo ? " · con saludo" : "") + "</small>" : "") + "</td>" +
         "<td>" + (f.ficha === "enviada" ? "Cuestionario enviado" : f.ficha ? "Cuestionario en borrador" : '<span class="mu">Sin cuestionario</span>') +
-          "<br><small>" + f.docs + " documento(s)" + esc(aviso) + "</small></td>" +
+          "<br><small>" + docs + "</small></td>" +
         "<td>" + (f.red_id ? dinero(f.recibido || 0, "COP") + "<br><small>entregado " + dinero(f.entregado || 0, "COP") + "</small>" : '<span class="mu">—</span>') + "</td>" +
-        '<td><button type="button" class="copy" data-fz-abrir="' + f.id + '">Abrir</button></td></tr>';
-    }).join("") : '<tr><td colspan="7">Todavía no hay fundaciones con solicitud.</td></tr>';
+        '<td><button type="button" class="pn-b2" data-fz-abrir="' + f.id + '">Abrir</button></td></tr>';
+    }).join("") : '<tr><td colspan="7">Todavía no hay fundaciones con solicitud. Cuando una aplique desde el sitio, sale aquí sola.</td></tr>';
     h += "</tbody></table></div>";
     var S = d.sin_solicitud || [];
-    if (S.length) h += '<p class="pn-h3">En la red sin solicitud vinculada</p><p class="mu">Están en partners.json pero ninguna solicitud apunta a ellas. Ábrela y elige su id en «Vínculo con la red» para que se unan.</p><ul>' +
-      S.map(function(x){ return "<li><strong>" + esc(x.nombre) + "</strong> <small>(" + esc(x.id) + ")</small> · recibido " + dinero(x.recibido || 0, "COP") + "</li>"; }).join("") + "</ul>";
+    if (S.length) h += '<p class="pn-h3">En la red sin solicitud vinculada</p><p class="mu">Están en el sitio, pero ninguna solicitud apunta a ellas. Abre la solicitud de esa fundación y elígela en «Vínculo con la red» para que se unan.</p><ul class="tb-lote-lista">' +
+      S.map(function(x){ return "<li><strong>" + esc(x.nombre) + "</strong> · recibido " + dinero(x.recibido || 0, "COP") + "</li>"; }).join("") + "</ul>";
     caja.innerHTML = h;
   });
 }
@@ -52385,16 +53918,37 @@ function fzTemaNombre(temas, id){
 function fzCampo(id, etq, valor, area, max){
   return pnCampo(id, etq, valor, area ? { area: true, filas: 4 } : { extra: ' maxlength="' + (max || 200) + '"' });
 }
-function abrirFundacion(id){
-  pedirJSON("/api/admin/fundacion/" + id).then(function(d){
+/* poner: lo escrito en otra parte de la ficha y todavía sin guardar, que vuelve a
+   su campo cuando se guarda solo una parte. */
+function abrirFundacion(id, poner){
+  cajonAbrir({ ancho: true, ey: "Fundaciones", titulo: "Cargando la ficha…", cuerpo: '<p class="mu">Juntando los datos de la fundación…</p>' });
+  var sigueAqui = cajonVivo();
+  var noAbre = function(t){
+    document.getElementById("pn-cajon-t").textContent = "No se pudo abrir la ficha";
+    cajonCuerpo('<p class="pn-error" role="alert">' + esc(t) + "</p>");
+    cajonPie('<button type="button" class="pn-b1" data-fz-abrir="' + esc(id) + '">Reintentar</button><button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>');
+    /* «Reintentar» devuelve a su campo lo que estaba sin guardar. */
+    if (poner) document.querySelector("#pn-cajon-pie [data-fz-abrir]").addEventListener("click", function(e){ e.stopPropagation(); abrirFundacion(id, poner); });
+  };
+  fetch("/api/admin/fundacion/" + encodeURIComponent(id)).then(conEstado).then(function(r){
+    if (!sigueAqui()) return; /* mientras cargaba se abrió otra cosa */
+    var d = r.d;
+    if (r.http !== 200 || !d || d.error){ noAbre((d && d.ayuda) || "El panel no pudo leer esta fundación."); return; }
     busReciente("fundacion", id, d.nombre);
-    var h = '<p class="pn-h3">Contacto</p>' +
+    /* EN QUÉ VA SU SOLICITUD, Y EL PASO (25 dic 2026): quien llegaba por el
+       buscador a una fundación sin responder no veía que estaba esperando. */
+    var espera = Math.max(0, Math.round((Date.parse(hoyCO()) - Date.parse(d.creada_en)) / 86400000));
+    var sigue = sigueSolicitud(d.estado);
+    var h = '<p class="' + (sigue ? "pn-nota" : "mu") + '">Solicitud: <strong>' + esc((FZ_EST[d.estado] || d.estado).toLowerCase()) + "</strong> · aplicó el " + esc(fechaCorta(d.creada_en)) +
+      (sigue && espera ? " (" + esc(antiguedad(espera)) + ")" : "") + ' · <a href="#alianzas/red">Ver en Solicitudes a la red</a></p>' +
+      (sigue ? '<p><button type="button" class="pn-b1" id="fz-sigue">' + sigue[1] + "</button></p>" : "") +
+      '<p class="pn-h3">Contacto</p>' +
       fzCampo("fz-nombre", "Nombre de la fundación", d.nombre) +
       fzCampo("fz-email", "Correo de la solicitud", d.email) +
       fzCampo("fz-tel", "Teléfono", d.telefono || "") +
       fzCampo("fz-ciudad", "Ciudad", d.ciudad || "") +
-      selectCampo("fz-red", "Vínculo con la red (id en partners.json)", '<option value="">— sin vínculo —</option>' +
-        d.red.map(function(r){ return '<option value="' + esc(r.id) + '"' + (r.id === d.red_id ? " selected" : "") + ">" + esc(r.nombre) + " (" + esc(r.id) + ")</option>"; }).join(""),
+      selectCampo("fz-red", "Vínculo con la red", '<option value="">— sin vínculo —</option>' +
+        d.red.map(function(r){ return '<option value="' + esc(r.id) + '"' + (r.id === d.red_id ? " selected" : "") + ">" + esc(r.nombre) + "</option>"; }).join(""),
         "Une la solicitud con las donaciones dirigidas a esa fundación.");
     h += '<p class="pn-h3">Formulario de solicitud</p>' + d.form.map(function(c){ return fzCampo("fzf-" + c.id, c.lbl, c.valor, c.area, c.max); }).join("");
     h += '<button type="button" class="pn-b1" id="fz-guardar-datos">Guardar contacto y formulario</button>';
@@ -52442,23 +53996,42 @@ function abrirFundacion(id){
     cajonAbrir({ ey: "Fundaciones", titulo: d.nombre, cuerpo: h, ancho: true,
       pie: (d.con_portal ? '<button type="button" class="pn-b2" data-portal="' + d.id + '">Portal…</button>' : "") +
         '<button type="button" class="pn-b2" data-pn-cerrar="1">Cerrar</button>' });
-    var fzPost = function(cuerpo, ok, b){
-      if (b) b.disabled = true;
+    /* Guardar una parte no borra lo escrito en las otras. «suyos» son los campos
+       que esta parte sí guardó; si los cambiaste después de pulsar, también
+       vuelven. Un guardado a la vez: con dos, la segunda respuesta revivía lo
+       que la primera ya había guardado. */
+    var fzPost = function(cuerpo, ok, b, suyos){
+      var bots = [].filter.call(document.querySelectorAll("#pn-cajon-cuerpo button,#pn-cajon-pie [data-portal]"), function(x){ return !x.disabled; }), env = {};
+      tocados().forEach(function(x){ env[x.id] = x.value; });
+      bots.forEach(function(x){ x.disabled = true; });
       return postPanel("/api/admin/fundacion/" + d.id, cuerpo).then(function(r){
-        if (b) b.disabled = false;
-        if (!r) return;
-        avisar(ok); abrirFundacion(d.id);
+        bots.forEach(function(x){ x.disabled = false; });
+        if (!r){ if (b && document.contains(b)) b.focus({ preventScroll: true }); return; }
+        var resto = {};
+        tocados().forEach(function(x){ if (x.id && !(suyos && suyos.test(x.id) && x.value === env[x.id])) resto[x.id] = x.value; });
+        avisar(ok);
+        if (sigueAqui2()) abrirFundacion(d.id, resto);
         if (PEDIDAS["tb-fund"]) cargarFundaciones();
       });
     };
+    var sigueAqui2 = cajonVivo();
+    fichaFija();
+    Object.keys(poner || {}).forEach(function(k){ var x = document.getElementById(k); if (x) x.value = poner[k]; });
+    var bs = document.getElementById("fz-sigue");
+    if (bs) bs.addEventListener("click", function(){
+      moverInscripcion(d.id, sigue[0], bs, { de: d.estado, nombre: d.nombre, etiqueta: sigue[1], volver: function(){ abrirFundacion(d.id); }, despues: function(aqui){
+        if (aqui) alDia(function(){ abrirFundacion(d.id); });
+        if (PEDIDAS["tb-fund"]) cargarFundaciones();
+      } });
+    });
     document.getElementById("fz-guardar-datos").addEventListener("click", function(){
       var form = {};
       d.form.forEach(function(c){ form[c.id] = pnValor("fzf-" + c.id); });
       fzPost({ accion: "contacto", nombre: pnValor("fz-nombre"), email: pnValor("fz-email"), telefono: pnValor("fz-tel"),
-        ciudad: pnValor("fz-ciudad"), red_id: pnValor("fz-red"), form: form }, "Datos de la fundación guardados.", this);
+        ciudad: pnValor("fz-ciudad"), red_id: pnValor("fz-red"), form: form }, "Datos de la fundación guardados.", this, /^(fzf-|fz-(nombre|email|tel|ciudad|red)$)/);
     });
     document.getElementById("fz-agregar").addEventListener("click", function(){
-      fzPost({ accion: "correo_agregar", email: pnValor("fz-correo") }, "Correo autorizado para el portal.", this);
+      fzPost({ accion: "correo_agregar", email: pnValor("fz-correo") }, "Correo autorizado para el portal.", this, /^fz-correo$/);
     });
     var fzSal = document.getElementById("fz-saludo"), fzSalN = document.getElementById("fz-saludo-n");
     var fzContar = function(){ fzSalN.textContent = fzSal.value.length + " de " + smax + " caracteres"; };
@@ -52468,13 +54041,13 @@ function abrirFundacion(id){
       var tema = pnValor("fz-tema"), saludo = pnValor("fz-saludo");
       if (saludo.length > smax){ pnMarcar("fz-saludo", "Máximo " + smax + " caracteres."); return; }
       fzPost({ accion: "portal_tema", tema: tema || null, saludo: saludo },
-        "Portal guardado: " + (tema ? "tema " + fzTemaNombre(temas, tema) : "sin tema propio") + (saludo ? ", con saludo." : ", sin saludo."), this);
+        "Portal guardado: " + (tema ? "tema " + fzTemaNombre(temas, tema) : "sin tema propio") + (saludo ? ", con saludo." : ", sin saludo."), this, /^fz-(tema|saludo)$/);
     });
     var gp = document.getElementById("fz-guardar-perfil");
     if (gp) gp.addEventListener("click", function(){
       var datos = {};
       d.perfil.campos.forEach(function(c){ datos[c.id] = pnValor("fzp-" + c.id); });
-      fzPost({ accion: "perfil", datos: datos }, "Perfil guardado y marcado como revisado.", this);
+      fzPost({ accion: "perfil", datos: datos }, "Perfil guardado y marcado como revisado.", this, /^fzp-/);
     });
     document.querySelectorAll("[data-fz-quitar]").forEach(function(b){
       b.addEventListener("click", function(){
@@ -52483,11 +54056,21 @@ function abrirFundacion(id){
         fzPost({ accion: "correo_quitar", email: em }, "Correo retirado del portal.", b);
       });
     });
-  });
+  }).catch(function(x){ if (sigueAqui()) noAbre(msgFallo(x)); });
 }
 document.addEventListener("click", function(e){
+  var g = e.target.closest && e.target.closest("[data-ct-sigue]");
+  if (g){
+    var sg = sigueSolicitud(g.getAttribute("data-de")); if (!sg) return;
+    var fic = CT_FICHA, vuelve = function(){ if (fic) abrirContacto(fic.clave, { inscripcion: fic.resaltar, desde: fic.desde }); };
+    moverInscripcion(Number(g.getAttribute("data-ct-sigue")), sg[0], g, { de: g.getAttribute("data-de"), nombre: g.getAttribute("data-nombre"), etiqueta: sg[1], despues: function(aqui){ if (aqui) alDia(vuelve); }, volver: vuelve });
+    return;
+  }
   var b = e.target.closest && e.target.closest("[data-fz-abrir]");
-  if (b) abrirFundacion(b.getAttribute("data-fz-abrir"));
+  if (b){ abrirFundacion(b.getAttribute("data-fz-abrir")); return; }
+  /* Seleccionar el correo para copiarlo no es tocar la fila. */
+  var f = e.target.closest && e.target.closest("tr[data-fz-fila]");
+  if (f && !e.target.closest("a,button,input,select,label,textarea,summary") && !String(window.getSelection() || "")) abrirFundacion(f.getAttribute("data-fz-fila"));
 });
 
 /* ---------------- APADRINAMIENTO: EL CATÁLOGO (0054) ----------------
@@ -52720,14 +54303,14 @@ function cargarRevisar(){
 function pintarRevisar(){
   var caja = document.getElementById("tb-revisar"); if (!caja || !REV) return;
   var L = REV.items || [];
+  /* Solo los tipos que tienen algo por revisar; sin nada, ningún filtro. */
   var chips = REV_TIPOS.map(function(t){
     var n = t[0] === "todo" ? L.length : L.filter(function(x){ return x.tipo === t[0]; }).length;
     var on = REV_FILTRO === t[0];
-    return '<button type="button" class="pn-b2" data-rev-filtro="' + t[0] + '" aria-pressed="' + on + '"' +
-      (on ? ' style="background:var(--g);color:#fff;border-color:var(--g)"' : "") + ">" + esc(t[1]) + " · " + n + "</button>";
-  }).join(" ");
+    return n || on || (t[0] === "todo" && L.length) ? '<button type="button" class="pn-chip" data-rev-filtro="' + t[0] + '" aria-pressed="' + on + '">' + esc(t[1]) + " <b>" + n + "</b></button>" : "";
+  }).join("");
   var V = L.filter(function(x){ return REV_FILTRO === "todo" || x.tipo === REV_FILTRO; });
-  var h = '<div class="fin-barra" role="group" aria-label="Filtrar por tipo">' + chips + "</div>";
+  var h = L.length || REV_FILTRO !== "todo" ? '<div class="pn-chips" role="group" aria-label="Filtrar por tipo">' + chips + "</div>" : "";
   h += V.length ? '<div class="med-tw"><table class="med-tbl"><thead><tr><th scope="col">Qué</th><th scope="col">Detalle</th>' +
     '<th scope="col">De quién</th><th scope="col">Espera</th><th scope="col"></th></tr></thead><tbody>' +
     V.map(function(x){
@@ -52781,9 +54364,9 @@ function cargarAportesFund(){
 function pintarAportesFund(){
   var caja = document.getElementById("tb-apf"); if (!caja || !APFA) return;
   var L = APFA.aportes || [];
-  var boton = function(x, estado, texto){ return '<button type="button" class="copy" data-apf-id="' + x.id + '" data-apf-estado="' + estado + '" data-apf-titulo="' + esc(x.titulo) + '">' + texto + "</button> "; };
+  var boton = function(x, estado, texto){ return '<button type="button" class="pn-b2' + (estado === "anulado" ? " pn-peligro" : "") + '" data-apf-id="' + x.id + '" data-apf-estado="' + estado + '" data-apf-titulo="' + esc(x.titulo) + '">' + texto + "</button> "; };
   caja.innerHTML = L.length ? '<div class="med-tw"><table class="med-tbl"><thead><tr><th scope="col">Qué</th><th scope="col">Da</th><th scope="col">Recibe</th>' +
-    '<th scope="col">Cantidad</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col"></th></tr></thead><tbody>' +
+    '<th scope="col">Cantidad</th><th scope="col" class="med-c">Fecha</th><th scope="col" class="med-c">Estado</th><th scope="col"></th></tr></thead><tbody>' +
     L.map(function(x){
       var n = Number(x.cantidad) || 0;
       return "<tr" + (x.estado === "anulado" ? ' style="opacity:.55"' : "") + "><td><strong>" + esc(x.titulo) + "</strong><br><small>" + esc(x.tipo) + "</small></td>" +
@@ -52793,7 +54376,7 @@ function pintarAportesFund(){
         (x.revisado_por ? "<br><small>" + esc(x.revisado_por) + "</small>" : "") + "</td><td>" +
         (x.estado === "registrado" ? boton(x, "confirmado", "Confirmar") : "") +
         (x.estado === "confirmado" ? boton(x, "entregado", "Marcar entregado") : "") +
-        (x.estado !== "anulado" && x.estado !== "entregado" ? boton(x, "anulado", "Anular") : "") + "</td></tr>";
+        (x.estado !== "anulado" && x.estado !== "entregado" ? filaMas([boton(x, "anulado", "Anular…")], x.titulo) : "") + "</td></tr>";
     }).join("") + "</tbody></table></div>"
     : '<p class="mu">Ninguna fundación ha registrado un aporte todavía.</p>';
 }
@@ -52830,14 +54413,13 @@ document.addEventListener("click", function(e){
 function pintarIntercambios(){
   var caja = document.getElementById("tb-dar"); if (!caja || !DR) return;
   var L = DR.intercambios || [];
-  var activos = L.filter(function(x){ return x.estado === "activo"; });
+  /* La cifra es la de las filas que salen, también las ya resueltas. */
   var chip = function(k, t){
-    var n = k === "todo" ? activos.length : activos.filter(function(x){ return x.tipo === k; }).length, on = DR_TIPO === k;
-    return '<button type="button" class="pn-b2" data-dr-tipo="' + k + '" aria-pressed="' + on + '"' +
-      (on ? ' style="background:var(--g);color:#fff;border-color:var(--g)"' : "") + ">" + esc(t) + " · " + n + "</button>";
+    var n = L.filter(function(x){ return k === "todo" || x.tipo === k; }).length, on = DR_TIPO === k;
+    return '<button type="button" class="pn-chip" data-dr-tipo="' + k + '" aria-pressed="' + on + '">' + esc(t) + " <b>" + n + "</b></button>";
   };
   var V = L.filter(function(x){ return DR_TIPO === "todo" || x.tipo === DR_TIPO; });
-  var h = '<div class="fin-barra" role="group" aria-label="Filtrar">' + chip("todo", "Todo lo activo") + " " + chip("necesita", "Lo que necesitan") + " " + chip("ofrece", "Lo que ofrecen") + "</div>";
+  var h = L.length ? '<div class="pn-chips" role="group" aria-label="Filtrar">' + chip("todo", "Todo") + chip("necesita", "Lo que necesitan") + chip("ofrece", "Lo que ofrecen") + "</div>" : "";
   h += V.length ? '<div class="med-tw"><table class="med-tbl"><thead><tr><th scope="col">Qué</th><th scope="col">Fundación</th><th scope="col">Tipo</th>' +
     '<th scope="col">Estado</th><th scope="col">Nota del equipo</th><th scope="col"></th></tr></thead><tbody>' +
     V.map(function(x){

@@ -228,9 +228,9 @@ dic = next((m for m in d.get("serie") or [] if (m.get("ingresos") or {}).get("EU
 linea((dic.get("ingresos") or {}).get("COP") == 33000000 and dic["ingresos"]["EUR"] == 2500, "mes a mes: los euros, en su moneda (%s)" % dic.get("ingresos"))
 linea('EUR: "euros"' in h, "la tabla del mes a mes tiene columna de euros")
 # Las tarjetas de Aportes: la función del panel, corrida con node.
-js = ('var caja = {}, document = { getElementById: function(){ return caja; } }, APROBADOS = ["aprobada", "en_distribucion", "entregada"], esc = String,'
-      'pesos = function(c){ return "$" + c / 100; }, dinero = function(c, m){ return m + " " + c / 100; };'
-      + h[h.index("function pintarResumen(d){"):h.index("function accion(a){")] +
+js = ('var caja = {}, document = { getElementById: function(k){ return k === "resumen" ? caja : null; } }, APROBADOS = ["aprobada", "en_distribucion", "entregada"], esc = String,'
+      'pesos = function(c){ return "$" + c / 100; }, dinero = function(c, m){ return m + " " + c / 100; }, AP_CIFRAS = {}, pintarChipsAportes = function(){}, contarPorEntregar = function(){};'
+      + h[h.index("function pintarResumen(d){"):h.index("/* LAS CIFRAS QUE FILTRAN")] +
       "pintarResumen(%s); console.log(caja.innerHTML);" % json.dumps(pedir("/api/admin/resumen")[1]))
 t = subprocess.run(["node", "-e", js], capture_output=True, text=True).stdout
 linea("<b>EUR 25</b>" in t and "<b>USD 30</b>" in t and "<b>$330000</b>" in t, "las tarjetas de Aportes dan una cifra por moneda (%s)" % t[:200])

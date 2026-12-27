@@ -200,6 +200,13 @@ for (const [nombre, fn] of [["adminJS()", "adminJS"], ["triageJS()", "triageJS"]
     execSync("node --check", { input: emitido, stdio: ["pipe", "pipe", "pipe"] });
     ok(nombre + " emite JS válido (" + emitido.split("\n").length + " líneas)");
 
+    /* UN NOMBRE GLOBAL, UNA SOLA VEZ (26 dic 2026). `var PUERTA_ES` estaba dos
+       veces en el panel: gana la última, y el formulario de jornadas ofrecía las
+       puertas de Social Fest, que el servidor rechaza. No da error en ninguna parte. */
+    const globales = [...emitido.matchAll(/^(?:var|function)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
+    const dobles = [...new Set(globales.filter((g, k) => globales.indexOf(g) !== k))];
+    if (dobles.length) err(nombre + " declara dos veces: " + dobles.join(", ") + " — la segunda pisa a la primera");
+
     /* Y que cada bandeja se pida al arrancar. `cargarReportadas` existía, su
        endpoint respondía 200 y su tabla se quedaba en «Cargando…» para siempre:
        solo se llamaba desde los botones de confirmar, nunca en el arranque.
