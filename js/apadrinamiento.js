@@ -9,7 +9,7 @@
 var APU = { datos: null, pidiendo: null, enviando: false, ods: null };
 
 function apuEl(id){ return document.getElementById(id); }
-function apuPesos(n){ return "$" + Math.round(Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "es-CO"); }
+function apuPesos(n){ return fmtCOP(Number(n) || 0); }
 function apuTxt(o){ return o ? (o[lang] || o.es || "") : ""; }
 
 /* Al entrar a la ruta: los datos una sola vez por visita. */
@@ -29,8 +29,12 @@ function apuPinta(){
   var l = apuEl("apu-lista");
   if (!l || !APU.datos) return;
   var U = APU.datos;
+  /* Sin unidades no hay nada que calcular ni que escoger: la calculadora y los
+     dos campos que dependen de una unidad salen cuando haya la primera. */
+  document.querySelectorAll("#page-apadrinamiento [data-apu-con]").forEach(function(e){ e.hidden = !U.length; });
   if (!U.length) {
-    l.innerHTML = '<p class="apu-vacio">' + escapeHtml(t("apu.vacio")) + "</p>";
+    l.innerHTML = '<p class="apu-vacio">' + escapeHtml(t("apu.vacio")) + "</p>" +
+      '<p class="apu-mientras">' + escapeHtml(t("apu.mientras")) + ' <a class="card-link" href="/donar?f=m' + (lang === "en" ? "&amp;lang=en" : "") + '">' + escapeHtml(t("apu.mientras.a")) + ' <span aria-hidden="true">&rarr;</span></a></p>';
   } else {
     l.innerHTML = U.map(function(u){
       var mod = u.modalidad === "identificado" ? t("apu.ident") : t("apu.cupo");

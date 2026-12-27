@@ -45,7 +45,8 @@ function irAPagarPaypal(){
     var dirigido = calc.projectId && calc.projectId !== "general";
     if (dirigido && PP_AVISADO !== calc.projectId){
       PP_AVISADO = calc.projectId;
-      aviso(t("pay.pp.sindestino").split("{p}").join(etiquetaDestino() || ""), true);
+      var dv = CALC_POR_ID[calc.projectId];
+      aviso(t("pay.pp.sindestino").split("{p}").join((dv && dv.nombre) || etiquetaDestino() || ""), true);
       return;
     }
     aviso(t("pay.pp.unico"), false); location.href = PAYPAL_ENLACE; return;
@@ -62,24 +63,36 @@ function irAPagarPaypal(){
      Asi que la calculadora decide el MONTO y el formulario de membresia recoge lo
      que PayPal necesita. Se lleva alla con el monto ya puesto, en vez de duplicar
      aqui los campos y la casilla de Ley 1581. */
+  if (document.getElementById("mif-monto")){ miAbrir(usd, calc.projectId || "general"); return; }
+  /* Donar se sirve sola, sin ese formulario: el monto y el programa viajan en la
+     dirección, y /membresias los lee al abrir (ver `init`). */
+  var q = queryPara("membresias");
+  q.set("ppm", usd.toFixed(2)); q.delete("ppd");
+  if (calc.projectId && calc.projectId !== "general") q.set("ppd", calc.projectId);
+  location.assign("/membresias?" + q.toString());
+}
+/* Abre el formulario de membresía por PayPal con el monto y el programa puestos. */
+function miAbrir(usd, destino){
   var campo = document.getElementById("mif-monto");
-  if (campo){ campo.value = usd.toFixed(2); }
+  if (campo && usd >= 5 && usd <= 2000) campo.value = Number(usd).toFixed(2);
   /* Y EL PROGRAMA que se eligio en la calculadora, si el selector de PayPal lo
      tiene. La brigada no puede llegar aqui —con ella la calculadora fuerza
      aporte unico—, y si algo que no esta llegara, el selector se queda en el
      fondo general en vez de quedar en blanco. */
   var dsel = document.getElementById("mif-destino");
   if (dsel){
-    dsel.value = calc.projectId || "general";
-    if (dsel.value !== (calc.projectId || "general")) dsel.value = "general";
+    dsel.value = destino;
+    if (dsel.value !== destino) dsel.value = "general";
   }
   go("membresias");
   setTimeout(function(){
-    var sec = document.getElementById("membres-intl");
-    if (sec) sec.scrollIntoView({ block: "start" });
     try { miCalcula(); } catch(e){}
     var n = document.getElementById("mif-nombre");
-    if (n) n.focus();
+    if (n) n.focus({ preventScroll: true });
+    /* El monto que se trajo, a la vista: el foco va al nombre, que es lo primero
+       que falta, y al desplazarse hasta él la cifra quedaba fuera. */
+    var sec = campo || document.getElementById("membres-intl");
+    if (sec) sec.scrollIntoView({ block: campo ? "center" : "start" });
   }, 60);
 }
 /* La casilla del certificado abre sus tres campos; sin marcarla no se ve un
@@ -225,7 +238,7 @@ function irAPagar(){
    devuelve NUESTRO estado, que es el que trae el webhook. */
 /* El destino para el que ya se avisó que PayPal no lo marca (ver irAPagarPaypal). */
 var PP_AVISADO = null;
-var GRACIAS = { id:null, guia:null, intentos:0, timer:null };
+var GRACIAS = { id:null, guia:null, intentos:0, timer:null, d:null };
 /* La membresia de PayPal que vuelve por `?sub=`: lo que respondio el servidor
    (`d`), si ya se pidio, y cuantas veces. Se guarda para repintarla al cambiar
    de idioma sin volver a preguntar: la respuesta trae el programa en los dos. */
@@ -259,7 +272,12 @@ function graciasFijo(){
   var clave = new URLSearchParams(location.search).get("sub") ? "sub"
             : location.search.indexOf("donacion=paypal") >= 0 ? "pp"
             : null;
-  if (!clave) return false;
+  if (!clave){
+    /* Un aporte ya pintado se repinta entero: el cambio de idioma acaba de
+       devolverle el título de «confirmando». */
+    if (GRACIAS.d) graciasPinta(GRACIAS.d);
+    return false;
+  }
 
   if (st) st.textContent = t("gracias." + clave + ".t");
   if (sp) sp.textContent = t("gracias." + clave + ".p");
@@ -370,7 +388,20 @@ function graciasConsulta(){
   }).catch(function(){ graciasPerdida(); });
 }
 
+/* «Intentar de nuevo»: /donar con lo que la persona había elegido, para que el
+   segundo intento no caiga callado en el fondo general. El monto no vuelve: el
+   servidor no lo publica si el pago no entró. Va con parámetros y no como
+   «/donar» a secas para que sea una carga de verdad: /gracias se sirve aparte. */
+function graciasReintento(d, p){
+  var q = "f=" + ({ mensual:"m", anual:"a" }[d.frecuencia] || "u");
+  var u = p && (p.impactUnits || []).filter(function(x){ return x.project === d.proyecto; })[0];
+  var id = u ? u.id : d.destino || "";
+  if (id) q += "&d=" + encodeURIComponent(id);
+  return "/donar?" + q + (lang === "en" ? "&lang=en" : "");
+}
 function graciasPinta(d){
+  GRACIAS.d = d;
+  if (!PARTNERS_DATA) loadPartners().then(function(){ graciasPinta(GRACIAS.d); });
   var led = document.getElementById("gracias-ledger");
   if (led) led.style.display = "";
   var set = function(id, txt){ var e=document.getElementById(id); if(e) e.textContent = txt; };
@@ -388,13 +419,17 @@ function graciasPinta(d){
      decirle nada. */
   set("gr-monto", d.monto_centavos == null
     ? "—"
-    : (d.moneda === "COP" ? fmtCOP(d.monto_centavos/100) : fmtUSD(d.monto_centavos/100)) + " " + (d.moneda||""));
+    : d.moneda === "COP" ? fmtCOP(d.monto_centavos/100) + (lang === "en" ? "" : " COP")   // en inglés ya lo trae
+    : fmtUSD(d.monto_centavos/100) + " " + (d.moneda||""));
 
-  var destino = t("gracias.fondo");
+  /* Quién ejecuta y qué programa se eligió. Sin fundación detrás —Mira Mi Casa,
+     una campaña— manda el nombre guardado, y el código solo si no hay otro. */
+  var destino = t("gracias.fondo"), p = null;
   if (d.modo === "dirigida" && d.destino){
-    var lista = PARTNERS_DATA || PARTNERS_FALLBACK || [];
-    var p = lista.filter(function(x){ return x.id === d.destino; })[0];
-    destino = p ? p.name : d.destino;
+    p = (PARTNERS_DATA || PARTNERS_FALLBACK || []).filter(function(x){ return x.id === d.destino; })[0];
+    var up = p && (p.impactUnits || []).filter(function(x){ return x.project === d.proyecto; })[0];
+    var prog = up ? progNombre(up) : d.proyecto;
+    destino = p ? p.name + (prog && prog !== p.name ? " · " + prog : "") : (prog || d.destino);
   }
   /* UN PEDIDO DE REGALOS (0048) vuelve con ?rg= y ?rt=: su aporte es en pesos
      como cualquier otro, pero el donante quiere ver a qué niños fue, no una guía
@@ -405,7 +440,7 @@ function graciasPinta(d){
     br.setAttribute("href", "/?rg=" + encodeURIComponent(rg) + "&rt=" + encodeURIComponent(rt) + "#regalos");
     br.hidden = false;
     destino = t("gracias.regalos.destino");
-  }
+  } else rg = null;
   set("gr-destino", destino);
 
   var etiqueta = { aprobada:"gracias.e.aprobada", rechazada:"gracias.e.rechazada", error:"gracias.e.error" }[d.estado] || "gracias.e.confirmando";
@@ -418,6 +453,16 @@ function graciasPinta(d){
     s.textContent = t(etiqueta);
     ee.appendChild(s);
   }
+
+  /* Un pago que no entró no tiene nada que rastrear ni guía que guardar: lo que
+     sirve es reintentar, y en un pedido de regalos eso se hace en su página. Se
+     escribe en cada pintada, porque la misma pantalla pasa de un estado a otro. */
+  var fallo = d.estado === "rechazada" || d.estado === "error";
+  var re = document.getElementById("gracias-retry"), sv = document.getElementById("gracias-save");
+  if (tr) tr.hidden = fallo;
+  if (sv) sv.hidden = fallo;
+  if (re){ re.hidden = !fallo || !!rg; re.setAttribute("href", graciasReintento(d, p)); }
+  if (br){ br.classList.toggle("btn-g", fallo); br.classList.toggle("btn-o", !fallo); }
 
   var tt = document.getElementById("gracias-t");
   var pp = document.getElementById("gracias-p");
