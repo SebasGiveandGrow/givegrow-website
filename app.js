@@ -3732,8 +3732,10 @@ function conIdioma(url, l){
   if (l && l !== "es") q.push("lang=" + l);
   return m[1] + (q.length ? "?" + q.join("&") : "") + (m[3] || "");
 }
-/* El sueco y el francés solo existen en Regalos: fuera de ahí es inglés. */
-function idiomaPara(id){ return soloRegalos(lang) && id !== "regalos" ? "en" : lang; }
+/* El sueco y el francés solo existen en Regalos: fuera de ahí es inglés. Manda
+   el idioma PEDIDO y no el puesto: al llegar a `/?lang=en#donar` se salta a
+   /donar antes de que el inglés termine de cargar, y ahí `lang` aún es «es». */
+function idiomaPara(id){ var l = LANG_PEDIDO || lang; return soloRegalos(l) && id !== "regalos" ? "en" : l; }
 function idiomaEnURL(){
   var hay = new URLSearchParams(location.search).get("lang") || "es";
   if (hay !== lang) history.replaceState(history.state, "", conIdioma(location.pathname + location.search + location.hash, lang));
