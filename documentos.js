@@ -201,8 +201,10 @@ export function fechaLarga(iso) {
    « USD» daba «US$16.75 USD». */
 export function pesos(centavos, moneda) {
   const n = Number(centavos || 0) / 100;
-  if (String(moneda || "COP").toUpperCase() === "USD") {
-    return "US$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const m = String(moneda || "COP").toUpperCase();
+  if (m !== "COP") {
+    /* También los euros: sin esto, un pago de 20 € decía «$20 COP». */
+    return (m === "USD" ? "US$" : m + " ") + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   return "$" + Math.round(n).toLocaleString("es-CO") + (moneda ? " COP" : "");
 }
@@ -791,7 +793,9 @@ export async function recibo(a, hoyISO, carnet) {
   if (a.fecha_pago) h.fila(t.fechaPago, fechaLarga(a.fecha_pago));
   h.fila(t.monto, pesos(a.monto_centavos, a.moneda || "COP"));
   h.fila(t.frecuencia, t.freq[a.frecuencia] || a.frecuencia);
-  h.fila(t.destino, a.modo === "dirigida" ? (a.proyecto || a.destino_id || "-") : t.fondo);
+  /* `destinacion` solo llega en los aportes de Regalos: la misma frase del
+     certificado, en español en los dos idiomas (es el nombre de la campaña). */
+  h.fila(t.destino, a.destinacion ? a.destinacion[0].toUpperCase() + a.destinacion.slice(1) : a.modo === "dirigida" ? (a.proyecto || a.destino_id || "-") : t.fondo);
   if (a.metodo_pago) h.fila(t.medio, METODOS[a.metodo_pago] || a.metodo_pago);
 
   if (a.nota) {

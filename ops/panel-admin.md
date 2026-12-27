@@ -420,6 +420,9 @@ encuestas. Si la vista previa falla, no se confirma.
 - **CSV de aportes** (`GET /api/admin/aportes.csv`) con los mismos filtros de la
   tabla, en el mismo formato que el de egresos (punto y coma, BOM, fórmulas
   neutralizadas). La columna «Confirmado» separa el dinero de lo que no lo es.
+- **Los aportes de Regalos no son «Fondo general»** (24 dic 2026): el CSV, el
+  Resumen, los reportes, la tabla y el filtro dicen «Regalos de diciembre 2026».
+  La regla y sus límites, en `ops/regalos.md` › «Los regalos en las cuentas».
 - **Formularios en el cajón**: «Registrar un egreso» y «Emitir carnet de honor»
   viven ocultos en `#pn-formas` y `cajonForma` los mueve al cajón (conservan sus
   ids); al cerrar vuelven.
@@ -601,8 +604,9 @@ cambió para quien la usa:
   «Confirmar en Transferencias».
 - **«Bajar el recorrido para el informe (CSV)»**, en «Campaña y valores»
   (`/api/admin/regalos/recorrido.csv`), para tenerlo antes del borrado. Lleva
-  código interno, zona, tipo, estado, pedido, egreso, guía de envío, acta y las
-  fechas de cada paso. **No lleva nombres, fotos, deseos, acudientes ni
+  código interno, zona, tipo, estado, pedido, egreso, guía de envío, acta, las
+  fechas de cada paso y, desde el 24 dic 2026, la moneda, lo pagado, el total
+  del egreso y cuántos regalos lo comparten. **No lleva nombres, fotos, deseos, acudientes ni
   comunidad.**
 
 Los datos de los niños no van en direcciones ni en el almacenamiento del
@@ -791,8 +795,8 @@ llegó.
 **Resumen** añade, para el mes o el año, **«Según el banco»** (abonos, cargos y
 saldo final del extracto) junto a **«Según el panel»** (aportes confirmados en
 pesos y egresos netos), y desarma la diferencia: sin conciliar, dejados fuera,
-comisiones, ajustes, lo que entró sin guía, PayPal en pesos y «otras
-diferencias» (fechas de corte: un pago del 30 que Wompi consigna el 1). Si no
+comisiones, ajustes, lo que entró sin guía, PayPal en pesos (los euros, en su
+propia fila) y «otras diferencias» (fechas de corte: un pago del 30 que Wompi consigna el 1). Si no
 hay extracto importado para el periodo, lo dice en vez de enseñar ceros.
 
 **«Hoy»** tiene dos colas nuevas: **Movimientos del banco sin conciliar**
@@ -1042,9 +1046,10 @@ Cinco informes por año (selector de año), cada uno en pantalla, **«Descargar
 (CSV)»** (mismo formato que los otros: punto y coma, BOM, fórmulas
 neutralizadas) e **«Imprimir»** (la hoja de impresión quita barras y botones y
 pone el encabezado de la fundación). Todos dicen **«Cifras operativas del
-panel, no estados financieros. Solo pagos confirmados. Pesos y dólares por
+panel, no estados financieros. Solo pagos confirmados. Cada moneda por
 separado, sin convertir.»** Una sola función (`datosReporte`) arma lo que se
-ve y lo que se descarga.
+ve y lo que se descarga. Lo que no es peso ni dólar (los euros de Regalos) va
+en una columna «Otras monedas», que solo sale si hay algo.
 
 | reporte | qué trae |
 |---|---|
