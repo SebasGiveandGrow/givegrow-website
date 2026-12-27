@@ -17,7 +17,7 @@ manda el código y se corrige esta guía.
   «Entrar», queda con sesión en ese navegador **30 días**.
 - **Qué correos sirven:**
   - el de la solicitud;
-  - los **correos autorizados** que el equipo añade en Admin › Acompañar la red ›
+  - los **correos autorizados** que el equipo añade en Admin › Diario ›
     Fundaciones › (la fundación) › Acceso al portal.
 
   Un correo que no está en ninguno de los dos recibe la misma respuesta que uno
@@ -41,8 +41,8 @@ manda el código y se corrige esta guía.
 | Resumen | Ve en qué paso va, lo que sigue y lo que ha recibido (donaciones dirigidas, actas, jornadas). | Nada que revisar: solo lee. |
 | Perfil | Lo edita después de enviar el cuestionario. Los ODS van aquí. | Atender › Solicitudes a la red › Portal…: el panel muestra **antes y ahora** por pregunta. «Marcar todo revisado». |
 | Documentos | Sube RUT, Cámara, estatutos, estados financieros, certificación bancaria, logo y otros (PDF o foto, hasta 5 MB, máximo 30). | Atender › Solicitudes a la red › Portal…: cada documento se descarga desde ahí. «Marcar todo revisado». |
-| Apadrinamiento | Propone unidades y reporta cada mes lo entregado. | Revisar y aprobar › Apadrinamiento. Ver `ops/apadrinamiento-unidades.md`. |
-| Indicadores | Define sus indicadores y reporta cada periodo el valor con fuente y corte (#641). | Revisar y aprobar › Indicadores de la red. Ver la sección 4. |
+| Apadrinamiento | Propone unidades y reporta cada mes lo entregado. | Atender › Apadrinamiento. Ver `ops/apadrinamiento-unidades.md`. |
+| Indicadores | Define sus indicadores y reporta cada periodo el valor con fuente y corte (#641). | Atender › Indicadores de la red. Ver la sección 4. |
 | Tu tarjeta | Propone en español su ficha pública del HUB: frase, quiénes son, dónde trabajan, a quién acompañan, programas (#706, 0069). | Acompañar la red › Tarjetas del HUB: el equipo escribe el inglés y aprueba o devuelve. |
 | Dar y recibir | Dice lo que ofrece y lo que necesita, y registra aportes a otras fundaciones (#655, #686, #687; 0059, 0065, 0066). Si su rol es aportar, la pestaña se llama «Lo que damos». | Acompañar la red › Dar y recibir: cruzar, dejar nota y confirmar los aportes registrados. |
 | Regalos | Solo la aliada de EE. UU. (la inscripción que marca `regalo_campanas.aliada_inscripcion`, 0067): ve la campaña y confirma o rechaza los pedidos en dólares que pasan por ella (#692). | `/admin/regalos`. |

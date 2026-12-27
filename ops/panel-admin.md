@@ -256,71 +256,77 @@ botón de atrás. En el teléfono la barra lateral se abre con «Menú».
 > cada cosa. Las direcciones (`#finanzas/banco`…) no cambiaron. Tabla puesta al
 > día con el menú de `worker.js` el 20 dic 2026.
 
-> **Menú corto desde el 18 dic 2026** (#751). El menú tenía 46 entradas a la
-> vista y lo de todos los días se perdía entre informes del año. Ahora:
+> **Menú corto desde el 18 dic 2026** (#751), y **sin repetidos ni vacíos desde
+> el 25 dic 2026**. Llegó a tener 48 enlaces, cinco de ellos repetidos, y casi la
+> mitad llevaba a pantallas vacías. Ahora:
 >
-> - **Arriba, el bloque «Diario»**, siempre abierto: Hoy, Tareas, Aportes,
->   Transferencias, Conciliar, Contactos, Fundaciones y Regalos de diciembre
->   (esta última abre su propia pantalla). Aportes, Transferencias, Conciliar,
->   Contactos y Fundaciones siguen **también** en su grupo de siempre, con la
->   misma dirección: quien los busca donde estaban los encuentra.
-> - **Los demás grupos se pliegan** con un clic en su nombre. Plegado, el grupo
->   muestra la **suma de sus pendientes** (sin contar lo que ya se ve en
->   «Diario», para no avisar dos veces), **en rojo si algo es urgente**: nada
->   queda escondido.
-> - **Se abre solo el grupo de la sección en la que estás**, y al salir de ella
->   vuelve a como estaba. La excepción: si la sección también está en «Diario»
->   (Aportes, Transferencias, Conciliar, Contactos, Fundaciones), ya se ve y no
->   se abre ningún grupo. **Lo que abres o cierras a mano se recuerda en ese
->   navegador** (solo el nombre del grupo y si está abierto: ningún dato).
-> - **En el computador, «Cuidar el dinero» viene abierto**: es el grupo que más
->   se usa fuera de «Diario». En el teléfono viene plegado como los demás.
+> - **Arriba, el bloque «Diario»**, siempre a la vista: Hoy, Aportes,
+>   Transferencias, Contactos, Fundaciones y Tareas; y, en temporada, Regalos de
+>   diciembre (abre su propia pantalla).
+> - **Cada sección sale una sola vez.** Lo que está en «Diario» solo está ahí.
+> - **«Revisar y aprobar» se unió a «Atender»**: las dos son alguien que espera
+>   una respuesta nuestra.
+> - **Lo que no tiene nada todavía no sale.** Está en «Sin usar todavía», al
+>   final del menú (`#herramientas`), con para qué sirve cada cosa y su botón de
+>   empezar. En cuanto una sección tiene una fila —o un pendiente— vuelve sola a
+>   su sitio. Lo decide `VACIA_SI_FALTA` en `worker.js`; si esa consulta falla,
+>   no se esconde nada.
+> - **La Ruta confidencial se ve siempre igual**, sin insignia y sin esconderse:
+>   el menú nunca dice si hay o no un reporte.
+> - **Los seis informes del año son una entrada**; dentro se pasa de uno a otro
+>   con sus pestañas.
+> - **Los grupos se pliegan** con un clic en su nombre. Plegado, el grupo muestra
+>   la **suma de sus pendientes**, en rojo si algo es urgente. Se abre solo el de
+>   la sección en la que estás; lo que abres o cierras a mano se recuerda en ese
+>   navegador. En el computador, «Atender» y «Cuidar el dinero» vienen abiertos;
+>   en el teléfono, plegados.
+> - **«Ir a…»**: escribir tres letras en el buscador encuentra cualquier sección,
+>   esté o no en el menú.
 > - Ninguna dirección cambió: los marcadores y los enlaces de correos viejos
 >   siguen sirviendo.
 
 | grupo | entrada (dirección) | qué hay dentro |
 |---|---|---|
 | Diario | Hoy (`#hoy`) | La bandeja de entrada: todas las colas, en tres franjas |
+| | Aportes (`#finanzas/aportes`) | Todo lo que ha entrado, con su recibo, su certificado y su siguiente paso |
+| | Transferencias (`#finanzas/transferencias`) | Lo reportado por transferencia, para confirmar contra el extracto |
+| | Contactos (`#personas/contactos`) | Cada persona u organización con su ficha: dinero, carnet, red, voluntariado, correos, banco y notas (Fase 4) |
+| | Fundaciones (`#alianzas/fundaciones`) | Cada fundación con su estado, contacto, acceso al portal, tema, documentos y donaciones |
 | | Tareas (`#tareas`) | Lo que hay que hacer, con o sin alguien; «Esta semana» y la tabla (Fase 5) |
-| | Aportes · Transferencias · Conciliar · Contactos · Fundaciones | Atajos a las mismas secciones de sus grupos (ver abajo) |
-| | Regalos de diciembre (`/admin/regalos`) | Su propia pantalla, fuera del panel (ver `ops/regalos.md`). Sale de «Diario» a mano cuando cierre la campaña |
-| Atender | Solicitudes a la red (`#alianzas/red`) | Quién quiere entrar: fundaciones, empresas, voluntarios, padrinos; desde aquí, el portal de cada solicitud |
+| | Regalos de diciembre (`/admin/regalos`) | Su propia pantalla, fuera del panel (ver `ops/regalos.md`). Fuera de temporada está en «Sistema y más» |
+| Atender | Solicitudes a la red (`#alianzas/red`) | Quién quiere entrar: fundaciones, empresas, voluntarios, padrinos; y los mensajes de Contacto |
+| | Bandeja de revisión (`#revisar`) | Todo lo que espera una decisión del equipo, de lo más viejo a lo más nuevo |
 | | Quejas y sugerencias (`#quejas/ordinaria`) · Ruta confidencial (`#quejas/confidencial`) | Lo del formulario público, y aparte, solo para el punto focal de salvaguarda, los reportes de conductas inapropiadas |
 | | Casas de Mira Mi Casa (`#mmc/casas`) | Casos de vivienda |
 | | Ofrecimientos en especie (`#alianzas/ofrecimientos`) | Lo que llega por el formulario de la brigada |
 | | Social Fest (`#alianzas/socialfest`) | Los contactos que llegaron del evento, con su puerta, su estado en Red y su próximo paso (Fase 4) |
-| Revisar y aprobar | Bandeja de revisión (`#revisar`) | Todo lo que espera una decisión del equipo, de lo más viejo a lo más nuevo |
 | | Apadrinamiento (`#alianzas/apadrinamiento`) | Unidades que ofrecen las fundaciones: verificar costo, aprobar y publicar |
 | | Indicadores de la red (`#meal/red`) | Lo que cada fundación mide, con fuente y corte. No se publica |
 | Cuidar el dinero | Resumen (`#finanzas/resumen`) | El mes o el año: ingresos confirmados por medio, destino y tipo; egresos por categoría y centro; neto; donantes, membresías y certificados; mes a mes |
 | | Banco (`#finanzas/banco`) | El extracto de Bancolombia importado: movimientos e importaciones · «Importar un extracto» |
 | | Conciliar (`#finanzas/conciliar`) | Cada movimiento del extracto con lo que lo explica, con sugerencias |
-| | Aportes (`#finanzas/aportes`) | Cifras de los aportes, franja de certificados y la lista |
-| | Transferencias (`#finanzas/transferencias`) | Lo reportado por transferencia, para confirmar contra el extracto |
-| | Pagos sin aporte (`#finanzas/pagos`) | Cobros de Wompi sin guía y pagos sin guía registrados desde el extracto |
-| | Membresías y carnets (`#finanzas/membresias`) | Membresías de PayPal · carnets (también los de honor) · «Emitir carnet de honor» |
 | | Vencimientos (`#finanzas/vencimientos`) | Obligaciones tributarias y legales |
 | | Egresos (`#finanzas/egresos`) | Registrar egresos, soportes y la descarga para el contador |
 | | Proveedores (`#finanzas/proveedores`) | A quién se le paga |
+| | Membresías y carnets (`#finanzas/membresias`) | Membresías de PayPal · carnets (también los de honor) · «Emitir carnet de honor» |
 | | PayPal (`#finanzas/paypal`) | Donaciones del botón · avisos de PayPal sin registro |
-| Acompañar la red | Fundaciones (`#alianzas/fundaciones`) | Cada fundación con su estado, contacto, acceso al portal, tema, documentos y donaciones |
+| | Pagos sin aporte (`#finanzas/pagos`) | Cobros de Wompi sin guía y pagos sin guía registrados desde el extracto |
+| Acompañar la red | Actas de entrega (`#entregas`) | Registrar, subir fotos, publicar |
+| | Voluntariado (`#personas/voluntariado`) | Jornadas, de la convocatoria al cierre |
 | | Dar y recibir (`#alianzas/dar`) | Lo que cada fundación ofrece y necesita, y los aportes entre fundaciones por confirmar |
 | | Costos de impacto (`#alianzas/costos`) | El costo de una unidad de cada fundación. Al verificarla sale sola en la calculadora (0068) |
 | | Tarjetas del HUB (`#alianzas/tarjetas`) | Lo que la fundación cambia de su ficha pública desde su portal. Al aprobarla, con el inglés, se publica sola (0069) |
-| | Contactos (`#personas/contactos`) | Cada persona u organización con su ficha: dinero, carnet, red, voluntariado, correos, banco y notas (Fase 4) |
-| | Voluntariado (`#personas/voluntariado`) | Jornadas, de la convocatoria al cierre |
 | | Ingenieros (`#personas/ingenieros`) | La bandeja de Red filtrada a ingenieros y su matrícula |
 | | Inspecciones en terreno (`#mmc/inspecciones`) | Visitas en terreno y el respaldo de un teléfono |
-| | Actas de entrega (`#entregas`) | Registrar, subir fotos, publicar |
-| Rendir cuentas | `#reportes/donaciones`, `donantes`, `fundaciones`, `voluntariado`, `mmc`, `banco` | Seis informes anuales: pantalla, CSV e impresión (Fase 5; «Por fundación» llegó después) |
-| | Indicadores MEAL (`#meal/indicadores`) · Board de Asesores (`#meal/board`) | Los indicadores de Give&Grow con fuente y corte · lo que se le manda al Board, que recomienda y no aprueba |
-| | Boletín a donantes (`#cuentas/boletin`) | Noticias solo para quien autorizó recibirlas, por tandas y con enlace de baja (0061) |
+| Rendir cuentas | Informes del año (`#reportes/donaciones`, `donantes`, `fundaciones`, `voluntariado`, `mmc`, `banco`) | Seis informes anuales: pantalla, CSV e impresión (Fase 5; «Por fundación» llegó después) |
+| | Indicadores MEAL (`#meal/indicadores`) | Los indicadores de Give&Grow con fuente y corte |
 | | Documentos legales (`#legal/documentos`) | El archivo de la fundación con su vencimiento, los huecos de lo que siempre tiene que haber y los convenios firmados en línea (Fase 5) |
-| Sistema | Salud (`#sistema/salud`) | Embudo, señales de Wompi y del correo, operación del cron |
+| | Board de Asesores (`#meal/board`) | Lo que se le manda al Board, que recomienda y no aprueba |
+| | Boletín a donantes (`#cuentas/boletin`) | Noticias solo para quien autorizó recibirlas, por tandas y con enlace de baja (0061) |
+| Sistema y más | Salud (`#sistema/salud`) | Embudo, señales de Wompi y del correo, operación del cron |
 | | Correos (`#sistema/correos`) | Todo lo que el sitio intentó mandar · «Reenviar» lo que no salió (Fase 4) |
-
-Al final del menú, «Otras pantallas» enlaza las que viven fuera del panel:
-`/triaje`, `/admin/ruta`, `/admin/regalos` (ver `ops/regalos.md`) y `/firma`.
+| | `/triaje` · `/admin/ruta` · `/firma` · `/admin/regalos` | Las pantallas que viven fuera del panel |
+| (al final) | Sin usar todavía (`#herramientas`) | Las secciones que no tienen nada, con su botón de empezar |
 
 Las direcciones viejas (`#dinero`, `#conta/sec-vencimientos`, `#sec-aportes`…)
 siguen abriendo su sección: las llevan correos ya enviados.
@@ -611,6 +617,82 @@ cambió para quien la usa:
 
 Los datos de los niños no van en direcciones ni en el almacenamiento del
 navegador. No cambiaron el cierre ni el borrado.
+
+### Una acción a la vista por fila (desde el 25 dic 2026)
+
+El panel cansaba porque enseñaba todo a la vez. Desde esta ronda:
+
+- **«Hoy» es una lista, no una rejilla de cartas.** Cada cola tiene su título, su
+  número, su plazo y tres filas (si son cuatro, las cuatro); «Ver las otras N»
+  abre el resto ahí mismo. Toda
+  fila tiene al menos un botón que lleva a resolverla.
+- **Los periodos vencidos de una misma obligación van en una fila** («Hecho en
+  los 3…», «No aplicó en los 3…» y «Uno por uno»). Cada periodo se marca por
+  separado y con la misma ruta de siempre: si uno falla, dice cuál.
+- **En las tablas y las listas, el siguiente paso queda a la vista y lo demás en
+  «Más».** Si solo hay una cosa más, va a la vista: «Más» ocuparía lo mismo. Lo
+  peligroso sí se queda guardado.
+- **«Marcar entregada…» pregunta antes, porque no se deshace.** Cambia lo que lee
+  el donante. La pregunta mira si ya hay un acta publicada para ese destino y lo
+  dice ahí, antes de marcar (`confirmarEntregada`).
+- **«A distribución» va directo y deja «Deshacer»** en el aviso. El servidor
+  acepta la vuelta solo desde «En distribución» y durante quince minutos
+  (`deshacer: true` en `adminMoverEstado`); queda en la auditoría.
+- **Nada se confirma con un doble clic.** El segundo clic caía en lo que el
+  primero acababa de poner debajo del dedo. El segundo no cuenta si cae en otro
+  control; lo que confirma, y el fondo, no responden el primer medio segundo; y
+  un Enter sostenido no pulsa nada (`CLIC_EN`, `CONFIRMA`, `CAJON.desde`). En una
+  tanda de certificados el medio segundo se cuenta desde que el siguiente está
+  listo. Quien insiste sobre el botón que confirma sí lo logra, pero una ráfaga
+  confirma una sola vez. Los botones hechos para pulsarse seguido van en
+  `SEGUIDO`.
+- **Lo escrito sin guardar no se pierde.** En las fichas de una casa, una
+  fundación y un contacto, todos los botones esperan y dicen qué falta guardar,
+  menos los que guardan, cierran o copian (`fichaFija`, `fichaEspera`,
+  `NO_ESPERA`): un botón nuevo queda cuidado sin hacer nada más. Un «Deshacer» no
+  repinta la ficha si estás escribiendo (`alDia`). Al guardar una parte de la
+  ficha de una fundación, lo escrito en las otras sigue en su campo.
+- **El error de una acción sale donde se pidió.** Si ese cajón ya se cerró o se
+  abrió otro, va en un aviso (`errorDe`, `CAJON.n`). Una ficha que llega tarde
+  tampoco reemplaza la que ya abriste (`cajonVivo`), y un certificado que termina
+  de emitirse con el cajón cerrado va en un aviso con su PDF.
+- **El cajón de un aporte propone en verde el mismo paso que su fila**
+  (`pasoAporte`). Lo demás que se puede hacer queda al lado, sin verde.
+- **El buscador no abre nada que no sea lo escrito.** Enter espera la respuesta
+  si la lista todavía es la de antes (`busFresca`). Y entiende palabras que no
+  son el nombre de la sección: «dian», «extracto», «rut», «certificado»
+  (`BUS_PALABRAS`). Si hay una persona que se llama así, va primero; un egreso o
+  una organización con ese nombre, no. Al abrir
+  algo, la casilla queda vacía para la búsqueda siguiente.
+- **Marcar una obligación deja «Deshacer»** en el aviso, igual en Vencimientos
+  que en «Hoy».
+- **Los filtros que casi no se usan están en «Filtros».** Si hay uno puesto, el
+  botón dice cuántos.
+- **En el celular las filas son tarjetas.** Los informes del año, los reportes y
+  las tablas de los cajones siguen siendo tablas: se deslizan de lado.
+- **«Visitada» en Casas pide qué se encontró.** El servidor ya lo exigía y el
+  panel no lo preguntaba, así que el botón fallaba siempre. La marca no se quita
+  desde el panel.
+- **Reabrir una casa la devuelve a donde estaba** (visitada, o con su concepto),
+  no a «En revisión»: así no vuelve a salir como casa que nadie ha abierto
+  (`casoAntesDeCerrar`, que lo lee de la auditoría).
+- **Una casa visitada sigue en «Conceptos escritos y sin avisar»** hasta que
+  conste que la familia lo sabe: visitar no es contarle el concepto. Un concepto
+  sin matrícula verificada detrás no sale ahí ni ofrece «Ya le avisé»: está en su
+  propia cola, y todavía no se le cuenta a nadie (`SIN_RESPALDO`).
+- **La ficha de una casa trae arriba su estado, su prioridad y el mismo paso que
+  su fila** (`pasosCaso`), y al guardar o cancelar se vuelve a ella.
+- **La ficha de una fundación dice en qué va su solicitud.** Si está nueva o en
+  revisión trae el paso que sigue, con el correo a la vista si sale alguno; de
+  aceptada en adelante no hay un paso único. Lo mismo sale arriba en la ficha de
+  contacto.
+- **Un acta sin fotos no ofrece «Publicar»** (el servidor nunca la aceptó): pide
+  la foto.
+- **Un documento registrado sin su archivo sigue a la vista** en Documentos
+  legales, con «Subir el archivo…».
+- **Los regalos pagados por PayPal ya no cuentan como «Avisos de PayPal sin
+  registro».** Solo se excluyen `regalos pagado` y `regalos ya_pagado`; un monto
+  distinto o un pedido que no cuadra sigue saliendo (`PAYPAL_SIN_CASA`).
 
 ### Lo que quedó fuera a propósito (dic 2026)
 
