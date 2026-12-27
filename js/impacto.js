@@ -49,7 +49,11 @@ var GALLERY = [
      se descartaron AL VERLAS AL TAMAÑO DE LA GRILLA, no antes: una tenía una
      cabeza desenfocada tapando el centro, otra el marco de la ventanilla
      ocupando un borde, y la tercera un techo de zinc comiéndose un tercio del
-     cuadro. Rellenar con esas habría abaratado las que sí prueban algo. */
+     cuadro. Rellenar con esas habría abaratado las que sí prueban algo.
+
+     `y` (opcional) es el punto de encuadre vertical, en %. La celda es apaisada
+     y estas fotos son verticales: centradas, a varias personas se les cortaba la
+     cara. Solo mueve la miniatura; el visor enseña la foto completa. */
   {f:"jornadas/brigada_aguila_escombros.jpg", es:"Muro colapsado en El Águila, agosto 2026", en:"Collapsed wall in El Águila, August 2026"},
   {f:"jornadas/brigada_manizales_revision.jpg", es:"Revisión de un edificio afectado en Manizales", en:"Inspection of a damaged building in Manizales"},
   {f:"jornadas/brigada_aguila_apuntalado.jpg", es:"Edificio apuntalado en El Águila, agosto 2026", en:"Shored-up building in El Águila, August 2026"},
@@ -57,29 +61,29 @@ var GALLERY = [
   {f:"jornadas/brigada_ansermanuevo_vivienda.jpg", es:"Vivienda visitada en Ansermanuevo, agosto 2026", en:"Home visited in Ansermanuevo, August 2026"},
   {f:"jornadas/brigada_marsella_equipo.jpg", es:"Equipo en terreno, Marsella, agosto 2026", en:"Team in the field, Marsella, August 2026"},
   {f:"benef_01.jpg", es:"Comunidad acompañada en terreno", en:"Community accompanied in the field"},
-  {f:"benef_03.jpg", es:"Impacto medible, personas reales", en:"Measurable impact, real people"},
+  {f:"benef_03.jpg", es:"Trabajo en terreno", en:"Field work"},
   /* LAS DE LA GUAJIRA SON ANTERIORES A LA FUNDACIÓN (constituida el 11 abr 2025,
      sin operación ese año). Son trabajo de campo del fundador, y el pie lo dice:
      presentarlas como obra de la Fundación sería atribuirle lo que no hizo.
      Decisión de Sebas, 29 sep 2026. */
-  {f:"campo_01.jpg", es:"Trabajo de campo del fundador en La Guajira, antes de constituir la Fundación", en:"The founder's field work in La Guajira, before the Foundation was constituted"},
-  {f:"campo_04.jpg", es:"Acompañamiento continuo", en:"Continuous accompaniment"},
-  {f:"jornadas/guajira_nina_naranja.webp", es:"La Guajira · enero de 2025 · trabajo de campo del fundador, antes de constituir la Fundación", en:"La Guajira · January 2025 · the founder's field work, before the Foundation was constituted"},
-  {f:"jornadas/guajira_abuela.webp", es:"Tres generaciones bajo la enramada", en:"Three generations under the enramada"},
-  {f:"jornadas/guajira_retrato_azul.webp", es:"Niñez wayuu, Alta Guajira", en:"Wayuu childhood, Alta Guajira"},
-  {f:"jornadas/guajira_futbol.webp", es:"El juego también es acompañamiento", en:"Play is also accompaniment"},
-  {f:"jornadas/guajira_sonrisa.webp", es:"Alegría documentada, no prometida", en:"Joy documented, not promised"},
-  {f:"jornadas/guajira_hermanas.webp", es:"Hermanas en la jornada de enero", en:"Sisters at the January outreach"},
-  {f:"jornadas/guajira_panoleta.webp", es:"Jornada de juguetes, La Guajira", en:"Toy drive day, La Guajira"},
-  {f:"jornadas/guajira_atardecer.webp", es:"Atardecer en jornada comunitaria", en:"Sunset during a community day"},
-  {f:"jornadas/guajira_bebe.webp", es:"Entrega de leche en jornada wayuu", en:"Milk delivery on a Wayuu outreach day"},
-  {f:"jornadas/guajira_territorio.webp", es:"Territorio wayuu, Alta Guajira", en:"Wayuu territory, Alta Guajira"},
-  {f:"jornadas/guajira_jornada.webp", es:"Equipo y comunidad, jornada wayuu", en:"Team and community, Wayuu outreach day"},
-  {f:"jornadas/baile_flow_escenario.webp", es:"Flow Callejero en tarima (Fundación Niños del Futuro)", en:"Flow Callejero on stage (Fundación Niños del Futuro)"},
+  {f:"campo_01.jpg", y:64, es:"Trabajo de campo del fundador en La Guajira, antes de constituir la Fundación", en:"The founder's field work in La Guajira, before the Foundation was constituted"},
+  {f:"campo_04.jpg", y:30, es:"Trabajo en terreno", en:"Field work"},
+  {f:"jornadas/guajira_nina_naranja.webp", y:35, es:"La Guajira · enero de 2025 · trabajo de campo del fundador, antes de constituir la Fundación", en:"La Guajira · January 2025 · the founder's field work, before the Foundation was constituted"},
+  {f:"jornadas/guajira_abuela.webp", es:"Tres generaciones bajo la enramada · Alta Guajira, enero de 2025 · trabajo de campo del fundador", en:"Three generations under the enramada · Alta Guajira, January 2025 · the founder's field work"},
+  {f:"jornadas/guajira_retrato_azul.webp", y:20, es:"Niñez wayuu · Alta Guajira, enero de 2025 · trabajo de campo del fundador", en:"Wayuu childhood · Alta Guajira, January 2025 · the founder's field work"},
+  {f:"jornadas/guajira_futbol.webp", es:"Juego en la jornada · Alta Guajira, enero de 2025 · trabajo de campo del fundador", en:"Playing at the outreach day · Alta Guajira, January 2025 · the founder's field work"},
+  {f:"jornadas/guajira_sonrisa.webp", es:"Jornada con comunidades wayuu · Alta Guajira, enero de 2025 · trabajo de campo del fundador", en:"Outreach day with Wayuu communities · Alta Guajira, January 2025 · the founder's field work"},
+  {f:"jornadas/guajira_hermanas.webp", y:15, es:"Hermanas en la jornada · Alta Guajira, enero de 2025 · trabajo de campo del fundador", en:"Sisters at the outreach day · Alta Guajira, January 2025 · the founder's field work"},
+  {f:"jornadas/guajira_panoleta.webp", y:5, es:"Jornada de juguetes · Alta Guajira, enero de 2025 · trabajo de campo del fundador", en:"Toy drive day · Alta Guajira, January 2025 · the founder's field work"},
+  {f:"jornadas/guajira_atardecer.webp", y:15, es:"Atardecer en la jornada · Alta Guajira, enero de 2025 · trabajo de campo del fundador", en:"Sunset at the outreach day · Alta Guajira, January 2025 · the founder's field work"},
+  {f:"jornadas/guajira_bebe.webp", es:"Entrega de leche · Alta Guajira, enero de 2025 · trabajo de campo del fundador", en:"Milk delivery · Alta Guajira, January 2025 · the founder's field work"},
+  {f:"jornadas/guajira_territorio.webp", es:"Territorio wayuu · Alta Guajira, enero de 2025 · trabajo de campo del fundador", en:"Wayuu territory · Alta Guajira, January 2025 · the founder's field work"},
+  {f:"jornadas/guajira_jornada.webp", es:"Equipo y comunidad · Alta Guajira, enero de 2025 · trabajo de campo del fundador", en:"Team and community · Alta Guajira, January 2025 · the founder's field work"},
+  {f:"jornadas/baile_flow_escenario.webp", es:"Flow Callejero (Fundación Niños del Futuro)", en:"Flow Callejero (Fundación Niños del Futuro)"},
   {f:"jornadas/baile_presentacion.webp", es:"Presentación del Proyecto de Baile (Fundación Niños del Futuro)", en:"Dance Project performance (Fundación Niños del Futuro)"},
-  {f:"jornadas/baile_grupo_estudio.webp", es:"Proyecto de Baile en el estudio (Fundación Niños del Futuro)", en:"Dance Project at the studio (Fundación Niños del Futuro)"},
+  {f:"jornadas/baile_grupo_estudio.webp", es:"Grupo del Proyecto de Baile (Fundación Niños del Futuro)", en:"Dance Project group (Fundación Niños del Futuro)"},
   {f:"jornadas/mayores_manos.webp", es:"Visita a hogar de adultos mayores (2023)", en:"Visit to an elders’ home (2023)"},
-  {f:"jornadas/mayores_alegria.webp", es:"La alegría también se entrega", en:"Joy is also delivered"}
+  {f:"jornadas/mayores_alegria.webp", es:"Visita a hogar de adultos mayores (2023)", en:"Visit to an elders’ home (2023)"}
 ];
 var lbIndex = 0;
 /* De entrada salen nueve: las veintiséis seguidas eran seis pantallas de celular
@@ -121,31 +125,35 @@ function initGallery(){
        diferencia importa: un `sizes` que le miente al navegador le hace elegir
        la variante equivocada con total confianza, sin avisar en ninguna parte.
 
-       Hasta hoy los dos decian lo mismo porque `.gal-item` estaba declarado dos
-       veces en styles.css sin acotar y la regla de la tira ganaba por orden de
-       cascada, imponiendole a la rejilla su ancho de 300px. Ya no: cada bloque
-       lleva su contenedor delante, y la celda vuelve a medir lo que dicta
-       `.gallery`.
+       De donde sale cada numero, leido de styles.css y comprobado midiendo
+       (27 dic 2026: la primera foto manda y el celular va a dos columnas):
 
-       De donde sale cada numero, leido de styles.css y comprobado midiendo:
-
-         hasta 880px   el @media deja UNA columna, ancha como el `.wrap`
+         las anchas    la primera y, si queda sola en la ultima fila, la ultima
+                       (`:last-child:nth-child(even)` en styles.css):
+                       hasta 880px ocupan todo el `.wrap`
                        -> 100vw menos los 24px de padding de cada lado
-         hasta 1120px  tres columnas dentro del `.wrap`, que todavia crece
-                       -> (100vw - 48 de padding - 28 de los dos gap) / 3
+         las demas     hasta 600px, dos columnas con 12 de gap
+                       -> (100vw - 48 - 12) / 2
+                       hasta 880px, dos columnas con 14 de gap
+                       -> (100vw - 48 - 14) / 2
+         tres pistas   desde 881px, con 24 de gap: la primera ocupa dos y el gap
+                       que las une -> (200vw - 120px) / 3; el resto, una
+                       -> (100vw - 96px) / 3
          mas ancho     el `.wrap` topa en --maxw:1120px y la pista se congela
-                       -> (1120 - 48 - 28) / 3 = 348px
+                       -> 707px la primera y 341px las demas
 
        `fotoSrcset` solo ofrece 400w y 800w, asi que lo unico que decide de
-       verdad es si el numero pasa de 400 (en pantalla 1x) o de 200 (en 2x).
-       Por eso no vale redondear a "33vw": a 1440px eso pediria 475px y en 1x
-       traeria la de 800 para dibujar 348. */
+       verdad es si el numero pasa de 400 (en pantalla 1x) o de 200 (en 2x). */
     var ss = fotoSrcset(item.f);
     if (ss){
+      var ancha = i === 0 || (i === GALLERY.length - 1 && i % 2 === 1);
       img.srcset = ss;
-      img.sizes = "(max-width:880px) calc(100vw - 48px), "
-                + "(max-width:1120px) calc((100vw - 76px) / 3), 348px";
+      img.sizes = (ancha ? "(max-width:880px) calc(100vw - 48px), "
+                         : "(max-width:600px) calc((100vw - 60px) / 2), (max-width:880px) calc((100vw - 62px) / 2), ")
+                + (i === 0 ? "(max-width:1120px) calc((200vw - 120px) / 3), 707px"
+                           : "(max-width:1120px) calc((100vw - 96px) / 3), 341px");
     }
+    if (item.y != null) img.style.objectPosition = "50% " + item.y + "%";
     img.alt = cap;
     img.loading = "lazy";
     img.decoding = "async";
