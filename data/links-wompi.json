@@ -1,0 +1,6 @@
+{
+  "_doc": "LINKS DE PAGO DE WOMPI CON PROYECTO. Un link creado en el panel de Wompi (checkout.wompi.co/l/<id>) cobra a la cuenta de la fundación con una referencia propia, que no es una guía. Si su id está aquí, el webhook le crea el aporte con su guía, su recibo y el destino marcado (`aporteDeLink` en worker.js); si no está, el pago queda en «Pagos sin aporte». Se añade el id y se despliega ANTES de repartir el link: Wompi no vuelve a mandar los pagos viejos. Para cerrar una campaña se desactiva el link en Wompi; la línea se queda aquí. id = lo que va después de /l/. destino = la etiqueta con que se suma (minúsculas y guiones; no se cambia después). proyecto = el nombre que ven el donante, el panel y el certificado. con = la organización que publica el botón (opcional).",
+  "links": [
+    { "id": "ig9IjK", "destino": "starlink-veredas", "proyecto": "Internet Starlink para escuelas y veredas", "con": "Fundación Niños del Futuro" }
+  ]
+}

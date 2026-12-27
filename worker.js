@@ -35,6 +35,7 @@ import { qrSvg } from './qr.js';
 /* La política de privacidad, fuente única con app.js: ver `paginaPrivacidad`. */
 import PRIVACIDAD from './data/privacidad.json';
 import PROYECTOS from './data/proyectos.json';
+import LINKS_WOMPI from './data/links-wompi.json';
 import { recibo, certificado, certificadoVoluntariado, informeTriage, inspeccionPDF, comprobanteFirmaConvenio, informeBoard,
          INSPECCION_SECCIONES, INSPECCION_ALCANCE, INSPECCION_CONSENT,
          INSPECCION_AYUDA, INSPECCION_ANCHOS, INSPECCION_GLOSARIO,
@@ -770,6 +771,65 @@ async function apiCheckout(request, env, url) {
    Valida el checksum, es idempotente, y solo entonces mueve el aporte.
    ======================================================================== */
 
+/* UN PAGO POR UN LINK DE WOMPI (26 dic 2026). Una organización amiga publica en
+   su página un botón que abre el pago directamente, sin pasar por el sitio: es
+   un link creado en el panel de Wompi, cuya `reference` la inventa Wompi. Antes
+   esos pagos quedaban en «Pagos sin aporte», sin guía, recibo ni proyecto.
+   `payment_link_id` dice de qué link vino, y data/links-wompi.json a qué
+   proyecto pertenece. */
+function linkDeWompi(tx) {
+  const id = tx && tx.payment_link_id ? String(tx.payment_link_id) : "";
+  return (id && ((LINKS_WOMPI && LINKS_WOMPI.links) || []).find((l) => l && l.id === id)) || null;
+}
+
+/* Lo que el recibo necesita saber de un pago por link; null si vino del sitio.
+   Wompi a veces no entrega el documento: el correo no dice que ya lo tenemos. */
+function datosDeLink(tx) {
+  const l = linkDeWompi(tx), cd = (tx && tx.customer_data) || {};
+  return l ? { proyecto: l.proyecto, con: l.con || "", documento: !!(cd.full_name && cd.legal_id) } : null;
+}
+/* Lo mismo para reenviar el recibo desde el panel, desde el evento guardado. */
+async function linkDeAporte(env, guia) {
+  try {
+    const e = await env.DB.prepare(
+      "SELECT cuerpo FROM eventos_wompi WHERE guia = ? AND estado = 'APPROVED' AND firma_valida = 1 LIMIT 1"
+    ).bind(guia).first();
+    return e ? datosDeLink(JSON.parse(e.cuerpo).data.transaction) : null;
+  } catch (e) { return null; }   // `cuerpo` se corta a 8.000 caracteres
+}
+
+/* Devuelve la guía del aporte de ese pago, y lo crea la primera vez que llega
+   APROBADO. Un intento rechazado no gasta número: aquí nadie anunció una
+   intención. La transacción es la llave, y se busca ANTES de mirar el link: la
+   reversa que llega meses después encuentra su aporte aunque la campaña haya
+   cerrado o el evento no diga de qué link vino. */
+async function aporteDeLink(env, tx, estado) {
+  const txId = String(tx.id || "");
+  const buscar = async () => {
+    const f = await env.DB.prepare("SELECT guia FROM aportes WHERE wompi_transaction_id = ?").bind(txId).first();
+    return f ? f.guia : null;
+  };
+  const ya = await buscar();
+  if (ya) return ya;
+  const link = linkDeWompi(tx), centavos = Number(tx.amount_in_cents);
+  if (!link || estado !== "APPROVED" || !(centavos > 0) || String(tx.currency || "COP") !== "COP") return null;
+  /* Los eventos pueden llegar en desorden: un pago que ya se devolvió no nace. */
+  if (await env.DB.prepare(
+    "SELECT 1 AS x FROM eventos_wompi WHERE transaction_id = ? AND estado IN ('VOIDED','REFUNDED') AND firma_valida = 1"
+  ).bind(txId).first()) return null;
+
+  const guia = await siguienteGuia(env, anioCO());
+  /* El NOT EXISTS va en la misma sentencia: dos entregas del mismo evento a la
+     vez no crean dos aportes. */
+  const ins = await env.DB.prepare(
+    "INSERT INTO aportes (guia, estado, monto_centavos, moneda, modo, destino_id, proyecto, frecuencia, " +
+    "quiere_certificado, consent_muro, idioma, token, wompi_transaction_id) " +
+    "SELECT ?, 'intencion', ?, 'COP', 'dirigida', ?, ?, 'unico', 0, 0, 'es', ?, ? " +
+    "WHERE NOT EXISTS (SELECT 1 FROM aportes WHERE wompi_transaction_id = ?)"
+  ).bind(guia, centavos, link.destino, link.proyecto, tokenNuevo(), txId, txId).run();
+  return ins.meta && ins.meta.changes > 0 ? guia : await buscar();
+}
+
 async function apiEventos(request, env) {
   if (request.method !== "POST") return json({ error: "metodo_no_permitido" }, 405);
 
@@ -864,12 +924,16 @@ async function apiEventos(request, env) {
     ).bind(String(firma.checksum || ""), (ts === "" ? null : ts), crudo.slice(0, 8000), guia, idEvento).run();
   }
 
-  if (guia) await aplicarEstado(env, guia, tx, estado);
+  /* El evento queda con la guía del aporte y no con la referencia de Wompi (que
+     sigue en `cuerpo`): por esa columna lo cruzan el panel y la conciliación. */
+  const deLink = await aporteDeLink(env, tx, estado);
+  if (deLink || guia) await aplicarEstado(env, deLink || guia, tx, estado);
 
   /* Se marca procesado SOLO después de mover el aporte. Si algo falla arriba, el
      reintento de Wompi vuelve a entrar por la rama de "visto pero no procesado". */
   if (idEvento) {
-    await env.DB.prepare("UPDATE eventos_wompi SET procesado = 1 WHERE id = ?").bind(idEvento).run();
+    await env.DB.prepare("UPDATE eventos_wompi SET procesado = 1, guia = COALESCE(?, guia) WHERE id = ?")
+      .bind(deLink, idEvento).run();
   }
 
   return json({ ok: true });
@@ -1720,6 +1784,10 @@ async function correoAporteAprobado(env, aporte, email, nombre, carnet) {
   const filas = en
     ? [["Tracking number", guia], ["Amount", monto], ["Follow it at", enlace]]
     : [["Número de guía", guia], ["Monto", monto], ["Síguelo en", enlace]];
+  /* Quien pagó por un link no pasó por el sitio: el correo le dice a qué proyecto
+     fue y cómo pedir el certificado, que en Wompi no hay dónde marcarlo. */
+  const link = aporte.link || null;
+  if (link) filas.splice(1, 0, [en ? "Project" : "Proyecto", link.proyecto + (link.con ? (en ? ", with " : ", con ") + link.con : "")]);
 
   /* El recibo va como ENLACE y no como adjunto: este correo lo dispara el
      webhook de Wompi, y armar un PDF ahí dentro le sumaría trabajo a la ruta
@@ -1729,7 +1797,16 @@ async function correoAporteAprobado(env, aporte, email, nombre, carnet) {
   const urlRecibo = aporte.token ? ORIGIN + "/api/recibo/" + guia + ".pdf?t=" + aporte.token : null;
   const boton = urlRecibo ? { url: urlRecibo, texto: en ? "Download your receipt" : "Descargar tu recibo" } : null;
 
-  const cierre = en
+  const cierre = link
+    ? (en ? "This message is automatic. Your receipt is not the tax certificate: if you need the donation certificate, reply to this email with " +
+            (link.documento ? "your city. We already have your name and ID from the payment" : "your full name, your ID number and your city") +
+            ", and we send it once it is reviewed and signed. We use your payment details for your receipt, your certificate and our accounting, " +
+            "under our Privacy Policy: " + ORIGIN + "/privacidad. To see, correct or delete them: privacidad@thegiveandgrowproject.org"
+          : "Este mensaje es automático. El recibo no es el certificado tributario: si necesitas el certificado de donación, responde este correo con " +
+            (link.documento ? "tu ciudad. Tu nombre y tu documento ya los tenemos del pago" : "tu nombre completo, tu número de documento y tu ciudad") +
+            ", y te lo enviamos cuando quede revisado y firmado. Usamos los datos de tu pago para tu recibo, tu certificado y nuestra contabilidad, " +
+            "según nuestra Política de Privacidad: " + ORIGIN + "/privacidad. Para consultarlos, corregirlos o pedir que los borremos: privacidad@thegiveandgrowproject.org")
+    : en
     ? "This message is automatic. Your receipt is not the tax certificate: if you asked for a donation certificate, we send it separately once it is reviewed and signed."
     : "Este mensaje es automático. El recibo no es el certificado tributario: si pediste certificado de donación, te lo enviamos aparte cuando quede revisado y firmado.";
 
@@ -1790,6 +1867,7 @@ async function correoAvisoInterno(env, aporte, email, nombre) {
     ["Donante", nombre || "(sin nombre)"],
     ["Correo", email || "(sin correo)"]
   ];
+  if (aporte.link) filas.push(["Llegó por", "Link de Wompi" + (aporte.link.con ? " de " + aporte.link.con : "") + ". El certificado lo pide respondiendo el recibo."]);
   return enviarCorreo(env, {
     para,
     asunto: titulo,
@@ -1949,7 +2027,8 @@ async function aplicarEstado(env, guia, tx, estado) {
         destino_id: fila.destino_id,
         frecuencia: fila.frecuencia,
         quiere_certificado: fila.quiere_certificado,
-        token: fila.token
+        token: fila.token,
+        link: datosDeLink(tx)
       };
       /* La membresía se crea o se renueva aquí, con el pago ya confirmado, y
          ANTES del correo del aporte: así ese correo ya puede enseñar la
@@ -10702,7 +10781,7 @@ async function adminConciliarWompi(request, env, guia, quien) {
   }
 
   const fila = await env.DB.prepare(
-    "SELECT guia, estado, monto_centavos, confirmacion FROM aportes WHERE guia = ?"
+    "SELECT guia, estado, monto_centavos, confirmacion, wompi_transaction_id FROM aportes WHERE guia = ?"
   ).bind(guia).first();
   if (!fila) return json({ error: "no_encontrada" }, 404);
 
@@ -10734,9 +10813,10 @@ async function adminConciliarWompi(request, env, guia, quien) {
   }
   if (!tx || !tx.status) return json({ error: "respuesta_incompleta" }, 502);
 
-  /* EL CANDADO. La transacción tiene que ser la de ESTA guía, según Wompi. */
+  /* EL CANDADO. La transacción tiene que ser la de ESTA guía, según Wompi; o, si
+     el pago vino por un link, la que el webhook firmado ya le ató al aporte. */
   const ref = tx.reference ? String(tx.reference) : "";
-  if (ref !== guia) {
+  if (ref !== guia && fila.wompi_transaction_id !== txId) {
     return json({ error: "referencia_no_coincide", referencia_en_wompi: ref, guia,
       ayuda: "Esa transacción pertenece a otra guía. No se tocó nada." }, 409);
   }
@@ -10754,6 +10834,9 @@ async function adminConciliarWompi(request, env, guia, quien) {
   /* La misma función del webhook. Ella decide el estado, valida el monto,
      dispara el guardián de reversas, crea el donante y manda el recibo. */
   await aplicarEstado(env, guia, tx, String(tx.status));
+  if (ref !== guia) {
+    await env.DB.prepare("UPDATE eventos_wompi SET guia = ? WHERE transaction_id = ? AND firma_valida = 1").bind(guia, txId).run();
+  }
 
   await env.DB.prepare(
     "INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)"
@@ -33259,7 +33342,7 @@ const REENVIOS = {
     if (!a) return "El aporte " + (fila.guia || "") + " ya no existe.";
     if (!["aprobada", "en_distribucion", "entregada"].includes(a.estado)) return "El aporte ya no está confirmado: no hay recibo que mandar.";
     await correoAporteAprobado(env, { guia: a.guia, monto_centavos: a.monto_centavos, moneda: a.moneda, idioma: a.idioma, modo: a.modo,
-      destino_id: a.destino_id, frecuencia: a.frecuencia, token: a.token }, a.email, a.nombre);
+      destino_id: a.destino_id, frecuencia: a.frecuencia, token: a.token, link: await linkDeAporte(env, a.guia) }, a.email, a.nombre);
     return null;
   },
   "transferencia-reportada": async (env, fila) => {

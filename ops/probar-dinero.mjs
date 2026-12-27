@@ -101,6 +101,7 @@ const BATERIAS = [
      correo «sale»: no se ve qué pasa cuando lo rechazan, cuando se acaba el
      cupo o cuando el registro no se puede escribir (23 dic 2026). */
   { nombre: "regalos-entrega", peso: 75, archivo: "ops/probar-regalos-entrega.py", banco: true, resend: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
+  { nombre: "link-wompi", peso: 20, archivo: "ops/probar-link-wompi.py", banco: true, resend: true, flags: ["--var", "PRUEBA_ACCESS:si"] },
 ];
 
 const AYUDA = [
@@ -220,7 +221,9 @@ if (listar !== null) {
   process.exit(0);
 }
 
-/* De 10 en 10: `PUERTO + 1` es del correo de mentira. */
+/* De 10 en 10: `PUERTO + 1` es del correo de mentira, y `PUERTO + 2` del
+   inspector de wrangler: sin fijarlo, varias partes que arrancan a la vez
+   escogen el mismo y todas menos una se caen. */
 const PUERTO = process.env.PUERTO || String(8795 + 10 * (fragmento ? fragmento.i - 1 : 0));
 const BASE = "http://localhost:" + PUERTO;
 
@@ -389,7 +392,7 @@ function armarBanco() {
 let registro = "";
 function arrancar(dir, flags, cwd) {
   registro = "";
-  servidor = spawn("npx", ["wrangler", "dev", "--port", PUERTO, "--persist-to", dir, ...flags], {
+  servidor = spawn("npx", ["wrangler", "dev", "--port", PUERTO, "--inspector-port", String(Number(PUERTO) + 2), "--persist-to", dir, ...flags], {
     cwd, detached: true, stdio: ["ignore", "pipe", "pipe"],
   });
   servidor.stdout.on("data", (d) => { registro += d; });
