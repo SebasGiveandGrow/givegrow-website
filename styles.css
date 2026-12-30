@@ -347,13 +347,21 @@ h2.h-sec{font-size:var(--fs-sec);max-width:24ch;margin-bottom:14px}
 .card>.tag{margin-bottom:12px}
 
 /* trazabilidad steps */
-.steps{counter-reset:s;display:grid;gap:18px}
+/* NUMERAL Y FILETE, SIN DISCO (27 dic 2026): el mismo paso de Rastrea
+   (.rastro-pasos) y Transparencia (.inf-pasos). Diez círculos verdes seguidos
+   en Voluntariado pesaban más que lo que decían. En fila, .steps-fila. */
+.steps{counter-reset:s;display:grid}
 :where(h2,h3)+.steps{margin-top:22px}
-.step{display:flex;gap:18px;align-items:flex-start}
-.step::before{counter-increment:s;content:counter(s);flex:0 0 auto;width:42px;height:42px;border-radius:50%;background:var(--g);color:var(--on-dark);font-family:var(--font-display);font-weight:800;display:flex;align-items:center;justify-content:center}
+.step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:3px 14px;padding:16px 0;border-top:1px solid var(--bd)}
+.step::before{counter-increment:s;content:counter(s);font-family:var(--font-display);font-weight:600;font-size:var(--fs-17);line-height:1.3;color:var(--acc)}
 .step-n{display:none}
-.step :is(h4,:where(.h-comp4)){font-size:var(--fs-17);margin-bottom:3px}
-.step p{font-size:var(--fs-14);color:var(--mu)}
+.step :is(h3,h4){font-size:var(--fs-17);line-height:1.3;margin-bottom:3px}
+.step p{font-size:var(--fs-15);line-height:1.55;color:var(--ink-soft);max-width:66ch}
+/* Direcciones largas en un celular de 320 px. */
+.step p,.legal-doc :is(p,code){overflow-wrap:anywhere}
+@media(max-width:400px){.lead{overflow-wrap:anywhere}}
+/* Toda lista de pasos abre con tinta. Sin peso, para que la banda ponga su color. */
+:where(.steps:not(.rg-pasos))>.step:first-child{border-top:1.5px solid var(--ink)}
 
 /* banded section */
 .band{background:var(--ink-deep);color:var(--on-dark)}
@@ -361,8 +369,12 @@ h2.h-sec{font-size:var(--fs-sec);max-width:24ch;margin-bottom:14px}
    verde-tinta: las cinco explicaciones de «Trazabilidad completa» no se leían.
    Sobre oscuro, el texto de apoyo tiene su propio paso de la escala. */
 .band .step p{color:var(--on-dark-3)}
+.band .step{border-color:var(--on-dark-line)}
+.band .step::before{color:var(--brote)}
 .band .ey{color:var(--brote)}
 .band .lead,.band .mu{color:var(--on-dark-3)}
+/* El título de una banda no puede medir menos que su párrafo. */
+.band h2.h-comp3{font-size:var(--fs-h3)}
 .band .card{background:var(--on-dark-fill-2);border-color:var(--on-dark-fill);color:var(--on-dark)}
 .band .card p{color:var(--on-dark-3)}
 /* El boton de contorno hereda `--acc`, que es el verde institucional pleno, y
@@ -379,24 +391,6 @@ h2.h-sec{font-size:var(--fs-sec);max-width:24ch;margin-bottom:14px}
    sin que se notara: la primera que lo pusiera se llevaba el enlace invisible. */
 .band .card-link{color:var(--brote)}
 .cream{background:var(--surface-2)}
-/* ===== EL LIBRO: lo que se firma es papel =====
-   Transparencia listaba su registro en tarjetas con etiqueta y valor en
-   párrafos, que se leían como campos de formulario, y la gobernanza en
-   tarjetas translúcidas sobre verde. La hoja de impresión ya las convertía en
-   reglas finas («en papel una tarjeta es un marco que no aporta nada»): la
-   pantalla adopta la misma decisión. Una regla fuerte arriba, como el
-   encabezado de un libro contable, y una fina entre asientos. Dos columnas de
-   asientos en ancho, una en angosto. */
-.libro{margin:0;display:grid;grid-template-columns:1fr 1fr;column-gap:40px;border-top:1.5px solid var(--ink)}
-.libro-fila{display:grid;grid-template-columns:minmax(140px,40%) 1fr;gap:4px 18px;padding:13px 0;border-bottom:1px solid var(--bd)}
-.libro dt{font-size:var(--fs-13);font-weight:600;color:var(--mu);line-height:1.45}
-.libro dd{margin:0;font-size:var(--fs-15);color:var(--ink);line-height:1.5}
-.band .libro{border-top-color:var(--on-dark-4)}
-.band .libro-fila{border-bottom-color:var(--on-dark-line)}
-.band .libro dt{color:var(--on-dark-3)}
-.band .libro dd{color:var(--on-dark)}
-@media(max-width:760px){.libro{grid-template-columns:1fr}}
-@media(max-width:460px){.libro-fila{grid-template-columns:1fr;gap:2px}}
 /* «Hacia dónde vamos» como texto de informe y no como tres tarjetas más: son
    metas, no cosas que se eligen. La portada tenía cuatro bloques de tarjetas
    seguidos; las tarjetas se quedan donde hay algo que abrir (fundaciones y
@@ -424,13 +418,18 @@ h2.h-sec{font-size:var(--fs-sec);max-width:24ch;margin-bottom:14px}
 input[type=range]{width:100%;accent-color:var(--brote);margin:8px 0 4px}
 
 /* ===== PAYMENTS ===== */
-.pay-tabs{display:flex;gap:8px;justify-content:center;margin-bottom:20px;flex-wrap:wrap}
+.pay-tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
 .pay-tab{min-height:44px;padding:10px 20px;border-radius:999px;border:1px solid var(--bd);font-weight:700;font-size:var(--fs-14);color:var(--ink)}
 .pay-tab.on{background:var(--g);color:var(--on-dark);border-color:var(--g)}
-.pay-panel{display:none;background:var(--surface);border:1px solid var(--bd);border-radius:var(--rl);padding:26px;max-width:520px;margin:0 auto}
+.pay-panel{display:none}
 .pay-panel.on{display:block}
-.pay-row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--bds);font-size:var(--fs-15)}
-.pay-row:last-child{border:0}
+/* Los datos de la cuenta, como el resumen del paso 03: rótulo a la izquierda y
+   valor en la misma columna, todos en el mismo margen. */
+.pay-row{display:grid;grid-template-columns:minmax(150px,200px) minmax(0,1fr);gap:4px 24px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--bd)}
+.pay-row:first-child{border-top:1px solid var(--bd)}
+.pay-row>span:first-child{font-size:var(--fs-14);color:var(--mu)}
+.pay-row b{font-weight:600;color:var(--ink)}
+.pay-cta{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
 .copy{padding:5px 14px;border-radius:8px;background:var(--gl);color:var(--acc);font-weight:700;font-size:var(--fs-13)}
 
 /* ===== GALLERY ===== */
@@ -450,31 +449,52 @@ input[type=range]{width:100%;accent-color:var(--brote);margin:8px 0 4px}
    Por eso cada bloque lleva ahora su contenedor delante: son dos componentes,
    no uno. Si mañana nace una tercera galería, que traiga su propio contenedor
    en vez de heredar el de la vecina. */
-.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+/* UNA FOTO MANDA Y EL PIE SE LEE SIEMPRE (27 dic 2026). Eran nueve fotos iguales
+   y sin una palabra: el pie, que dice dónde y cuándo, solo salía al pasar el
+   ratón, en la página que se llama «Evidencia, no promesas». Ahora va debajo de
+   la foto. La grande es la primera de GALLERY —la más reciente—, nunca una
+   elegida a mano; con ella, las nueve de entrada cierran la rejilla sin huecos
+   en tres columnas (2×2 + 8) y en dos (1 ancha + 8). Con todas abiertas y dos
+   columnas, si la última queda sola también va a lo ancho. */
+.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 24px;margin-top:20px}
 /* Mientras llega js/impacto.js, para que la página no salte al llenarse. */
 #gallery:empty{min-height:100vh}
+.gallery .gal-item{display:flex;flex-direction:column;padding:0;border:0;background:none;border-radius:var(--r);text-align:left;cursor:zoom-in}
 .gallery .gal-item[hidden]{display:none}
-/* Sin puntero no hay «hover»: el pie, que dice dónde y cuándo, se ve siempre. */
-@media(hover:none){.gallery .gal-cap{opacity:1;transform:none}}
-.gallery .gal-item{position:relative;display:block;padding:0;border:0;background:none;border-radius:var(--r);overflow:hidden;cursor:pointer}
 /* `object-fit:cover` NO estaba aquí: lo ponía por accidente la regla de la
-   tira. Sin él, `width:100%` con `height:260px` DEFORMA la foto en vez de
-   recortarla, y al acotar las reglas la deformación habría salido a la luz. */
-.gallery .gal-item img{width:100%;height:260px;display:block;object-fit:cover;transition:transform .3s var(--ease),filter .3s}
-.gallery .gal-item:focus-visible{outline:3px solid var(--gm);outline-offset:2px}
-.gallery .gal-item:hover img,.gallery .gal-item:focus-visible img{transform:scale(1.03);filter:brightness(.88)}
+   tira. Sin él la foto se DEFORMA en vez de recortarse. */
+.gallery .gal-item img{width:100%;height:auto;aspect-ratio:4/3;display:block;object-fit:cover;border-radius:var(--r)}
+.gallery .gal-item:focus-visible{outline:3px solid var(--gm);outline-offset:4px}
 /* El pie solo existe en esta rejilla: la tira de las fichas no lo pinta. */
-.gal-cap{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 10px;font-size:var(--fs-13);font-weight:600;line-height:1.3;color:var(--on-dark);text-align:left;background:linear-gradient(transparent,rgba(0,0,0,.72));opacity:0;transform:translateY(8px);transition:opacity .25s var(--ease),transform .25s var(--ease);pointer-events:none}
-.gallery .gal-item:hover .gal-cap,.gallery .gal-item:focus-visible .gal-cap{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){.gallery .gal-item img,.gal-cap{transition:none}}
-.lightbox{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;flex-direction:column;padding:24px}
+.gal-cap{padding:10px 0 0;font-size:var(--fs-14);font-weight:400;line-height:1.45;color:var(--ink-soft);text-wrap:pretty}
+.gallery .gal-item:hover .gal-cap{color:var(--ink)}
+/* La grande no aporta alto propio (`height:0`): llena el de las dos filas de al
+   lado, y así su pie cae en la misma línea que el de la segunda. */
+@media(min-width:881px){
+  .gallery .gal-item:first-child{grid-column:span 2;grid-row:span 2}
+  .gallery .gal-item:first-child img{flex:1 1 0;height:0;aspect-ratio:auto}
+}
+@media(max-width:880px){
+  .gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
+  .gallery .gal-item:first-child,.gallery .gal-item:last-child:nth-child(even){grid-column:1/-1}
+}
+@media(max-width:600px){
+  .gallery{gap:18px 12px}
+  .gallery .gal-item:not(:first-child,:last-child:nth-child(even)) img{aspect-ratio:1}
+  .gal-cap{padding-top:8px;font-size:var(--fs-13)}
+}
+.lightbox{position:fixed;inset:0;z-index:900;background:rgba(9,20,14,.97);display:none;align-items:center;justify-content:center;flex-direction:column;padding:24px}
 .lightbox.on{display:flex}
 .lightbox img{max-width:92vw;max-height:82vh;border-radius:var(--r)}
-#lb-cap{color:var(--on-dark);margin-top:14px;font-size:var(--fs-14)}
+#lb-cap{color:var(--on-dark);margin-top:14px;font-size:var(--fs-14);line-height:1.45;text-align:center;text-wrap:balance}
 #lb-count{color:var(--on-dark-4);font-size:var(--fs-12);margin-top:4px}
-.lb-x{position:absolute;top:24px;right:28px;color:var(--on-dark);font-size:34px;line-height:1}
-.lb-nav{position:absolute;top:50%;transform:translateY(-50%);color:var(--on-dark);font-size:40px;padding:0 18px;opacity:.8}
+/* Los tres controles, de 48 px y con su propio fondo: la X medía 21 × 34, y en el
+   celular las flechas caen encima de la foto y se perdían contra un cielo claro. */
+.lb-x,.lb-nav{position:absolute;display:grid;place-items:center;width:48px;height:48px;padding:0 0 4px;border-radius:50%;background:rgba(9,20,14,.6);color:var(--on-dark);font-size:32px;line-height:1}
+.lb-x{top:14px;right:14px}
+.lb-nav{top:50%;transform:translateY(-50%)}
 .lb-prev{left:8px}.lb-next{right:8px}
+.lightbox :focus-visible{outline-color:var(--brote);border-radius:50%}
 
 /* ===== ACCORDION ===== */
 /* `color` explícito y no heredado: sin él, el <button> toma el negro por
@@ -509,7 +529,7 @@ input[type=range]{width:100%;accent-color:var(--brote);margin:8px 0 4px}
   #page-faq .cta-box .cta-actions{grid-column:1;grid-row:auto;justify-content:flex-start;margin-top:10px}
 }
 .faq-item{border-bottom:1px solid var(--bd)}
-.faq-q{width:100%;text-align:left;padding:20px 0;font-weight:700;font-size:var(--fs-17);display:flex;justify-content:space-between;align-items:center;color:var(--ink)}
+.faq-q{width:100%;gap:16px;text-align:left;padding:20px 0;font-weight:700;font-size:var(--fs-17);display:flex;justify-content:space-between;align-items:center;color:var(--ink)}
 /* `.pm` es también el contenedor de /pago/metodo (más abajo, con padding de 34/56):
    sin anularlo aquí, cada «+» de las preguntas heredaba ese padding y cada pregunta
    medía 159 px (roto desde el 30 sep 2026, visto el 14 oct). */
@@ -827,22 +847,28 @@ html[data-theme="dark"] .wa span,html[data-theme="dark"] .alma-fab span{backgrou
 .inf-pend{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--amber);color:var(--amber);font-size:var(--fs-13);font-weight:600}
 .inf-pend-p{display:block;margin-top:8px}
 .inf-tabla-caja{overflow-x:auto}
-.inf-tabla{width:100%;border-collapse:collapse;font-size:var(--fs-15)}
+.inf-tabla{width:100%;table-layout:fixed;border-collapse:collapse;font-size:var(--fs-15)}
+/* Las mismas dos líneas verticales de .inf-fila y de .inf-docs. */
+.inf-tabla thead th:first-child{width:35.4%}
+.inf-tabla thead th:last-child{width:19%}
 .inf-tabla thead th{text-align:left;padding:0 16px 10px 0;font-size:var(--fs-12);letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--mu);border-bottom:1px solid var(--ink)}
 .inf-tabla tbody th,.inf-tabla td{text-align:left;padding:14px 16px 14px 0;border-bottom:1px solid var(--bd);vertical-align:top;font-weight:400}
-.inf-tabla tbody th{color:var(--ink)}
+.inf-tabla tbody th{color:var(--ink);text-wrap:balance}
 .inf-tabla td{color:var(--ink-soft)}
 .inf-tabla a,.inf-docs a{color:var(--acc);font-weight:600}
-.inf-docs a{padding:9px 0;margin:-9px 0}
+.inf-docs a{padding:12px 0;margin:-12px 0}
+.inf-tabla td a{display:inline-block;padding:13px 0;margin:-13px 0}
 .inf-pasos{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .inf-pasos li{padding:0 20px 0 0;border-top:1px solid var(--ink);display:flex;flex-direction:column;gap:4px}
 .inf-paso-n{padding-top:12px;font-family:var(--font-display);font-weight:600;font-size:var(--fs-14);color:var(--acc)}
 .inf-pasos b{margin-top:4px}
-@media(max-width:760px){.inf-pasos li{padding-bottom:18px}}
+@media screen and (max-width:955px){.inf-pasos{grid-template-columns:minmax(0,1fr)}.inf-pasos li{padding-bottom:18px}}
 .inf-pasos li span:last-child{font-size:var(--fs-15);color:var(--ink-soft)}
 .inf-mas{margin:24px 0 0}
 .inf-docs{margin:0 0 24px;padding:0;list-style:none;border-top:1px solid var(--bd)}
-.inf-docs li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px;padding:14px 0;border-bottom:1px solid var(--bd)}
+.inf-docs li{display:grid;grid-template-columns:minmax(0,1fr) 19%;column-gap:24px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--bd)}
+.inf-docs li>:first-child{text-wrap:pretty}
+.inf-docs li>:last-child{font-size:var(--fs-15);white-space:nowrap}
 .inf-docs .inf-nota{margin:0}
 /* Los niveles de Membresías: una fila por nivel en tres columnas — el nombre
    y el monto, lo que recibes, lo que está en preparación. */
@@ -858,6 +884,15 @@ html[data-theme="dark"] .wa span,html[data-theme="dark"] .alma-fab span{backgrou
 .inf-lista{margin:8px 0 0;padding:0 0 0 18px;color:var(--ink-soft);line-height:1.55}
 .inf-lista li + li{margin-top:4px}
 .inf-nivel-prep{font-size:var(--fs-15);color:var(--ink-soft)}
+/* El botón cierra el nivel (27 dic 2026): va el último en el HTML y, en
+   computador, sube a la columna del medio, bajo lo que se recibe. */
+.inf-nivel-ir{justify-self:start;margin-top:8px}
+@media(min-width:761px){
+  .inf-nivel{grid-template-rows:auto 1fr}
+  .inf-nivel-nom{grid-area:1 / 1 / span 2}
+  .inf-nivel-que,.inf-nivel-ir{grid-column:2}
+  .inf-nivel-prep{grid-area:1 / 3 / span 2}
+}
 /* Más específico que .verif-door, que se declara después con su propio margen. */
 .inf-cuerpo .verif-door{margin-top:28px}
 @media(max-width:760px){
@@ -868,17 +903,21 @@ html[data-theme="dark"] .wa span,html[data-theme="dark"] .alma-fab span{backgrou
   .inf-nivel{grid-template-columns:minmax(0,1fr);gap:10px}
 }
 @media(min-width:761px) and (max-width:1000px){
-  .inf-nivel{grid-template-columns:minmax(170px,.9fr) minmax(0,2fr)}
-  .inf-nivel-prep{grid-column:2}
+  .inf-nivel{grid-template-columns:minmax(170px,.9fr) minmax(0,2fr);grid-template-rows:auto auto 1fr}
+  .inf-nivel-nom{grid-row:1 / span 3}
+  .inf-nivel-prep{grid-area:auto / 2}
 }
-/* Apilada, «En preparación» quedaba pegada al botón y parecía su rótulo. */
-@media(max-width:1000px){
-  .inf-nivel-prep{margin-top:12px;padding-top:14px;border-top:1px solid var(--bd)}
-}
+/* Apilada, «En preparación» sigue a lo que se recibe, sin filete: con él
+   parecía otra sección. El botón va después y ya no lo tiene por rótulo. */
+@media(max-width:1000px){.inf-nivel-prep{margin-top:6px}}
 @media print{
   .inf-wrap{padding-top:0;padding-bottom:0}
-  .inf-sec{break-inside:avoid;page-break-inside:avoid;padding:14pt 0 16pt}
+  /* `!important`: la hoja general pone `section{padding:0!important}` y
+     `h2{font-size:19pt!important}`, y los títulos quedaban pegados a la regla. */
+  .inf-sec{break-inside:avoid;page-break-inside:avoid;padding:12pt 0 14pt!important}
+  .inf-ey{font-size:9pt!important}
   .inf-nit{font-size:40pt}
+  .inf-tabla,.inf-docs li>:last-child{font-size:10.5pt}
   .inf-nit-pie .btn{display:none}
 }
 
@@ -922,15 +961,10 @@ html[data-theme="dark"] .wa span,html[data-theme="dark"] .alma-fab span{backgrou
   .nav-mobile a:hover{background:var(--gl)}
   /* con el menú abierto, ocultar flotantes para que no tapen los ítems */
   body.menu-open .wa, body.menu-open .alma-fab, body.menu-open .alma-intro{display:none!important}
-  .gallery{grid-template-columns:1fr}
   .g2,.g3{grid-template-columns:repeat(2,1fr)}
   .stats{grid-template-columns:repeat(2,1fr)}
   .foot-grid{grid-template-columns:1fr}
-  .gallery .gal-item img{height:220px}
 }
-/* En tableta, dos columnas: en una sola las fotos quedaban de 720×220 y
-   cortaban caras. */
-@media(min-width:600px) and (max-width:880px){.gallery{grid-template-columns:repeat(2,1fr)}}
 .nav-mobile{display:none}
 
 /* ---- SVG line icons ---- */
@@ -952,14 +986,20 @@ a.eco-chip:hover{border-color:var(--acc);color:var(--acc)}
 .cta-box :is(h3:not(:where(.h-comp4)),:where(.h-comp3)){font-size:var(--fs-h3);line-height:1.2;margin:0}
 .cta-box p{color:var(--ink-soft);max-width:56ch;margin:0}
 .cta-box .cta-actions{justify-content:flex-start}
+.wrap>.cta-box:first-child{margin-top:0}
+.cta-box :is(h2,h3){text-wrap:balance}
 /* ---- 4-col grid ---- */
 .grid.g4{grid-template-columns:repeat(4,1fr)}
 @media(max-width:900px){.grid.g4{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.grid.g4{grid-template-columns:1fr}}
 
-/* inline-flex + min-height 44 px: medía 22 px de alto. El margen baja de 14 a 3 para
-   que el texto quede donde estaba — los 22 px de más se reparten arriba y abajo. */
-.card-link{display:inline-flex;align-items:center;gap:.3em;min-height:44px;margin-top:3px;color:var(--acc);font-weight:700;font-size:var(--fs-14);text-decoration:none}
+/* 44 px de alto con relleno y no con flex (27 dic 2026): en un enlace de dos
+   renglones la flecha era un item aparte y se iba sola al borde derecho. Ahora
+   corre con el texto; ocupa cero (su ancho va en el relleno), así que cabe
+   siempre detrás de la última palabra y no baja sola. */
+.card-link{display:inline-block;min-height:44px;padding:11px 0;margin-top:3px;color:var(--acc);font-weight:700;font-size:var(--fs-14);line-height:1.6;text-decoration:none;text-wrap:pretty}
+.card-link:has(>[aria-hidden]:last-child){padding-right:1em}
+.card-link>[aria-hidden]:last-child{display:inline-block;width:1em;margin-right:-1em}
 .card-link:hover{text-decoration:underline}
 
 
@@ -975,9 +1015,10 @@ a.eco-chip:hover{border-color:var(--acc);color:var(--acc)}
 #page-origen .steps{gap:26px}
 #page-origen .steps::before{content:"";position:absolute;left:5px;top:12px;bottom:12px;width:1px;background:var(--bd)}
 /* Un punto y no un número: lo que ordena la línea es la fecha, que ya está escrita. */
-#page-origen .step::before{content:"";width:11px;height:11px;margin-top:6px}
-#page-origen .step p{font-size:var(--fs-16);color:var(--ink-soft);max-width:66ch;margin-top:5px}
-#page-origen .step{position:relative}
+#page-origen .step::before{content:"";width:11px;height:11px;margin-top:6px;border-radius:50%;background:var(--acc)}
+#page-origen .step p{font-size:var(--fs-16);line-height:inherit;color:var(--ink-soft);max-width:66ch;margin-top:5px}
+#page-origen .step{position:relative;grid-template-columns:11px minmax(0,1fr);gap:18px;padding:0;border-top:0}
+#page-origen .step h3{font-size:1.17em;line-height:var(--lh-tight);margin-bottom:0}
 @supports (animation-timeline: view()){
   #page-origen .step{animation:msIn both;animation-timeline:view();animation-range:entry 5% entry 45%}
 }
@@ -990,7 +1031,8 @@ a.eco-chip:hover{border-color:var(--acc);color:var(--acc)}
    caía sobre el padre y la cara del niño; el único vidrio de la portada es la
    credencial. */
 .hero-impact{display:block;line-height:1.5;margin:-14px 0 30px;max-width:42ch;font-size:var(--fs-16);color:var(--on-dark)}
-.hero-impact b{color:var(--brote);font-weight:700}
+/* En blanco y no en --brote: sobre la foto el verde bajaba a 2,5:1 (medido el 27 dic 2026). */
+.hero-impact b{color:inherit;font-weight:700}
 /* Vacía hasta que app.js la llena: sin esto, `display` le ganaba a `hidden` y,
    ya sin el `.rv` que la volvía invisible, se veía una barra de vidrio vacía. */
 .hero-impact[hidden]{display:none}
@@ -1005,6 +1047,8 @@ a.eco-chip:hover{border-color:var(--acc);color:var(--acc)}
    con WhatsApp. El padre queda a la izquierda, detrás del velo y los botones. */
 @media(max-width:600px){
   .hero-bg img{object-position:25% center}
+  /* El texto ocupa todo el ancho: el velo no se puede abrir tanto a la derecha. */
+  .hero-bg::after{background:linear-gradient(100deg,rgba(var(--hero-velo),.82) 0%,rgba(var(--hero-velo),.6) 60%,rgba(var(--hero-velo),.3) 100%)}
   .hero-impact{max-width:calc(100% - 64px)}
 }
 
@@ -1322,41 +1366,58 @@ html[data-theme="dark"] .tt-track .tt-moon{color:var(--bg)}
 html[data-theme="dark"] .alma-fab:hover{background:var(--acc-2);border-color:var(--acc-2)}
 
 /* ---------- barra de recorrido (0 a 100) ---------- */
-/* El Recorrido — riel de progreso sutil de la guía de 12 paradas (v5) */
-.journey{margin-top:40px;border-top:1px solid var(--bd);padding:15px 0 2px;display:flex;flex-direction:column;gap:8px}
-.j-meta{font-size:var(--fs-eyebrow);font-weight:800;letter-spacing:var(--tr-eyebrow);text-transform:uppercase;color:var(--mu)}
-.j-meta b{color:var(--acc)}
-.j-track{display:flex;gap:4px}
-.j-seg{flex:1;height:2px;border-radius:2px;background:var(--bd);transition:background .35s var(--ease)}
-.j-seg.on{background:var(--acc)}
-.j-links{display:flex;align-items:center;gap:16px}
-.j-prev{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:var(--fs-13);font-weight:600;color:var(--mu);transition:color .15s}
-.j-prev:hover{color:var(--ink)}
-.j-next{margin-left:auto;display:inline-flex;align-items:center;min-height:44px;gap:6px;font-size:var(--fs-13);font-weight:700;color:var(--acc);transition:gap .15s var(--ease)}
-.j-next:hover{gap:9px}
-.j-done{margin-left:auto;font-size:var(--fs-13);font-weight:700;color:var(--acc)}
-.j-prev{flex-shrink:0;white-space:nowrap}
-@media(prefers-reduced-motion:reduce){.j-seg,.j-next{transition:none}}
+/* EL RECORRIDO, EN UN RENGLÓN (27 dic 2026). Era ceja, riel de doce tramos y
+   enlaces: 139 px al pie de doce páginas que parecían los pasos de un registro.
+   Queda anterior, en qué parada vas y siguiente. En el celular el destino se
+   calla a la vista (.j-n) y se sigue leyendo en voz alta. */
+.journey{border-top:1px solid var(--bd);display:grid;grid-template-columns:1fr auto 1fr;gap:0 16px;align-items:center;padding:4px 0;font-size:var(--fs-13);line-height:1.4;color:var(--mu)}
+.j-meta{grid-column:2;grid-row:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.j-prev,.j-next{grid-row:1;display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;color:var(--ink-soft);transition:color .15s}
+.j-prev{grid-column:1;justify-self:start}
+.j-next{grid-column:3;justify-self:end;color:var(--acc)}
+.j-prev:hover,.j-next:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.j-done{grid-column:3;grid-row:1;justify-self:end;text-align:right}
+/* La primera parada no tiene anterior: el contador ocupa su lugar. */
+.journey:not(:has(.j-prev)) .j-meta{grid-column:1;justify-self:start}
+@media(max-width:760px){.j-n,.j-done{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+/* En el celular el último bloque de la página reserva 88 px para los botones
+   flotantes; a este lo sigue el pie, que ya los reserva. */
+main.page>#journey-nav{padding-bottom:0}
+/* Tras una banda, el cambio de color ya separa. */
+.band+#journey-nav .journey{border-top-color:transparent}
+/* La lista de caminos ya cierra con su filete: dos iguales parecían una fila vacía. */
+main.page>section:has(+#journey-nav) .camino:last-child{border-bottom:0}
+@media(prefers-reduced-motion:reduce){.j-prev,.j-next{transition:none}}
 
-/* ---------- ImpactOS: tres bloques separados por reglas finas ----------
-   Sustituye la cuadrícula de módulos. Sin tarjetas, sin sellos de "en desarrollo":
-   filas de informe anual. */
-.os-rows{margin-top:34px;border-top:1px solid var(--bd)}
-.os-row{padding:26px 0;border-bottom:1px solid var(--bd)}
-.os-row :is(h3:not(:where(.h-comp4)),:where(.h-comp3)){font-size:var(--fs-h4);margin-bottom:8px}
+/* ---------- ImpactOS y Medición: filas de informe ----------
+   El título al margen y el contenido al lado, como en Transparencia (.inf-sec):
+   eran cuatro pantallas de una columna angosta con títulos de 20 px, sin nada
+   que dijera dónde empieza cada parte. En el celular se apilan. */
+.os-rows{margin-top:48px}
+.wrap.prose>.os-rows{max-width:none}
+.os-row{border-top:2px solid var(--ink);padding:28px 0 44px}
+.os-row:last-child{padding-bottom:0}
+.os-row>h2{margin:0 0 14px;font-family:var(--font-display);font-weight:600;font-size:24px;line-height:1.15;text-wrap:balance}
+.os-row>p{margin:0}
 .os-row p{max-width:62ch}
-.os-row p + p{margin-top:10px}
+.os-row :is(p,li){text-wrap:pretty}
+@media(min-width:761px){
+  .os-row{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);column-gap:48px;padding:32px 0 56px}
+  .os-row>*{grid-column:2}
+  .os-row>h2{grid-column:1;grid-row:1 / span 9;margin:0}
+}
+.os-row .med-note,.os-row .toc-links{margin:18px 0 0}
+.os-row .vol-care{margin:20px 0 0;max-width:none}
+.os-row .vol-care li{margin:0}
 /* "Ya lo estás usando": pruebas con enlace al propio sitio */
-.os-uses{margin-top:18px;display:grid;gap:18px}
-.os-use{padding-left:16px;border-left:2px solid var(--bd)}
+.os-uses{margin-top:20px;border-bottom:1px solid var(--bd)}
+.os-use{padding:18px 0 10px;border-top:1px solid var(--bd)}
 .os-use b{display:block;font-size:var(--fs-16);color:var(--ink);margin-bottom:4px}
-.os-use p{margin:0 0 6px;max-width:62ch;font-size:var(--fs-15)}
+.os-use p{margin:0;max-width:62ch;font-size:var(--fs-15)}
+.os-use p:last-child{padding-bottom:8px}
 /* Anatomía de un registro: ledger sobrio (elemento firma de la página) */
 .rec-ledger{margin-top:20px;padding:22px 24px;background:var(--surface-2);border:1px solid var(--bd);border-radius:var(--rl)}
 .rec-cap{font-size:var(--fs-eyebrow);font-weight:700;letter-spacing:var(--tr-eyebrow);text-transform:uppercase;color:var(--mu);margin:0 0 10px}
-/* En #donar sube a 13 px (auditoría 7 oct 2026): ahí rotula el paso de pago y
-   «Más allá del dinero», y a 12 px en versalitas se leía como nota al pie. */
-#page-donar .rec-cap{font-size:var(--fs-13)}
 .rec-list{margin:0 0 22px}
 .rec-list:last-of-type{margin-bottom:12px}
 .rec-item{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--bd)}
@@ -1657,14 +1718,21 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 .banda-foto .ey{color:var(--brote)}
 .banda-foto .h-sec{color:var(--on-dark);margin-bottom:14px}
 .banda-foto .lead{color:var(--on-dark-2);margin-bottom:0}
-@media(max-width:760px){.banda-foto{padding:40px 0 36px}}
+/* En el celular no hay sitio para el vidrio Y la foto: el panel la tapaba
+   entera. La foto va arriba, completa y sin velo, y el texto debajo sobre el
+   verde profundo. 759 y no 760: el <picture> cambia de recorte en 760. */
+@media(max-width:759px){
+  .banda-foto{padding:0;background:var(--ink-deep)}
+  .banda-foto .foto-banda{position:relative;display:block;height:54vw;min-height:210px;max-height:360px}
+  .banda-foto .foto-banda::after{content:none}
+  .banda-foto .vidrio{max-width:none;padding:26px 0 30px;background:none;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
 
 /* Rastrea */
 .rastro-panel{max-width:600px;padding:32px 32px 26px}
 .rastro-panel .track-box{margin-top:22px}
 .rastro-panel .track-noguide{color:var(--on-dark)}
 .rastro-panel .track-noguide:hover{opacity:1;color:var(--brote)}
-@media(max-width:760px){.rastro-panel,.don-panel{padding:24px 20px 20px}}
 
 /* Donar: la cabecera en vidrio y la tira de confianza en el punto de decisión.
    La calculadora NO va en vidrio: mide ~1.400 px, lleva el pago y la nota legal
@@ -1686,7 +1754,6 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 .ficha-apoyo .tira-papel .confianza{flex-direction:column;gap:6px;margin-top:14px}
 .don-calc{padding-top:48px}
 .rastro-cuerpo{padding-top:40px}
-.rastro-ejemplo{max-width:760px}
 .rastro-ejemplo .ey{display:block;margin-bottom:8px}
 .rastro-pasos{list-style:none;counter-reset:paso;margin:22px 0 0;padding:0}
 .rastro-pasos li{display:grid;grid-template-columns:36px 1fr;gap:3px 14px;padding:16px 0;border-top:1px solid var(--bd)}
@@ -1694,7 +1761,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
   font-family:var(--font-display);font-weight:600;font-size:var(--fs-17);line-height:1.3;color:var(--acc)}
 .rastro-pasos b{font-size:var(--fs-16)}
 .rastro-pasos span{font-size:var(--fs-15);color:var(--ink-soft);line-height:1.55}
-.rastro-nota{margin-top:4px;padding-top:14px;border-top:1px solid var(--bd);font-size:var(--fs-14);color:var(--mu);max-width:64ch}
+.rastro-nota{margin-top:4px;padding-top:14px;border-top:1px solid var(--bd);font-size:var(--fs-14);color:var(--mu);text-wrap:pretty}
 /* Con un resultado real en pantalla, el ejemplo se va: ver trackSearch. */
 .con-resultado .rastro-ejemplo{display:none}
 .track-box{max-width:640px;margin-top:26px}
@@ -1761,11 +1828,6 @@ html[data-theme="dark"] .track-badge-recibida{color:var(--brote)}
   .rv{opacity:1!important;transform:none!important}
 }
 
-.track-cta{margin-top:24px;background:var(--gl);border-radius:16px;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
-.track-cta :is(h3:not(:where(.h-comp4)),:where(.h-comp3)){margin:0 0 4px;color:var(--gd)}
-html[data-theme="dark"] .track-cta :is(h3:not(:where(.h-comp4)),:where(.h-comp3)){color:var(--ink)}
-.track-cta p{margin:0;font-size:var(--fs-14);color:var(--ink-soft);max-width:46ch}
-.track-cta .btn{flex:0 0 auto}
 
 /* ============ contadores en vivo ============ */
 .live-stats{display:flex;gap:16px;margin-top:34px;flex-wrap:wrap}
@@ -1778,11 +1840,23 @@ html[data-theme="dark"] .track-cta :is(h3:not(:where(.h-comp4)),:where(.h-comp3)
 
 /* ============ formulario "Quiero ser aliado" ============ */
 .ally-form{max-width:760px;margin-top:28px}
-.ally-sec{font-size:var(--fs-16);font-weight:700;margin:28px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--bd)}
-.ally-sec:first-child{margin-top:0}
-.ally-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+/* UN SOLO RITMO (27 dic 2026): 18 px entre campos —en columna los pone el margen
+   del campo y en rejilla su gap, nunca los dos—, 24 px antes y después de un
+   grupo de opciones y antes del botón, 40 px y regla de tinta por sección. */
+.ally-sec{font-size:var(--fs-h4);font-weight:700;margin:40px 0 18px;padding-top:16px;border-top:1.5px solid var(--ink)}
+.ally-sec:first-child,[aria-hidden]:first-child+.ally-sec{margin-top:0}
+.ally-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px;margin-bottom:18px}
 .ally-wide{grid-column:1 / -1}
-.ally-form .field{display:flex;flex-direction:column;gap:6px}
+.ally-form .field{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.ally-form .field>label,.ally-form .field>.vf-help,.ally-form .ally-grid>.field{margin-bottom:0}
+.ally-form>.ally-check+.field{margin-top:18px}
+.ally-sec+.vf-set{margin-top:0}
+/* El último de un grupo no suma su margen al del grupo. */
+.vf-set .field:last-child{margin-bottom:0}
+:is(#qj-datos,#qjc-datos){margin-top:18px}
+:is(#qj-datos,#qjc-datos)>.ally-check{margin-bottom:10px}
+.ally-form>.btn[type=submit]:not(.ally-submit){margin-top:14px}
+.ally-form>.field+.btn[type=submit]{margin-top:6px}
 /* El mensaje de error, junto a su campo (app.js, allyPon). Con la `p` delante:
    `.prose p` y `.card p` pesan más que una clase sola y le quitaban el rojo. */
 p.campo-err{margin:6px 0 0;font-size:var(--fs-14);font-weight:600;line-height:1.45;color:var(--err)}
@@ -1842,16 +1916,17 @@ a{min-width:0;overflow-wrap:break-word}
 .ally-form>.ally-check{margin-bottom:10px}
 .cf-datos{margin-bottom:16px}
 /* Una sola frase con su enlace: aquí el texto no va apilado como en las casillas con ayuda. */
-.ally-check.cf-datos>span{display:block;line-height:1.5}
-.ally-check.cf-datos>span>span{display:inline}
-.cf-datos a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+.ally-check:is(.cf-datos,:has(>span>a))>span{display:block;line-height:1.5;font-weight:400}
+.ally-check:is(.cf-datos,:has(>span>a))>span>span{display:inline}
+.cf-datos a,.ally-check>span>span+a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
 .ally-form fieldset .ally-check+.ally-check{margin-top:8px}
 /* En rejilla la separación la pone su `gap`: con margen, la segunda bajaba 8 px. */
 .ally-form .ally-mods>.ally-check+.ally-check{margin-top:0}
 .ally-submit{justify-content:center;text-align:center}
-.ally-mas{margin-top:16px;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
+.ally-mas{margin-top:24px;border-top:1px solid var(--bd)}
+.ally-mas+.ally-sec{margin-top:24px}
 .ally-mas>summary{padding:13px 0;cursor:pointer;font-weight:600;font-size:var(--fs-15);color:var(--acc)}
-.ally-mas>.ally-grid{padding:4px 0 20px}
+.ally-mas>.ally-grid{margin-bottom:0;padding:4px 0 24px}
 /* ===== casillas de verificación =====
    Una casilla nativa no acepta `border-radius`: el navegador la dibuja él y
    `accent-color` solo le cambia el relleno. Para redondearla hay que apagar el
@@ -1906,12 +1981,16 @@ html[data-theme="dark"] .ally-check input[type=radio]{accent-color:var(--acc)}
    falta: sin «min-width:0» no encoge, y sin poder partir el correo sigue
    saliendose. Afecta a la casilla de Ley 1581 de los ocho formularios. */
 .ally-check span{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:break-word}
-.ally-check b{font-size:var(--fs-15);color:var(--ink)}
-.ally-check small{font-size:var(--fs-13);color:var(--mu);line-height:1.4}
-.ally-cond{margin-top:8px;padding:18px;background:var(--gl);border-radius:14px}
-.ally-cond .ally-sec{margin-top:0;border-color:rgba(31,92,56,.2)}
+/* `bolder` sobre el 600 de la etiqueta daba 900. */
+.ally-check b{font-size:var(--fs-15);font-weight:700;color:var(--ink)}
+.ally-check small{font-size:var(--fs-13);font-weight:400;color:var(--mu);line-height:1.4}
+.ally-cond{margin-top:18px;padding:20px;background:var(--gl);border-radius:14px}
+.ally-cond .ally-sec{margin-top:0;padding-top:0;border-top:0}
+.ally-cond>:last-child{margin-bottom:0}
 .ally-auts{display:flex;flex-direction:column;gap:10px}
-.ally-auts .ally-check span{font-size:var(--fs-14);color:var(--ink-soft);line-height:1.45}
+.ally-auts .ally-check span{font-size:var(--fs-14);font-weight:400;color:var(--ink-soft);line-height:1.5}
+#mif-datos+span>b{font-size:var(--fs-14);font-weight:400;color:var(--ink-soft);line-height:1.5}
+.ally-auts+.vf-help{margin:16px 0 0}
 .ally-submit{margin-top:24px;width:100%;padding:15px}
 .ally-msg{margin-top:14px;font-size:var(--fs-15);font-weight:600;text-align:center}
 .ally-legal{margin-top:14px;font-size:var(--fs-13);color:var(--mu);line-height:1.5;text-align:center}
@@ -1967,19 +2046,14 @@ html[data-theme="dark"] .grat-card-head h3 a:hover{color:var(--brote)}
 .grat-alta-cols{display:grid;grid-template-columns:1.25fr 1fr;gap:28px 48px;margin-top:26px}
 .grat-alta .grat-alta-h{font-size:var(--fs-17);margin:0 0 10px}
 .grat-alta-pasos{list-style:none;margin:0;padding:0;counter-reset:paso}
-.grat-alta-pasos li{counter-increment:paso;display:grid;grid-template-columns:28px 1fr;gap:2px 10px;padding:12px 0;border-top:1px solid var(--bd)}
-.grat-alta-pasos li::before{content:counter(paso);grid-row:span 2;font-family:var(--font-display);font-size:var(--fs-15);color:var(--acc);line-height:1.45}
-.grat-alta-pasos b{font-size:var(--fs-15);color:var(--ink)}
-.grat-alta-pasos span{font-size:var(--fs-14);color:var(--mu);line-height:1.5}
+/* El mismo paso numerado de .step: en esta página conviven los dos. */
+.grat-alta-pasos li{counter-increment:paso;display:grid;grid-template-columns:36px minmax(0,1fr);gap:3px 14px;padding:14px 0;border-top:1px solid var(--bd)}
+.grat-alta-pasos li::before{content:counter(paso);grid-row:span 2;font-family:var(--font-display);font-weight:600;font-size:var(--fs-17);color:var(--acc);line-height:1.3}
+.grat-alta-pasos b{font-size:var(--fs-16);line-height:1.35;color:var(--ink)}
+.grat-alta-pasos span{font-size:var(--fs-15);color:var(--ink-soft);line-height:1.55}
 .grat-alta-crit{list-style:none;margin:0 0 20px;padding:0}
-.grat-alta-crit li{padding:12px 0;border-top:1px solid var(--bd);font-size:var(--fs-14);color:var(--ink-soft);line-height:1.5}
+.grat-alta-crit li{padding:14px 0;border-top:1px solid var(--bd);font-size:var(--fs-15);color:var(--ink-soft);line-height:1.55}
 @media(max-width:760px){.grat-alta-cols{grid-template-columns:1fr}}
-/* "La red ya forma" (#hub): el programa arriba, la fundación que lo ejecuta debajo */
-.form-card{display:flex;flex-direction:column;gap:4px}
-.form-card h3{margin:0}
-.form-fund{font-size:var(--fs-13);font-weight:600;letter-spacing:.02em;color:var(--acc);margin-bottom:6px}
-.form-card p{margin:0 0 12px;flex:1;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
-.form-card .card-link{margin-top:auto}
 .form-mira{max-width:70ch;margin:22px 0 0;font-size:var(--fs-15);line-height:1.6}
 
 /* ===== #voluntariado ===== */
@@ -1992,42 +2066,58 @@ html[data-theme="dark"] .grat-card-head h3 a:hover{color:var(--brote)}
 @media(min-width:900px){
   .vol-ij{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:0 48px;align-items:start}
   .vol-ij>.tag{justify-self:start}
-  .vol-ij>p:not(.vol-sub){grid-column:2;grid-row:1 / span 4;max-width:66ch}
-  .vol-ij>.card-link{grid-column:2;grid-row:5}
+  .vol-ij>p:not(.vol-sub){grid-column:2;grid-row:1 / span 2;max-width:66ch}
+  .vol-ij>.card-link{grid-column:2;grid-row:3 / span 2;align-self:start;justify-self:start;margin-top:4px}
 }
 @media(max-width:899px){.vol-puertas .grid.g3{grid-template-columns:minmax(0,1fr)}}
 .vol-ij h3{font-size:var(--fs-h4);margin-top:10px}
+#vol-puertas .grid.g3>.card{display:flex;flex-direction:column;align-items:flex-start}
+#vol-puertas .grid.g3>.card>.card-link{margin-top:auto}
 .vol-sub{margin:2px 0 10px;font-size:var(--fs-13);font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--acc)}
 .vol-puertas .card h3{margin-top:10px}
 /* La ruta: dos columnas porque son dos caminos, no uno largo. En móvil, uno
    debajo del otro. */
 .vol-rutas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:36px;margin-top:28px}
 .vol-rutas h3{margin-bottom:18px}
-.vol-edad{margin-top:28px;padding:16px 18px;border:1px solid var(--bd);border-radius:var(--r);background:var(--surface)}
-.vol-edad h4{font-size:var(--fs-15);margin-bottom:4px}
-.vol-edad p{font-size:var(--fs-14);color:var(--mu);margin:0}
+.vol-edad{margin-top:22px;padding:18px 0 0;border-top:1.5px solid var(--ink)}
+.vol-edad h4{font-size:var(--fs-17);line-height:1.3;margin-bottom:3px}
+.vol-edad p{font-size:var(--fs-15);line-height:1.55;color:var(--ink-soft);margin:0}
 .vol-care{list-style:none;margin:24px 0 0;padding:0;max-width:74ch;border-top:1px solid var(--bd)}
 .vol-care li{padding:14px 0 14px 22px;border-bottom:1px solid var(--bd);color:var(--ink-soft);line-height:1.55;position:relative}
-.vol-care li::before{content:"";position:absolute;left:0;top:22px;width:9px;height:1px;background:var(--g)}
+.vol-care li::before{content:"";position:absolute;left:0;top:22px;width:9px;height:1px;background:var(--acc)}
 
 /* explicación del método: objetivo técnico, subtítulos y prosa */
 .mira-obj{margin:10px 0 0;max-width:70ch;font-size:var(--fs-15);color:var(--mu);border-left:3px solid var(--bd);padding-left:14px}
 .mira-sub{margin:38px 0 10px;font-size:var(--fs-h4)}
+/* TÍTULO AL MARGEN, CONTENIDO AL LADO (27 dic 2026): la rejilla de .inf-sec.
+   Eran 2.300 px en una columna con la mitad derecha vacía. */
+@media(min-width:900px){
+  .mira-bloque{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:0 48px;margin-top:40px;padding-top:26px;border-top:1.5px solid var(--ink)}
+  .mira-bloque+.mira-bloque{margin-top:36px}
+  .mira-bloque>div>:last-child{margin-bottom:0}
+  .mira-sub{margin:0;font-family:var(--font-display);font-weight:600;font-size:20px;line-height:1.2;text-wrap:balance}
+  .mira-bloque :is(.mira-sigla,.mira-flow){margin-top:-18px;border-top:0;max-width:none}
+  .mira-bloque .mira-flow{margin-top:-6px}
+  .mira-bloque .mira-row p{text-wrap:balance}
+  .mira-bloque .mira-sig:last-child{padding-bottom:0;border-bottom:0}
+}
 .mira-prose{max-width:70ch;color:var(--ink-soft);line-height:1.65;margin:0 0 12px}
+.mira-bloque p{text-wrap:pretty}
 .mira-teo{max-width:70ch;font-size:var(--fs-14);line-height:1.55;margin:14px 0 0}
 
 /* la sigla, letra por letra: la letra en display, la función al lado */
 .mira-sigla{margin-top:18px;max-width:76ch;border-top:1px solid var(--bd)}
 .mira-sig{display:grid;grid-template-columns:auto 1fr;gap:2px 20px;padding:18px 0;border-bottom:1px solid var(--bd)}
-.mira-sig-l{grid-row:span 2;align-self:start;font-family:var(--font-display);font-size:34px;line-height:.9;font-weight:700;color:var(--g);width:1.1em;text-align:center}
-html[data-theme="dark"] .mira-sig-l{color:var(--brote)}
+.mira-sig-l{grid-row:span 2;align-self:start;font-family:var(--font-display);font-size:34px;line-height:.9;font-weight:700;color:var(--acc);width:1.1em}
 .mira-sig-n{font-size:var(--fs-16);font-weight:700;color:var(--ink);align-self:center}
 .mira-sig-p{margin:0;font-size:var(--fs-15);line-height:1.55;color:var(--ink-soft)}
 
 /* MIRA en doble vía — elemento firma. Espina central con las 4 fases;
    ámbar = quien llega (externo), verde = quien participa (comunidad). */
 .mira-flow{margin-top:26px;border-top:1px solid var(--bd)}
-.mira-head,.mira-row{display:grid;grid-template-columns:1fr auto 1fr;gap:10px 18px;border-bottom:1px solid var(--bd)}
+/* La columna del medio, fija: con `auto` cada fila la medía por su cuenta y las
+   cuatro fases quedaban a cuatro alturas distintas del eje. */
+.mira-head,.mira-row{display:grid;grid-template-columns:minmax(0,1fr) 8rem minmax(0,1fr);gap:10px 18px;border-bottom:1px solid var(--bd)}
 .mira-head{padding:10px 0}
 .mira-head span{font-size:var(--fs-eyebrow);font-weight:700;letter-spacing:var(--tr-eyebrow);text-transform:uppercase}
 .mira-hv{text-align:right;color:var(--amber)}
@@ -2035,14 +2125,14 @@ html[data-theme="dark"] .mira-sig-l{color:var(--brote)}
 .mira-row{padding:16px 0;align-items:center}
 .mira-row p{margin:0;font-size:var(--fs-15);line-height:1.5;color:var(--ink-soft)}
 .mira-v{text-align:right}
-.mira-ph{font-family:var(--font-display);font-size:var(--fs-13);font-weight:700;color:var(--ink);white-space:nowrap;padding:7px 14px;border:1px solid var(--bd);border-radius:999px;background:var(--surface)}
+.mira-ph{justify-self:center;font-family:var(--font-display);font-size:var(--fs-13);font-weight:700;color:var(--ink);white-space:nowrap;padding:7px 14px;border:1px solid var(--bd);border-radius:999px;background:var(--surface)}
 .mira-cierre{margin:18px 0 0;font-size:var(--fs-15);color:var(--ink);max-width:62ch}
 html[data-theme="dark"] .mira-hv{color:#e6a44e}
 @media(max-width:760px){
   .mira-head{grid-template-columns:1fr 1fr}
   .mira-hph{display:none}
   .mira-hv{text-align:left}
-  .mira-row{grid-template-columns:1fr 1fr;grid-template-areas:"ph ph" "v p";row-gap:8px}
+  .mira-row{grid-template-columns:1fr 1fr;grid-template-areas:"ph ph" "v p";row-gap:8px;align-items:start}
   .mira-ph{grid-area:ph;justify-self:start;margin-bottom:4px}
   .mira-v{grid-area:v;text-align:left}
   .mira-p{grid-area:p}
@@ -2051,8 +2141,8 @@ html[data-theme="dark"] .mira-hv{color:#e6a44e}
 /* ---------- formulario de voluntariado (Fase 3) ----------
    Reusa .ally-form, .field y .ally-check. Solo añade el grupo de niveles y sus
    dos textos de apoyo. */
-.vf-set{border:0;padding:0;margin:6px 0 18px}
-.vf-set legend{font-size:var(--fs-14);font-weight:700;color:var(--ink-soft);padding:0;margin-bottom:6px}
+.vf-set{border:0;padding:0;margin:24px 0}
+.vf-set legend{font-size:var(--fs-14);font-weight:600;color:var(--ink-soft);padding:0;margin-bottom:8px}
 .vf-help{margin:0 0 12px;font-size:var(--fs-14);line-height:1.55;color:var(--mu);max-width:64ch}
 /* Contador de caracteres (app.js, contarCaracteres): aparece al 60 % del tope.
    Ámbar y no rojo al llegar: no es un error, es un aviso de que no cabe más. */
@@ -2069,11 +2159,8 @@ html[data-theme="dark"] .mira-hv{color:#e6a44e}
    ya está gastada en la calculadora; esto tiene que ser tranquilo y claro. */
 /* «Más allá del dinero»: hermano de las pestañas de pago, sobre fondo CLARO.
    Los chips usan el estilo base de .eco-chip — aquí no hay overrides oscuros. */
-.give-extra{max-width:520px;margin:34px auto 0;padding-top:26px;border-top:1px solid var(--bd)}
-.give-extra-p{font-size:var(--fs-15);line-height:1.6;color:var(--ink-soft);margin:0 auto 16px;max-width:52ch}
-.give-extra .eco-row{margin-bottom:18px}
-/* La transferencia baja de categoría: sigue estando, pero deja de ser el camino */
-.pay-other-cap{margin:34px 0 12px;text-align:center}
+.give-extra-p{font-size:var(--fs-15);line-height:1.6;color:var(--ink-soft);margin:0 0 16px;max-width:62ch;text-wrap:pretty}
+.give-extra .eco-row{justify-content:flex-start;margin-bottom:24px}
 
 /* ---------- #medicion (Fase 7): marco de medición ----------
    Sin tokens nuevos. Reusa .os-rows/.os-row, .rec-cap y .vol-care.
@@ -2081,21 +2168,21 @@ html[data-theme="dark"] .mira-hv{color:#e6a44e}
    escalón está dibujado pero no lleno — es honestidad hecha de tipografía. */
 .med-note{max-width:70ch;font-size:var(--fs-14);line-height:1.6;margin:16px 0 0}
 /* el par contribución / atribución */
-.med-claim{margin-top:18px;max-width:74ch;border-top:1px solid var(--bd)}
-.med-cl{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;align-items:baseline;padding:15px 0;border-bottom:1px solid var(--bd)}
+.med-claim{margin-top:18px;border-top:1px solid var(--bd)}
+.med-cl{display:grid;grid-template-columns:112px minmax(0,1fr);gap:6px 20px;align-items:baseline;padding:15px 0;border-bottom:1px solid var(--bd)}
 .med-cl-k{font-size:var(--fs-11);font-weight:700;letter-spacing:1.1px;text-transform:uppercase;white-space:nowrap}
 .med-cl-k.is-yes{color:var(--g)}
 .med-cl-k.is-no{color:var(--mu)}
 html[data-theme="dark"] .med-cl-k.is-yes{color:var(--brote)}
-.med-cl-v{margin:0;font-family:"Fraunces",serif;font-style:italic;font-size:var(--fs-17);line-height:1.45;color:var(--ink)}
-.med-cl-v.is-no{color:var(--mu)}
+.med-cl .med-cl-v{margin:0;font-family:"Fraunces",serif;font-style:italic;font-size:var(--fs-17);line-height:1.45;color:var(--ink)}
+.med-cl .med-cl-v.is-no{color:var(--mu)}
 /* la escalera de tres peldaños */
-.med-steps{margin-top:20px;max-width:76ch;border-top:1px solid var(--bd)}
+.med-steps{margin-top:20px;border-top:1px solid var(--bd)}
 .med-step{display:grid;grid-template-columns:auto 1fr auto;gap:6px 20px;padding:20px 0;border-bottom:1px solid var(--bd);align-items:baseline}
-.med-step-n{grid-row:span 2;align-self:start;font-family:var(--font-display);font-size:32px;line-height:.95;font-weight:700;color:var(--g);width:1.1em;text-align:center}
+.med-step-n{grid-row:span 2;align-self:start;font-family:var(--font-display);font-size:32px;line-height:.95;font-weight:700;color:var(--g);width:1.1em}
 html[data-theme="dark"] .med-step-n{color:var(--brote)}
 .med-step-t{font-size:var(--fs-16);font-weight:700;color:var(--ink);align-self:center}
-.med-step-p{grid-column:2/span 2;margin:0;font-size:var(--fs-15);line-height:1.6;color:var(--ink-soft);max-width:64ch}
+.med-step .med-step-p{grid-column:2/span 2;margin:0;font-size:var(--fs-15);line-height:1.6;color:var(--ink-soft);max-width:64ch}
 .med-step-s{align-self:center;font-size:var(--fs-11);font-weight:700;letter-spacing:1.1px;text-transform:uppercase;white-space:nowrap;padding:5px 11px;border-radius:999px;border:1px solid transparent}
 .med-step-s.is-on{color:var(--g);background:var(--gl);border-color:var(--gl)}
 .med-step-s.is-wip{color:var(--amber);background:var(--amberl);border-color:var(--amberl)}
@@ -2181,14 +2268,14 @@ html[data-theme="dark"] .rep-note{border-left-color:var(--acc)}
 @media(max-width:640px){
   .med-step{grid-template-columns:auto 1fr;row-gap:8px}
   .med-step-s{grid-column:2;justify-self:start}
-  .med-step-p{grid-column:1/span 2}
+  .med-step .med-step-p{grid-column:1/span 2}
   .med-cl{grid-template-columns:1fr;row-gap:4px}
   .rep-doc{padding:20px 18px}
 }
 
 /* ---------- #teoria-de-cambio (17 oct 2026) ----------
    Sin tokens nuevos. Reusa .med-tw/.med-tbl, .med-step-s (los tres estados),
-   .vol-care y .libro. Elemento firma: el «Si / Entonces / Porque», en Fraunces;
+   .vol-care y .col-filete. Elemento firma: el «Si / Entonces / Porque», en Fraunces;
    Unbounded queda solo en h1/h2. La cadena separa con el filo de arriba lo que
    depende de nosotros (raya llena) de lo que es contribución (raya discontinua). */
 .toc-meta{margin:6px 0 0;font-size:var(--fs-13)}
@@ -2319,29 +2406,35 @@ html[data-theme="dark"] .map-fchip.on{background:var(--gm);border-color:var(--gm
 .brig-nota{font-size:var(--fs-14);line-height:1.6;max-width:64ch;margin-top:16px}
 
 /* Estado de la brigada. La cuenta es el ÚNICO elemento firma de la página: una
-   cifra en display, grande, y todo lo demás quieto. Reusa la caja del ledger
-   (papel, regla de 1px, radio del sistema) para que no parezca un banner
-   pegado encima del documento, sino la primera fila del documento. */
-.brig-estado{margin-top:22px;padding:22px 24px;background:var(--surface-2);
-  border:1px solid var(--bd);border-radius:var(--rl)}
-.brig-cifra{font-family:var(--font-display);font-weight:700;
-  font-size:clamp(28px,5.2vw,44px);line-height:1.06;letter-spacing:-.015em;margin:6px 0 0}
+   cifra en display, grande (`.hizo-n`, como en la portada), y todo lo demás
+   quieto. Sin caja: un filete arriba, igual que los datos del sismo a su lado. */
+.brig-estado{border-top:2px solid var(--ink);padding-top:16px}
+.brig-estado .hizo-n{font-size:clamp(56px,6.6vw,84px);margin-top:18px}
 .brig-est-p{font-size:var(--fs-15);line-height:1.6;max-width:62ch;margin:12px 0 0;color:var(--ink-soft)}
 
 /* Ledger de sectores: misma gramática que la tabla de transparencia. */
-.brig-sec{margin-top:26px}
-.brig-sec .sec-fila{display:grid;grid-template-columns:1fr;gap:8px 18px;
-  align-items:baseline;padding:14px 0;border-bottom:1px solid var(--bd)}
-.brig-sec .sec-ciudad{font-family:var(--font-display);font-weight:700;font-size:var(--fs-h4);
-  letter-spacing:-.01em}
+.brig-sec{margin-top:26px;display:grid;gap:0 32px}
+.brig-sec .sec-fila{padding:12px 0;border-top:1px solid var(--bd)}
+.brig-sec .sec-ciudad{font-weight:600;font-size:var(--fs-17);line-height:1.4;color:var(--ink)}
+@media (min-width:760px){
+  .brig-sec{grid-template-columns:1fr 1fr}
+  .brig-sec .rec-cap,.brig-sec .sec-fila:last-child{grid-column:1/-1}
+}
 
-/* Categorías. El numeral cuelga y la razón va en Fraunces: es la voz humana
-   dentro de un documento de logística, y por eso cambia de familia. */
-.brig-cats{display:grid;gap:20px;margin-top:26px;
-  grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
-.brig-cat{padding-top:18px;border-top:2px solid var(--g)}
-.brig-num{display:block;font-family:var(--font-display);font-weight:800;font-size:var(--fs-13);
-  color:var(--acc);opacity:.5;letter-spacing:-.01em;margin-bottom:8px}
+/* Categorías. Sin numerar: no son una secuencia. La razón va en Fraunces: es la
+   voz humana dentro de un documento de logística, y por eso cambia de familia.
+   La séptima es de otra clase (lo que lleva el equipo, no las familias): cierra
+   a todo el ancho, en las mismas tres columnas de arriba. */
+.brig-cats{display:grid;gap:28px 32px;margin-top:28px}
+.brig-cat{padding-top:16px;border-top:1px solid var(--bd)}
+@media (min-width:700px){
+  .brig-cats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .brig-cat:last-child{grid-column:1/-1}
+}
+@media (min-width:1000px){
+  .brig-cats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .brig-cat:last-child{display:grid;grid-template-columns:subgrid;align-items:baseline}
+}
 .brig-cat :is(h3:not(:where(.h-comp4)),:where(.h-comp3)){font-size:var(--fs-h4);margin-bottom:8px}
 .brig-r{font-family:"Fraunces",serif;font-style:italic;font-size:var(--fs-17);line-height:1.4;
   color:var(--acc);margin-bottom:10px}
@@ -2352,8 +2445,9 @@ html[data-theme="dark"] .map-fchip.on{background:var(--gm);border-color:var(--gm
 /* Reglas. Lo que NO se hace genera más confianza que cualquier promesa. */
 .brig-nos{margin-top:24px}
 .brig-no{padding:16px 0;border-top:1px solid var(--bd)}
-.brig-no-t{font-weight:800;font-size:var(--fs-16);line-height:1.3;margin-bottom:4px}
-.brig-no-d{font-size:var(--fs-15);line-height:1.55;color:var(--ink-soft)}
+/* Con `.prose` delante: `.prose p` les ponía su gris y sus 16 px de margen. */
+.prose .brig-no-t{font-weight:800;font-size:var(--fs-16);line-height:1.3;color:var(--ink);margin:0 0 4px}
+.prose .brig-no-d{font-size:var(--fs-15);line-height:1.55;color:var(--ink-soft);margin:0}
 
 /* ---- evidencia: entregas publicadas (Fase 6) ----
    Cada entrega es un registro, no una tarjeta de galería: encabezado con número
@@ -2457,12 +2551,17 @@ html[data-theme="dark"] #page-regalos{
   --rg-copos:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240' fill='none' stroke='black' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath transform='translate(42 50)' d='M0-9V9M-7.8-4.5L7.8 4.5M-7.8 4.5L7.8-4.5M0-9l-2.4-2.4M0-9l2.4-2.4M0 9l-2.4 2.4M0 9l2.4 2.4M-7.8-4.5l-.9 3.3M-7.8-4.5l3.3-.9M7.8 4.5l.9-3.3M7.8 4.5l-3.3.9M-7.8 4.5l3.3.9M-7.8 4.5l-.9-3.3M7.8-4.5l-3.3-.9M7.8-4.5l.9 3.3'/%3E%3Cpath transform='translate(176 34) scale(.7)' d='M0-9V9M-7.8-4.5L7.8 4.5M-7.8 4.5L7.8-4.5M0-9l-2.4-2.4M0-9l2.4-2.4M0 9l-2.4 2.4M0 9l2.4 2.4M-7.8-4.5l-.9 3.3M-7.8-4.5l3.3-.9M7.8 4.5l.9-3.3M7.8 4.5l-3.3.9M-7.8 4.5l3.3.9M-7.8 4.5l-.9-3.3M7.8-4.5l-3.3-.9M7.8-4.5l.9 3.3'/%3E%3Cpath transform='translate(138 146) scale(.9)' d='M0-9V9M-7.8-4.5L7.8 4.5M-7.8 4.5L7.8-4.5M0-9l-2.4-2.4M0-9l2.4-2.4M0 9l-2.4 2.4M0 9l2.4 2.4M-7.8-4.5l-.9 3.3M-7.8-4.5l3.3-.9M7.8 4.5l.9-3.3M7.8 4.5l-3.3.9M-7.8 4.5l3.3.9M-7.8 4.5l-.9-3.3M7.8-4.5l-3.3-.9M7.8-4.5l.9 3.3'/%3E%3Cpath transform='translate(214 196) scale(.55)' d='M0-9V9M-7.8-4.5L7.8 4.5M-7.8 4.5L7.8-4.5M0-9l-2.4-2.4M0-9l2.4-2.4M0 9l-2.4 2.4M0 9l2.4 2.4M-7.8-4.5l-.9 3.3M-7.8-4.5l3.3-.9M7.8 4.5l.9-3.3M7.8 4.5l-3.3.9M-7.8 4.5l3.3.9M-7.8 4.5l-.9-3.3M7.8-4.5l-3.3-.9M7.8-4.5l.9 3.3'/%3E%3Cpath transform='translate(96 104)' fill='black' stroke='none' d='M0-7C.8-1.2 1.2-.8 7 0C1.2.8.8 1.2 0 7C-.8 1.2-1.2.8-7 0C-1.2-.8-.8-1.2 0-7Z'/%3E%3Cpath transform='translate(40 190) scale(.8)' fill='black' stroke='none' d='M0-7C.8-1.2 1.2-.8 7 0C1.2.8.8 1.2 0 7C-.8 1.2-1.2.8-7 0C-1.2-.8-.8-1.2 0-7Z'/%3E%3Cpath transform='translate(214 108) scale(.6)' fill='black' stroke='none' d='M0-7C.8-1.2 1.2-.8 7 0C1.2.8.8 1.2 0 7C-.8 1.2-1.2.8-7 0C-1.2-.8-.8-1.2 0-7Z'/%3E%3Ccircle cx='128' cy='26' r='1.6' fill='black' stroke='none'/%3E%3Ccircle cx='18' cy='120' r='1.3' fill='black' stroke='none'/%3E%3Ccircle cx='92' cy='222' r='1.5' fill='black' stroke='none'/%3E%3Ccircle cx='186' cy='150' r='1.2' fill='black' stroke='none'/%3E%3C/svg%3E");
   --rg-estrella:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 16 16'%3E%3Cpath fill='black' d='M0-7C.8-1.2 1.2-.8 7 0C1.2.8.8 1.2 0 7C-.8 1.2-1.2.8-7 0C-1.2-.8-.8-1.2 0-7Z'/%3E%3C/svg%3E");
 }
-/* EL FONDO: copos de nieve y destellos en plata, muy tenues, detrás de toda
-   la página. Las tarjetas y los campos son blancos y lo tapan: el dibujo solo
-   se asoma en los márgenes, nunca debajo de un texto que haya que leer. */
+/* EL FONDO: copos de nieve y destellos en plata, muy tenues, solo en los
+   márgenes. La segunda máscara los apaga en la columna del texto (--maxw), así
+   que nunca pasan por debajo de algo que haya que leer. En pantallas sin margen
+   no hay copos: quedan la guirnalda, la cinta y las estrellas. */
 #page-regalos{position:relative;isolation:isolate}
 #page-regalos::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--plata);opacity:.5;
-  -webkit-mask:var(--rg-copos) 0 0/240px 240px repeat;mask:var(--rg-copos) 0 0/240px 240px repeat}
+  --rg-orilla:calc(50% - var(--maxw)/2 + 24px);
+  --rg-calle:linear-gradient(90deg,#000 calc(var(--rg-orilla) - 34px),transparent calc(var(--rg-orilla) - 8px),transparent calc(100% - var(--rg-orilla) + 8px),#000 calc(100% - var(--rg-orilla) + 34px));
+  -webkit-mask:var(--rg-copos) 0 0/240px 240px repeat,var(--rg-calle);-webkit-mask-composite:source-in;
+  mask:var(--rg-copos) 0 0/240px 240px repeat,var(--rg-calle);mask-composite:intersect}
+@media (max-width:1180px){#page-regalos::before{display:none}}
 #page-regalos section,#page-regalos section.cream{background:transparent}
 /* `hidden` tiene que ganar SIEMPRE en esta página: varias piezas (.ally-check,
    .rg-cert-datos) declaran su propio display y lo pisaban. Así se veían los
@@ -2525,20 +2624,20 @@ html[data-theme="dark"] body:has(#page-regalos.active) nav{background:var(--nav-
 .rg-idioma button:hover{color:var(--ink)}
 .rg-idioma button.on{color:var(--ink);font-weight:600;border-color:var(--plata)}
 .rg-idioma button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.rg-luces-t{font-family:"Fraunces",serif;font-style:italic;font-weight:500;font-size:var(--fs-h3);color:var(--oro-texto);margin:44px 0 6px}
+.rg-luces-t{font-family:"Fraunces",serif;font-style:italic;font-weight:500;font-size:var(--fs-h3);color:var(--oro-texto);margin:0 0 6px}
 .rg-luces-p{font-size:var(--fs-14);color:var(--mu);max-width:62ch;margin:0}
 .rg-zonas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:26px;align-items:end}
 .rg-zona{min-width:0}
 /* Los tres árboles comparten renglones: sin esto, la zona con una línea menos de
    texto (la ya entregada) bajaba su árbol 20 px. */
 @supports (grid-template-rows:subgrid){
-  @media(min-width:821px){
+  @media(min-width:601px){
     .rg-zonas{row-gap:0;align-items:start}
     .rg-zona{display:grid;grid-row:span 7;grid-template-rows:subgrid}
     .rg-zona .rg-luces{align-self:end}
   }
 }
-.rg-luces{width:var(--rg-ancho,100%);margin:0 auto 18px}
+.rg-luces{width:calc(var(--rg-ancho,100%)*.76);margin:0 0 16px}
 .rg-arbol{display:block;width:100%;height:auto;overflow:visible}
 .rg-arbol .rg-l:not([fill]){fill:var(--plata)}
 .rg-arbol .rg-l{opacity:.55}
@@ -2584,14 +2683,14 @@ html[data-theme="dark"] body:has(#page-regalos.active) nav{background:var(--nav-
 @keyframes rg-titila{0%,100%{opacity:1}50%{opacity:.6}}
 @keyframes rg-brilla{0%,100%{opacity:1;transform:scale(1.15)}50%{opacity:.25;transform:scale(.7)}}
 @keyframes rg-destella{0%,62%,100%{opacity:0;transform:scale(.2) rotate(0deg)}74%{opacity:1;transform:scale(1) rotate(45deg)}86%{opacity:0;transform:scale(.35) rotate(90deg)}}
-.rg-zona-n{font-family:var(--font-display);font-size:var(--fs-h1);line-height:1;color:var(--acc);font-variant-numeric:tabular-nums;margin:0 0 8px}
+.rg-zona-n{font-family:var(--font-display);font-size:var(--fs-h3);line-height:1;color:var(--acc);font-variant-numeric:tabular-nums;margin:0 0 8px}
 .rg-zona-t{font-weight:700;font-size:var(--fs-16);margin:0}
 .rg-zona-t span{color:var(--mu);font-weight:500}
 .rg-zona-d{font-size:var(--fs-13);color:var(--mu);margin:2px 0 0;font-variant-numeric:tabular-nums}
 .rg-leyenda{list-style:none;display:flex;flex-wrap:wrap;gap:8px 22px;margin:28px 0 0;padding:16px 0 0;border-top:1px solid var(--plata-suave);font-size:var(--fs-13);color:var(--mu)}
 .rg-leyenda li{display:flex;align-items:center;gap:8px}
-.rg-pasos{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:20px}
-.rg-pasos .step::before{background:var(--rojo);color:var(--on-dark)}
+.rg-pasos{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px;margin-top:20px}
+.rg-pasos .step::before{color:var(--rojo)}
 .rg-filtros{display:grid;gap:10px;margin:6px 0 18px}
 .rg-fgrupo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rg-fetq{min-width:118px;font-size:var(--fs-eyebrow);font-weight:800;letter-spacing:var(--tr-eyebrow);text-transform:uppercase;color:var(--mu)}
@@ -2747,7 +2846,20 @@ html[data-theme="dark"] body:has(#page-regalos.active) nav{background:var(--nav-
 .rg-aliados-ancla{height:40px}
 .rg-aliados-pp{height:58px}
 .rg-aliados-gg{font-size:1rem}
-@media (max-width:560px){.rg-aliados-ancla{height:36px}.rg-aliados-pp{height:52px}.rg-aliados-gg{font-size:.95rem}}
+/* En el celular la cabecera va corta: el botón de la portada tiene que verse
+   entero al abrir, sin los flotantes encima. */
+@media (max-width:560px){
+  .rg-portada{padding-top:76px}
+  .rg-cabeza{gap:6px;margin-bottom:22px}
+  .rg-aliados{gap:0 10px}
+  .rg-aliados ul{gap:8px 10px}
+  .rg-aliados-t{font-size:var(--fs-12)}
+  .rg-aliados a{min-height:44px}
+  .rg-idioma{gap:2px;margin-left:-10px}
+  .rg-idioma button{position:relative;padding:0 9px}
+  .rg-idioma button::after{content:"";position:absolute;inset:-5px 0}
+  .rg-aliados-ancla{height:28px}.rg-aliados-pp{height:40px}.rg-aliados-gg{font-size:.75rem}
+}
 /* Incrustada en el sitio de la aliada: solo la campaña. */
 html.rg-incrustado #nav,html.rg-incrustado #nav-mobile,html.rg-incrustado body > footer,html.rg-incrustado a.wa,
 html.rg-incrustado .alma-fab,html.rg-incrustado .alma-intro,html.rg-incrustado .skip-link,html.rg-incrustado #rg-sigue{display:none!important}
@@ -2771,18 +2883,20 @@ html.rg-incrustado #page-regalos{padding-bottom:24px}
 .rg-reglas dd{margin:4px 0 0;font-size:var(--fs-14);line-height:1.55}
 .rg-reglas > p{font-size:var(--fs-13);margin:0}
 @media (max-width:820px){
-  .rg-zonas,.rg-pasos,.rg-pagar,.rg-reglas dl{grid-template-columns:1fr}
+  .rg-pasos,.rg-pagar,.rg-reglas dl{grid-template-columns:1fr}
+  .rg-pagar{gap:24px}
+  .rg-fetq{min-width:0;width:100%}
+}
+@media (max-width:600px){
   /* LOS ÁRBOLES EN EL CELULAR (27 nov 2026, pedido de Sebas: «estorban mucho»).
      Apiladas a todo el ancho, las tres zonas ocupaban varias pantallas. Ahora
      cada zona es una fila: el árbol, pequeño, a la izquierda, y sus números a
      la derecha. El árbol conserva su tamaño relativo (Medellín, con la mitad de
      meta, sigue siendo el más bajo). */
-  .rg-zonas{gap:22px}
+  .rg-zonas{grid-template-columns:1fr;gap:22px}
   .rg-zona{display:grid;grid-template-columns:34% minmax(0,1fr);column-gap:18px;align-items:center}
-  .rg-zona .rg-luces{grid-row:1 / span 6;margin:0;max-width:100%}
-  .rg-zona-n{font-size:var(--fs-h2);margin-bottom:4px}
-  .rg-pagar{gap:24px}
-  .rg-fetq{min-width:0;width:100%}
+  .rg-zona .rg-luces{grid-row:1 / span 6;margin:0;width:var(--rg-ancho,100%);max-width:100%}
+  .rg-zona-n{margin-bottom:4px}
 }
 @media (max-width:520px){
   .rg-cert-datos{grid-template-columns:1fr}
@@ -3196,18 +3310,39 @@ section[tabindex="-1"]:focus{ outline:none }
 .hizo-n{font-family:"Unbounded",sans-serif;font-weight:800;font-size:clamp(40px,5.4vw,68px);line-height:1;letter-spacing:-.02em;color:var(--acc);font-variant-numeric:tabular-nums;white-space:nowrap}
 .hizo-q{margin:12px 0 0;font-size:var(--fs-17);font-weight:700;line-height:1.35;color:var(--ink)}
 .hizo-c{margin:6px 0 12px;font-size:var(--fs-14);line-height:1.5;color:var(--ink-soft)}
-.hizo .card-link{margin-top:auto;padding-top:2px}
+.hizo .card-link{margin-top:auto}
 .hizo-t{margin:44px 0 0}
 .inf-cuerpo .hizo{margin-top:0}
 .inf-cuerpo .hizo-n{font-size:clamp(34px,3.6vw,46px)}
 @media(max-width:760px){.hizo{grid-template-columns:1fr;gap:26px}}
 @media(max-width:900px){.inf-cuerpo .hizo{grid-template-columns:1fr;gap:22px}}
 /* Los niveles de Empresas: los tres enlaces, al pie de su tarjeta. */
-.emp-niv .card{display:flex;flex-direction:column}
-.emp-niv .emp-niv-a{margin-top:auto;padding-top:10px}
-.gal-mas{margin:24px 0 0}
-.rastro-real{margin:22px 0 0;font-size:var(--fs-15);line-height:1.55}
+/* Regla de tinta y no tarjeta con icono en caja (27 dic 2026): el mismo idioma
+   de las cifras de arriba. El enlace es lo que se toca. */
+.emp-niv{gap:32px 36px}
+.emp-niv .card{display:flex;flex-direction:column;padding:20px 0 0;background:none;border:0;border-top:2px solid var(--ink);border-radius:0}
+.emp-niv .card p{color:var(--ink-soft)}
+.emp-niv .emp-niv-a{margin-top:auto;padding-top:6px}
+.gal-mas{margin:32px 0 0}
+/* La entrega real en Rastrea: la cifra, y a su lado o debajo qué fue y dónde
+   verla. En pantalla ancha va en la columna libre, junto a los tres pasos. */
+.rastro-real{margin:28px 0 24px;border-top:2px solid var(--ink);padding-top:16px;display:grid;gap:12px 28px}
+.rastro-real-t{margin:0;font-size:var(--fs-14);font-weight:600;color:var(--ink-soft)}
+.rastro-real .hizo-q{margin:0}
+.rastro-real .hizo-c{margin:4px 0 2px}
 .rastro-real .card-link{margin:0}
+@media(min-width:520px) and (max-width:999px){
+  .rastro-real{grid-template-columns:auto minmax(0,1fr);align-items:start}
+  .rastro-real-t{grid-column:1/-1}
+}
+@media(min-width:1000px){
+  .rastro-ejemplo{display:grid;grid-template-columns:minmax(0,760px) minmax(0,1fr);column-gap:56px;align-items:start}
+  .rastro-ejemplo>*{grid-column:1}
+  .rastro-ejemplo>.rastro-real{grid-column:2;grid-row:3 / span 2;margin:22px 0 0}
+  .rastro-nota{padding-right:10%}
+  /* Dos renglones cortos: a 1280 px la etiqueta de ALMA tapaba el final del rótulo. */
+  .rastro-real-t{max-width:20ch;text-wrap:balance}
+}
 .hfund{position:relative;display:flex;flex-direction:column;gap:5px;padding:20px 20px 22px;
   background:var(--surface);border:1px solid var(--bd);border-radius:var(--rl);
   text-decoration:none;color:var(--ink);transition:border-color .15s,transform .15s}
@@ -3302,6 +3437,15 @@ section[tabindex="-1"]:focus{ outline:none }
    Todo el color de texto va con --acc y no con --g: de noche --g no se aclara
    (ver .mb-monto.is-on span). */
 .mb-hoja{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:56px;align-items:start}
+/* La franja llena la columna izquierda, a la altura del botón de pagar. */
+@media(min-width:901px){
+  .mb-hoja{grid-template-rows:auto 1fr;row-gap:36px}
+  .mb-hoja>.mb-elige{grid-column:2;grid-row:1 / span 2}
+  .mb-hoja>.franja{margin-top:0}
+  .mb-intro p{text-wrap:pretty}
+}
+/* A media columna, «$250.000» se salía 21 px de su botón. */
+@media(min-width:901px) and (max-width:1099px){.mb-hoja .mb-montos{grid-template-columns:1fr 1fr}}
 @media(max-width:900px){.mb-hoja{grid-template-columns:1fr;gap:30px}}
 .mb-intro .h-sec{margin-bottom:14px}
 .mb-intro-p{color:var(--ink-soft);font-size:var(--fs-17);max-width:46ch}
@@ -3352,8 +3496,6 @@ section[tabindex="-1"]:focus{ outline:none }
 .franja-a{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0 -12px;color:var(--acc);font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
 .franja-a:hover{text-decoration-thickness:2px}
 @media(max-width:560px){.franja-l{grid-template-columns:1fr}}
-/* En la hoja de Hazte miembro la columna ya separa sus piezas con `gap`. */
-.mb-elige .franja{margin-top:0}
 /* En /pago/metodo la franja ya cierra con su filete: el del aviso de seguridad
    que la sigue sobraría, y dos rayas seguidas se leen como un error. */
 .pm .franja{margin-top:30px}
@@ -3428,14 +3570,13 @@ section[tabindex="-1"]:focus{ outline:none }
    La página del QR. Se lee con el teléfono, de pie y con prisa: el elemento
    firma son LAS DOS PUERTAS, grandes, a lo ancho en el móvil y lado a lado
    desde 720 px. Papel sobre papel, sin vidrio (no hay foto detrás) y sin
-   tokens nuevos: el filo izquierdo es el mismo gesto de `.vol-ij`, en `--acc`
-   porque se aclara de noche y `--g` no. */
+   tokens nuevos. Título y texto arrancan a la misma altura en las tres. */
 .sf-hero{padding-top:40px}
 .sf-hero .h-sec{max-width:14ch}
 .sf-puertas{display:grid;gap:12px;margin-top:26px}
 @media(min-width:720px){.sf-puertas{grid-template-columns:1fr 1fr;gap:16px}}
-@media(min-width:1000px){.sf-puertas{grid-template-columns:repeat(3,1fr)}}
-.sf-puerta{display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;width:100%;text-align:left;padding:18px 20px;border:1px solid var(--bd);border-left:3px solid var(--acc);border-radius:var(--r);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .2s var(--ease)}
+@media(min-width:1000px){.sf-puertas{grid-template-columns:repeat(3,1fr)}.sf-puerta-k{min-height:2.5em}}
+.sf-puerta{display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-content:start;align-items:start;width:100%;text-align:left;padding:18px 20px;border:1px solid var(--bd);border-radius:var(--r);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .2s var(--ease)}
 .sf-puerta:hover{border-color:var(--acc)}
 .sf-puerta:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .sf-puerta-k{font-family:var(--font-display);font-size:var(--fs-h4);font-weight:600;line-height:1.25;color:var(--acc)}
@@ -3463,7 +3604,9 @@ section[tabindex="-1"]:focus{ outline:none }
 @media(prefers-reduced-motion:reduce){.sf-hoy-btn{transition:none}}
 .sf-asis{margin:22px 0 30px;max-width:760px}
 .sf-asis[hidden]{display:none}
-.sf-faq{margin:0 0 30px;max-width:760px}
+.sf-faq{margin:0 0 30px;max-width:760px;border-top:1.5px solid var(--ink)}
+.sf-faq .faq-item:last-child{border-bottom:0}
+#empresas-preguntas .sf-faq{margin-bottom:0}
 .sf-hojas{list-style:none;margin:0;padding:0;border-top:1px solid var(--bd);max-width:760px}
 .sf-hojas li{border-bottom:1px solid var(--bd)}
 .sf-hojas a{display:grid;grid-template-columns:5.5rem 1fr auto;gap:4px 16px;align-items:baseline;padding:14px 2px;color:var(--ink);text-decoration:none}
@@ -3501,13 +3644,9 @@ section[tabindex="-1"]:focus{ outline:none }
 .foto-fig img{display:block;width:100%;height:auto;aspect-ratio:4/5;max-height:560px;object-fit:cover;
   object-position:var(--foco,center);border-radius:var(--rl)}
 .foto-fig figcaption{margin-top:10px;font-size:var(--fs-14);line-height:1.45;max-width:52ch}
-/* En la Brigada la foto va dentro de la prosa, apaisada: es un informe. */
-.foto-ancha{margin:28px 0 8px}
-.foto-ancha img{aspect-ratio:16/10;max-height:none}
 @media (max-width:860px){
   .cab-foto{grid-template-columns:1fr}
   .foto-fig img{aspect-ratio:4/3;max-height:340px;object-position:var(--foco-m,var(--foco,center))}
-  .foto-ancha img{aspect-ratio:4/3}
 }
 
 /* PORTADA DEL HUB: titular, una línea, dos acciones y tres hechos en regla
@@ -3515,14 +3654,12 @@ section[tabindex="-1"]:focus{ outline:none }
 .hub-portada{padding-bottom:clamp(36px,5vw,56px)}
 .hub-portada .h-sec{max-width:20ch}
 .hub-portada-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
-.hub-portada-hechos{list-style:none;margin:34px 0 0;padding:14px 0 0;border-top:1.5px solid var(--ink);
-  display:flex;flex-wrap:wrap;gap:6px 0;font-size:var(--fs-14);font-weight:600;color:var(--ink)}
-.hub-portada-hechos li{padding-right:18px;margin-right:18px;border-right:1px solid var(--bd)}
-.hub-portada-hechos li:last-child{border-right:0;margin-right:0;padding-right:0}
+.hub-portada-hechos{list-style:none;margin:clamp(30px,4vw,44px) 0 0;padding:14px 0 0;border-top:1.5px solid var(--ink);
+  display:grid;grid-template-columns:repeat(3,1fr);gap:6px 32px;font-size:var(--fs-15);font-weight:600;color:var(--ink)}
 .hub-def{padding-top:0}
 @media (max-width:640px){
-  .hub-portada-hechos{flex-direction:column}
-  .hub-portada-hechos li{border-right:0;margin-right:0;padding:6px 0;border-bottom:1px solid var(--bd)}
+  .hub-portada-hechos{grid-template-columns:1fr;gap:0}
+  .hub-portada-hechos li{padding:6px 0;border-bottom:1px solid var(--bd)}
   .hub-portada-hechos li:last-child{border-bottom:0}
 }
 
@@ -3578,10 +3715,10 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 .apu-calc label{display:block;font-weight:700}
 .apu-calc .mu{font-size:var(--fs-14);margin:2px 0 8px}
 .apu-calc input{width:100%;font:inherit;font-size:var(--fs-17);padding:11px 13px;border:1px solid var(--bd);border-radius:10px;background:var(--surface);color:var(--ink)}
-.apu-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
-.apu-vacio{grid-column:1/-1;padding:22px;border:1px dashed var(--bd);border-radius:12px;color:var(--mu)}
+.apu-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:18px}
+.apu-vacio{grid-column:1/-1;margin:10px 0 0;padding:18px max(0px,calc(100% - 68ch)) 0 0;border-top:1.5px solid var(--ink);color:var(--ink-soft);text-wrap:pretty}
 .apu-mientras{grid-column:1/-1;margin:0}
-.apu-mientras .card-link{display:flex;margin-top:4px}
+.apu-mientras .card-link{display:block;width:fit-content;margin-top:4px}
 .apu-form .field[hidden]{display:none}
 .apu-u{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--bd);border-radius:12px;padding:20px}
 .apu-u-de{font-size:var(--fs-12);letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:0}
@@ -3601,7 +3738,7 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 .apu-u-alc{min-height:1.4em;margin:6px 0 12px;font-weight:600;color:var(--mu)}
 .apu-u-alc.si{color:var(--acc)}
 .apu-u-btn{margin-top:auto;align-self:flex-start}
-.apu-nota{margin-top:20px;font-size:var(--fs-14);max-width:70ch}
+.apu-nota{margin-top:20px;font-size:var(--fs-14);max-width:70ch;text-wrap:pretty}
 
 /* ---------- #proyectos: Nuestros proyectos (1 dic 2026) ----------
    Una tarjeta por proyecto propio, con UNA cifra en Unbounded: la evidencia
@@ -3693,22 +3830,26 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 .pry-if-vaki{height:440px;max-width:400px}
 .apu-mod{margin-top:18px}
 /* Van de a dos: el título encima, o en tableta el texto queda en 114 px. */
-.apu-mod .camino{grid-template-columns:1fr;gap:6px;align-content:start}
+.apu-mod .camino{grid-template-columns:1fr;gap:6px;align-content:start;border-top:1.5px solid var(--ink);border-bottom:0}
+.apu-mod .camino-t{margin:0;font-size:var(--fs-17);line-height:1.35}
 .apu-form{max-width:560px;margin-top:18px}
+.apu-form>.cf-datos{margin-bottom:18px}
+#page-apadrinamiento .h-comp3+p{margin-top:8px;max-width:70ch}
 .apu-trampa{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .mt-s{margin-top:12px}
 
 /* ===== EL MAPA DE ODS DE LA RED (#hub, ítem 47) =====
-   17 fichas con tokens del sitio; las que nadie declara quedan apagadas, que
-   también es un dato. El número va en Unbounded: es lo que se lee primero. */
-.odsr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-top:26px}
-.odsr-t{display:flex;flex-direction:column;gap:3px;background:var(--surface);border:1px solid var(--bd);border-top:3px solid var(--acc);border-radius:10px;padding:14px}
-.odsr-n{font-family:"Unbounded",system-ui,sans-serif;font-size:var(--fs-h3);font-weight:600;line-height:1;color:var(--acc)}
-.odsr-nom{font-weight:700;font-size:var(--fs-15);line-height:1.3}
-.odsr-c{font-size:var(--fs-14);color:var(--ink-soft);margin-top:4px}
-.odsr-f{font-size:var(--fs-13);color:var(--mu)}
+   Una lista en tres columnas con regla fina, sin caja: solo los ODS que alguna
+   fundación marcó. El número va en Unbounded: es lo que se lee primero. */
+.odsr-grid{margin-top:26px}
+.odsr-lista{list-style:none;margin:0;padding:0;border-top:1.5px solid var(--ink);display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0 32px}
+.odsr-t{display:grid;grid-template-columns:52px minmax(0,1fr);gap:3px 12px;align-content:start;padding:18px 0;border-bottom:1px solid var(--bd)}
+.odsr-t > *{grid-column:2}
+.odsr-n{grid-column:1;grid-row:1 / span 2;font-family:"Unbounded",system-ui,sans-serif;font-size:var(--fs-h3);font-weight:600;line-height:1;color:var(--acc)}
+.odsr-nom{font-weight:700;font-size:var(--fs-16);line-height:1.3}
+.odsr-f{font-size:var(--fs-14);line-height:1.45;color:var(--mu)}
 .odsr-u{font-size:var(--fs-13);color:var(--acc);font-weight:600}
-.odsr-nota{margin-top:16px;font-size:var(--fs-14)}
+.odsr-nota{margin-top:16px;max-width:72ch;font-size:var(--fs-14)}
 
 /* ══ CALCULADORA COMO INFORME (20 nov 2026) ═══════════════════════════════
    Tres pasos sobre papel —01 destino, 02 monto, 03 confirmar— con el lenguaje
@@ -3785,27 +3926,32 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 /* Un grupo por quien ejecuta: encabezado con logo, nombre y frase sobre una
    regla de tinta, y aire entre grupos para que se lean como fundaciones aparte. */
 .cinf-gr[hidden]{display:none}
-.cinf-gr + .cinf-gr{margin-top:30px}
-.cinf-gr-cab{display:flex;align-items:center;gap:14px;padding:14px 12px 12px;border-bottom:1px solid var(--ink)}
-.cinf-gr-logo{flex:0 0 auto;height:44px;width:auto;max-width:76px;object-fit:contain;mix-blend-mode:multiply}
-.cinf-gr-t{margin:0;min-width:0;line-height:1.3}
+/* Solo si hay otro grupo A LA VISTA encima: con un filtro o la lista plegada el
+   primero arrastraba el hueco de los escondidos. */
+.cinf-gr:not([hidden]) ~ .cinf-gr{margin-top:30px}
+/* El logo y su columna: fija y la misma en el encabezado y en las filas, para
+   que la fundación y sus programas empiecen en el mismo margen. */
+.cinf-gr-cab{display:grid;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:16px;padding:14px 12px 12px;border-bottom:1px solid var(--ink)}
+.cinf-gr-logo{width:56px;height:44px;object-fit:contain;object-position:left center;mix-blend-mode:multiply}
+.cinf-gr-t{grid-column:2;margin:0;min-width:0;line-height:1.3}
 .cinf-gr-t b{display:block;font-weight:700;font-size:var(--fs-17);color:var(--ink)}
 .cinf-gr-t span{display:block;margin-top:2px;font-family:"Fraunces",Georgia,serif;font-style:italic;font-size:var(--fs-15);color:var(--ink-soft)}
 .cinf-fila-logo{width:40px;height:40px;object-fit:contain;mix-blend-mode:multiply}
 img.cinf-fila-logo[src^="/img/icon/"],img.cinf-gr-logo[src^="/img/icon/"]{border-radius:8px}
+img.cinf-gr-logo[src^="/img/icon/"]{width:44px}
 html[data-theme="dark"] .cinf-gr-logo,html[data-theme="dark"] .cinf-fila-logo{mix-blend-mode:normal}
 html[data-theme="dark"] .cinf-gr-logo:not([src^="/img/icon/"]),html[data-theme="dark"] .cinf-fila-logo:not([src^="/img/icon/"]){background:#fff;padding:3px 5px;border-radius:3px;box-sizing:border-box}
-.cinf-fila{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) minmax(96px,auto);gap:4px 18px;align-items:center;padding:14px 12px;border-bottom:1px solid var(--bd);cursor:pointer;transition:background-color .15s ease}
+.cinf-fila{position:relative;display:grid;grid-template-columns:56px minmax(0,1fr) minmax(96px,auto);gap:4px 16px;align-items:center;padding:14px 12px;border-bottom:1px solid var(--bd);cursor:pointer;transition:background-color .15s ease}
 .cinf-fila:hover{background:var(--surface-2)}
 .cinf-fila[hidden]{display:none}
 .cinf-fila input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
 .cinf-fila.sel{border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);margin-top:-1px;z-index:1}
 .cinf-fila.sel:hover{background:transparent}
 .cinf-fila:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:-2px}
-.cinf-prog{min-width:0}
+.cinf-prog{grid-column:2;min-width:0}
 .cinf-prog b{display:block;font-weight:600;color:var(--ink);line-height:1.35}
 .cinf-sub{display:block;margin-top:2px;font-size:var(--fs-14);line-height:1.45;color:var(--mu)}
-.cinf-alc{text-align:right;min-width:0;max-width:16ch;justify-self:end;line-height:1.25}
+.cinf-alc{grid-column:3;text-align:right;min-width:0;max-width:16ch;justify-self:end;line-height:1.25}
 .cinf-alc b{display:block;font-family:var(--font-display);font-weight:600;font-size:var(--fs-h3);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cinf-alc small{display:block;margin-top:2px;font-size:var(--fs-14);color:var(--ink-soft)}
 .cinf-falta{font-size:var(--fs-14);color:var(--mu)}
@@ -3856,14 +4002,27 @@ html[data-theme="dark"] .cinf-gr-logo:not([src^="/img/icon/"]),html[data-theme="
 .cinf-s-m{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .cinf-sug button:hover{color:var(--ink)}
 .cinf-sug button[aria-pressed="true"]{color:var(--ink);font-weight:600;border-bottom:2px solid var(--ink);padding-bottom:10px}
-.cinf-uni{margin:0;padding:14px 0;font-size:var(--fs-15);line-height:1.55;color:var(--ink-soft);max-width:64ch}
+/* Los sugeridos, en una fila. Los montos solos caben también en el celular;
+   los que dicen cuántas unidades alcanzan («10 platos»), desde 560 px. */
+@container (max-width:559px){
+  .cinf-sug:not(:has(.cinf-s-m)){display:flex;justify-content:space-between;border-bottom:1px solid var(--bd)}
+  .cinf-sug:not(:has(.cinf-s-m)) button{display:block;width:auto;margin-bottom:-1px;font-size:clamp(13px,4.6cqi,15px)}
+}
+@container (min-width:560px){
+  .cinf-sug{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .cinf-sug button{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto;gap:2px;padding:12px 16px;border-left:1px solid var(--bd)}
+  .cinf-sug button:first-child{padding-left:0;border-left:0}
+  .cinf-sug button[aria-pressed="true"]{padding-bottom:11px}
+  .cinf-sug .cinf-s-m{text-align:left}
+}
+.cinf-uni{margin:0;padding:14px 0;text-wrap:pretty;font-size:var(--fs-15);line-height:1.55;color:var(--ink-soft);max-width:70ch}
 .cinf-uni b{font-weight:600;color:var(--ink)}
-.cinf-total{border-top:2px solid var(--ink);padding:22px 0 4px}
-.cinf-firma{margin:0}
+.cinf-total{border-top:2px solid var(--ink);padding:18px 0 0}
+.cinf-firma{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 20px;margin:0}
 .cinf-firma[hidden]{display:none}
-.cinf-firma-n{display:block;font-family:var(--font-display);font-weight:600;font-size:clamp(34px,calc(100cqi / (var(--len,3) * .8)),84px);line-height:1;letter-spacing:-.035em;color:var(--acc);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cinf-firma-n{display:block;font-family:var(--font-display);font-weight:600;font-size:clamp(34px,calc(100cqi / (var(--len,3) * .8)),60px);line-height:1;letter-spacing:-.035em;color:var(--acc);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cinf-firma-n small{font-size:.4em;letter-spacing:0;color:var(--mu)}
-.cinf-firma-u{display:block;margin-top:12px;font-family:"Fraunces",Georgia,serif;font-style:italic;font-weight:400;font-size:var(--fs-h3);line-height:1.3;color:var(--ink);max-width:40ch;text-wrap:pretty}
+.cinf-firma-u{flex:1 1 280px;font-family:"Fraunces",Georgia,serif;font-style:italic;font-weight:400;font-size:var(--fs-h3);line-height:1.3;color:var(--ink);max-width:40ch;text-wrap:balance}
 .cinf-firma.cinf-mueve .cinf-firma-n{animation:cinfSube .32s var(--ease)}
 @keyframes cinfSube{from{opacity:.35;transform:translateY(6px)}to{opacity:1;transform:none}}
 .cinf-firma-linea{margin:0;font-size:var(--fs-17);line-height:1.55;color:var(--ink);max-width:56ch}
@@ -3903,13 +4062,13 @@ html[data-theme="dark"] .cinf-gr-logo:not([src^="/img/icon/"]),html[data-theme="
   .cinf-banda-c{gap:2px 10px}
   .cinf-sep{display:none}
   .cinf-ver-i{margin-right:18px}
-  .cinf-fila{grid-template-columns:32px minmax(0,1fr) minmax(84px,auto);gap:2px 12px;padding:12px 4px}
+  .cinf-fila{grid-template-columns:40px minmax(0,1fr) minmax(84px,auto);gap:2px 10px;padding:12px 4px}
   .cinf-fila-logo{width:32px;height:32px}
-  .cinf-gr-cab{padding:12px 4px 10px}
-  .cinf-gr-logo{height:36px}
-  .cinf-fila.sel{padding:12px 6px}
+  .cinf-gr-cab{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:12px 4px 10px}
+  .cinf-gr-logo{width:40px;height:36px}
+  img.cinf-gr-logo[src^="/img/icon/"]{width:36px}
   .cinf-alc{max-width:13ch}
-  .cinf-fila-monto{grid-template-columns:minmax(0,1fr);gap:6px}
+  .cinf-fila-monto{grid-template-columns:minmax(0,1fr);gap:14px}
   .cinf-nota-monto{display:none}
   .cinf-monto{justify-content:flex-start}
   .cinf-monto input{text-align:left}
@@ -3921,6 +4080,9 @@ html[data-theme="dark"] .cinf-gr-logo:not([src^="/img/icon/"]),html[data-theme="
 .rinf-ver{border-top:2px solid var(--ink);padding-top:14px}
 .rinf-lista{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--bd)}
 .rinf-ent{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"cab izq prog";gap:0 40px;padding:32px 0 36px;border-bottom:1px solid var(--bd)}
+/* Con foto, la cabecera pasa arriba, a lo ancho, sobre las mismas tres columnas:
+   el nombre sigue en el margen y la foto queda junto a los datos y los programas. */
+.rinf-confoto{grid-template-areas:"cab cab cab" "fig izq prog";row-gap:22px}
 .rinf-ent[hidden]{display:none}
 .rinf-cab{grid-area:cab;min-width:0}
 .rinf-tit{display:flex;align-items:center;gap:16px}
@@ -3932,7 +4094,7 @@ html[data-theme="dark"] .rinf-logo{mix-blend-mode:normal;background:#fff;padding
 .rinf-nom{margin:0;font-family:"Inter",system-ui,sans-serif;font-weight:600;font-size:var(--fs-h4);line-height:1.25;letter-spacing:-.01em;color:var(--ink);text-wrap:balance}
 .rinf-ins{margin:8px 0 0;font-size:var(--fs-14);line-height:1.45;color:var(--ink-soft)}
 .rinf-frase{margin:12px 0 0;font-family:"Fraunces",Georgia,serif;font-style:italic;font-size:var(--fs-h4);line-height:1.4;color:var(--ink-soft)}
-.rinf-fig{margin:22px 0 0}
+.rinf-fig{grid-area:fig;margin:0}
 .rinf-foto{aspect-ratio:4/3;overflow:hidden;background:var(--bds)}
 .rinf-foto img{width:100%;height:100%;object-fit:cover;display:block}
 .rinf-fig figcaption{margin-top:8px;font-size:var(--fs-13);line-height:1.5;color:var(--mu)}
@@ -3942,17 +4104,18 @@ html[data-theme="dark"] .rinf-logo{mix-blend-mode:normal;background:#fff;padding
 .rinf-datos dt{font-size:var(--fs-14);color:var(--mu);line-height:1.5}
 .rinf-datos dd{margin:0;font-size:var(--fs-15);line-height:1.5;color:var(--ink-soft)}
 .rinf-pie-ent{margin:16px 0 0}
-.rinf-ficha{font-size:var(--fs-15);font-weight:600;text-decoration:none;color:var(--acc);border-bottom:1px solid currentColor;padding:8px 0 1px}
+.rinf-ficha{position:relative;font-size:var(--fs-15);font-weight:600;text-decoration:none;color:var(--acc);border-bottom:1px solid currentColor;padding:8px 0 1px}
 .rinf-ficha:hover{border-bottom-width:2px}
+.rinf-ficha::after{content:"";position:absolute;inset:-9px 0 -8px}
 .rinf-prog{grid-area:prog;min-width:0}
 .rinf-mini{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
 .rinf-mini li[hidden]{display:none}
-.rinf-mini button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 16px;width:100%;min-height:44px;padding:12px 0;background:none;border:0;border-bottom:1px solid var(--bd);text-align:left;cursor:pointer;font:inherit;color:var(--ink)}
+.rinf-mini button,.rinf-mini a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 16px;width:100%;min-height:44px;padding:12px 0;background:none;border:0;border-bottom:1px solid var(--bd);text-align:left;cursor:pointer;font:inherit;color:var(--ink)}
 .rinf-m-t b{display:block;font-weight:600;line-height:1.35}
 .rinf-m-t span{display:block;font-size:var(--fs-14);color:var(--ink-soft);line-height:1.45}
 .rinf-m-c{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rinf-m-c i{font-style:normal;margin-left:6px;color:var(--acc)}
-.rinf-mini button:hover .rinf-m-t b,.rinf-mini button:focus-visible .rinf-m-t b{text-decoration:underline;text-underline-offset:4px}
+.rinf-mini :is(button,a):hover .rinf-m-t b,.rinf-mini :is(button,a):focus-visible .rinf-m-t b{text-decoration:underline;text-underline-offset:4px}
 .rinf-mas{margin:12px 0 0;font-size:var(--fs-15)}
 .rinf-sincosto{margin:0;padding-top:12px;border-top:1px solid var(--ink);font-size:var(--fs-15);line-height:1.5;color:var(--ink-soft)}
 .rinf-sincosto b{color:var(--ink)}
@@ -3961,13 +4124,18 @@ html[data-theme="dark"] .rinf-logo{mix-blend-mode:normal;background:#fff;padding
 .rinf-vacio[hidden]{display:none}
 .rinf-pie{margin:22px 0 0;max-width:72ch;font-size:var(--fs-14);line-height:1.55;color:var(--mu)}
 @media (max-width:1040px){
-  .rinf-ent{grid-template-columns:minmax(0,260px) minmax(0,1fr);grid-template-areas:"cab izq" "cab prog";gap:0 32px}
+  .rinf-mini li:last-child :is(button,a){border-bottom:0}
+  .rinf-ent{grid-template-columns:minmax(0,260px) minmax(0,1fr);grid-template-areas:"cab izq" "prog prog";gap:0 32px}
+  .rinf-confoto{grid-template-areas:"cab cab" "fig izq" "prog prog";row-gap:22px}
   .rinf-prog{margin-top:24px}
+  .rinf-confoto .rinf-prog{margin-top:2px}
 }
 @media (max-width:720px){
   .rinf-ent{grid-template-columns:minmax(0,1fr);grid-template-areas:"cab" "izq" "prog";padding:28px 0}
+  .rinf-confoto{grid-template-areas:"cab" "fig" "izq" "prog";row-gap:0}
+  .rinf-fig{margin-top:22px}
   .rinf-izq{margin-top:20px}
-  .rinf-prog{margin-top:22px}
+  .rinf-prog,.rinf-confoto .rinf-prog{margin-top:22px}
 }
 @media (prefers-reduced-motion:reduce){
   .cinf-alc b.cinf-cambia,.cinf-firma.cinf-mueve .cinf-firma-n{animation:none}
@@ -3976,10 +4144,10 @@ html[data-theme="dark"] .rinf-logo{mix-blend-mode:normal;background:#fff;padding
 }
 
 /* LA GUAJIRA Y LA ENTREGA EN LETICIA (18 dic 2026, pedido de Sebas).
-   Leticia ya se entregó: lo principal bajo los árboles es el fondo general de
-   Uribia, con la foto de la Alta Guajira y los montos como botones grandes. La
-   galería de la entrega va después, en papel crema, y la vitrina de fichas
-   entregadas lleva el filo dorado de lo cumplido en vez del rojo de lo urgente. */
+   Primero la entrega, después los árboles y, solo con la campaña abierta, el
+   fondo general de Uribia, con la foto de la Alta Guajira y los montos como
+   botones grandes. La vitrina de fichas entregadas lleva el filo dorado de lo
+   cumplido en vez del rojo de lo urgente. */
 .rg-guajira{padding-top:8px}
 .rg-gua{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:44px;align-items:center}
 .rg-gua-foto{margin:0;border-radius:var(--r);overflow:hidden;aspect-ratio:4/5;background:var(--plata-suave)}
@@ -3991,7 +4159,6 @@ html[data-theme="dark"] .rinf-logo{mix-blend-mode:normal;background:#fff;padding
 .rg-gua-mv{font-size:var(--fs-18,1.125rem);font-weight:800;font-variant-numeric:tabular-nums}
 .rg-gua-mn{font-size:var(--fs-13);font-weight:500;opacity:.85}
 .rg-gua-nota{margin:14px 0 0;font-size:var(--fs-13);max-width:56ch}
-.rg-entrega .lead{max-width:64ch}
 /* Tres filas de cuatro columnas, todas de la misma altura: las fotos y los
    videos se recortan al centro para que no queden huecos. En el celular, una
    tira que se desliza de lado con cada pieza en su proporción. */
@@ -4032,3 +4199,272 @@ html[data-theme="dark"] footer{border-top:1px solid var(--bd)}
 #rep select,#of select{padding-right:38px}
 /* La persona de la derecha quedaba cortada por el cuello. */
 #page-rastrea .foto-banda img{object-position:center 100%}
+
+
+/* ============ Impacto, Medición, ImpactOS, Teoría de cambio y Estándares (27 dic 2026) ============ */
+/* ANATOMÍA DE UN REGISTRO: el valor, a la izquierda y siempre en la misma línea.
+   Con flex y `text-align:right`, un valor largo caía al renglón de abajo y dejaba
+   una palabra suelta en el borde. Solo aquí: en /donar es un resumen corto. */
+#page-impactos .rec-item{display:grid;grid-template-columns:2fr 3fr;gap:2px 24px}
+#page-impactos .rec-item dd{text-align:left}
+#page-impactos .rec-note{margin:0;max-width:none}
+@media(max-width:600px){#page-impactos .rec-item{grid-template-columns:minmax(0,1fr)}}
+
+/* COLUMNAS CON FILETE: tres textos cortos del mismo rango, sin caja. Las usan
+   Estándares y el cierre de Teoría de cambio (ahí es un <dl>). */
+.col-filete{margin:28px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 36px}
+.col-filete>div{padding:18px 0 0;border-top:1.5px solid var(--ink)}
+.col-filete :is(h3,dt){margin:0 0 6px;font-size:var(--fs-17);font-weight:700;line-height:1.35;color:var(--ink)}
+.col-filete :is(p,dd){margin:0;font-size:var(--fs-15);line-height:1.6;color:var(--ink-soft);text-wrap:pretty}
+.band .col-filete>div{border-top-color:var(--on-dark-4)}
+.band .col-filete h3{color:var(--on-dark)}
+.band .col-filete p{color:var(--on-dark-3)}
+@media(max-width:760px){.col-filete{grid-template-columns:minmax(0,1fr);gap:26px}}
+
+/* LOS NUEVE COMPROMISOS: el texto, a renglón de lectura. Va aparte de .med-tbl
+   porque esa la usan también Medición, el panel y js/mmc.js. */
+@media(min-width:701px){
+  .std-tbl{font-size:var(--fs-15)}
+  .std-tbl :is(th,td):first-child{width:24%;text-wrap:pretty}
+  .std-tbl :is(th,td):last-child{padding-right:0;text-align:right;white-space:nowrap}
+  .std-tbl td{padding-top:18px;padding-bottom:18px;line-height:1.6}
+  .std-tbl td>span:not(.med-et):not(.tag){display:block;max-width:66ch}
+}
+/* Sin palabras sueltas en el último renglón de los párrafos de estas páginas. */
+:is(#page-medicion,#page-estandares,#page-teoria-de-cambio) p,.std-tbl td{text-wrap:pretty}
+
+/* ============ De noche, Quejas, Transparencia, enlaces y recorrido (27 dic 2026) ============ */
+/* ---- De noche (27 dic 2026) ----
+   `.band` pintaba --ink-deep (#111B15) sobre un fondo #0F1613: 1,04:1, la banda
+   no existía. Sube a --gl, como .home-hub. Texto medido sobre #1D2F24: --on-dark
+   14,2 · -2 10,6 · -3 7,7 · -4 5,4 · --brote 7,8; dentro de sus tarjetas, 11,4 ·
+   8,8 · 6,5 · 4,7 · 6,3. Todo AA. */
+html[data-theme="dark"] .band{background:var(--gl)}
+/* En #apadrinar esta va pegada a una banda y quedaban en un solo bloque. */
+html[data-theme="dark"] .mmc-donar-sec{background:var(--surface-2)}
+html[data-theme="dark"] .band .btn-w{background:var(--ink);color:var(--ink-deep);border-color:var(--ink)}
+html[data-theme="dark"] .band .btn-w:hover{background:var(--on-dark);border-color:var(--on-dark)}
+/* Los radios los dibuja el navegador y salían como cinco bolas blancas. El
+   formulario de regalos se queda claro: esa página es blanca también de noche. */
+html[data-theme="dark"] .ally-check input[type=radio]{color-scheme:dark}
+html[data-theme="dark"] #page-regalos .ally-check input[type=radio]{color-scheme:light}
+/* El panel de pago, con la superficie y el filete de las demás tarjetas. */
+html[data-theme="dark"] .calc.cinf-pago{background:var(--surface);border:1px solid var(--bd)}
+
+/* ---- Quejas: la ruta confidencial ---- */
+/* Tres opciones, tres columnas: la tercera quedaba sola en su renglón. */
+@media(min-width:641px){.ally-mods:has(> :nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
+#page-quejas .rep-list{margin-left:0}
+#page-quejas .ally-form .btn{margin-top:10px}
+#qj-conf :is(p,li){text-wrap:pretty}
+.qj-salir{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin:22px 0 26px}
+.qj-salir .btn{flex:none;border-color:var(--ink)}
+.qj-salir p{flex:1 1 300px;margin:0;font-size:var(--fs-14);line-height:1.5}
+/* Las líneas de emergencia, sin caja: regla de tinta, una fila por línea y el
+   número como enlace que marca. */
+.qj-ya{margin:30px 0 36px;border-top:2px solid var(--ink);padding-top:16px}
+.prose .qj-ya h3{margin:0 0 10px;font-size:var(--fs-h4)}
+#page-quejas .qj-ya .rep-list{margin:0}
+.qj-ya .rep-list li{margin:0;padding:12px 0;border-top:1px solid var(--bd);font-size:var(--fs-16);line-height:1.5;color:var(--ink)}
+.qj-ya .rep-list li:last-child{border-bottom:1px solid var(--bd)}
+.qj-ya .rep-list li::before{content:none}
+/* En línea y no en bloque: así el punto y la coma no se separan del número. */
+.qj-ya a{padding:13px 4px;margin:0 -4px;color:var(--acc);font-weight:700;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+
+/* ---- Transparencia en tableta ---- */
+/* Con el índice al lado queda poca hoja: la última columna crece para que
+   «Descargar PDF» quepa en un renglón. */
+@media screen and (min-width:761px) and (max-width:1100px){
+  .inf-tabla thead th:last-child{width:25%}
+  .inf-docs li{grid-template-columns:minmax(0,1fr) max(25%,7.4rem)}
+}
+@media screen and (min-width:761px) and (max-width:940px){.inf-tabla thead th:first-child{width:31%}}
+
+/* ---- Transparencia en el celular ---- */
+@media screen and (max-width:760px){
+  /* El NIT, por encima de la ventana de ALMA: menos aire arriba y su nota
+     después del número. */
+  .inf-cab{padding-bottom:28px}
+  .inf-sec:has(.inf-nit) .inf-lado{display:contents}
+  .inf-sec:has(.inf-nit) .inf-lado .inf-nota{order:1;margin:0}
+  /* Cada obligación en dos renglones: qué es, y debajo ante quién y dónde. */
+  .inf-tabla,.inf-tabla :is(thead,tbody){display:block}
+  .inf-tabla tr{display:grid;grid-template-columns:minmax(0,1fr) 38%;column-gap:20px}
+  .inf-tabla tbody tr{padding:14px 0;border-bottom:1px solid var(--bd)}
+  .inf-tabla thead tr{border-bottom:1px solid var(--ink)}
+  .inf-tabla thead th:is(:first-child,:last-child){width:auto}
+  .inf-tabla thead th{border:0;padding:0 0 10px}
+  .inf-tabla thead th:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .inf-tabla tbody :is(th,td){padding:0;border:0}
+  .inf-tabla tbody th{grid-column:1/-1;margin-bottom:4px;font-size:var(--fs-16);font-weight:600}
+  .inf-docs li{grid-template-columns:minmax(0,1fr) auto}
+}
+
+/* ============ Pasos, Voluntariado, Membresías, Empresas, Gratitud y formularios (27 dic 2026) ============ */
+/* Pasos de título corto (Empresas, Gratitud): en fila desde 900 px, con el
+   numeral arriba y una sola regla de tinta, como .inf-pasos en Transparencia. */
+@media(min-width:900px){
+  .steps-fila{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .steps-fila .step{display:block;padding:14px 28px 0 0;border-top:1px solid var(--ink)}
+  .steps-fila .card-link{margin-top:8px;text-wrap:balance}
+  .steps-fila .step::before{display:block;margin-bottom:14px}
+}
+#page-donar .step h3{font-size:var(--fs-17)}
+
+/* Las poblaciones son texto: con borde, fondo y radio parecían filtros. */
+.pob{list-style:none;margin:26px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 24px}
+/* En el HUB va dentro de .prose, que sangra las listas y las corta a 672 px. */
+#hub-pob{max-width:none;margin:26px 0 0}
+.pob>li{margin:0;padding:12px 0 22px;border-top:1px solid var(--bd);font-size:var(--fs-15);font-weight:600;line-height:1.35;color:var(--ink)}
+@media(max-width:899px){.pob{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}}
+
+/* UNA SOLA FICHA OCUPA EL ANCHO. Con dos o más vuelve la rejilla. */
+@media(min-width:761px){
+  #empresas-grid:has(>:only-child),.grat-grid:has(>:only-child){grid-template-columns:minmax(0,1fr)}
+  :is(.pcard-emp,.grat-card):only-child{background:none;border:0;border-top:1.5px solid var(--ink);border-radius:0;padding:26px 0}
+  .pcard-emp:only-child{gap:24px}
+  .pcard-emp:only-child .pcard-logo{width:88px;height:88px}
+  .pcard-emp:only-child .pcard-body{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:2px 48px;justify-items:start}
+  .pcard-emp:only-child .pcard-body>:not(.emp-recips){grid-column:1}
+  .pcard-emp:only-child .pcard-body b{font-size:var(--fs-h4)}
+  .pcard-emp:only-child .emp-recips{grid-column:2;grid-row:1 / span 4;margin:0}
+  .pcard-emp:only-child .emp-recip{font-size:var(--fs-17);line-height:1.5}
+  .grat-card:only-child{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:6px 48px;align-items:start}
+  .grat-card:only-child .grat-card-head{grid-row:1 / span 2;gap:20px;margin:0}
+  .grat-card:only-child .grat-logo{width:88px;height:88px}
+  .grat-card:only-child h3{font-size:var(--fs-h4)}
+  .grat-card:only-child .grat-benefit{margin:0;padding:0;background:none;border-radius:0;font-size:var(--fs-h4);line-height:1.35}
+  .grat-card:only-child .grat-meta{grid-column:3;grid-row:1 / span 2;gap:14px}
+  .grat-card:only-child .grat-card-more{grid-column:2;grid-row:2;margin-top:8px}
+}
+/* En tableta el nombre va arriba: en tres columnas quedaba en cuatro renglones. */
+@media(min-width:761px) and (max-width:1000px){
+  .grat-card:only-child{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}
+  .grat-card:only-child .grat-card-head{grid-area:1 / 1 / auto / -1;margin-bottom:12px}
+  .grat-card:only-child .grat-benefit{grid-area:2 / 1}
+  .grat-card:only-child .grat-card-more{grid-area:3 / 1}
+  .grat-card:only-child .grat-meta{grid-area:2 / 2 / span 2}
+}
+/* La fecha y la lista de Reportar medían 51 y 50 px; los demás campos, 44. */
+#rep :is(select,input[type=date]){height:44px;padding:0 38px 0 14px}
+#rep input[type=date]{padding-right:14px}
+/* La raya iba 5 px por encima de la línea que acompaña. */
+.vol-care li::before{top:27px}
+/* `.camino .card-link` la anulaba: en inglés se salía 13 px a 768. */
+.camino.camino-sin .card-link{white-space:normal}
+.emp-grat{margin-top:26px}
+.emp-grat h3{line-height:1.3;margin-bottom:3px}
+.emp-grat-ir{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+.emp-grat-ir .card-link{margin-top:0}
+
+/* ============ HUB SOCIAL y Social Fest (27 dic 2026) ============ */
+/* HUB, índice con foto: la cabecera usa las mismas columnas que la fila de abajo. */
+@media (min-width:1041px){
+  .rinf-confoto .rinf-cab{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:0 40px;align-items:center}
+  .rinf-confoto .rinf-tit{grid-row:1 / span 3}
+  .rinf-confoto .rinf-ins,.rinf-confoto .rinf-frase{grid-column:2;margin:0}
+}
+/* HUB, «La red ya forma»: la fundación una vez, al margen, y sus programas al
+   lado con el texto completo. Mismas columnas que el índice de la red. */
+.form-red{margin-top:28px;border-top:2px solid var(--ink)}
+.form-gr{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:0 40px;align-items:baseline;padding:28px 0 14px;border-bottom:1px solid var(--bd)}
+.form-gr .ficha-prog{grid-template-columns:repeat(2,minmax(0,1fr))}
+.form-gr .fprog{border-top:0;padding:0 0 22px}
+.form-gr .fprog:only-child{grid-column:1/-1;max-width:66ch}
+.form-gr .fprog h4{margin:0 0 6px;font-size:var(--fs-16);color:var(--ink)}
+.form-gr .fprog p{text-wrap:pretty}
+@media (max-width:1040px){
+  .form-gr{grid-template-columns:minmax(0,1fr);gap:18px}
+  .form-gr-cab{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px}
+  .form-gr-cab .rinf-pie-ent{margin:0}
+}
+@media (max-width:640px){.form-gr .ficha-prog{grid-template-columns:minmax(0,1fr)}}
+
+/* ============ Donar, Rastrea y Apadrinamiento (27 dic 2026) ============ */
+/* Donar: la mujer y el burro quedan a la derecha del panel en todos los anchos. */
+#page-donar .foto-banda img{object-position:8% 82%}
+@media(max-width:759px){
+  #page-donar .foto-banda img{object-position:center}
+  /* La esquina derecha, más cerca: son las dos personas de la brigada. */
+  #page-rastrea .foto-banda img{width:135%;max-width:none;margin-left:-35%;object-position:center 68%}
+}
+/* «Otras formas de aportar» en la rejilla de los tres pasos. */
+.otras{margin-top:28px}
+.otras .cinf-sec{border-top-width:1.5px;padding-bottom:44px}
+.otras .cinf-sec:last-child{padding-bottom:0}
+.pay-rep{margin:16px 0 0}
+.pay-nota{margin:10px 0 0;max-width:62ch;font-size:var(--fs-14);line-height:1.6}
+.pay-nota:first-child{margin-top:0}
+@media(max-width:720px){
+  .pay-row{grid-template-columns:9.1em minmax(0,1fr);gap:4px 12px;font-size:var(--fs-14)}
+  .pay-row b{font-size:var(--fs-16)}
+  .pay-cta{column-gap:8px}
+  .pay-cta .copy{padding:5px 12px}
+}
+/* El cierre de Donar: tres asientos. El primero no tiene enlace y su texto toma
+   el ancho libre; el último lleva dos salidas. */
+#page-donar .step p,#page-donar .camino p{text-wrap:pretty}
+#page-donar .camino>p:last-child{grid-column:2/-1;max-width:72ch}
+.camino-dos{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 24px;justify-self:end}
+.camino-dos .card-link{line-height:1.5}
+@media(min-width:761px){
+  #page-donar .camino .card-link{margin:-12px 0}
+  #page-donar .camino{grid-template-columns:minmax(180px,220px) minmax(0,1fr) auto;column-gap:48px}
+}
+@media(max-width:760px){#page-donar .camino>p:last-child{grid-column:1}.camino-dos{justify-self:start}}
+
+/* ============ Brigada y Regalos (27 dic 2026) ============ */
+/* BRIGADA: la cifra y los datos del sismo, a dos columnas y sin caja. */
+.brig-datos{display:grid;gap:36px;margin-top:clamp(40px,5vw,60px)}
+#page-brigada .rec-ledger{margin:0;padding:16px 0 0;background:none;border:0;border-top:2px solid var(--ink);border-radius:0}
+#page-brigada .rec-list{margin:0}
+#page-brigada .rec-item{display:grid;grid-template-columns:98px minmax(0,1fr);gap:4px 12px}
+#page-brigada .rec-item dd{text-align:left}
+/* Las mismas columnas de `.cab-foto`: los datos del sismo caen justo debajo de la foto. */
+@media (min-width:861px){.brig-datos{grid-template-columns:1.1fr .9fr;gap:clamp(28px,4.5vw,64px)}}
+@media (min-width:480px){#page-brigada .rec-item{grid-template-columns:2fr 3fr;column-gap:16px}}
+#page-brigada .lead{color:var(--ink-soft)}
+#page-brigada p{text-wrap:pretty}
+/* El cierre: lo que terminó y lo que sigue, lado a lado, con los botones en la misma línea. */
+.brig-cierre{display:grid;gap:44px}
+.brig-fin{display:flex;flex-direction:column;align-items:flex-start;border-top:2px solid var(--ink);padding-top:18px}
+.brig-fin-p{font-size:var(--fs-17);line-height:var(--lh-snug);max-width:54ch;margin:0 0 20px;color:var(--ink-soft)}
+.brig-fin .cta-actions{justify-content:flex-start;margin-top:auto}
+.brig-fin .btn-g{border:1.5px solid transparent}
+@media (min-width:861px){.brig-cierre{grid-template-columns:1fr 1fr;gap:clamp(28px,4.5vw,64px)}}
+/* LO ENTREGADO VA PRIMERO (27 dic 2026): la cifra a un lado, en el rojo de la
+   página, y el relato al otro. Los árboles, que son metas, van después y con
+   números más pequeños. */
+.rg-ent-cab{display:grid;gap:22px}
+.rg-ent-cab .hizo-n{color:var(--rojo);font-size:var(--fs-display)}
+.rg-ent-cab .lead{max-width:60ch;margin-bottom:0;text-wrap:pretty}
+@media (min-width:861px){.rg-ent-cab{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4.5vw,64px);align-items:end}}
+
+/* ============ Lo que encontró la revisión cruzada (27 dic 2026) ============ */
+/* El cuidado abre con tinta, como los pasos. */
+.vol-care{border-top:1.5px solid var(--ink)}
+/* Una sola regla por cambio de bloque: la de tinta de la sección. */
+.inf-niveles>.inf-nivel:last-child,.inf-filas>.inf-fila:last-child{border-bottom:0}
+@media screen and (min-width:761px){
+  .inf-sec .inf-cuerpo:is(.inf-niveles,.inf-filas),.inf-sec .inf-cuerpo>.inf-filas:first-child{border-top:0}
+  .inf-sec .inf-cuerpo:is(.inf-niveles,.inf-filas)>:first-child,.inf-sec .inf-cuerpo>.inf-filas:first-child>:first-child{padding-top:0}
+}
+/* El programa elegido terminaba cortado a media letra. */
+.field select{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:899px){#page-contacto .grid.g2{row-gap:44px}}
+/* Las etiquetas de Contacto y Mi aporte, como las de los demás formularios. */
+#page-contacto .field label,#page-mi-aporte .field label{font-size:var(--fs-14);font-weight:600;color:var(--ink-soft)}
+/* Proyectos en tableta. */
+@media(min-width:761px) and (max-width:1000px){
+  #pry-cerr .pry-cuerpo{grid-template-columns:minmax(0,180px) minmax(0,1fr);column-gap:24px}
+  #pry-cerr .pry-foto{flex-basis:160px}
+}
+@media(min-width:706px) and (max-width:1043px){
+  #pry-perm .pry-p:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row}
+  #pry-perm .pry-p:last-child:nth-child(odd) .pry-foto{flex:0 0 calc(50% - 9px)}
+}
+.ey+.caminos{margin-top:0}
+/* Palabras sueltas al final de un renglón. */
+.inf-lado h2,.inf-fila dt,.hizo-q,.pry-cifra span{text-wrap:balance}
+:is(#page-transparencia,#page-proyectos,#page-origen,#page-impacto) :is(p,dd){text-wrap:pretty}
+@media screen{#page-transparencia .inf-wrap{padding-bottom:32px}}

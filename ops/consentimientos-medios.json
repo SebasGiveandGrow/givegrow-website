@@ -2,7 +2,7 @@
   "_doc": "Registro de consentimientos de medios publicados — Fundación Give&Grow International (Ley 1581 de 2012). Este registro NO contiene nombres de las personas retratadas por tratarse de un repositorio público; la documentación de soporte (autorizaciones de padres/acudientes y avales comunitarios) reposa en el archivo físico y digital privado de la fundación bajo custodia del representante legal. `archivos` nombra el archivo de img/jornadas/ o de img/ (benef_*, campo_*); sus variantes (m/, thumb/, sufijos _800, _1400, _movil…) quedan cubiertas por el mismo nombre raíz. `menores: true` marca las entradas con niñas o niños identificables. `publicado: false` = consentimiento registrado de un medio que aún no está en el sitio. El check #25 de scripts/validate.mjs falla si una imagen de img/jornadas/ o una benef_*/campo_* no tiene entrada aquí, o si una entrada publicada nombra un archivo que ya no existe.",
   "responsable_custodia": "Representante legal — Fundación Give&Grow International",
   "contacto_habeas_data": "sebas@thegiveandgrowproject.org",
-  "ultima_actualizacion": "2026-12-18",
+  "ultima_actualizacion": "2026-12-27",
   "jornadas": [
     {
       "id": "mayores-2023-05",
@@ -23,6 +23,7 @@
         "guajira_sonrisa.webp", "guajira_hermanas.webp", "guajira_panoleta.webp",
         "guajira_atardecer.webp", "guajira_bebe.webp", "guajira_territorio.webp", "guajira_jornada.webp",
         "guajira_territorio_banda_800.webp", "guajira_territorio_banda_1400.webp",
+        "guajira_territorio_donar_900.webp", "guajira_territorio_donar_1130.webp",
         "hero_futbol_800.webp", "hero_futbol_1100.webp", "hero_futbol_1400.webp", "hero_futbol_2000.webp",
         "banner_atardecer_800.webp", "banner_atardecer_1200.webp", "banner_atardecer_2000.webp", "banner_atardecer_movil.webp",
         "origen_abuela.webp",
@@ -72,7 +73,7 @@
       "fecha": "2026-11-18",
       "consentimiento": "autorización escrita en la Sección 7 del cuestionario de la fundación (18 nov 2026), firmada por su Representante Legal Suplente",
       "menores": false,
-      "archivos": ["entropika_agua_filtrada.webp", "entropika_tuberia.webp", "entropika_granizal.webp"]
+      "archivos": ["entropika_agua_filtrada.webp", "entropika_tuberia.webp", "entropika_granizal.webp", "entropika_granizal_460.webp", "entropika_granizal_680.webp", "entropika_granizal_movil.webp"]
     },
     {
       "id": "aliada-entropika-familias",

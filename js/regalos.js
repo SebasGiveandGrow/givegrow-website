@@ -400,7 +400,7 @@ function rgPintaZonas(){
   caja.innerHTML = (d.zonas || []).map(function(z, k){
     /* Una zona ya entregada no escribe estas cifras: son las del registro de
        pedidos (en especie + financiados), y lo entregado lo dice su acta, más
-       abajo en la misma página (513 en Leticia). */
+       arriba en la misma página (513 en Leticia). */
     var meta = Number(z.meta) || 0, ent = Math.min(z.entregados, meta), fin = Math.min(z.financiados, meta);
     var nombre = rgIngles() ? z.nombre_en : z.nombre_es;
     return '<div class="rg-zona">' +

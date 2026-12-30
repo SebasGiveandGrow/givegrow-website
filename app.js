@@ -785,6 +785,8 @@ var I18N = {
     "hub.hero.f1":"Verificación una a una",
     "hub.hero.f2":"Convenio gratuito",
     "hub.hero.f3":"Acta y número de guía",
+    "hub.foto.alt":"Casas de ladrillo, madera y techos de zinc que suben por la ladera de la vereda Granizal, en Bello",
+    "hub.foto.pie":"Vereda Granizal, en Bello. Foto: Fundación Entropika, publicada con su autorización.",
     "hub.intro.p1":"Un HUB es un punto de encuentro: un lugar donde se conectan personas, recursos y capacidades que por separado no se encontrarían. No reemplaza a quienes ya trabajan; los articula para que su esfuerzo llegue más lejos.",
     "hub.intro.t2":"Entonces, ¿qué es el HUB SOCIAL de Give&Grow?",
     "hub.intro.p2":"Es nuestro motor operativo en terreno: el puente que conecta la generosidad de donantes y empresas con fundaciones de base verificadas, de forma trazable y sostenible. Recibes recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en tu rastreo cuando la fundación entrega.",
@@ -795,7 +797,6 @@ var I18N = {
     "hub.aporta.t":"Fundaciones que fortalecen el HUB SOCIAL",
     "hub.aporta.p":"No todas las aliadas entran a recibir. Algunas fundaciones suman capacidades, servicios y conocimiento que hacen más fuerte al HUB SOCIAL y a Give&Grow — y así llegan mejor a las comunidades.",
     "hub.aporta.empty":"Estamos formalizando las primeras aliadas que aportan al HUB SOCIAL. Aquí verás qué le entrega cada una — con evidencia, no promesas.",
-    "net.type.foundation.aporta":"Aliada que aporta",
     "hub.routes.ey":"Cómo operamos",
     "hub.t":"Cinco rutas. Un solo propósito.",
     "hub.lead":"El centro operativo donde alianzas, donaciones e impacto se encuentran.",
@@ -851,7 +852,6 @@ var I18N = {
     "emp.p1.t":"Padrinazgo de Impacto",
     "emp.p1.p":"Defines un presupuesto y, con la Calculadora de Impacto, lo traduces en unidades reales y verificables. Recibes certificado de donación y reporte de impacto con evidencia.",
     "emp.p2.t":"Impact Journey",
-    "emp.p2.p":"Voluntariado corporativo en doble vía: tu equipo va a conocer la realidad de una comunidad del HUB SOCIAL, y esa comunidad viene a tu empresa a conocer la vida de quienes trabajan en ella y cómo se llega hasta ahí. Ya hicimos las primeras jornadas con donantes individuales; ahora estamos abriendo el formato a equipos de empresa — escríbenos para diseñar la primera.",
     "emp.p3.t":"Alianza a medida",
     "emp.p3.p":"Un canal abierto para co-crear juntos programas, campañas o formas de cooperación ajustadas a la realidad de tu empresa.",
     "nav.voluntariado":"Voluntariado e Impact Journey",
@@ -1157,8 +1157,8 @@ var I18N = {
     "hizo.brig.a":"Ver la brigada",
     "imp.fotos.t":"Fotos de terreno",
     "imp.fotos.todas":"Ver las {n} fotos",
-    "track.real.t":"Una entrega que ya puedes ver:",
-    "track.real.p":"el 8 de diciembre de 2026 llegaron 513 regalos al Amazonas.",
+    "track.real.t":"Una entrega que ya puedes ver",
+    "track.real.p":"8 de diciembre de 2026, en Leticia y San Antonio de los Lagos.",
     "alma.placeholder":"Escribe tu pregunta...",
     "hero.imgalt":"Padre e hijo juegan con un balón entregado en jornada, en su comunidad wayuu de la Alta Guajira",
     "banner.ey":"La Guajira · enero de 2025 · trabajo de campo del fundador, antes de constituir la Fundación",
@@ -1191,6 +1191,7 @@ var I18N = {
     "don.cta.b2":"Escribirnos",
     "alma.fab":"Habla con ALMA, nuestra asistente",
     "journey.t":"El recorrido",
+    "journey.prev":"Anterior",
     "journey.next":"Siguiente",
     "journey.done":"Recorrido completo. Gracias por conocernos de principio a fin.",
     "nav.inicio":"Inicio",
@@ -1431,9 +1432,15 @@ var I18N = {
     "qjc.t":"Conductas inapropiadas, abuso o corrupción",
     "qjc.lead":"Si alguien que actúa en nombre de Give&Grow —equipo, voluntario, ingeniero, fundación aliada o proveedor— se comportó de forma inapropiada, pidió algo a cambio de la ayuda, abusó de alguien o manejó mal los recursos, puedes contarlo aquí.",
     "qjc.ya.t":"Si alguien está en peligro ahora",
-    "qjc.ya.123":"Emergencias: línea 123.",
-    "qjc.ya.141":"Para proteger a un niño, niña o adolescente: línea 141 del ICBF, gratuita.",
-    "qjc.ya.155":"Violencia contra las mujeres: línea 155.",
+    /* Cada frase va partida para que el número sea un enlace que marca. Leída de
+       corrido es la misma de siempre: no cambiarle ni una palabra. */
+    "qjc.ya.123":"Emergencias:",
+    "qjc.ya.123n":"línea 123",
+    "qjc.ya.141":"Para proteger a un niño, niña o adolescente:",
+    "qjc.ya.141n":"línea 141",
+    "qjc.ya.141f":" del ICBF, gratuita.",
+    "qjc.ya.155":"Violencia contra las mujeres:",
+    "qjc.ya.155n":"línea 155",
     "qjc.salir":"Salir rápido de esta página",
     "qjc.salir.n":"Te lleva a un buscador y esta página no queda al volver atrás. No borra el historial del navegador: si te preocupa, usa una ventana privada.",
     "qjc.pasa.t":"Qué pasa después de enviarlo",
@@ -1881,7 +1888,6 @@ var I18N = {
     "brig.foto.alt":"Muro colapsado y escombros frente a una casa en El Águila, agosto de 2026",
     "brig.foto.pie":"El Águila, agosto de 2026. Un muro colapsado en una de las zonas que recorrió la brigada.",
     "brig.est.rango":"Del 24 al 27 de agosto de 2026",
-    "brig.est.despues":"12,5 toneladas despachadas, según el inventario de carga.",
     /* SIN FECHA PARA LAS ACTAS (decisión de Sebas, 14 oct 2026): brig.lead,
        brig.est.p, brig.sec.nota y calc.brigada.nota dicen «cuando estén revisadas»
        en vez de prometer un día; una fecha publicada es un compromiso que se puede
@@ -2558,6 +2564,7 @@ var I18N = {
     "rg.ent.alt2":"Una joven sostiene a una bebé con su muñeca y su carta de Navidad",
     "rg.ent.alt1":"Niñas, niños y sus familias levantan los balones y las muñecas que recibieron, al atardecer en el Amazonas",
     "rg.ent.p":"Entregamos 513 regalos en el Amazonas, en Leticia y en San Antonio de los Lagos, junto con Fundación Ancla Colombia, Entropika y Positive Potential. Esta es una previa de lo que vivimos.",
+    "rg.ent.q":"regalos entregados en el Amazonas",
     "rg.ent.h":"Así fue la entrega.",
     "rg.ent.ey":"Leticia, Amazonas",
     "rg.gua.nota":"Cada {v} es un regalo y enciende una luz en el árbol de Uribia. Puedes aportar más o menos, desde {min}.",
@@ -2796,8 +2803,6 @@ var I18N = {
     "odsr.nota":"Aparecen los ODS que cada fundación ya marcó en su portal. La lista crece cuando las demás marcan los suyos. Solo se muestran fundaciones ya vinculadas al HUB.",
     "odsr.link":"Ver la teoría de cambio y sus indicadores →",
     "odsr.vacio":"Las fundaciones de la red están marcando sus ODS. Pronto los verás aquí.",
-    "odsr.f1":"1 fundación",
-    "odsr.fn":"{n} fundaciones",
     "odsr.u1":"1 unidad para apadrinar",
     "odsr.un":"{n} unidades para apadrinar"
   }
@@ -3010,26 +3015,27 @@ function shareFicha(pid, tipo){
   return false;
 }
 
-/* "La red ya forma" (#hub): agrupa los programas con formativo:true de TODAS las
-   aliadas. Siempre con el nombre de la fundación que lo ejecuta — el crédito es suyo;
-   Give&Grow canaliza, documenta y da visibilidad, no dicta el programa. */
+/* "La red ya forma" (#hub): los programas con formativo:true de TODAS las aliadas,
+   agrupados por la fundación que los ejecuta — el crédito es suyo; Give&Grow
+   canaliza, documenta y da visibilidad, no dicta el programa. El nombre y el
+   enlace van una vez por fundación, y las descripciones completas. */
 function renderFormacion(){
   var el = document.getElementById("formacion-grid"); if (!el) return;
   loadPartners().then(function(list){
     var html = "";
-    for (var i=0;i<list.length;i++){
-      var p = list[i]; if (p.type !== "foundation") continue;
-      var progs = (p.profile && p.profile.programs) || [];
-      for (var k=0;k<progs.length;k++){
-        var g = progs[k]; if (g.formativo !== true) continue;
-        var desc = (g.desc && (g.desc[lang]||g.desc.es)) || "";
-        html += '<a class="card form-card" href="#fundacion/'+encodeURIComponent(p.id)+'">'
-              + '<h3>'+escapeHtml(progFicha(g))+'</h3>'
-              + '<span class="form-fund">'+escapeHtml(p.name)+'</span>'
-              + '<p>'+escapeHtml(desc)+'</p>'
-              + '<span class="card-link">'+escapeHtml(t("hub.form.link"))+' <span aria-hidden="true">&rarr;</span></span></a>';
-      }
-    }
+    list.forEach(function(p){
+      if (p.type !== "foundation") return;
+      var progs = ((p.profile && p.profile.programs) || []).filter(function(g){ return g.formativo === true; });
+      if (!progs.length) return;
+      html += '<div class="form-gr"><div class="form-gr-cab"><h3 class="rinf-nom">'+escapeHtml(p.name)+'</h3>'
+            + '<p class="rinf-pie-ent"><a class="rinf-ficha" href="#fundacion/'+encodeURIComponent(p.id)+'">'+escapeHtml(t("hub.form.link"))
+            + '<span class="sr-only"> · '+escapeHtml(p.name)+'</span> <span aria-hidden="true">&rarr;</span></a></p></div>'
+            + '<div class="ficha-prog">'
+            + progs.map(function(g){
+                return '<div class="fprog"><h4>'+escapeHtml(progFicha(g))+'</h4><p>'+escapeHtml(redTxt(g.desc))+'</p></div>';
+              }).join("")
+            + '</div></div>';
+    });
     el.innerHTML = html;
   });
 }
@@ -3179,11 +3185,12 @@ function mbLibre(){
   mbPinta(cop);
 }
 
-/* Chips de poblaciones. Fuente única: hub.pob.list — se pintan en #hub y en
-   #voluntariado (allí como portafolio de experiencias), así nunca divergen. */
+/* Las poblaciones. Fuente única: hub.pob.list — se pintan en #hub y en
+   #voluntariado (allí como portafolio de experiencias), así nunca divergen.
+   Lista de texto y no chips: no hacen nada al tocarlas (27 dic 2026). */
 function renderPobChips(){
   var items=(t("hub.pob.list")||"").split(" - ");
-  var html = items.map(function(x){ return '<span class="eco-chip">'+x.trim().replace(/</g,"&lt;")+'</span>'; }).join("");
+  var html = items.map(function(x){ return "<li>"+escapeHtml(x.trim())+"</li>"; }).join("");
   ["hub-pob","vol-pob"].forEach(function(id){
     var el=document.getElementById(id); if(el) el.innerHTML = html;
   });
@@ -3892,7 +3899,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "e8670fee", pago: "f439139f", impacto: "15291bc8", regalos: "818f4e3b", apadrinamiento: "ee8b6468", proyectos: "bc13a987" };
+var MODULOS_V = { mmc: "e8670fee", pago: "f439139f", impacto: "2bdf69fa", regalos: "6241e7c1", apadrinamiento: "ee8b6468", proyectos: "bc13a987" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
@@ -3971,14 +3978,12 @@ function odsRedPinta(){
   if (!g || !ODSR) return;
   if (!ODSR.fundaciones) { g.innerHTML = '<p class="mu">' + escapeHtml(t("odsr.vacio")) + "</p>"; return; }
   var nom = (ODSR.nombres && ODSR.nombres[lang === "en" ? "en" : "es"]) || [];
-  g.innerHTML = ODSR.ods.filter(function(o){ return o.fundaciones.length; }).map(function(o){
-    var f = o.fundaciones.length;
-    return '<div class="odsr-t"><span class="odsr-n">' + o.n + '</span><span class="odsr-nom">' + escapeHtml(nom[o.n - 1] || "") + "</span>" +
-      '<span class="odsr-c">' + escapeHtml(f === 1 ? t("odsr.f1") : t("odsr.fn").replace("{n}", f)) + "</span>" +
+  g.innerHTML = '<ul class="odsr-lista">' + ODSR.ods.filter(function(o){ return o.fundaciones.length; }).map(function(o){
+    return '<li class="odsr-t"><span class="odsr-n">' + o.n + '</span><span class="odsr-nom">' + escapeHtml(nom[o.n - 1] || "") + "</span>" +
       '<span class="odsr-f">' + o.fundaciones.map(escapeHtml).join(" · ") + "</span>" +
       (o.unidades ? '<span class="odsr-u">' + escapeHtml(o.unidades === 1 ? t("odsr.u1") : t("odsr.un").replace("{n}", o.unidades)) + "</span>" : "") +
-      "</div>";
-  }).join("");
+      "</li>";
+  }).join("") + "</ul>";
 }
 function alEntrarRuta(id){
   if (id === "hub") odsRedCargar();
@@ -4623,7 +4628,11 @@ function buildProjectSelect(){
         : escapeHtml(d.sub);
       h += '<label class="cinf-fila" data-id="'+escapeHtml(d.id)+'">'
         + '<input type="radio" name="calc-destino" value="'+escapeHtml(d.id)+'">'
-        + (d.logo ? '<img class="cinf-fila-logo" src="'+escapeHtml(d.logo)+'" alt="" loading="lazy">' : '<span class="cinf-fila-logo" aria-hidden="true"></span>')
+        /* El logo de la fundación va una vez, en el encabezado del grupo, que
+           siempre está a la vista (también con un filtro o con la lista
+           plegada). La fila solo lleva logo si el programa tiene uno propio; la
+           columna la guarda la rejilla. */
+        + (d.logo && d.logo !== g.logo ? '<img class="cinf-fila-logo" src="'+escapeHtml(d.logo)+'" alt="" loading="lazy">' : '')
         + '<span class="cinf-prog"><b>'+escapeHtml(d.nombre)+'</b><span class="cinf-sub">'+sub+'</span></span>'
         + '<span class="cinf-alc"></span></label>';
     });
@@ -5501,7 +5510,7 @@ function initFabHero(){
        de abajo es lo único que queda, y el campo suele estar ahí.
    Las páginas ocultas no cruzan la franja (display:none), así que navegar entre
    rutas limpia la marca sola. */
-var FAB_FORMS = "form.ally-form, #page-contacto #cf, #page-donar .calc, #page-mi-aporte .card, #mb-elige";
+var FAB_FORMS = "form.ally-form, #page-contacto #cf, #page-donar .calc, #page-mi-aporte .card, #mb-elige, #rg-sigue, #cinf-banda";
 function initFabForms(){
   var dentro = [];
   if ("IntersectionObserver" in window){
@@ -5602,12 +5611,12 @@ function renderAliadas(){
           + (progs.length ? '<p class="rinf-todos">'+escapeHtml(t("red.programas") + progs.join(", "))+'.</p>' : '');
       }
       var area = redTxt(p.area), pob = redTxt(p.poblacion);
-      html += '<li class="rinf-ent" data-temas="'+escapeHtml(redTemas(p).join(" "))+'">'
+      html += '<li class="rinf-ent'+(foto ? ' rinf-confoto' : '')+'" data-temas="'+escapeHtml(redTemas(p).join(" "))+'">'
         + '<div class="rinf-cab"><div class="rinf-tit">'+logo+'<h3 class="rinf-nom">'+escapeHtml(p.name)+'</h3></div>'
         + (redTxt(pr.badge) ? '<p class="rinf-ins">'+escapeHtml(redTxt(pr.badge))+'</p>' : '')
         + (function(){ var r = respaldo(p); return r ? '<p class="rinf-ins">'+escapeHtml(t("sello.respaldo").replace("{f}", r.name))+'</p>' : ''; })()
         + (redTxt(pr.tagline) ? '<p class="rinf-frase">'+escapeHtml(redTxt(pr.tagline))+'</p>' : '')
-        + foto + '</div>'
+        + '</div>' + foto
         + '<div class="rinf-izq"><dl class="rinf-datos">'
         + (area ? '<div><dt>'+escapeHtml(t("red.dnd"))+'</dt><dd>'+escapeHtml(area)+'</dd></div>' : '')
         + (pob ? '<div><dt>'+escapeHtml(t("red.con"))+'</dt><dd>'+escapeHtml(pob)+'</dd></div>' : '')
@@ -5627,11 +5636,16 @@ function renderAliadas(){
 function redFiltrar(){
   var ver = document.getElementById("red-ver");
   if (ver) ver.querySelectorAll("button[data-t]").forEach(function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-t")===RED_FILTRO ? "true" : "false"); });
-  var n = 0;
-  document.querySelectorAll("#aliadas-grid .rinf-ent").forEach(function(li){
-    var ok = RED_FILTRO === "todos" || (" "+li.getAttribute("data-temas")+" ").indexOf(" "+RED_FILTRO+" ") >= 0;
-    li.hidden = !ok; if (ok) n++;
-  });
+  function filtrar(sel){
+    var k = 0;
+    document.querySelectorAll(sel).forEach(function(li){
+      var ok = RED_FILTRO === "todos" || (" "+li.getAttribute("data-temas")+" ").indexOf(" "+RED_FILTRO+" ") >= 0;
+      li.hidden = !ok; if (ok) k++;
+    });
+    return k;
+  }
+  var n = filtrar("#aliadas-grid .rinf-ent"), ap = filtrar("#aportantes-grid li"), fila = document.getElementById("hub-aportan-sec");
+  if (fila) fila.hidden = RED_FILTRO !== "todos" && !ap;
   var v = document.getElementById("red-vacio");
   if (v){ v.hidden = n > 0; v.textContent = n ? "" : t("red.vacio"); }
 }
@@ -5680,24 +5694,16 @@ function renderAportantes(){
   var el = document.getElementById("aportantes-grid"); if (!el) return;
   var empty = document.getElementById("aportantes-empty");
   loadPartners().then(function(list){
-    var html = "", n = 0;
-    for (var i=0;i<list.length;i++){
-      var p = list[i];
-      if (p.type !== "foundation" || !fundAporta(p)) continue;
-      n++;
-      var area = p.area ? (p.area[lang]||p.area.es||"") : "";
-      var aporta = p.aporta ? (p.aporta[lang]||p.aporta.es||"") : "";
-      html += '<a class="pcard pcard-emp" href="#fundacion/'+encodeURIComponent(p.id)+'">'
-            + ((p.logo && canShowLogo(p)) ? '<img class="pcard-logo" src="'+escapeHtml(p.logo)+'" alt="" loading="lazy">' : '')
-            + '<span class="pcard-body"><b>'+escapeHtml(p.name)+'</b>'
-            + (area ? '<span class="mu">'+escapeHtml(area)+'</span>' : '')
-            + '<span class="emp-mods"><span class="emp-mod">'+escapeHtml(t("net.type.foundation.aporta"))+'</span></span>'
-            + (aporta ? '<span class="emp-recips"><span class="emp-recip"><i>'+escapeHtml(t("emp.card.aporta"))+'</i> '+escapeHtml(aporta)+'</span></span>' : '')
-            + '</span><span class="pcard-go" aria-hidden="true">&rarr;</span></a>';
-    }
-    el.innerHTML = html;
-    el.style.display = n ? "" : "none";
-    if (empty) empty.style.display = n ? "none" : "";
+    var fs = list.filter(function(p){ return p.type === "foundation" && fundAporta(p); });
+    el.innerHTML = fs.map(function(p){
+      var aporta = redTxt(p.aporta) || redTxt(p.area);
+      return '<li data-temas="'+escapeHtml(redTemas(p).join(" "))+'"><a href="#fundacion/'+encodeURIComponent(p.id)+'">'
+        + '<span class="rinf-m-t"><b>'+escapeHtml(p.name)+'</b>'+(aporta ? ' <span>'+escapeHtml(aporta)+'</span>' : '')+'</span>'
+        + '<span class="rinf-m-c"><i aria-hidden="true">→</i></span></a></li>';
+    }).join("");
+    el.hidden = !fs.length;
+    if (empty) empty.hidden = fs.length > 0;
+    redFiltrar();
   });
 }
 // Muro de empresas aliadas (#empresas). Misma fuente que fundaciones (partners.json),
@@ -6168,7 +6174,7 @@ var ALMA_INTRO_DECISION = { donar:1, reportar:1, membresias:1, apadrinar:1 };
 var ALMA_INTRO_TIEMPO = 20000;
 /* Lo que la invitación no puede tapar. El chequeo es geométrico: se mide
    dónde caería y se mira si pisa alguno de estos de la página activa. */
-var ALMA_INTRO_EVITA = "form, .calc, #mb-elige, .field, .ally-form, input:not([type=hidden]), select, textarea";
+var ALMA_INTRO_EVITA = "form, .calc, #mb-elige, .field, .ally-form, input:not([type=hidden]), select, textarea, .rastro-real, #page-brigada .rec-list";
 var almaInv = { ruta:null, desde:0, reloj:null, visible:false };
 function almaIntroMemoria(){
   try { var m = JSON.parse(localStorage.getItem(ALMA_INTRO_KEY) || "{}"); return (m && typeof m === "object") ? m : {}; }
@@ -6817,16 +6823,16 @@ function renderJourney(id){
   bar.style.display = "";
   var prev = idx > 0 ? JOURNEY[idx-1] : null;
   var next = idx < JOURNEY.length-1 ? JOURNEY[idx+1] : null;
-  var segs = "";
-  for (var s=0; s<JOURNEY.length; s++){ segs += '<span class="j-seg'+(s<=idx?" on":"")+'"></span>'; }
-  var html = '<div class="journey">'
-    + '<span class="j-meta"><span data-i18n="journey.t">El recorrido</span> · <b>' + (idx+1) + '</b>/' + JOURNEY.length + '</span>'
-    + '<div class="j-track" aria-hidden="true">' + segs + '</div>'
-    + '<div class="j-links">';
-  if (prev) html += '<a class="j-prev" href="#'+prev+'">&larr; <span data-i18n="'+JOURNEY_KEYS[prev]+'"></span></a>';
-  if (next) html += '<a class="j-next" href="#'+next+'"><span><span data-i18n="journey.next">Siguiente</span>: <span data-i18n="'+JOURNEY_KEYS[next]+'"></span></span> &rarr;</a>';
+  /* El destino (.j-n) se esconde a la vista en el celular, no para quien escucha:
+     el enlace siempre se llama «Siguiente: Transparencia». `role` y no <nav>:
+     esa etiqueta trae los estilos de la barra de arriba. */
+  var tramo = function(clave, a){ return '<span><span data-i18n="'+clave+'"></span><span class="j-n">: <span data-i18n="'+JOURNEY_KEYS[a]+'"></span></span></span>'; };
+  var html = '<div class="journey" role="navigation" aria-labelledby="j-t">';
+  if (prev) html += '<a class="j-prev" href="#'+prev+'"><span aria-hidden="true">&larr;</span> '+tramo("journey.prev", prev)+'</a>';
+  html += '<span class="j-meta"><span id="j-t" data-i18n="journey.t">El recorrido</span> ' + (idx+1) + '/' + JOURNEY.length + '</span>';
+  if (next) html += '<a class="j-next" href="#'+next+'">'+tramo("journey.next", next)+' <span aria-hidden="true">&rarr;</span></a>';
   else html += '<span class="j-done" data-i18n="journey.done">Recorrido completo.</span>';
-  html += '</div></div>';
+  html += '</div>';
   bar.innerHTML = html;
   var page = document.getElementById("page-"+id);
   if (page) page.appendChild(bar);
