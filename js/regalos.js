@@ -1100,6 +1100,9 @@ function rgPintaSeg(){
     var nota = d.bolsa ? '<p class="rg-seg-nota">' + rgEsc(t("rg.bolsa.uso").replace("{m}", rgFmt(monS, it.monto))) + '</p>' : "";
     if (it.resultado === "sustituido") nota = '<p class="rg-seg-nota">' + rgEsc(t("rg.seg.sust")) + '</p>';
     if (it.estado === "sin_cupo") nota = '<p class="rg-seg-nota">' + rgEsc(t("rg.seg.sincupo")) + '</p>';
+    /* Se entregó antes de este aporte (31 dic 2026): sin decirlo, el recorrido
+       mostraría «entregado» con una fecha anterior a «financiado». */
+    if (it.entrega_antes && it.entregado_en) nota += '<p class="rg-seg-nota">' + rgEsc(t("rg.seg.antes").replace("{f}", rgFecha(it.entregado_en.slice(0, 10)))) + '</p>';
     var linea = RG_PASOS.map(function(p){
       var f = it[p + "_en"];
       return '<li class="' + (f ? 'is-on' : '') + '"><span>' + rgEsc(t("rg.paso." + p)) + '</span>' +

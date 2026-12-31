@@ -580,13 +580,19 @@ después.
   pregunta nada; si pasa una parte, la pregunta empieza por «OJO: no van a
   pasar…» y los correos esperan. El motivo dice el pedido, su fecha y la del
   acta. Con el acta de una entrega posterior al pedido sí pasan. Se compara el
-  día en que se hizo el pedido, no el del pago, y no hay forma de saltárselo. Un
+  día en que se hizo el pedido, no el del pago. La única excepción es la casilla
+  «Llegaron en esa misma entrega» (abajo). Un
   pedido ya pagado tampoco se puede anular desde el panel.
 - **Lo que decide es qué día llegó ese regalo al niño.** Si fue otro día, después
   del pedido, se registra el acta de ese día. Si fue en la misma entrega de los
   demás (el donante lo escogió cuando el niño ya lo tenía), **no se registra un
   acta con otra fecha**: sería un documento falso, y su número le llega al
-  donante. Se pregunta antes de seguir.
+  donante. Se escoge el acta de esa entrega y se marca **«Llegaron en esa misma
+  entrega, antes del aporte»** (31 dic 2026, decisión de Sebas). La casilla solo
+  sale con uno de estos regalos seleccionado, y solo vale con el acta del día en
+  que figura la entrega de su zona. El donante lo lee en su correo y en su
+  seguimiento: el regalo ya se había entregado ese día y su aporte quedó asignado
+  a él. La bitácora lo anota.
 - **Qué se hace con cada uno lo decide Sebas.** Los tres de Leticia se
   entregaron (Sebas, 23 dic 2026) y se avisan en la misma ronda que los demás;
   falta confirmar qué día: ver «El segundo lote», abajo. Mientras no se decida, se
@@ -707,14 +713,16 @@ recibieron los niños:
   fecha real de esa segunda entrega, y se sigue abajo. Si fue el 17, el donante verá
   «Financiado» el 18 (el día en que se confirmó el pago) y «Entregado» el 17: es
   correcto, pero conviene saberlo antes.
-- **El 8 de diciembre, con los demás.** No registrar una segunda acta con otra
-  fecha. El acta del 8 no los deja pasar y la pantalla no tiene cómo saltárselo:
-  parar aquí y pedir la excepción, que es un cambio en el sistema. Los tres siguen
-  como están y los correos del primer lote esperan. Si la respuesta tarda, se
-  pueden mandar con «Enviar los avisos pendientes de «Entregado»», a sabiendas de
-  que quien tenga pedidos en los dos grupos recibirá dos correos.
+- **El 8 de diciembre, con los demás** (lo que respondió Sebas el 31 dic 2026: van
+  en la entrega general). No se registra otra acta:
+  1. «Verlos» y «Seleccionar los filtrados». Queda «Marcar comprado». **Aplicar**.
+  2. Otra vez «Seleccionar los filtrados»: queda «Marcar entregado (con acta)».
+     Marcar «Llegaron en esa misma entrega, antes del aporte»: se escoge sola el
+     acta del 8. **Aplicar**. La pregunta dice «3 regalos llegaron antes de su
+     aporte (LET-…)»; si dice «OJO: no van a pasar», Cancelar.
+  Al ser el último lote, ahí salen los correos de todos.
 
-Con la segunda acta registrada:
+Con una segunda acta registrada (solo si fue otro día):
 1. «Verlos» y «Seleccionar los filtrados». Queda «Marcar comprado». **Aplicar**.
 2. Otra vez «Seleccionar los filtrados»: queda «Marcar entregado (con acta)» con la
    segunda acta. La casilla de los correos va SIN marcar. **Aplicar**. Ahora la
