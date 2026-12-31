@@ -188,6 +188,12 @@ no entraba un peso.
 Ahora el tope se mira **antes de cobrar**, sobre el historial grabado —que es lo
 que el webhook actualiza— así que el rechazo cuenta venga de donde venga.
 
+**Y desde el 31 dic 2026 cuenta solo los de la tarjeta que la membresía tiene
+hoy** (`rechazosDeSuTarjeta`). Antes entraban los de la anterior: el correo
+pedía registrar otra tarjeta y el día del reintento la membresía se suspendía
+sin probarla. La misma cuenta decide lo que dice el correo del tercer rechazo,
+que avisa de la pausa antes de que ocurra.
+
 ### Los contadores del log
 
 `cobrados` pasó a `creados`, y se le suma `yaEstaban`. Lo que el cron sabe es
@@ -197,11 +203,9 @@ nombre viejo hacía leer el log como si fuera dinero cobrado.
 ### Probarlo
 
 ```
-npx wrangler dev --port 8797 --persist-to /tmp/gg-cobro --test-scheduled
-PERSIST=/tmp/gg-cobro python3 ops/probar-cobro-mensual.py
+node ops/probar-dinero.mjs cobro-mensual
 ```
-9 comprobaciones. Contra el código anterior falla 7. **Llama al sandbox de Wompi
-de verdad**, con una fuente falsa que Wompi rechaza: lo que se mide es cuántas
+**Llama al sandbox de Wompi de verdad**, con una fuente falsa que Wompi rechaza: lo que se mide es cuántas
 filas se crean de nuestro lado, y esas se escriben antes de la llamada.
 
 ## 9. El QR del rastreo

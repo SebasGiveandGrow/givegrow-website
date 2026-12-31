@@ -55732,6 +55732,32 @@ async function wompiCobrar(env, sub) {
    fecha del ultimo. */
 const COBROS_POR_EJECUCION = 20;
 
+/* LOS RECHAZOS DE LA TARJETA QUE LA MEMBRESIA TIENE HOY (31 dic 2026). Una sola
+   cuenta para el cobro, que suspende al tercero, y para el correo, que lo
+   avisa. Antes entraban tambien los de la tarjeta anterior: el correo pedia
+   registrar otra, la persona la registraba, y el dia del reintento se le
+   suspendia la membresia sin probarla.
+
+   · DESDE EL ALTA DE SU FUENTE. Quien registra otra vez la MISMA tarjeta recibe
+     de Wompi una fuente nueva, y la cuenta arranca de cero: la puso de nuevo a
+     proposito, y por los cuatro ultimos digitos no se distingue de una que el
+     banco le renovo. Sin fuente o sin fecha, cuentan todos, como antes.
+   · LOS CIEN DIAS SE MIDEN HASTA EL PROXIMO COBRO, no hasta hoy. Medidos desde
+     hoy, un rechazo viejo podia salirse de la cuenta entre el correo y el
+     reintento, y se le cobraba a quien acababa de leer «no te cobramos mas». */
+const TOPE_RECHAZOS = 3;
+
+async function rechazosDeSuTarjeta(env, subId) {
+  const r = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM suscripciones s JOIN aportes a ON a.suscripcion = s.id " +
+    "LEFT JOIN fuentes_pago f ON f.id = s.fuente_id " +
+    "WHERE s.id = ? AND a.estado IN ('rechazada','error') " +
+    "AND a.creada_en > COALESCE(f.creada_en, '') " +
+    "AND a.creada_en > datetime(COALESCE(s.reintento_en, datetime(s.ultimo_cobro_en,'+1 month'), 'now'), '-100 days')"
+  ).bind(subId).first();
+  return Number((r && r.n) || 0);
+}
+
 async function cobrarSuscripcionesDelMes(env) {
   if (!env.DB || !env.WOMPI_PRIVATE_KEY) {
     /* Sin la llave privada el cobro mensual NO cobra a nadie, y hasta hoy eso
@@ -55768,17 +55794,14 @@ async function cobrarSuscripcionesDelMes(env) {
 
        Consultando el historial GRABADO —que es lo que el webhook actualiza—
        el rechazo cuenta venga de donde venga. */
-    const rechazos = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM aportes WHERE suscripcion = ? AND estado IN ('rechazada','error') " +
-      "AND creada_en > datetime('now','-100 days')"
-    ).bind(sub.id).first();
-    if (rechazos && Number(rechazos.n) >= 3) {
+    const rechazos = await rechazosDeSuTarjeta(env, sub.id);
+    if (rechazos >= TOPE_RECHAZOS) {
       await env.DB.prepare(
         "UPDATE suscripciones SET estado = 'suspendida', cancelada_motivo = 'tres cobros rechazados', " +
         "actualizada_en = datetime('now') WHERE id = ?"
       ).bind(sub.id).run();
       suspendidas++;
-      console.error("suscripcion suspendida por rechazos", sub.id, rechazos.n);
+      console.error("suscripcion suspendida por rechazos", sub.id, rechazos);
       continue;
     }
 
@@ -55840,8 +55863,8 @@ async function cobrarSuscripcionesDelMes(env) {
      el mes siguiente y nadie le avisaba al donante. Ahora se le escribe con el
      enlace para cambiar la tarjeta y se programa UN reintento a los tres dias.
      Un segundo rechazo en el mismo ciclo no programa otro: se avisa y se
-     espera al mes siguiente. El tope de tres rechazos en cien dias sigue
-     siendo el que suspende.
+     espera al mes siguiente. El tope de tres rechazos con la misma tarjeta
+     sigue siendo el que suspende, y el correo del tercero lo dice antes.
    · Una reversa de un cobro que YA estaba aprobado no es un rechazo: eso lo
      atiende el guardian de certificados, no esto. */
 async function membresiaTrasCobro(env, fila, nuevo) {
@@ -55892,7 +55915,9 @@ async function membresiaTrasCobro(env, fila, nuevo) {
     const r = await env.DB.prepare("SELECT reintento_en FROM suscripciones WHERE id = ?").bind(sub.id).first();
     reintento = r && r.reintento_en ? fechaCO(r.reintento_en) : null;
   }
-  await correoCobroRechazado(env, sub, fila.guia, { primero: false, reintento, lang });
+  /* Se cuenta DESPUES de fijar el reintento: la cuenta se mide hasta ese dia. */
+  const tercero = (await rechazosDeSuTarjeta(env, sub.id)) >= TOPE_RECHAZOS;
+  await correoCobroRechazado(env, sub, fila.guia, { primero: false, reintento, tercero, lang });
 }
 
 /* El aviso de un cobro rechazado. UNA vez por aporte: si ya salio (o se
@@ -55932,6 +55957,21 @@ async function correoCobroRechazado(env, sub, guia, o) {
       o.reintento
         ? "Lo intentaremos una vez más el " + fechaLargaISO(o.reintento) + ". Si tu tarjeta cambió o venció, registra la nueva antes: el próximo cobro saldrá de ella."
         : "No lo volveremos a intentar este mes; el próximo cobro será el mes que viene. Si tu tarjeta cambió o venció, registra la nueva: el próximo cobro saldrá de ella."
+    ];
+    /* EL TERCERO CON ESTA TARJETA NO PROMETE OTRO INTENTO (31 dic 2026): con
+       ella no lo habra. Se dice antes de suspender, que es cuando todavia sirve. */
+    if (o.tercero) parrafos = en ? [
+      "The payment gateway declined this month's charge for your membership, so you were not charged. This is the third decline with this card.",
+      (o.reintento
+        ? "If you register another one before " + fechaLargaIdioma(o.reintento, true) + ", we will charge that one."
+        : "If you register another one before the next charge, next month, we will charge that one.") +
+        " If not, your membership will be paused and we will not charge you again."
+    ] : [
+      "La pasarela rechazó el cobro de este mes de tu membresía, así que no se te cobró. Es el tercer rechazo con esta tarjeta.",
+      (o.reintento
+        ? "Si registras otra antes del " + fechaLargaISO(o.reintento) + ", haremos el cobro con ella."
+        : "Si registras otra antes del próximo cobro, el mes que viene, lo haremos con ella.") +
+        " Si no, tu membresía se pausa y no te cobramos más."
     ];
     if (enlaceMembresia) parrafos.push(en
       ? "If you would rather end your membership, you can do it from your membership page: " + enlaceMembresia

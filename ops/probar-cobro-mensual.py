@@ -2,12 +2,11 @@
 """Pruebas del cobro mensual de la membresía (Wompi + fuente de pago).
 
 Uso:
-    npx wrangler dev --port 8797 --persist-to /tmp/gg-cobro --test-scheduled
-    PERSIST=/tmp/gg-cobro python3 ops/probar-cobro-mensual.py
+    node ops/probar-dinero.mjs cobro-mensual
 
 QUÉ VIGILA. Este es el único código del proyecto que mueve dinero SOLO, sin que
-nadie mire. Tenía dos fallos, y los dos eran del mismo tipo que los del aviso
-del séptimo día: el sistema creía que iba bien.
+nadie mire. Tenía tres fallos del mismo tipo que los del aviso del séptimo día:
+el sistema creía que iba bien.
 
   1. DOBLE COBRO. `ultimo_cobro_en` solo se escribe cuando el cobro termina
      bien. Si el fetch reventaba DESPUÉS de que Wompi creara la transacción, la
@@ -19,6 +18,12 @@ del séptimo día: el sistema creía que iba bien.
      acepta con 201 y deja PENDING; el rechazo llega después. Así que `r.ok`
      era true, se contaba como cobro bueno, y el contador de rechazos no se
      consultaba nunca. Una tarjeta caída mes tras mes no suspendía nada.
+
+  3. LOS RECHAZOS DE LA TARJETA ANTERIOR CONTABAN CONTRA LA NUEVA (31 dic 2026).
+     El correo del tercer rechazo pedía registrar otra tarjeta y prometía
+     cobrar con ella; el día del reintento la membresía se suspendía sin
+     probarla. Por eso aquí se lee el correo que sale (hacia un Resend de
+     mentira) y después se corre el cobro: los dos tienen que decir lo mismo.
 
 EL MECANISMO DEL ARREGLO es la unicidad de `reference` en Wompi: reintentar con
 la MISMA guía no puede cobrar dos veces. O Wompi nunca la recibió y el cobro
@@ -37,12 +42,17 @@ falsa 999999, que Wompi rechaza con «No existe la fuente de pago». Eso es lo
 buscado: lo que se mide es cuántas FILAS se crean de nuestro lado, y esas se
 escriben antes de la llamada.
 """
-import json, os, re, subprocess, sys, time, urllib.request
+import hashlib, http.server, json, os, re, subprocess, sys, threading, time, urllib.request
 
 BASE = os.environ.get("BASE", "http://localhost:8797")
 PERSIST = os.environ.get("PERSIST", "/tmp/gg-cobro")
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CWD = os.environ.get("CWD", RAIZ)
 SUB = "w-cobro"
+CORREO = "cobro@ejemplo.invalid"
+RUN = str(int(time.time()))
+if not os.environ.get("PUERTO_RESEND"):
+    sys.exit("Córrela con: node ops/probar-dinero.mjs cobro-mensual (él levanta el Worker apuntando al Resend de mentira)")
 
 okc = failc = 0
 
@@ -62,7 +72,7 @@ def sql(cmd):
     r = subprocess.run(
         ["npx", "wrangler", "d1", "execute", "givegrow-privado", "--local",
          "--persist-to", PERSIST, "--json", "--command", cmd],
-        cwd=RAIZ, capture_output=True, text=True)
+        cwd=CWD, capture_output=True, text=True)
     m = re.search(r"\[\s*\{.*", r.stdout, re.S)
     if not m:
         sys.exit("SQL falló: " + (r.stderr or r.stdout)[:400])
@@ -79,19 +89,18 @@ def cron():
     time.sleep(12)
 
 
-def base():
-    """Suscripción activa, con la última fecha de cobro vencida hace 40 días."""
-    sql("DELETE FROM aportes; DELETE FROM suscripciones; DELETE FROM fuentes_pago; DELETE FROM donantes;")
-    sql("INSERT INTO donantes (nombre,email) VALUES ('Prueba Cobro','cobro@ejemplo.invalid')")
-    sql("INSERT INTO fuentes_pago (proveedor,fuente_ref,tipo,estado,email,marca,ultimos_cuatro) "
-        "VALUES ('wompi','999999','CARD','AVAILABLE','cobro@ejemplo.invalid','VISA','4242')")
-    d = uno("SELECT id FROM donantes LIMIT 1", "id")
-    f = uno("SELECT id FROM fuentes_pago LIMIT 1", "id")
-    sql("INSERT INTO suscripciones (id,proveedor,estado,nivel,monto_centavos,moneda,frecuencia,"
+def base(idioma="es", ultimo=40):
+    """Suscripción activa con su último cobro hace `ultimo` días. La tarjeta es
+    vieja, de hace 150: con una de «ahora», ningún rechazo sembrado sería suyo."""
+    sql("DELETE FROM aportes; DELETE FROM suscripciones; DELETE FROM fuentes_pago; DELETE FROM donantes;"
+        "INSERT INTO donantes (nombre,email) VALUES ('Prueba Cobro','%s');" % CORREO +
+        "INSERT INTO fuentes_pago (proveedor,fuente_ref,tipo,estado,email,marca,ultimos_cuatro,creada_en) "
+        "VALUES ('wompi','999999','CARD','AVAILABLE','%s','VISA','4242',datetime('now','-150 days'));" % CORREO +
+        "INSERT INTO suscripciones (id,proveedor,estado,nivel,monto_centavos,moneda,frecuencia,"
         "donante_id,idioma,fuente_id,token,creada_en,ultimo_cobro_en) VALUES "
-        "('%s','wompi','activa','retono',5000000,'COP','mensual',%d,'es',%d,"
-        "'cccccccccccccccccccccccccccccccc','2026-08-01 10:00:00',datetime('now','-40 days'))"
-        % (SUB, d, f))
+        "('%s','wompi','activa','retono',5000000,'COP','mensual',(SELECT id FROM donantes LIMIT 1),'%s',"
+        "(SELECT id FROM fuentes_pago LIMIT 1),'cccccccccccccccccccccccccccccccc',"
+        "datetime('now','-150 days'),datetime('now','-%d days'))" % (SUB, idioma, ultimo))
 
 
 def aporte(guia, estado, dias, wompi=None):
@@ -104,6 +113,72 @@ def aporte(guia, estado, dias, wompi=None):
 
 def filas():
     return uno("SELECT COUNT(*) n FROM aportes WHERE suscripcion='%s'" % SUB, "n")
+
+
+# ---- el correo y el reloj, para seguir un rechazo hasta el día del reintento ----
+BUZON = []
+
+
+class Resend(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        b = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
+        BUZON.append({"para": (b.get("to") or [""])[0], "texto": b.get("text") or "", "html": b.get("html") or ""})
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b'{"id":"prueba"}')
+
+    def log_message(self, *a):
+        pass
+
+
+threading.Thread(target=http.server.ThreadingHTTPServer(
+    ("127.0.0.1", int(os.environ["PUERTO_RESEND"])), Resend).serve_forever, daemon=True).start()
+
+
+def secreto():
+    v = os.environ.get("WOMPI_EVENTS_SECRET")
+    if v:
+        return v.strip()
+    for l in open(os.path.join(RAIZ, ".dev.vars")):
+        if l.strip().startswith("WOMPI_EVENTS_SECRET="):
+            return l.split("=", 1)[1].strip()
+    sys.exit("No encontré WOMPI_EVENTS_SECRET (ver ops/dev-vars-ejemplo.txt).")
+
+
+def rechaza(guia):
+    """El cobro de hoy, rechazado por la pasarela: llega por webhook, como de
+    verdad. Devuelve el texto del correo que le salió al donante."""
+    aporte(guia, "pendiente", 0)
+    antes = len(BUZON)
+    tx, ts = "tx-" + RUN + "-" + guia, int(time.time())
+    firma = hashlib.sha256((tx + "DECLINED" + "5000000" + str(ts) + secreto()).encode()).hexdigest()
+    t = {"id": tx, "status": "DECLINED", "amount_in_cents": 5000000, "currency": "COP", "reference": guia,
+         "payment_method_type": "CARD", "customer_email": CORREO}
+    urllib.request.urlopen(urllib.request.Request(
+        BASE + "/api/wompi/eventos", method="POST",
+        headers={"content-type": "application/json", "user-agent": "Mozilla/5.0 Chrome/140.0"},
+        data=json.dumps({"event": "transaction.updated", "data": {"transaction": t}, "timestamp": ts,
+                         "environment": "test", "signature": {"checksum": firma, "properties": [
+                             "transaction.id", "transaction.status", "transaction.amount_in_cents"]}}).encode()), timeout=30).read()
+    for _ in range(20):
+        mios = [c for c in BUZON[antes:] if c["para"] == CORREO]
+        if mios:
+            return mios[0]["texto"]
+        time.sleep(0.5)
+    return ""
+
+
+def pasan(dias):
+    """Corre el reloj: todo lo sembrado queda `dias` días más atrás."""
+    m = "'-%d days'" % dias
+    sql("UPDATE aportes SET creada_en = datetime(creada_en,%s);" % m +
+        "UPDATE fuentes_pago SET creada_en = datetime(creada_en,%s);" % m +
+        "UPDATE suscripciones SET ultimo_cobro_en = datetime(ultimo_cobro_en,%s), "
+        "reintento_en = datetime(reintento_en,%s)" % (m, m))
+
+
+def estado():
+    return uno("SELECT estado FROM suscripciones WHERE id='%s'" % SUB, "estado")
 
 
 print("== un intento SIN RESOLVER del día anterior ==")
@@ -146,6 +221,62 @@ linea(uno("SELECT cancelada_motivo FROM suscripciones WHERE id='%s'" % SUB, "can
       == "tres cobros rechazados",
       "y queda anotado por qué")
 linea(filas() == 3, "y NO se intenta un cuarto cobro (filas=%s)" % filas())
+
+print("\n== el tercer rechazo: el correo avisa y la MISMA tarjeta no se vuelve a cobrar ==")
+base(ultimo=0)
+aporte("GG-2026-000811", "rechazada", 34)
+aporte("GG-2026-000812", "rechazada", 31)
+t = rechaza("GG-2026-000813")
+print("   | " + "\n   | ".join(l for l in t.split("\n")[:5] if l))
+linea("Es el tercer rechazo con esta tarjeta." in t, "el correo dice que es el tercero con esta tarjeta")
+linea(re.search(r"Si registras otra antes del \d+ de [a-z]+ de \d{4}, haremos el cobro con ella\.", t),
+      "que si registra otra antes de esa fecha, se cobra con ella")
+linea("tu membresía se pausa y no te cobramos más" in t, "y que si no, se pausa y no se le cobra más")
+linea("una vez más" not in t and "sigue activa" not in t, "sin prometer un intento que no va a pasar")
+pasan(3)
+cron()
+linea(estado() == "suspendida" and filas() == 3,
+      "el día del reintento se suspende sin un cuarto cobro (estado=%s, filas=%s)" % (estado(), filas()))
+
+print("\n== lo mismo, pero registra OTRA tarjeta antes del reintento ==")
+print("   (antes: se suspendía sin probarla y sin avisar)")
+base("en", ultimo=0)
+aporte("GG-2026-000821", "rechazada", 34)
+aporte("GG-2026-000822", "rechazada", 31)
+t = rechaza("GG-2026-000823")
+print("   | " + "\n   | ".join(l for l in t.split("\n")[:5] if l))
+linea("This is the third decline with this card." in t
+      and re.search(r"before [A-Z][a-z]+ \d+, \d{4}, we will charge that one\.", t)
+      and "will be paused and we will not charge you again" in t and "once more" not in t,
+      "el correo en inglés dice lo mismo que el español")
+pasan(1)
+# Lo que hace /pago/metodo sin monto: guarda la fuente y le ata la membresía.
+sql("INSERT INTO fuentes_pago (proveedor,fuente_ref,tipo,estado,email,marca,ultimos_cuatro) "
+    "VALUES ('wompi','888888','CARD','AVAILABLE','%s','VISA','1111');" % CORREO +
+    "UPDATE suscripciones SET fuente_id = (SELECT id FROM fuentes_pago WHERE fuente_ref='888888')")
+pasan(2)
+cron()
+linea(estado() == "activa" and filas() == 4,
+      "el día del reintento SÍ se cobra con la nueva (estado=%s, filas=%s)" % (estado(), filas()))
+
+print("\n== el tercero cae en el reintento: este mes ya no hay otro ==")
+base(ultimo=0)
+aporte("GG-2026-000831", "rechazada", 34)
+aporte("GG-2026-000832", "rechazada", 3)
+t = rechaza("GG-2026-000833")
+linea("Es el tercer rechazo con esta tarjeta." in t and "antes del próximo cobro, el mes que viene" in t
+      and "sigue activa" not in t, "el correo habla del cobro del mes que viene y no promete de más")
+
+print("\n== un rechazo que ya cumple cien días el día del reintento ==")
+print("   (el correo y el cobro tienen que contar igual, aunque los separen tres días)")
+base(ultimo=0)
+aporte("GG-2026-000841", "rechazada", 99)
+aporte("GG-2026-000842", "rechazada", 40)
+t = rechaza("GG-2026-000843")
+linea("Lo intentaremos una vez más" in t and "se pausa" not in t, "el correo promete el intento que sí va a hacerse")
+pasan(3)
+cron()
+linea(estado() == "activa" and filas() == 4, "y se hace (estado=%s, filas=%s)" % (estado(), filas()))
 
 print("\n== una suscripción cancelada no se cobra ==")
 base()
