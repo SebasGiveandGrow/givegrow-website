@@ -2746,7 +2746,7 @@ var I18N = {
     "apu.como.1.t":"Escoges una unidad",
     "apu.como.1.p":"Cada unidad dice qué es, cuánto cuesta al mes, qué cubre y cómo se va a evidenciar que se entregó.",
     "apu.como.2.t":"La sostienes cada mes",
-    "apu.como.2.p":"Con un aporte mensual que puedes cancelar cuando quieras. El aporte todavía no está abierto; te avisamos cuando abra.",
+    "apu.como.2.p":"Con un aporte mensual que puedes cancelar cuando quieras. El apadrinamiento todavía no está abierto; te avisamos cuando abra.",
     "apu.como.3.t":"Ves lo que se entregó",
     "apu.como.3.p":"Cada mes la fundación reporta lo entregado con su evidencia, el equipo de Give&Grow lo revisa y te llega el resumen.",
     "apu.cat.h":"Lo que puedes apadrinar",
@@ -2777,7 +2777,7 @@ var I18N = {
     "apu.mod.cupo.p":"Sostienes un lugar en el programa y recibes los avances del grupo. Es la forma más común y no expone a ningún niño.",
     "apu.mod.id.t":"Niño identificado",
     "apu.mod.id.p":"Solo en los programas que lo ofrecen y con la autorización escrita de su acudiente: conoces su nombre de pila y su avance. Nunca hay contacto directo entre el padrino y el niño.",
-    "apu.int.h":"El aporte mensual todavía no está abierto",
+    "apu.int.h":"El apadrinamiento todavía no está abierto",
     "apu.int.p":"Déjanos tu correo y te escribimos cuando puedas empezar. Solo para eso: no te mandamos nada más.",
     "apu.f.nombre":"Tu nombre",
     "apu.f.email":"Tu correo",
@@ -3900,7 +3900,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "e8670fee", pago: "cf0e3a3e", impacto: "2bdf69fa", regalos: "6241e7c1", apadrinamiento: "5d38d692", proyectos: "bc13a987" };
+var MODULOS_V = { mmc: "e8670fee", pago: "06a373dc", impacto: "2bdf69fa", regalos: "6241e7c1", apadrinamiento: "5d38d692", proyectos: "bc13a987" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",

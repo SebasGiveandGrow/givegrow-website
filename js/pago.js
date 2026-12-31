@@ -375,8 +375,12 @@ function graciasArranca(){
 }
 
 function graciasConsulta(){
-  var url = GRACIAS.id ? ("/api/gracias?id=" + encodeURIComponent(GRACIAS.id))
-          : GRACIAS.guia ? ("/api/aporte/" + encodeURIComponent(GRACIAS.guia)) : null;
+  /* Si la pasarela no contesta y este navegador guardó la guía al salir a pagar,
+     se le pregunta a nuestra base, que sí la tiene: por turnos, una vez a cada
+     una. Así ve su número aunque el pago siga sin confirmarse. */
+  var porGuia = !!GRACIAS.guia && (!GRACIAS.id || GRACIAS.porGuia);
+  var url = porGuia ? ("/api/aporte/" + encodeURIComponent(GRACIAS.guia))
+          : GRACIAS.id ? ("/api/gracias?id=" + encodeURIComponent(GRACIAS.id)) : null;
   if (!url){ graciasPerdida(); return; }
 
   /* «NO EXISTE» Y «NO PUDE PREGUNTAR» NO SON LO MISMO (31 dic 2026). Un 500 o un
@@ -384,14 +388,14 @@ function graciasConsulta(){
      pagar, y ahí se quedaba. Solo un 404 o un 400 lo afirman; lo demás se vuelve
      a preguntar. */
   fetch(url).then(function(r){
-    if (r.status === 404 || r.status === 400) return null;
+    if ((r.status === 404 || r.status === 400) && !(porGuia && GRACIAS.id)) return null;
     if (!r.ok) throw 0;
     return r.json();
   }).then(function(d){
     if (!d){ graciasPerdida(); return; }
     graciasPinta(d);
-    if (["aprobada","rechazada","error","en_distribucion","entregada"].indexOf(d.estado) < 0) graciasOtraVez();
-  }).catch(graciasOtraVez);
+    if (["aprobada","rechazada","error","en_distribucion","entregada"].indexOf(d.estado) < 0){ if (porGuia) GRACIAS.porGuia = false; graciasOtraVez(); }
+  }).catch(function(){ GRACIAS.porGuia = !GRACIAS.porGuia; graciasOtraVez(); });
 }
 
 /* Diez intentos cada 3 s ≈ 30 s. Pasado eso no se insiste: se le dice al donante
