@@ -216,11 +216,14 @@ linea(st == 200 and d.get("enviado") is True and cartas() == 1, "con las dos fir
 st, d = pedir("/api/admin/certificado/%s/enviar" % num3, {"reenviar": True})
 linea(st == 200 and d.get("enviado") is True and cartas() == 2, "y se puede reenviar (%s, %s)" % (st, cartas()))
 idc = sql("SELECT id FROM correos WHERE etiqueta = 'certificado' AND guia = '%s' ORDER BY id LIMIT 1" % G3)[0]["id"]
+# solo se reenvía lo que falló: se marca así la primera carta
+sql("UPDATE correos SET resultado = 'fallo' WHERE id = %s" % idc)
 st, d = pedir("/api/admin/correo/%s/reenviar" % idc, {})
 linea(st == 200 and cartas() == 3, "también desde Sistema › Correos (%s %s, %s)" % (st, d.get("error"), cartas()))
 sql("UPDATE certificados SET firma_rf_en = NULL WHERE numero = '%s'" % num3)
+sql("DELETE FROM correos_resueltos WHERE correo_id = %s" % idc)
 st, d = pedir("/api/admin/correo/%s/reenviar" % idc, {})
-linea(st >= 400 and cartas() == 3, "que sin las dos firmas tampoco lo manda (%s %s, %s)" % (st, d.get("error"), cartas()))
+linea(st >= 400 and cartas() == 3, "que sin las dos firmas tampoco lo manda, y dice por qué (%s %s, %s)" % (st, d.get("ayuda"), cartas()))
 
 print("\n%d ok, %d fallas" % (okc, failc))
 sys.exit(1 if failc else 0)
