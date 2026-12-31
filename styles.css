@@ -298,8 +298,10 @@ h2.h-sec{font-size:var(--fs-sec);max-width:24ch;margin-bottom:14px}
    titular y los botones seguían esperando a app.js. En /donar, con red lenta,
    la página se pintaba a los 2,1 s y el titular salía a los 3,4 s. Lo de más
    abajo conserva su entrada. `:where` para pesar lo mismo que `.rv` y no
-   quitarle el transform ni la transición a nadie. */
-:where(.page>section:first-of-type) .rv{opacity:1;transform:none}
+   quitarle el transform ni la transición a nadie.
+   Los formularios y la hoja de membresía SÍ esperan a app.js: sin él, «Enviar»
+   recarga la página y borra lo escrito —una queja, por ejemplo— sin avisar. */
+:where(.page>section:first-of-type) .rv:not(:where(.mb-hoja,form,:has(form))){opacity:1;transform:none}
 .d1{transition-delay:.08s}.d2{transition-delay:.16s}.d3{transition-delay:.24s}
 /* LO QUE SE VE AL ABRIR NO DEPENDE DE app.js (pulido visual, 7 oct 2026).
    `.rv` arranca en opacidad 0 y solo aparece cuando app.js lo observa: en un
@@ -1757,6 +1759,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 .don-panel [data-tira]{display:flow-root;min-height:115px}
 @media (max-width:620px),(min-width:760px){.don-panel [data-tira]{min-height:136px}}
 @media (max-width:420px){.don-panel [data-tira]{min-height:165px}}
+@media (max-width:511px){html[lang="en"] .don-panel [data-tira]{min-height:165px}}
 /* La misma tira fuera del vidrio (17 oct 2026), junto a los demás botones que
    llevan a Donar: cajas finales, brigada, Mira Mi Casa y la ficha. Sobre papel
    toma la tinta y el filete del papel. El punto va en --acc y no en --g: --acc
