@@ -129,6 +129,11 @@ en «La base está migrada», no como un sitio caído.
   `npm run deploy` se niega a correr fuera de CI.
 - **Sandbox**: Actions → «Deploy sandbox (pruebas)» → Run workflow, eligiendo la
   rama. Aplica sus migraciones pendientes antes del código.
+- Si falla en «Compactar app.js, styles.css y js/»: no subió nada y producción
+  sigue como estaba. El registro dice qué archivo y qué se perdió. Se repite en
+  local con `node scripts/compactar.mjs --ensayo /tmp/gg-compacto`. Si urge
+  desplegar, se quita ese paso de `deploy.yml` en un PR: el sitio sale igual,
+  solo que con los comentarios.
 - Si un deploy falla en «Producción responde con la versión nueva»: el código
   SÍ subió, pero `/api/ping` no devolvió su versión en dos minutos. Mirar qué
   responde `/api/ping`; si es 503, el Worker nuevo no llega a D1 → §3.

@@ -62,6 +62,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      # El mismo paso y en el mismo sitio que producción (ver deploy.yml): el
+      # sandbox tiene que probar los bytes que se van a publicar.
+      - name: Compactar app.js, styles.css y js/ (solo en este checkout)
+        run: node scripts/compactar.mjs
+
       - name: Deploy --env sandbox
         id: deploy
         run: |
