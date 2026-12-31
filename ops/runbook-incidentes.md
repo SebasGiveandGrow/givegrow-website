@@ -58,6 +58,9 @@ leer tablas con otra forma. Antes de elegir la versión, mirar la fecha de la
 y `git log -1 --format=%ci -- migrations/`). Si la versión buena es anterior a
 esa migración, **no se hace rollback**: se arregla hacia adelante con un PR.
 
+Si lo malo está en `app.js`, `styles.css` o `js/`, mirar antes la viñeta de
+«Compactar» en §7: el navegador de quien ya entró guarda el archivo un año.
+
 Después del rollback, `main` sigue teniendo el código malo y el vigilante horario
 va a decir que producción está atrás: eso es correcto. Se arregla con un PR que
 revierta, no desactivando el vigilante.
@@ -134,6 +137,10 @@ en «La base está migrada», no como un sitio caído.
   local con `node scripts/compactar.mjs --ensayo /tmp/gg-compacto`. Si urge
   desplegar, se quita ese paso de `deploy.yml` en un PR: el sitio sale igual,
   solo que con los comentarios.
+- Si «Compactar» pasó pero lo publicado salió mal, ni quitar el paso ni hacer
+  rollback alcanza: `app.js`, `styles.css` y `js/` se guardan un año con el mismo
+  `?v=`. Hay que tocar también el archivo (un comentario basta), actualizar su
+  huella y desplegar.
 - Si un deploy falla en «Producción responde con la versión nueva»: el código
   SÍ subió, pero `/api/ping` no devolvió su versión en dos minutos. Mirar qué
   responde `/api/ping`; si es 503, el Worker nuevo no llega a D1 → §3.

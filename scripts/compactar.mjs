@@ -83,7 +83,7 @@ function globales(codigo, nombre) {
 /* Las funciones con nombre que viven DENTRO de otra no son globales: esas sí se
    buscan en el texto. Solo se exigen las que siguen ahí al quitar comentarios. */
 const conNombre = (s) => [...s.matchAll(/\bfunction\s*\*?\s*([\w$]+)\s*\(/g)].map((m) => m[1]);
-const sinComentarios = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[\s;{}])\/\/[^\n]*/g, "$1");
+const sinComentarios = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[\s;{},()[\]])\/\/[^\n]*/g, "$1");
 const bloques = (css) => (css.replace(/\/\*[\s\S]*?\*\//g, "").match(/\{/g) || []).length;
 const lista = (a) => a.slice(0, 8).join(", ") + (a.length > 8 ? "… (" + a.length + ")" : "");
 
