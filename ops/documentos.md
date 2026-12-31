@@ -212,6 +212,9 @@ sandbox. Desde entonces las donaciones hechas por el sitio son
 `GG-2026-001000` en adelante, y el libro manual conserva los números bajos. Los
 rangos no se cruzan y el origen se lee de un vistazo.
 
+**Desde 2027 lo hace el código** (31 dic 2026): `siguienteGuia` abre cada año en
+`GG-AAAA-001000`, sin adelantar nada a mano.
+
 **No es la solución definitiva.** Lo correcto es que un solo numerador mande. El
 de Apps Script vive en Google (`ops/alta-automatica.gs`) y no se puede cambiar
 desde el repo; cambiar el formato de la guía tocaría regex, referencias de

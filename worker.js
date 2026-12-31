@@ -549,11 +549,16 @@ async function accessEvaluar(request, env) {
    El mismo número es la `reference` de Wompi. Un solo número, una sola verdad.
    INSERT ... ON CONFLICT DO UPDATE ... RETURNING es atómico en D1, así que dos
    donantes simultáneos no pueden recibir la misma guía.
+
+   CADA AÑO ABRE EN 1000 (31 dic 2026). Los números bajos son del libro de Google
+   Sheets, que numera por su cuenta con el mismo formato: en 2026 la misma guía
+   llegó a nombrar dos donaciones y hubo que adelantar el numerador a mano. Ver
+   «Dos numeradores de guías» en ops/documentos.md.
    ======================================================================== */
 
 async function siguienteGuia(env, anio) {
   const { results } = await env.DB.prepare(
-    "INSERT INTO numerador (anio, ultimo) VALUES (?, 1) " +
+    "INSERT INTO numerador (anio, ultimo) VALUES (?, 1000) " +
     "ON CONFLICT(anio) DO UPDATE SET ultimo = ultimo + 1 RETURNING ultimo"
   ).bind(anio).all();
   const n = results && results[0] ? results[0].ultimo : null;
@@ -927,6 +932,12 @@ async function apiEventos(request, env) {
   /* El evento queda con la guía del aporte y no con la referencia de Wompi (que
      sigue en `cuerpo`): por esa columna lo cruzan el panel y la conciliación. */
   const deLink = await aporteDeLink(env, tx, estado);
+  /* El evento documentado no trae fechas dentro de la transacción: queda la del
+     evento, que viene firmada (segundos). Ver momentoDelPago. */
+  if (!tx.finalized_at && !tx.created_at && Number(ts) > 0) {
+    const d = new Date(Number(ts) * 1000);
+    if (!isNaN(d)) tx.finalized_at = d.toISOString();
+  }
   if (deLink || guia) await aplicarEstado(env, deLink || guia, tx, estado);
 
   /* Se marca procesado SOLO después de mover el aporte. Si algo falla arriba, el
@@ -1891,6 +1902,21 @@ async function correoAvisoInterno(env, aporte, email, nombre) {
   });
 }
 
+/* CUÁNDO OCURRIÓ EL PAGO según Wompi, en el formato de D1 (UTC). Un webhook que se
+   reintenta a las 24 h, o un pago rescatado con «Conciliar», se procesa días
+   después: sellarlo con la hora del proceso dejaba una donación del 31 de
+   diciembre certificada en el año siguiente. Null si no viene o no es creíble
+   (en el futuro o de hace más de 60 días): ahí manda la hora de hoy, como antes. */
+function momentoDelPago(tx) {
+  for (const v of [tx.finalized_at, tx.created_at]) {
+    const t = typeof v === "string" ? Date.parse(v) : NaN;
+    if (Number.isFinite(t) && t <= Date.now() + 5 * 60000 && t > Date.now() - 60 * 86400000) {
+      return new Date(t).toISOString().slice(0, 19).replace("T", " ");
+    }
+  }
+  return null;
+}
+
 /* Traduce el estado de Wompi al del aporte y detecta manipulación del monto. */
 async function aplicarEstado(env, guia, tx, estado) {
   const fila = await env.DB.prepare(
@@ -1999,12 +2025,12 @@ async function aplicarEstado(env, guia, tx, estado) {
   await env.DB.prepare(
     "UPDATE aportes SET estado=?, wompi_estado=?, wompi_transaction_id=?, metodo_pago=?, " +
     "donante_id=COALESCE(?, donante_id), " +
-    "aprobada_en=CASE WHEN ?='aprobada' THEN COALESCE(aprobada_en, datetime('now')) ELSE aprobada_en END, " +
+    "aprobada_en=CASE WHEN ?='aprobada' THEN COALESCE(aprobada_en, ?, datetime('now')) ELSE aprobada_en END, " +
     "identidad_pasarela=COALESCE(identidad_pasarela, ?), " +
     "actualizada_en=datetime('now') WHERE guia=?"
   ).bind(
     nuevo, estado, txIdEv, tx.payment_method_type ? String(tx.payment_method_type) : null,
-    donanteId, nuevo, identidad, guia
+    donanteId, nuevo, momentoDelPago(tx), identidad, guia
   ).run();
 
   /* Deja constancia de QUIÉN dio la certeza. Una transferencia también acaba en
@@ -12370,8 +12396,9 @@ async function apiReportarTransferencia(request, env, url) {
   const telefono = telefonoContacto(c.telefono);
   if (!telefono) return json({ error: "telefono_requerido", ayuda: AYUDA_TEL }, 400);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return json({ error: "fecha_invalida" }, 400);
-  /* Una transferencia con fecha futura no ocurrió. Mismo criterio que las actas. */
-  if (fechaEnFuturo(fecha)) return json({ error: "fecha_futura" }, 422);
+  /* Una transferencia con fecha futura no ocurrió. Un día de holgura: en Madrid ya
+     puede ser mañana. La fecha que certifica la pone quien confirma el extracto. */
+  if (fecha > fechaCO(new Date(Date.now() + 86400000).toISOString())) return json({ error: "fecha_futura" }, 422);
   if (!c.autoriza_datos) return json({ error: "autorizacion_requerida" }, 400);
 
   const modo    = c.modo === "dirigida" ? "dirigida" : "fondo";
@@ -21538,7 +21565,7 @@ async function carnetTrasAporte(env, aporte, donanteId, nivelForzado) {
      escanea tiene que existir desde el primer día, no desde la primera visita. */
   await env.DB.prepare(
     "INSERT INTO miembros (codigo, token, donante_id, nivel, desde, vigente_hasta, verif) " +
-    "VALUES (?,?,?,?,date('now'),?,?)"
+    "VALUES (?,?,?,?,date('now','-5 hours'),?,?)"
   ).bind(codigo, token, donanteId, nivel.id, hasta, verifNuevo()).run();
   return { codigo, token, nivel: nivel.id, vigente_hasta: hasta, nuevo: true };
 }
@@ -32329,7 +32356,10 @@ async function adminReporte(env, url, csv) {
   const tipo = String(url.searchParams.get("tipo") || "");
   if (!REPORTES[tipo]) return json({ error: "reporte_desconocido", ayuda: "Ese reporte no existe." }, 400);
   const anios = await aniosReporte(env);
-  const anio = entero(url.searchParams.get("anio"), anios[0], anios[anios.length - 1], anios[0]);
+  /* De enero a marzo se cierra el año anterior: abre en ese, como la reserva de
+     certificados de Drive. El año en curso sigue en la lista. */
+  const cierre = Number(fechaCO().slice(5, 7)) <= 3 && anios.includes(anios[0] - 1);
+  const anio = entero(url.searchParams.get("anio"), cierre ? anios[0] - 1 : anios[0], anios[anios.length - 1], anios[0]);
   const R = await datosReporte(env, tipo, anio);
   R.generado = selloCO(new Date().toISOString());
   if (!csv) return json(Object.assign(R, { anios, reportes: REPORTES }));
@@ -39483,11 +39513,11 @@ function selloCO(iso) { return enColombia(iso).toISOString().replace("T", " ").s
 /* El año civil colombiano — el que usan los numeradores y el año gravable. */
 function anioCO(iso) { return enColombia(iso).getUTCFullYear(); }
 
-function fechaEnFuturo(fecha) {
-  const hoy = new Date();
-  hoy.setUTCDate(hoy.getUTCDate() + 1);
-  return String(fecha) > hoy.toISOString().slice(0, 10);
-}
+/* Contra el día de Colombia, sin holgura: con «hoy en UTC más un día», la noche del
+   31 de diciembre se podía abrir la serie AE- o EG- del año siguiente con un error
+   de tecleo. El único formulario que deja un día de más es el público de
+   transferencias, que puede llenarse desde otro huso. */
+function fechaEnFuturo(fecha) { return String(fecha) > fechaCO(); }
 
 const MAX_FOTO = 8 * 1024 * 1024;
 const TIPOS_FOTO = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
