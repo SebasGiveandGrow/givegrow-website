@@ -24,11 +24,13 @@
 # Código y configuración del despliegue
 worker.js
 documentos.js
+qr.js
 wrangler.toml
 package.json
 package-lock.json
 node_modules
 .wrangler
+estado
 
 # Automatizaciones y utilidades internas
 ops
