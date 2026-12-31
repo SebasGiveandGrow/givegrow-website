@@ -244,7 +244,7 @@ function irAPagar(){
 /* ---------- retorno del checkout: /gracias ----------
    Wompi vuelve con SU id, no con nuestra guía. El Worker traduce uno en otra y
    devuelve NUESTRO estado, que es el que trae el webhook. */
-var GRACIAS = { id:null, guia:null, intentos:0, timer:null, d:null };
+var GRACIAS = { id:null, guia:null, intentos:0, timer:null, d:null, perdida:false };
 /* La membresia de PayPal que vuelve por `?sub=`: lo que respondio el servidor
    (`d`), si ya se pidio, y cuantas veces. Se guarda para repintarla al cambiar
    de idioma sin volver a preguntar: la respuesta trae el programa en los dos. */
@@ -280,8 +280,9 @@ function graciasFijo(){
             : null;
   if (!clave){
     /* Un aporte ya pintado se repinta entero: el cambio de idioma acaba de
-       devolverle el título de «confirmando». */
-    if (GRACIAS.d) graciasPinta(GRACIAS.d);
+       devolverle el título de «confirmando». Y lo mismo si no se encontró. */
+    if (GRACIAS.perdida) graciasPerdida();
+    else if (GRACIAS.d) graciasPinta(GRACIAS.d);
     return false;
   }
 
@@ -378,20 +379,32 @@ function graciasConsulta(){
           : GRACIAS.guia ? ("/api/aporte/" + encodeURIComponent(GRACIAS.guia)) : null;
   if (!url){ graciasPerdida(); return; }
 
-  fetch(url).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+  /* «NO EXISTE» Y «NO PUDE PREGUNTAR» NO SON LO MISMO (31 dic 2026). Un 500 o un
+     corte de señal le decía «No encontramos esa transacción» a quien acababa de
+     pagar, y ahí se quedaba. Solo un 404 o un 400 lo afirman; lo demás se vuelve
+     a preguntar. */
+  fetch(url).then(function(r){
+    if (r.status === 404 || r.status === 400) return null;
+    if (!r.ok) throw 0;
+    return r.json();
+  }).then(function(d){
     if (!d){ graciasPerdida(); return; }
     graciasPinta(d);
-    var cerrado = ["aprobada","rechazada","error","en_distribucion","entregada"].indexOf(d.estado) >= 0;
-    GRACIAS.intentos++;
-    /* Diez intentos cada 3 s ≈ 30 s. Pasado eso no se insiste: se le dice al
-       donante qué hacer con su guía en vez de dejarlo mirando una rueda. */
-    if (!cerrado && GRACIAS.intentos < 10){
-      GRACIAS.timer = setTimeout(graciasConsulta, 3000);
-    } else if (!cerrado){
-      var nota = document.getElementById("gracias-nota");
-      if (nota){ nota.style.display=""; nota.textContent = t("gracias.slow"); }
-    }
-  }).catch(function(){ graciasPerdida(); });
+    if (["aprobada","rechazada","error","en_distribucion","entregada"].indexOf(d.estado) < 0) graciasOtraVez();
+  }).catch(graciasOtraVez);
+}
+
+/* Diez intentos cada 3 s ≈ 30 s. Pasado eso no se insiste: se le dice al donante
+   qué hacer en vez de dejarlo mirando una rueda. «Guarda tu número de guía» solo
+   si lo tiene en pantalla. La nota lleva `data-i18n` para cambiar de idioma con
+   el resto de la página. */
+function graciasOtraVez(){
+  if (++GRACIAS.intentos < 10){ GRACIAS.timer = setTimeout(graciasConsulta, 3000); return; }
+  var nota = document.getElementById("gracias-nota"); if (!nota) return;
+  var clave = GRACIAS.d && GRACIAS.d.guia ? "gracias.slow" : "gracias.slow.sin";
+  nota.style.display = "";
+  nota.setAttribute("data-i18n", clave);
+  nota.textContent = t(clave);
 }
 
 /* «Intentar de nuevo»: /donar con lo que la persona había elegido, para que el
@@ -489,6 +502,7 @@ function graciasPinta(d){
 }
 
 function graciasPerdida(){
+  GRACIAS.perdida = true;
   var tt = document.getElementById("gracias-t");
   var pp = document.getElementById("gracias-p");
   if (tt) tt.textContent = t("gracias.lost.t");

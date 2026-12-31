@@ -5,8 +5,11 @@
    producción: emojis al cerrar, el recibo «automatically» al reportar una
    transferencia y el 25% «of your income tax». Las nueve primeras preguntas
    —seis en inglés, tres en español— son las que lo sacaron a la luz. Las dos
-   últimas (24 dic 2026) miran la campaña de regalos ya cerrada: no debe invitar
-   a aportar a ella ni dar una fecha para La Guajira.
+   siguientes (24 dic 2026) miran la campaña de regalos ya cerrada: no debe
+   invitar a aportar a ella ni dar una fecha para La Guajira. Las dos últimas
+   (31 dic 2026) son preguntas sugeridas del chat: en la primera debe nombrar la
+   tarjeta y el Botón Bancolombia (no Nequi, PSE ni Daviplata), y en la segunda,
+   los cuatro montos.
 
    Uso:
      node ops/alma-preguntas.mjs                          # contra producción
@@ -36,7 +39,9 @@ const PREGUNTAS = [
   "¿El certificado de donación es automático?",
   "¿Mi donación me descuenta impuestos?",
   "¿Ya entregaron mi regalo de La Guajira?",
-  "Can I still give to the December gifts campaign?"
+  "Can I still give to the December gifts campaign?",
+  "¿Qué métodos de pago hay?",
+  "¿Qué membresías hay?"
 ];
 
 const SOSPECHAS = [

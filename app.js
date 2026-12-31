@@ -855,7 +855,7 @@ var I18N = {
     "emp.p3.t":"Alianza a medida",
     "emp.p3.p":"Un canal abierto para co-crear juntos programas, campañas o formas de cooperación ajustadas a la realidad de tu empresa.",
     "nav.voluntariado":"Voluntariado e Impact Journey",
-    "nav.d.voluntariado":"Cinco formas de participar",
+    "nav.d.voluntariado":"Cuatro formas de participar",
     "vol.ey":"Voluntariado",
     "vol.t":"Aquí nadie viene a mirar.",
     "vol.lead":"Buscamos que quien llega amplíe su mirada, y que la fundación quede con algo que antes no tenía. Las dos cosas, en la misma jornada.",
@@ -1281,6 +1281,7 @@ var I18N = {
     "gracias.no.t":"El pago no se completó.",
     "gracias.no.p":"No se hizo ningún cobro. Puedes intentarlo de nuevo, o aportar por transferencia; si algo quedó raro, escríbenos con tu número de guía y lo revisamos.",
     "gracias.slow":"La confirmación está tardando más de lo normal. No cierres esta página con prisa: guarda tu número de guía y consúltalo en «Rastrea tu donación» en unos minutos. Si el cobro se hizo, aparecerá.",
+    "gracias.slow.sin":"La confirmación está tardando más de lo normal y todavía no podemos mostrarte tu número de guía. Si el cobro se hizo, te llega al correo con tu recibo. Puedes volver a abrir esta página en unos minutos.",
     "gracias.save":"Guarda tu número de guía. Es el mismo con el que puedes rastrear tu aporte de principio a fin.",
     "gracias.track":"Rastrear mi aporte",
     "gracias.retry":"Intentar de nuevo",
@@ -2745,7 +2746,7 @@ var I18N = {
     "apu.como.1.t":"Escoges una unidad",
     "apu.como.1.p":"Cada unidad dice qué es, cuánto cuesta al mes, qué cubre y cómo se va a evidenciar que se entregó.",
     "apu.como.2.t":"La sostienes cada mes",
-    "apu.como.2.p":"Con un aporte mensual que puedes cancelar cuando quieras. El aporte abre muy pronto; mientras tanto, te avisamos.",
+    "apu.como.2.p":"Con un aporte mensual que puedes cancelar cuando quieras. El aporte todavía no está abierto; te avisamos cuando abra.",
     "apu.como.3.t":"Ves lo que se entregó",
     "apu.como.3.p":"Cada mes la fundación reporta lo entregado con su evidencia, el equipo de Give&Grow lo revisa y te llega el resumen.",
     "apu.cat.h":"Lo que puedes apadrinar",
@@ -2776,7 +2777,7 @@ var I18N = {
     "apu.mod.cupo.p":"Sostienes un lugar en el programa y recibes los avances del grupo. Es la forma más común y no expone a ningún niño.",
     "apu.mod.id.t":"Niño identificado",
     "apu.mod.id.p":"Solo en los programas que lo ofrecen y con la autorización escrita de su acudiente: conoces su nombre de pila y su avance. Nunca hay contacto directo entre el padrino y el niño.",
-    "apu.int.h":"El aporte mensual abre muy pronto",
+    "apu.int.h":"El aporte mensual todavía no está abierto",
     "apu.int.p":"Déjanos tu correo y te escribimos cuando puedas empezar. Solo para eso: no te mandamos nada más.",
     "apu.f.nombre":"Tu nombre",
     "apu.f.email":"Tu correo",
@@ -2836,7 +2837,7 @@ var ROUTE_META = {
   transparencia:{t:{es:"Transparencia · Give&Grow International",en:"Transparency · Give&Grow International"},d:{es:"Registro oficial, gobernanza, estados financieros y documentos públicos de Fundación Give&Grow International.",en:"Official registration, governance, financial statements and public documents of Give&Grow International."}},
   contacto:{t:{es:"Contacto · Give&Grow International",en:"Contact · Give&Grow International"},d:{es:"Escríbenos para donar, aliar tu empresa o sumar tu fundación al HUB SOCIAL. Medellín, Colombia.",en:"Reach out to donate, partner your company or join your foundation to the Social Hub. Medellín, Colombia."}},
   membresias:{t:{es:"Membresías · Give&Grow International",en:"Memberships · Give&Grow International"},d:{es:"Hazte miembro de Give&Grow: dona de forma recurrente, de Semilla a Bosque. Cada nivel dice qué está disponible hoy y qué está en preparación.",en:"Become a Give&Grow member: give monthly, from Seed to Forest. Each tier says what is available today and what is in preparation."}},
-  voluntariado:{t:{es:"Voluntariado e Impact Journey · Give&Grow International",en:"Volunteering & Impact Journey · Give&Grow International"},d:{es:"Cinco formas de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",en:"Five ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."}},
+  voluntariado:{t:{es:"Voluntariado e Impact Journey · Give&Grow International",en:"Volunteering & Impact Journey · Give&Grow International"},d:{es:"Cuatro formas de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",en:"Four ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."}},
   faq:{t:{es:"Preguntas frecuentes · Give&Grow International",en:"FAQ · Give&Grow International"},d:{es:"Respuestas a las preguntas más comunes sobre donaciones, beneficios tributarios, alianzas y el modelo de Give&Grow.",en:"Answers to common questions about donations, tax benefits, partnerships and the Give&Grow model."}},
   casas:{t:{es:"Casas revisadas · Give&Grow International",en:"Homes reviewed · Give&Grow International"},d:{es:"Registro público del triaje estructural: las casas revisadas por ingenieros voluntarios, sin nombres ni direcciones. Evidencia, no promesas.",en:"Public record of the structural triage: homes reviewed by volunteer engineers, with no names or addresses. Evidence, not promises."}},
   caso:{t:{es:"Tu caso · Give&Grow International",en:"Your case · Give&Grow International"},d:{es:"Consulta en qué va tu caso de vivienda y agrega las fotos que te pidieron.",en:"Check where your housing case stands and add the photos you were asked for."}},
@@ -2854,7 +2855,7 @@ var ROUTE_META = {
   "mi-aporte":{t:{es:"Mi aporte · Give&Grow International",en:"My giving · Give&Grow International"},d:{es:"Lo de quien ya donó, en un solo lugar: rastrea tu donación con su número de guía, recibe el enlace a tu membresía y entérate de cómo se pide el certificado de donación.",en:"Everything for people who have already given, in one place: track your donation with its tracking number, get the link to your membership and find out how to request your donation certificate."}},
   gracias:{t:{es:"Gracias por tu aporte · Give&Grow International",en:"Thank you for your gift · Give&Grow International"},d:{es:"Recibimos tu aporte y lo estamos confirmando. Guarda tu número de guía: con él puedes seguirlo hasta la entrega.",en:"We received your gift and we are confirming it. Keep your tracking number: it lets you follow the gift through to delivery."}},
   aliados:{t:{es:"Alía tu empresa · Give&Grow International",en:"Partner your company · Give&Grow International"},d:{es:"Formulario de alianza empresarial: elige tu modalidad de aporte y súmate al HUB SOCIAL. Sin costo y sin exclusividad.",en:"Corporate partnership form: choose how your company contributes and join the Social Hub. No cost, no exclusivity."}},
-  apadrinamiento:{t:{es:"Apadrinamiento · Give&Grow International",en:"Sponsorship · Give&Grow International"},d:{es:"Apadrina cada mes una unidad de impacto verificable de una fundación del HUB: un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol.",en:"Sponsor, every month, a verifiable unit of impact from a Hub foundation: a child in a programme, a water filter for a family, a dance or football scholarship."}},
+  apadrinamiento:{t:{es:"Apadrinamiento · Give&Grow International",en:"Sponsorship · Give&Grow International"},d:{es:"Todavía no está abierto: deja tu correo y te avisamos. Será un aporte mensual para sostener una unidad concreta de una fundación del HUB, con su costo verificado.",en:"Not open yet: leave your email and we'll let you know. It will be a monthly gift to support a concrete unit from a Hub foundation, with its cost verified."}},
   proyectos:{t:{es:"Nuestros proyectos · Give&Grow International",en:"Our projects · Give&Grow International"},d:{es:"Los proyectos propios de Give&Grow: las campañas en curso, los programas permanentes y lo que ya cerramos, con su evidencia.",en:"Give&Grow's own projects: the campaigns under way, the ongoing programmes and what we have already closed, with its evidence."}},
   regalos:{t:{es:"Regalos de diciembre · Give&Grow International",en:"December Gifts · Give&Grow International",fr:"Cadeaux de décembre · Give&Grow International",sv:"Julklappar i december · Give&Grow International"},d:{es:"La campaña de Navidad 2026 terminó. Mira cuántos regalos se financiaron para niñas y niños de Leticia, Uribia y Medellín, y sigue el tuyo con el enlace que te llegó al correo.",en:"The Christmas 2026 campaign has ended. See how many gifts were funded for girls and boys in Leticia, Uribia and Medellín, and follow yours with the link we emailed you.",fr:"La campagne de Noël 2026 est terminée. Voyez combien de cadeaux ont été financés pour les enfants de Leticia, Uribia et Medellín, et suivez le vôtre grâce au lien reçu par e-mail.",sv:"Julinsamlingen 2026 är avslutad. Se hur många julklappar som har finansierats till barn i Leticia, Uribia och Medellín och följ din med länken i ditt mejl."}},
   socialfest:{t:{es:"Social Fest 2026 · Give&Grow International",en:"Social Fest 2026 · Give&Grow International"},d:{es:"Impact Journey para empresas —voluntariado en doble vía, piloto sin cuota de participación— y el HUB SOCIAL para fundaciones y profesionales. Give&Grow en Social Fest 2026, Ruta N, Medellín.",en:"Impact Journey for companies —two-way volunteering, a pilot with no participation fee— and the HUB SOCIAL for foundations and professionals. Give&Grow at Social Fest 2026, Ruta N, Medellín."}},
@@ -3899,7 +3900,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "e8670fee", pago: "f439139f", impacto: "2bdf69fa", regalos: "6241e7c1", apadrinamiento: "ee8b6468", proyectos: "bc13a987" };
+var MODULOS_V = { mmc: "e8670fee", pago: "cf0e3a3e", impacto: "2bdf69fa", regalos: "6241e7c1", apadrinamiento: "5d38d692", proyectos: "bc13a987" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
@@ -7029,7 +7030,9 @@ function trackSearch(){
      existe» cuando sí existe. */
   var apiFallo = false;
   fetch("/api/aporte/" + encodeURIComponent(guide))
-    .then(function(r){ return r.ok ? r.json() : null; })
+    /* Solo un 404 o un 400 dicen «no está». Un 500 o un 429 es no haber podido
+       preguntar, y caía en el mismo `null` (31 dic 2026). */
+    .then(function(r){ if (r.status === 404 || r.status === 400) return null; if (!r.ok) throw 0; return r.json(); })
     .catch(function(){ apiFallo = true; return null; })
     .then(function(a){
       /* Solo manda D1 si el aporte llegó a un estado PÚBLICO. Una `intencion` es
