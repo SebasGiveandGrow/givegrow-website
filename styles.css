@@ -293,6 +293,13 @@ h2.h-sec{font-size:var(--fs-sec);max-width:24ch;margin-bottom:14px}
 /* reveal */
 .rv{opacity:0;transform:translateY(22px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
 .rv.in{opacity:1;transform:none}
+/* EL PRIMER BLOQUE DE CADA PÁGINA NACE VISIBLE (31 dic 2026). Lo de `.entra`,
+   aquí abajo, solo se hizo en la portada: en más de 25 páginas internas el
+   titular y los botones seguían esperando a app.js. En /donar, con red lenta,
+   la página se pintaba a los 2,1 s y el titular salía a los 3,4 s. Lo de más
+   abajo conserva su entrada. `:where` para pesar lo mismo que `.rv` y no
+   quitarle el transform ni la transición a nadie. */
+:where(.page>section:first-of-type) .rv{opacity:1;transform:none}
 .d1{transition-delay:.08s}.d2{transition-delay:.16s}.d3{transition-delay:.24s}
 /* LO QUE SE VE AL ABRIR NO DEPENDE DE app.js (pulido visual, 7 oct 2026).
    `.rv` arranca en opacidad 0 y solo aparece cuando app.js lo observa: en un
@@ -1743,6 +1750,13 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 .confianza li{display:flex;align-items:flex-start;gap:8px}
 /* El punto, a la altura de la PRIMERA línea: la del certificado se parte en dos. */
 .confianza li::before{content:"";width:5px;height:5px;margin-top:.6em;border-radius:50%;background:var(--brote);flex:0 0 auto}
+/* EL HUECO DE LA TIRA, RESERVADO (31 dic 2026). app.js la copia a los ~3 s con
+   red lenta y la calculadora bajaba 165 px bajo el dedo de quien ya escogía el
+   monto. Es el alto que ocupa con su margen (`flow-root` lo deja dentro), medido
+   en español e inglés de 320 a 1280: si cambia su texto, se vuelve a medir. */
+.don-panel [data-tira]{display:flow-root;min-height:115px}
+@media (max-width:620px),(min-width:760px){.don-panel [data-tira]{min-height:136px}}
+@media (max-width:420px){.don-panel [data-tira]{min-height:165px}}
 /* La misma tira fuera del vidrio (17 oct 2026), junto a los demás botones que
    llevan a Donar: cajas finales, brigada, Mira Mi Casa y la ficha. Sobre papel
    toma la tinta y el filete del papel. El punto va en --acc y no en --g: --acc
