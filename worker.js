@@ -6521,11 +6521,11 @@ function paginaRegalosAdmin() {
   <section class="panel" id="p-ninos">
     <div class="caja">
       <h2>Lo que sigue</h2>
-      <p class="mu">Un clic deja la lista en esos niños, los selecciona y pone el paso abajo: solo falta revisar y Aplicar.
+      <div class="sigue" id="sigue"><p class="mu">Cargando…</p></div>
+      <details class="mu"><summary>Cómo funciona</summary><p>Un clic deja la lista en esos niños, los selecciona y pone el paso abajo: solo falta revisar y Aplicar.
       Para entregar se escoge el acta de esa entrega: si la zona tiene una sola acta, va toda la zona de una vez; si cada
       comunidad tiene la suya, se filtra por Comunidad. Cada donante recibe un solo correo con todos sus pedidos completos;
-      un pedido al que le falte un regalo por entregar espera.</p>
-      <div class="sigue" id="sigue"><p class="mu">Cargando…</p></div>
+      un pedido al que le falte un regalo por entregar espera.</p></details>
       <div id="avisos-pend" role="status" hidden></div>
     </div>
     <div class="soltar" id="soltar">
@@ -6900,6 +6900,8 @@ function cumple(n, estado){
 }
 function pintarSigue(){
   var zonas = D.zonas || [];
+  /* Solo los pasos que tienen algo (31 dic 2026): tres renglones de «ninguno»
+     empujaban la lista fuera de la pantalla. */
   $("sigue").innerHTML = SIGUE.map(function(x){
     var aparte = [];
     var botones = zonas.map(function(z){
@@ -6909,9 +6911,10 @@ function pintarSigue(){
       aparte = aparte.concat(fuera);
       return n ? "<button class='b chico' data-sigue='" + esc(x.id) + "' data-z='" + esc(z.id) + "'>" + esc(z.nombre_es) + " · " + n + "</button>" : "";
     }).join("");
+    if (!botones && !aparte.length) return "";
     return "<div class='sigue-fila'><strong>" + esc(x.txt) + "</strong>" + (botones || "<span class='mu'>ninguno</span>") +
       (aparte.length ? "<span class='avisos'>" + esc(textoAparte(aparte)) + "</span><button class='b chico' data-aparte='1'>Verlos</button>" : "") + "</div>";
-  }).join("");
+  }).join("") || "<p class='mu'>Nada pendiente.</p>";
 }
 function ponerFiltros(){
   $("f-zona").value = F.zona; $("f-estado").value = F.estado; $("f-q").value = F.q;
@@ -7314,6 +7317,9 @@ function imprimirTodo(){
 
 function pintarCampana(){
   var c = D.campana || {};
+  /* Pasado el último día ya no llegan fotos para publicar: la zona de soltar
+     archivos sigue en «Cargar la hoja», y aquí deja ver la lista. */
+  $("soltar").hidden = c.estado === "cerrada" || !!(c.cierre && c.cierre < hoyCO());
   $("c-nombre-es").value = c.nombre_es || "";
   $("c-nombre-en").value = c.nombre_en || "";
   $("c-estado").value = c.estado || "borrador";
@@ -9600,6 +9606,7 @@ async function adminSalud(env, opciones) {
     cola,
     /* Solo para decidir si «Regalos de diciembre» se queda en «Diario»: un
        booleano y un conteo (ver la consulta, junto a las colas de Regalos). */
+    firma_activa: firmaConfigurada(env),
     regalos: { sin_cerrar: (regalosDiario.sin_cerrar || 0) > 0, por_entregar: regalosDiario.por_entregar || 0 },
     abandonadas: { n: ab.n || 0, centavos: ab.centavos || 0 },
     /* Latidos del cron, incidentes y configuracion (28 sep 2026). La misma
@@ -9979,8 +9986,12 @@ async function adminFinanzas(env, url) {
   const sp = url.searchParams;
   const hoy = fechaCO();
   const anioHoy = Number(hoy.slice(0, 4));
-  const anio = entero(sp.get("anio"), anioHoy, 2024, anioHoy + 1);
-  const mes = entero(sp.get("mes"), sp.get("anio") ? 0 : Number(hoy.slice(5, 7)), 0, 12);
+  /* SIN PEDIR PERIODO, LA PRIMERA QUINCENA ABRE EL MES ANTERIOR (31 dic 2026): es
+     el que se está cerrando, y el 5 de enero abría «Enero» en cero. */
+  const abre = Number(hoy.slice(8, 10)) > 15 ? hoy
+    : new Date(Date.UTC(anioHoy, Number(hoy.slice(5, 7)) - 1, 0)).toISOString().slice(0, 10);
+  const anio = entero(sp.get("anio"), Number(abre.slice(0, 4)), 2024, anioHoy + 1);
+  const mes = entero(sp.get("mes"), sp.get("anio") ? 0 : Number(abre.slice(5, 7)), 0, 12);
   const p2 = (n) => String(n).padStart(2, "0");
   const ultimo = mes ? new Date(Date.UTC(anio, mes, 0)).getUTCDate() : 31;
   const desde = anio + "-" + (mes ? p2(mes) : "01") + "-01";
@@ -11732,7 +11743,7 @@ async function adminEnviarCertificado(request, env, numero, quien) {
      cuándo salió la primera vez. Solo si se pide explícitamente: sin `reenviar`
      sigue el 409 de siempre, que es lo que evita mandarlo dos veces sin querer. */
   if (c.enviado_en && cuerpo.reenviar === true) {
-    if (firmaConfigurada(env) && (!c.firma_rl_en || !c.firma_rf_en)) {
+    if (!c.firma_rl_en || !c.firma_rf_en) {
       return json({ error: "faltan_firmas", ayuda: "No tiene las dos firmas: no se reenvía." }, 409);
     }
     let d = {};
@@ -11751,34 +11762,19 @@ async function adminEnviarCertificado(request, env, numero, quien) {
   }
   if (c.enviado_en) return json({ error: "ya_enviado", ayuda: "Ya salió al donante. Para mandarlo otra vez, usa «Reenviar»." }, 409);
 
-  let salida;
-  if (firmaConfigurada(env)) {
-    if (!c.firma_rl_en || !c.firma_rf_en) {
-      return json({ error: "faltan_firmas",
-        ayuda: "Sale cuando lo firmen el Representante Legal y la Revisora Fiscal: faltan " +
-               [!c.firma_rl_en ? "la del Representante Legal" : "", !c.firma_rf_en ? "la de la Revisora Fiscal" : ""]
-                 .filter(Boolean).join(" y ") + "." }, 409);
-    }
-    salida = await enviarCertificadoFirmado(env, numero);
-  } else {
-    let d = {};
-    try { d = JSON.parse(c.datos) || {}; } catch (e) { /* nada */ }
-    const a = await env.DB.prepare("SELECT email FROM donantes d JOIN aportes a ON a.donante_id = d.id WHERE a.guia = ?")
-      .bind(c.guia).first();
-    const correo = (a && a.email) || null;
-    if (!correo) return json({ error: "sin_correo", ayuda: "El donante no tiene correo registrado: descárgalo y entrégalo tú." }, 409);
-    const envio = await correoCertificado(env, d, correo);
-    if (envio && envio.ok) {
-      await env.DB.prepare("UPDATE certificados SET enviado_en = datetime('now'), enviado_a = ? WHERE numero = ? AND enviado_en IS NULL")
-        .bind(correo, numero).run();
-    }
-    salida = { enviado: !!(envio && envio.ok), correo };
+  if (!c.firma_rl_en || !c.firma_rf_en) {
+    return json({ error: "faltan_firmas",
+      ayuda: "Sale cuando lo firmen el Representante Legal y la Revisora Fiscal: faltan " +
+             [!c.firma_rl_en ? "la del Representante Legal" : "", !c.firma_rf_en ? "la de la Revisora Fiscal" : ""]
+               .filter(Boolean).join(" y ") + "." }, 409);
   }
+  const salida = await enviarCertificadoFirmado(env, numero);
   await env.DB.prepare(
     "INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES (?, 'auditoria', ?)"
   ).bind(quien || "?", "certificado " + numero + (salida.enviado ? " ENVIADO al donante desde el panel" : " · envío desde el panel NO salió")).run();
   return json({ ok: true, numero, enviado: salida.enviado, correo: salida.correo || null,
-                ...(salida.enviado ? {} : { ayuda: "No salió: mira la cola de correos en Salud." }) });
+                ...(salida.enviado ? {} : { ayuda: salida.correo ? "No salió: mira la cola de correos en Salud."
+                  : "El donante no tiene correo registrado: descárgalo y entrégalo tú." }) });
 }
 
 async function adminEmitirCertificado(request, env, guia, quien) {
@@ -12022,32 +12018,20 @@ async function adminEmitirCertificado(request, env, guia, quien) {
   /* Enviarlo es un paso aparte y explícito: emitir y mandar no son lo mismo, y
      quien emite puede querer revisar el PDF antes de que salga.
 
-     Y AHORA TAMPOCO SE PUEDE MANDAR SIN FIRMA. El PDF imprime dos nombres bajo
-     una frase que dice «certifica bajo la gravedad de juramento», así que
-     mandarlo sin que esas dos personas lo hayan visto es mandar un documento
-     jurado por nadie. Recién emitido no tiene ninguna firma, así que con el
-     flujo encendido este camino queda cerrado por definición: se manda al
-     firmar la segunda, desde `firmaFirmar`.
-
-     Con el flujo APAGADO —sin los dos correos configurados— se comporta como
-     siempre. Un sistema vivo no se queda sin poder mandar certificados porque
-     falte una variable; lo que hace es decirlo, y el panel lo dice. */
-  let envio = null;
-  if (cuerpo.enviar && firmaConfigurada(env)) {
-    return json({ ok: true, numero, enviado: false, correo: a.email || null,
-                  espera_firma: true,
-                  ayuda: "Emitido. Sale al donante cuando lo firmen el Representante Legal y la Revisora Fiscal." });
-  }
-  if (cuerpo.enviar && a.email) {
-    envio = await correoCertificado(env, datos, a.email);
-    if (envio && envio.ok) {
-      await env.DB.prepare(
-        "UPDATE certificados SET enviado_en=datetime('now'), enviado_a=? WHERE numero=?"
-      ).bind(a.email, numero).run();
-    }
+     Y NUNCA SE MANDA SIN FIRMA. El PDF imprime dos nombres bajo una frase que
+     dice «certifica bajo la gravedad de juramento», así que mandarlo sin que esas
+     dos personas lo hayan visto es mandar un documento jurado por nadie. Recién
+     emitido no tiene ninguna: sale al firmar la segunda, desde `firmaFirmar`. Con
+     el flujo apagado antes sí salía, con sello de borrador (31 dic 2026). */
+  if (cuerpo.enviar) {
+    const activa = firmaConfigurada(env);
+    return json({ ok: true, numero, enviado: false, correo: a.email || null, espera_firma: true,
+                  ayuda: activa
+                    ? "Emitido. Sale al donante cuando lo firmen el Representante Legal y la Revisora Fiscal."
+                    : "Emitido, sin enviar: es un borrador hasta que lo firmen el Representante Legal y la Revisora Fiscal, y la firma en el panel está apagada." });
   }
 
-  return json({ ok: true, numero, enviado: !!(envio && envio.ok), correo: a.email || null });
+  return json({ ok: true, numero, enviado: false, correo: a.email || null });
 }
 
 async function adminCertificadoPdf(env, numero) {
@@ -12253,6 +12237,12 @@ async function adminAnularCertificado(request, env, numero, quien) {
 /* El certificado sí viaja ADJUNTO: es el papel que el donante archiva para su
    declaración, y un enlace que caduca o se pierde no sirve para eso. */
 async function correoCertificado(env, datos, email) {
+  /* SIN LAS DOS FIRMAS NO SALE, por ningún camino (31 dic 2026). La carta dice
+     «está firmado y sirve como soporte», y con el flujo de firma apagado llevaba
+     adjunto un PDF que dice «BORRADOR… SIN FIRMAR». La vista previa sí se arma. */
+  if (!(env && Array.isArray(env.__previa)) && !(datos.firma_rl_en && datos.firma_rf_en)) {
+    return { ok: false, error: "sin_firmas" };
+  }
   /* EN EL IDIOMA DEL DONANTE (auditoria del 28 sep 2026). Era el unico correo
      al donante que salia siempre en español. El CERTIFICADO adjunto sigue en
      español, y a proposito: es un documento tributario colombiano con texto
@@ -33650,7 +33640,7 @@ async function adminBoardEnviar(request, env, quien) {
    lados se cambian a la vez. */
 const BUSCA_TOPE = 6;
 const BUSCA_GRUPOS = ["Personas", "Organizaciones", "Fundaciones de la red", "Aportes", "Egresos", "Actas de entrega",
-  "Carnets", "Certificados de horas", "Casos", "Inscripciones", "Movimientos del banco"];
+  "Regalos", "Carnets", "Certificados de horas", "Casos", "Inscripciones", "Movimientos del banco"];
 const TIPO_INSC_ES = { voluntario: "Voluntario", fundacion: "Fundación", empresa: "Empresa", ingeniero: "Ingeniero",
   apadrinamiento: "Padrino", especie: "Ofrecimiento en especie", asistente: "Asistente al taller", contacto: "Mensaje de contacto" };
 
@@ -33662,7 +33652,7 @@ async function adminBuscar(env, url) {
   const digitos = q.replace(/\D/g, "");
   /* Un número del sistema, entero o a medias: «GG-2026-0000», «gg 2026 12». */
   const numero = q.toUpperCase().replace(/\s+/g, "-").replace(/-+/g, "-");
-  const prefijo = (/^(GG|CV|IV|CD|AE|MB|EG|VC)(-|\d|$)/.exec(numero) || [])[1] || "";
+  const prefijo = (/^(GG|RG|CV|IV|CD|AE|MB|EG|VC)(-|\d|$)/.exec(numero) || [])[1] || "";
   const patNum = prefijo ? patronLike(numero.replace(/^([A-Z]{2})(\d)/, "$1-$2"), true) : null;
   const esCorreo = q.includes("@");
   const conTexto = norm.length >= 3 && !prefijo;
@@ -33741,6 +33731,25 @@ async function adminBuscar(env, url) {
         abrir: i.tipo === "fundacion" ? { tipo: "fundacion", id: i.id }
           : k ? { tipo: "contacto", id: u.raiz(k), inscripcion: i.id } : { tipo: "red", id: i.id } });
     }
+  }
+
+  /* ---- Pedidos de regalos (31 dic 2026): quien paga por la aliada no crea aporte
+     ni ficha de donante, así que ni su nombre ni su número RG- aparecían. Solo
+     datos de quien donó: del niño no sale nada. ---- */
+  if (prefijo === "RG" || conTexto || esCorreo) {
+    try {
+      const c = prefijo === "RG" ? ["ref LIKE ?" + LIKE_ESC] : ["LOWER(COALESCE(email, '')) LIKE ?" + LIKE_ESC];
+      const b = prefijo === "RG" ? [patNum] : [patronLike(q.toLowerCase())];
+      if (conTexto) { c.push(sqlBuscable("nombre") + " LIKE ?" + LIKE_ESC); b.push(pat); }
+      for (const p of ((await env.DB.prepare(
+        "SELECT ref, nombre, email, estado, via, creado_en FROM regalo_pedidos WHERE estado <> 'anulado' AND (" + c.join(" OR ") +
+        ") ORDER BY (estado = 'pagado') DESC, creado_en DESC LIMIT " + BUSCA_TOPE
+      ).bind(...b).all()).results || [])) {
+        poner("Regalos", { titulo: p.ref + " · " + (p.nombre || "(sin nombre)"),
+          detalle: [p.estado, p.via === "usd" ? "por la aliada" : "", p.email, cuando(p.creado_en)].filter(Boolean).join(" · "),
+          abrir: { tipo: "ir", url: "/admin/regalos#pedidos" } });
+      }
+    } catch (e) { /* una base sin la migración de regalos: el resto se busca igual */ }
   }
 
   /* ---- Fundaciones de la red (14 dic 2026): las de partners.json, tengan o
@@ -34048,12 +34057,13 @@ const REENVIOS = {
   },
   "certificado": async (env, fila) => {
     const k = await env.DB.prepare(
-      "SELECT numero, datos FROM certificados WHERE guia = ? AND anulado_en IS NULL ORDER BY emitido_en DESC LIMIT 1"
+      "SELECT numero, datos, firma_rl_en, firma_rf_en FROM certificados WHERE guia = ? AND anulado_en IS NULL ORDER BY emitido_en DESC LIMIT 1"
     ).bind(fila.guia || "").first();
     if (!k) return "No hay un certificado vigente para " + (fila.guia || "ese aporte") + ".";
+    if (!k.firma_rl_en || !k.firma_rf_en) return "El certificado " + k.numero + " no tiene las dos firmas: no se envía.";
     let d = {};
     try { d = JSON.parse(k.datos || "{}"); } catch (e) { return "El certificado guardado no se puede leer."; }
-    await correoCertificado(env, d, fila.para);
+    await correoCertificado(env, Object.assign({}, d, { firma_rl_en: k.firma_rl_en, firma_rf_en: k.firma_rf_en }), fila.para);
     return null;
   },
   "carnet": async (env, fila) => {
@@ -37050,21 +37060,9 @@ async function adminPrevia(request, env, sesion) {
       destino_id: a.destino_id, frecuencia: a.frecuencia, token: a.token }, a.email, a.nombre);
     if (!a.email) nota = "El donante no dejó correo: el recibo queda en el panel y no se le envía.";
   } else if (accion === "certificado") {
-    const guia = String(c.guia || "").toUpperCase();
-    const a = await env.DB.prepare(
-      "SELECT a.guia, a.monto_centavos, a.aprobada_en, a.fecha_pago, d.email AS email " +
-      "FROM aportes a LEFT JOIN donantes d ON d.id = a.donante_id WHERE a.guia = ?"
-    ).bind(guia).first();
+    const a = await env.DB.prepare("SELECT guia FROM aportes WHERE guia = ?").bind(String(c.guia || "").toUpperCase()).first();
     if (!a) return json({ error: "no_encontrada" }, 404);
-    if (firmaConfigurada(env)) {
-      nota = "Al emitirlo no sale nada: se envía al donante cuando lo firmen el Representante Legal y la Revisora Fiscal.";
-    } else if (!a.email) {
-      nota = "El donante no tiene correo registrado: se emite y no se envía.";
-    } else {
-      const fecha = a.fecha_pago && /^\d{4}-\d{2}-\d{2}$/.test(a.fecha_pago) ? a.fecha_pago : (a.aprobada_en ? fechaCO(a.aprobada_en) : "");
-      await correoCertificado(envP, { numero: "CD-" + (fecha ? fecha.slice(0, 4) : anioCO()) + "-(número al emitir)",
-        guia: a.guia, monto_centavos: a.monto_centavos, fecha_donacion: fecha }, a.email);
-    }
+    nota = "Al emitirlo no sale nada: se envía al donante cuando lo firmen el Representante Legal y la Revisora Fiscal.";
   } else if (accion === "certificado-enviar" || accion === "firmar") {
     const numero = String(c.numero || "").toUpperCase();
     const k = await env.DB.prepare(
@@ -37076,6 +37074,7 @@ async function adminPrevia(request, env, sesion) {
       .bind(k.guia).first();
     /* El reenvío (18 dic 2026) enseña el mismo correo aunque ya haya salido. */
     let sale = !k.enviado_en || (accion === "certificado-enviar" && c.reenviar === true);
+    if (accion === "certificado-enviar" && (!k.firma_rl_en || !k.firma_rf_en)) { sale = false; nota = "No tiene las dos firmas: no se envía."; }
     if (accion === "firmar") {
       /* Con tu firma sale solo si la otra ya está: es lo que hace `firmaFirmar`. */
       const papel = quienFirma(env, sesion && sesion.email);
@@ -42669,10 +42668,15 @@ var APROBADOS = ["aprobada", "en_distribucion", "entregada"];
 /* Columna de certificado. Tres estados y ninguno ambiguo: ya emitido (con
    enlace al PDF), pedido y emitible (botón), o nada. El botón NO emite de
    golpe: abre la revisión, que es el punto entero de esta pieza. */
-function celdaCert(a){
+function celdaCert(a, enPie){
+  /* enPie: el botón que ya está en el pie del cajón no se repite aquí. */
+  var bt = function(at, v, t, extra){
+    return enPie === at ? "" : '<br><button class="copy" ' + at + '="' + esc(v) + '"' + (extra || "") + ">" + t + "</button>";
+  };
+  var firmado = Number(a.cert_firmas || 0) >= 2;
   if (a.certificado){
     var enlace = '<a href="/api/admin/certificado/' + esc(a.certificado) + '.pdf" target="_blank" rel="noopener">' + esc(a.certificado) + '</a>';
-    var anular = '<br><button class="copy pn-peligro" data-anular="' + esc(a.certificado) + '">Anular&hellip;</button>';
+    var anular = enPie === "data-anular" ? "" : '<br><button class="copy pn-peligro" data-anular="' + esc(a.certificado) + '">Anular&hellip;</button>';
     /* Un certificado en revisión perdió su respaldo: el pago se cayó después de
        emitirlo. Tiene que gritar en la lista, no esconderse tras un número que
        se ve igual que los sanos. VA PRIMERO: un certificado puede estar sin
@@ -42691,7 +42695,7 @@ function celdaCert(a){
       var falta = (FIRMANTE === "rl" && !Number(a.cert_rl)) || (FIRMANTE === "rf" && !Number(a.cert_rf));
       return enlace + '<br><span class="mu" style="font-size:12px">esperando firma &middot; ' +
         Number(a.cert_firmas || 0) + ' de 2</span>' +
-        (falta ? '<br><button class="copy" data-cfirmar="' + esc(a.certificado) + '">Firmar como ' + esc(PAPEL_ES[FIRMANTE]) + '&hellip;</button>' : "") +
+        (falta ? bt("data-cfirmar", a.certificado, "Firmar como " + esc(PAPEL_ES[FIRMANTE]) + "&hellip;") : "") +
         anular;
     }
     /* FIRMADO Y NO SALIO. firmaFirmar manda el certificado al registrarse la
@@ -42699,19 +42703,19 @@ function celdaCert(a){
        La fecha de envio se queda en NULL, nadie lo reintenta, y hasta aqui la celda
        lo mostraba igual que uno entregado. Es el peor de los desenlaces —el
        tramite entero se completo y el donante no tiene nada— asi que grita. */
-    if (FIRMA_ACTIVA && Number(a.cert_firmas || 0) >= 2 && !a.cert_enviado){
+    if (firmado && !a.cert_enviado){
       return enlace + '<br><strong style="color:#A84D00">firmado, no salió</strong>' +
-        (a.correo ? '<br><button class="copy" data-cenviar="' + esc(a.certificado) + '">Enviar al donante</button>' : "") + anular;
+        (a.correo ? bt("data-cenviar", a.certificado, "Enviar al donante") : "") + anular;
     }
-    /* Flujo apagado y emitido sin enviar: antes no habia como mandarlo despues. */
-    if (!FIRMA_ACTIVA && !a.cert_enviado && a.correo){
-      return enlace + '<br><span class="mu" style="font-size:12px">no se ha enviado</span>' +
-        '<br><button class="copy" data-cenviar="' + esc(a.certificado) + '">Enviar al donante</button>' + anular;
+    /* Flujo apagado: es un borrador, y sin las dos firmas no se envía (31 dic
+       2026). Si alguno alcanzó a salir así antes, se dice. */
+    if (!firmado){
+      return enlace + '<br><span class="mu" style="font-size:12px">' +
+        (a.cert_enviado ? "se envió sin las dos firmas" : "borrador: le faltan las dos firmas") + "</span>" + anular;
     }
     /* YA SALIÓ: se puede reenviar (18 dic 2026), para el «no me llegó». */
     if (a.cert_enviado && a.correo){
-      return enlace + '<br><small class="mu">enviado</small><br><button class="copy" data-cenviar="' + esc(a.certificado) +
-        '" data-creenviar="1">Reenviar&hellip;</button>' + anular;
+      return enlace + '<br><small class="mu">enviado</small>' + bt("data-cenviar", a.certificado, "Reenviar&hellip;", ' data-creenviar="1"') + anular;
     }
     return enlace + anular;
   }
@@ -42720,32 +42724,27 @@ function celdaCert(a){
     return esc(a.cert_drive) + '<br><span class="mu" style="font-size:12px">hecho en Drive</span>' +
       '<br><button class="copy" data-cdrive-quitar="' + esc(a.cert_drive) + '">Quitar la marca&hellip;</button>';
   }
-  var yaDrive = '<br><button class="copy" data-cdrive="' + esc(a.guia) + '">Hacerlo en Drive&hellip;</button>' +
+  if (APROBADOS.indexOf(a.estado) < 0) return a.quiere_certificado ? "pedido" : "—";
+  var yaDrive = bt("data-cdrive", a.guia, "Hacerlo en Drive&hellip;") +
     ' <button class="copy" data-cdrive-viejo="' + esc(a.guia) + '">Ya tiene uno&hellip;</button>';
-  /* EN OTRA MONEDA SE HACE EN DRIVE (18 dic 2026). La minuta dice «M/cte.»
-     y el servidor contesta moneda_no_certificable después de llenar todo el
-     formulario: el botón que sirve va primero, y se dice por qué. */
-  if (APROBADOS.indexOf(a.estado) >= 0 && String(a.moneda || "COP").toUpperCase() !== "COP"){
-    return '<button class="copy" data-cdrive="' + esc(a.guia) + '">Hacerlo en Drive&hellip;</button>' +
-      ' <button class="copy" data-cdrive-viejo="' + esc(a.guia) + '">Ya tiene uno&hellip;</button>' +
-      '<br><small class="mu">' + (a.quiere_certificado ? "lo pidió · " : "") + "en " + esc(String(a.moneda).toUpperCase()) +
-      ": la minuta es solo para pesos</small>";
-  }
-  if (a.quiere_certificado && APROBADOS.indexOf(a.estado) >= 0){
-    return '<button class="copy" data-cert="' + esc(a.guia) + '">Emitir&hellip;</button>' + yaDrive;
-  }
   /* PAGADO Y SIN PEDIRLO. El servidor siempre dejo emitir sobre cualquier
      aporte con recibo; el panel escondia el boton si al donar no se marco la
      casilla. Pero el certificado lo puede pedir despues —por correo, al hacer
      su declaracion— y hasta hoy no habia desde donde (28 sep 2026: las tres
      donaciones pagadas eran de este tipo). Se ofrece, y se dice que no lo pidio,
      para que emitirlo sea una decision y no un reflejo. */
-  if (APROBADOS.indexOf(a.estado) >= 0){
-    return '<button class="copy" data-cert="' + esc(a.guia) + '">Emitir&hellip;</button>' +
-      '<br><small class="mu">no lo pidió al donar</small>' + yaDrive;
+  var nota = a.quiere_certificado ? "" : "no lo pidió al donar";
+  /* EN OTRA MONEDA, O CON LA FIRMA APAGADA, SE HACE EN DRIVE (18 y 31 dic 2026).
+     La minuta es solo para pesos, y sin la firma encendida lo que sale del panel
+     es un borrador que no se puede enviar: se ofrece lo que sirve. */
+  if (certEnDrive(a)){
+    var mon = String(a.moneda || "COP").toUpperCase();
+    return (nota || mon !== "COP" ? '<small class="mu">' + [nota, mon !== "COP" ? "en " + esc(mon) + ": la minuta es solo para pesos" : ""].filter(Boolean).join(" · ") + "</small>" : "") + yaDrive;
   }
-  return a.quiere_certificado ? "pedido" : "—";
+  return (nota ? '<small class="mu">' + nota + "</small>" : "") + bt("data-cert", a.guia, "Emitir&hellip;") + yaDrive;
 }
+/* El certificado de este aporte se hace en Drive y no aquí. */
+function certEnDrive(a){ return !FIRMA_ACTIVA || String(a.moneda || "COP").toUpperCase() !== "COP"; }
 
 /* El celular del donante, con WhatsApp a un clic: para eso se empezo a pedir
    (28 sep 2026). Un celular colombiano de 10 digitos recibe el 57 delante. */
@@ -42808,6 +42807,7 @@ function colaCert(guia){
     /* Quién firma llega también aquí: sin esto, si el primero no carga, los
        demás salían sin «Firmarlo yo ahora». */
     FIRMA_ACTIVA = !!r.d.firma_activa; FIRMANTE = r.d.firmante || null;
+    if (!FIRMA_ACTIVA) return;
     l.forEach(function(a){ if (!FILAS[a.guia]) FILAS[a.guia] = a; });
     if (!CAJON.abierto || CERT_EN !== guia) return;
     CERT_SEGUIDO = { guias: [guia].concat(guias.filter(function(g){ return g !== guia; })), i: 0, hechos: 0 };
@@ -42866,12 +42866,13 @@ function pintarCert(guia, a){
      el servidor lo rechaza con moneda_no_certificable después de llenarlo
      todo. Se dice de entrada y se ofrece lo que sí sirve. */
   var mon = String(a.moneda || "COP").toUpperCase();
-  if (mon !== "COP"){
+  if (certEnDrive(a)){
     cajonAbrir({ ey: "Certificado de donación", titulo: "Certificado · " + guia,
       cuerpo: '<dl class="pn-ficha"><dt>Aporte</dt><dd>' + esc(guia) + "</dd><dt>Monto</dt><dd>" + dinero(a.monto_centavos, mon) +
         "</dd><dt>Donante</dt><dd>" + esc(a.donante || "—") + "</dd><dt>Destinación</dt><dd>" + esc(pre.destinacion || "—") + "</dd></dl>" +
-        '<p class="pn-nota"><strong>Esta minuta es solo para pesos.</strong> El aporte es en ' + esc(mon) +
-        ": el texto del certificado dice «M/cte.» y declara una transferencia a la cuenta de Bancolombia. " +
+        '<p class="pn-nota">' + (mon !== "COP" ? "<strong>Esta minuta es solo para pesos.</strong> El aporte es en " + esc(mon) +
+        ": el texto del certificado dice «M/cte.» y declara una transferencia a la cuenta de Bancolombia. "
+        : "<strong>La firma en el panel está apagada.</strong> Lo que se emite aquí sale como borrador y no se le puede enviar al donante. ") +
         "Se hace en Drive, con un número del consecutivo que reserva el panel.</p>",
       pie: '<button type="button" class="pn-b1" data-cdrive="' + esc(guia) + '">Reservar número para Drive&hellip;</button>' +
            '<button type="button" class="pn-b2" data-cdrive-viejo="' + esc(guia) + '">Ya tiene uno&hellip;</button>' +
@@ -43127,7 +43128,7 @@ function pintarEstadoCert(d){
         ? "Firmas como " + esc(papel) + ", aquí mismo en cada fila."
         : "Tu correo no es el de ninguno de los dos firmantes: puedes emitir, no firmar.")
     : "<strong>Firma de certificados apagada.</strong> Falta " + esc((d.firma_falta || []).map(function(k){ return CONFIG_ES[k] || k; }).join(" y ") || "configurarla") +
-      ": al emitir, el certificado sale con los dos nombres impresos y sin firmas registradas. " + (papel
+      ". Mientras tanto se hacen en Drive, con un número reservado aquí: lo que emite el panel sin las dos firmas es un borrador y no se envía. " + (papel
         ? "Cuando se encienda, firmarás como " + esc(papel) + " desde aquí."
         : (((d.firma_falta || []).indexOf("FIRMA_RL_EMAIL") < 0) /* el del RL ya está */
             ? "Ojo: tu correo no coincide con el del Representante Legal ni con el de la Revisora Fiscal configurados."
@@ -43182,7 +43183,8 @@ function pintarEstadoCert(d){
      esperan firma, y prometer un número que no da confunde. */
   if (d.firma_activa && n(c.sin_salir)) l.push("<strong>" + n(c.sin_salir) + (n(c.sin_salir) === 1 ? " certificado firmado no salió" : " certificados firmados no salieron") +
     ".</strong> Envíalo desde su fila: " + '<button type="button" class="cert-ir" data-cfiltro="cert_sin_enviar">ver los que están sin enviar</button>.');
-  if (!d.firma_activa && n(c.sin_enviar)) l.push("<strong>" + ir(n(c.sin_enviar), "cert_sin_enviar", n(c.sin_enviar) === 1 ? " certificado emitido sin enviar" : " certificados emitidos sin enviar") + ".</strong>");
+  if (!d.firma_activa && n(c.sin_enviar)) l.push("<strong>" + ir(n(c.sin_enviar), "cert_sin_enviar", n(c.sin_enviar) === 1 ? " certificado del panel sin enviar" : " certificados del panel sin enviar") +
+    ".</strong> Sin las dos firmas es un borrador: anúlalo si ya lo hiciste en Drive.");
   if (n(c.reportadas_piden)) l.push("<strong>" + esc(String(n(c.reportadas_piden))) + (n(c.reportadas_piden) === 1 ? " transferencia pide certificado y sigue" : " transferencias piden certificado y siguen") +
     ' sin verificar.</strong> Sin confirmarla no hay recibo ni certificado: <a href="#finanzas/transferencias">ir a Transferencias</a>.');
   ponerSiCambia(urge, l.length ? '<div class="tb-aviso">' + l.map(function(x){ return "<div>" + x + "</div>"; }).join("") + "</div>" : "");
@@ -44616,9 +44618,9 @@ function accionesItem(clave, it){
     return '<span class="hoy-ext" data-hoy-ext="' + id + '" hidden></span>' +
       '<button type="button" class="pn-b1" data-hoy="conf" data-id="' + id + '">Confirmar…</button>';
   }
-  /* En otra moneda, Drive (18 dic 2026): «Emitir…» llevaba a llenar el
-     formulario entero para que el servidor dijera moneda_no_certificable. */
-  if (clave === "certificados_por_emitir" && it.moneda && String(it.moneda).toUpperCase() !== "COP")
+  /* En otra moneda, o con la firma apagada, Drive: «Emitir…» llevaba a llenar el
+     formulario entero para algo que no se puede enviar. */
+  if (clave === "certificados_por_emitir" && certEnDrive(it))
     return '<button type="button" class="pn-b2" data-cdrive="' + id + '">Hacerlo en Drive…</button>';
   if (clave === "certificados_por_emitir")
     return '<button type="button" class="pn-b1" data-hoy="cert" data-id="' + id + '">Emitir…</button>';
@@ -44957,7 +44959,9 @@ document.addEventListener("pointerdown", function(e){
    es peor que uno que llega. Con lo recordado, en temporada ya sale visible
    desde que carga el JS, sin esperar la respuesta. */
 var REGALOS_DIARIO_CLAVE = "gg-panel-regalos-diario";
-/* Regalos sin entregar con la campaña ya cerrada: suman en su insignia. */
+/* Regalos sin entregar cuando ya no se puede donar: suman en su insignia. Con la
+   campaña abierta en la base pero pasada de fecha también (31 dic 2026): decía
+   «1» con cincuenta por entregar, y se entrega antes de cerrarla. */
 var REGALOS_SIN_ENTREGAR = 0;
 function ponerRegalosDiario(ver){
   var a = document.getElementById("pn-diario-regalos"); if (!a) return;
@@ -44969,13 +44973,15 @@ function pintarRegalosDiario(d, pend){
   var r = d.regalos || {};
   var cola = pend.some(function(c){ return c.clave.indexOf("regalos_") === 0; });
   var ver = !!(r.sin_cerrar || r.por_entregar > 0 || cola);
-  REGALOS_SIN_ENTREGAR = r.sin_cerrar ? 0 : (r.por_entregar || 0);
+  var vencida = pend.some(function(c){ return c.clave === "regalos_campana_sin_cerrar"; });
+  REGALOS_SIN_ENTREGAR = r.sin_cerrar && !vencida ? 0 : (r.por_entregar || 0);
   ponerRegalosDiario(ver);
   try { localStorage.setItem(REGALOS_DIARIO_CLAVE, ver ? "1" : "0"); } catch (e) {}
 }
 try { ponerRegalosDiario(localStorage.getItem(REGALOS_DIARIO_CLAVE) === "1"); } catch (e) {}
 function pintarHoy(d){
   HOY = d;
+  if (d.firma_activa !== undefined) FIRMA_ACTIVA = !!d.firma_activa;
   var pend = (d.cola || []).filter(function(c){ return c.n > 0; });
   pintarRegalosDiario(d, pend);
   pintarInsignias(pend);
@@ -49504,10 +49510,10 @@ function pasoAporte(a){
   if (a.certificado && a.cert_revision) return { t: "Anular…", at: "data-anular", v: a.certificado, peligro: true };
   if (a.estado === "reportada") return { t: "Confirmar…", at: 'data-hoy="conf" data-id', v: a.guia };
   if (pagado && a.quiere_certificado && !a.certificado && !a.cert_drive)
-    return String(a.moneda || "COP").toUpperCase() === "COP" ? { t: "Emitir…", at: "data-cert", v: a.guia } : { t: "Hacerlo en Drive…", at: "data-cdrive", v: a.guia };
+    return certEnDrive(a) ? { t: "Hacerlo en Drive…", at: "data-cdrive", v: a.guia } : { t: "Emitir…", at: "data-cert", v: a.guia };
   if (sinSalir && FIRMA_ACTIVA && firmas < 2 && ((FIRMANTE === "rl" && !Number(a.cert_rl)) || (FIRMANTE === "rf" && !Number(a.cert_rf))))
     return { t: "Firmar…", at: "data-cfirmar", v: a.certificado };
-  if (sinSalir && a.correo && (!FIRMA_ACTIVA || firmas >= 2)) return { t: "Enviar al donante", at: "data-cenviar", v: a.certificado };
+  if (sinSalir && a.correo && firmas >= 2) return { t: "Enviar al donante", at: "data-cenviar", v: a.certificado };
   if (a.estado === "aprobada" && a.destino_id) return { t: "A distribución", at: 'data-a="en_distribucion" data-guia', v: a.guia };
   if (a.estado === "en_distribucion") return { t: "Marcar entregada…", at: 'data-a="entregada" data-guia', v: a.guia };
   return null;
@@ -49517,10 +49523,9 @@ function certificadoTexto(a){
   if (a.certificado){
     var firmas = Number(a.cert_firmas || 0), mano = a.correo ? "" : ": sin correo, entrégalo tú", mal = false, t;
     if (a.cert_revision){ t = "sin respaldo"; mal = true; }
-    else if (a.cert_enviado) t = "enviado";
-    else if (FIRMA_ACTIVA && firmas < 2) t = "esperando firma · " + firmas + " de 2";
-    else if (FIRMA_ACTIVA){ t = "firmado, no salió" + mano; mal = true; }
-    else t = "no se ha enviado" + mano;
+    else if (a.cert_enviado) t = firmas < 2 ? "se envió sin las dos firmas" : "enviado";
+    else if (firmas < 2) t = FIRMA_ACTIVA ? "esperando firma · " + firmas + " de 2" : "borrador, sin las dos firmas";
+    else { t = "firmado, no salió" + mano; mal = true; }
     return '<span><a href="/api/admin/certificado/' + esc(a.certificado) + '.pdf" target="_blank" rel="noopener">' + esc(a.certificado) + "</a><small" +
       (mal ? ' class="tb-mal"' : "") + ">" + esc(t) + "</small></span>";
   }
@@ -49697,6 +49702,10 @@ function abrirAporte(a){
   FILAS[a.guia] = a;
   busReciente("aporte", a.guia, a.guia + (a.donante ? " · " + a.donante : ""));
   var conf = confirmadoAporte(a);
+  /* EL MISMO PASO QUE LA FILA, en verde (25 dic 2026): la fila decía «Emitir…» y
+     el cajón ofrecía en verde «A distribución», que no tiene vuelta. Lo que
+     además se puede hacer queda al lado, sin verde. */
+  var paso = pasoAporte(a);
   var tel = a.telefono ? celDonante(a.telefono).replace("<br><small>", "").replace("</small>", "") : "";
   var h = ficha([
       ["Estado", estadoAporteHTML(a) + (conf ? " · el dinero está confirmado" : a.estado === "reportada" ? " · falta confirmarla contra el extracto" : "")],
@@ -49720,12 +49729,9 @@ function abrirAporte(a){
       ["Teléfono", tel], ["Documento", a.doc_numero ? esc((a.doc_tipo || "") + " " + a.doc_numero) : ""],
       ["Domicilio", a.ciudad ? esc(a.ciudad) : ""], ["Pidió certificado", a.quiere_certificado ? "sí, al donar" : "no"]
     ]) +
-    '<p class="pn-h3">Recibo y certificado</p>' + ficha([["Recibo", reciboAporte(a)], ["Certificado", celdaCert(a)]]) +
+    '<p class="pn-h3">Recibo y certificado</p>' + ficha([["Recibo", reciboAporte(a)], ["Certificado", celdaCert(a, paso && paso.at)]]) +
     '<p><a class="pn-b2" href="/?g=' + encodeURIComponent(a.guia) + '#rastrea" target="_blank" rel="noopener">Ver el rastreo que ve el donante</a></p>';
-  /* EL MISMO PASO QUE LA FILA, en verde (25 dic 2026): la fila decía «Emitir…» y
-     el cajón ofrecía en verde «A distribución», que no tiene vuelta. Lo que
-     además se puede hacer queda al lado, sin verde. */
-  var paso = pasoAporte(a), acc = accion(a);
+  var acc = accion(a);
   if (paso && acc && paso.at.indexOf("data-guia") >= 0) acc = "";
   /* UNA TRANSFERENCIA POR VERIFICAR, CON SU BOTÓN (14 dic 2026). accion() no
      devuelve nada para «reportada», así que el cajón decía «falta confirmarla
@@ -49957,7 +49963,7 @@ function confirmarLoteTransfer(l, fuera, t){
           hechos: function(n){ return n === 1 ? "1 confirmada y conciliada con el extracto; su recibo salió." : numCO(n) + " confirmadas y conciliadas con el extracto; sus recibos salieron."; },
           nombre: nombreTransfer,
           extra: cert ? "<p>" + (cert === 1 ? "1 pidió certificado: queda" : numCO(cert) + " pidieron certificado: quedan") + " en «Certificados por emitir», en «Hoy».</p>" : "",
-          pie: cert ? '<button type="button" class="pn-b1" data-ctanda="' + esc(tanda.join(" ")) + '">' + (cert === 1 ? "Emitir ese certificado…" : "Emitir esos " + cert + ", uno por uno…") + "</button>" : "" }, res);
+          pie: cert && FIRMA_ACTIVA ? '<button type="button" class="pn-b1" data-ctanda="' + esc(tanda.join(" ")) + '">' + (cert === 1 ? "Emitir ese certificado…" : "Emitir esos " + cert + ", uno por uno…") + "</button>" : "" }, res);
         cargarReportadas(); cargarResumen(); cargarAportes(); recargarBanco();
         return false;
       });
@@ -51655,7 +51661,7 @@ function pintarContacto(d){
     }).join("") + "</ul>";
   }
   if (d.con_seguimientos){
-    hs += '<details class="ct-nueva"' + (segs.length ? "" : " open") + '><summary>Anotar una nota o un contacto</summary><div>' +
+    hs += '<details class="ct-nueva"><summary>Anotar una nota o un contacto</summary><div>' +
       '<div class="pn-par"><label class="pn-campo"><span>Qué fue</span><select id="sg-tipo">' +
       Object.keys(TIPO_SEG_ES).map(function(k){ return '<option value="' + k + '">' + esc(TIPO_SEG_ES[k]) + "</option>"; }).join("") + "</select></label>" +
       pnCampo("sg-fecha", "Cuándo", hoy, { tipo: "date", extra: ' max="' + esc(hoy) + '"' }) + "</div>" +
@@ -52122,7 +52128,7 @@ function busPintar(d){
     if (g.mas) h += '<p class="bus-mas">y ' + g.mas + " más: escribe un poco más para afinar</p>";
     h += "</div>";
   });
-  if (!BUS.items.length) h = '<p class="bus-nada">Nada con «' + esc(d.q) + '». Se busca por nombre, correo, teléfono, documento o NIT, y por cualquier número (GG-, EG-, AE-, MB-, CV-, VC-, IV-, CD-) o código de verificación. Para ir a una sección, escribe su nombre.</p>';
+  if (!BUS.items.length) h = '<p class="bus-nada">Nada con «' + esc(d.q) + '». Se busca por nombre, correo, teléfono, documento o NIT, y por cualquier número (GG-, RG-, EG-, AE-, MB-, CV-, VC-, IV-, CD-) o código de verificación. Para ir a una sección, escribe su nombre.</p>';
   c.innerHTML = h; c.hidden = false;
   if (q) q.setAttribute("aria-expanded", "true");
   if (BUS.items.length) busMarcar(0);

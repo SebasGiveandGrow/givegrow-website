@@ -15,6 +15,7 @@ aporte que ya tenía el suyo. Ahora:
   2. Un aporte con certificado de Drive no queda «por emitir» y no se le emite otro.
   3. El panel emite con tres dígitos, después del último de Drive.
   4. Quitar la marca no devuelve el número.
+  5. Ningún certificado sale por correo sin las dos firmas.
 
 Y de paso, la misma regla en los egresos: el número lleva el año del pago, no el
 del día en que se anota (24 dic 2026).
@@ -186,6 +187,40 @@ for mala in ("0026-12-20", "2016-12-20", "2024-12-31", "%d-02-30" % pasado, ""):
     linea(st == 400 and d.get("error") == "fecha_invalida", "«%s» no gasta número: 400 (%s)" % (mala, d.get("error")))
 num = sql("SELECT anio, ultimo FROM numerador_egreso ORDER BY anio")
 linea([(x["anio"], x["ultimo"]) for x in num] == [(pasado, 2), (este, 1)], "los dos consecutivos quedan donde deben (%s)" % num)
+
+# --- 8. ningún certificado sale sin las dos firmas, tampoco con el flujo apagado
+#        (31 dic 2026): salía con sello de borrador y una carta que decía «está firmado».
+G3 = "GG-2026-009903"
+sql("INSERT INTO aportes (guia, estado, monto_centavos, moneda, modo, quiere_certificado, donante_id, "
+    "confirmacion, referencia_pago, metodo_pago, fecha_pago, creada_en, aprobada_en) VALUES "
+    "('%s', 'aprobada', 10000000, 'COP', 'fondo', 1, (SELECT id FROM donantes WHERE email = 'cert0@example.com'), "
+    "'manual', '000009', 'TRANSFERENCIA', '2026-12-01', datetime('now','-2 days'), datetime('now','-1 days'))" % G3)
+
+
+def cartas():
+    return sql("SELECT COUNT(*) AS n FROM correos WHERE etiqueta = 'certificado' AND guia = '%s'" % G3)[0]["n"]
+
+
+st, d = pedir("/api/admin/certificado/" + G3, {"enviar": True})
+num3 = d.get("numero")
+linea(st == 200 and num3 and d.get("enviado") is False, "emitir pidiendo enviarlo no lo manda (%s enviado=%s)" % (num3, d.get("enviado")))
+for cuerpo, texto in (({}, "enviarlo"), ({"reenviar": True}, "reenviarlo")):
+    st, d = pedir("/api/admin/certificado/%s/enviar" % num3, cuerpo)
+    linea(st == 409 and d.get("error") == "faltan_firmas", "%s sin firmas: 409 faltan_firmas (%s %s)" % (texto, st, d.get("error")))
+sql("UPDATE certificados SET firma_rl_en = datetime('now') WHERE numero = '%s'" % num3)
+st, d = pedir("/api/admin/certificado/%s/enviar" % num3, {})
+linea(st == 409 and cartas() == 0, "con una sola firma tampoco, y no salió ninguna carta (%s, %s)" % (st, cartas()))
+sql("UPDATE certificados SET firma_rf_en = datetime('now') WHERE numero = '%s'" % num3)
+st, d = pedir("/api/admin/certificado/%s/enviar" % num3, {})
+linea(st == 200 and d.get("enviado") is True and cartas() == 1, "con las dos firmas sí sale, una vez (%s %s, %s)" % (st, d, cartas()))
+st, d = pedir("/api/admin/certificado/%s/enviar" % num3, {"reenviar": True})
+linea(st == 200 and d.get("enviado") is True and cartas() == 2, "y se puede reenviar (%s, %s)" % (st, cartas()))
+idc = sql("SELECT id FROM correos WHERE etiqueta = 'certificado' AND guia = '%s' ORDER BY id LIMIT 1" % G3)[0]["id"]
+st, d = pedir("/api/admin/correo/%s/reenviar" % idc, {})
+linea(st == 200 and cartas() == 3, "también desde Sistema › Correos (%s %s, %s)" % (st, d.get("error"), cartas()))
+sql("UPDATE certificados SET firma_rf_en = NULL WHERE numero = '%s'" % num3)
+st, d = pedir("/api/admin/correo/%s/reenviar" % idc, {})
+linea(st >= 400 and cartas() == 3, "que sin las dos firmas tampoco lo manda (%s %s, %s)" % (st, d.get("error"), cartas()))
 
 print("\n%d ok, %d fallas" % (okc, failc))
 sys.exit(1 if failc else 0)
