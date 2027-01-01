@@ -23855,7 +23855,7 @@ async function correoLeadEmpresa(env, a) {
     filas.push([en ? "Interested in" : "Les interesa", a.interes.map(k => mapa[k] || k).join(", ")]);
   }
   const boton = { url: ORIGIN + "/#voluntariado",
-                  texto: en ? "See the volunteering program" : "Ver el programa de voluntariado" };
+                  texto: en ? "See the volunteering programme" : "Ver el programa de voluntariado" };
 
   return enviarCorreo(env, {
     para: a.email,
