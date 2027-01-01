@@ -1120,6 +1120,8 @@ html[data-marca="mmc"] .hero-cred{display:none}
 .btn-nav{display:inline-flex;align-items:center;min-height:44px;background:var(--g);color:var(--on-dark);padding:9px 20px;border-radius:999px;font-weight:700;font-size:var(--fs-14);white-space:nowrap;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
 .btn-nav:hover{background:var(--gm)}
 @media (max-width:600px){.btn-nav{padding:8px 14px;font-size:var(--fs-13)}}
+/* A 320 px la barra pedía 360 y el botón del menú quedaba cortado por el borde. */
+@media (max-width:350px){#nav .nav-in{padding:0 12px;gap:8px}#nav .nav-actions{gap:4px}#nav .btn-nav{padding:8px 10px}}
 /* SEGUNDO BOTÓN DE LA BARRA: quien necesita, al lado de quien da y con el
    mismo tamaño. Va en contorno para que «Donar» siga siendo el principal.
    Solo donde cabe: por debajo de 1240 px la barra ya va justa y el enlace
@@ -2479,9 +2481,9 @@ html[data-theme="dark"] .map-fchip.on{background:var(--gm);border-color:var(--gm
    decoración. */
 .ev-lista{display:flex;flex-direction:column;gap:28px;margin-top:26px}
 .ev-item{padding-top:18px;border-top:2px solid var(--g)}
-.ev-cab{display:flex;justify-content:space-between;gap:12px;font-size:var(--fs-12);font-weight:700;
+.ev-cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:var(--fs-12);font-weight:700;
   letter-spacing:.1em;text-transform:uppercase;color:var(--mu);font-variant-numeric:tabular-nums}
-.ev-num{color:var(--acc)}
+.ev-num{color:var(--acc);white-space:nowrap}
 .ev-sector{font-family:var(--font-display);font-weight:700;font-size:var(--fs-h4);
   letter-spacing:-.01em;margin:10px 0 0}
 .ev-lugar{font-family:"Inter",sans-serif;font-weight:400;font-size:var(--fs-15);color:var(--ink-soft)}
@@ -3801,7 +3803,7 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 #pry-perm .pry-cab{display:none}
 .pry-vacio p{margin:0;color:var(--ink-soft)}
 @media(max-width:759px){.pry-vacio .pry-acc{margin-top:16px}}
-[data-pry-id]{scroll-margin-top:calc(var(--nav-h,72px) + 16px)}
+[data-pry-id],#apu-interes{scroll-margin-top:calc(var(--nav-h,72px) + 16px)}
 [data-pry-id]:focus{outline:none}
 .pry-p[tabindex]:focus-visible{border-radius:12px}
 .pry-nota{margin-top:20px;font-size:var(--fs-14);max-width:70ch}

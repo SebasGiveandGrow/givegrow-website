@@ -55,7 +55,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "9aaca772";
+const STYLES_V = "e26de798";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -23855,7 +23855,7 @@ async function correoLeadEmpresa(env, a) {
     filas.push([en ? "Interested in" : "Les interesa", a.interes.map(k => mapa[k] || k).join(", ")]);
   }
   const boton = { url: ORIGIN + "/#voluntariado",
-                  texto: en ? "See the volunteering programme" : "Ver el programa de voluntariado" };
+                  texto: en ? "See the volunteering program" : "Ver el programa de voluntariado" };
 
   return enviarCorreo(env, {
     para: a.email,
@@ -55264,7 +55264,7 @@ const TXT_METODO = Object.freeze({
     nivel: "Level", programa: "Programme", primero: "First charge", proximo: "Next charge",
     primeroV: "Today, when you register your card",
     proximoV: (f) => "Around " + f + ", and then every month",
-    cambiar: "Change the amount or the programme",
+    cambiar: "Change the amount or the program",
     p1t: "Your email and your consent",
     p1p: "That is where you receive the receipt for every gift and your membership's own link.",
     correo: "Your email", correoPh: "you@example.com",
@@ -56887,7 +56887,7 @@ const RUTAS_INDEXABLES = {
     d: "Los proyectos propios de Give&Grow: las campañas en curso, los programas permanentes y lo que ya cerramos, con su evidencia.",
     en: {
       t: "Our projects · Give&Grow International",
-      d: "Give&Grow's own projects: the campaigns under way, the ongoing programmes and what we have already closed, with its evidence."
+      d: "Give&Grow's own projects: the campaigns under way, the ongoing programs and what we have already closed, with its evidence."
     }
   },
   transparencia: {
