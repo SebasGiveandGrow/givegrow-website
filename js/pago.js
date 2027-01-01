@@ -244,7 +244,7 @@ function irAPagar(){
 /* ---------- retorno del checkout: /gracias ----------
    Wompi vuelve con SU id, no con nuestra guía. El Worker traduce uno en otra y
    devuelve NUESTRO estado, que es el que trae el webhook. */
-var GRACIAS = { id:null, guia:null, intentos:0, timer:null, d:null, perdida:false };
+var GRACIAS = { id:null, guia:null, intentos:0, timer:null, d:null, perdida:false, agotada:false };
 /* La membresia de PayPal que vuelve por `?sub=`: lo que respondio el servidor
    (`d`), si ya se pidio, y cuantas veces. Se guarda para repintarla al cambiar
    de idioma sin volver a preguntar: la respuesta trae el programa en los dos. */
@@ -413,6 +413,11 @@ function graciasConsulta(){
    el resto de la página. */
 function graciasOtraVez(){
   if (++GRACIAS.intentos < 10){ GRACIAS.timer = setTimeout(graciasConsulta, 3000); return; }
+  /* Ya no se consulta más: fuera la frase de «se actualiza sola». La clave va en
+     el elemento para que no vuelva al cambiar de idioma. */
+  GRACIAS.agotada = true;
+  var pp = document.getElementById("gracias-p");
+  if (pp){ pp.setAttribute("data-i18n", "gracias.lead.fin"); pp.textContent = t("gracias.lead.fin"); }
   var nota = document.getElementById("gracias-nota"); if (!nota) return;
   var clave = GRACIAS.d && GRACIAS.d.guia ? "gracias.slow" : "gracias.slow.sin";
   nota.style.display = "";
@@ -510,7 +515,7 @@ function graciasPinta(d){
     if (pp) pp.textContent = t("gracias.no.p");
   } else {
     if (tt) tt.textContent = t("gracias.t");
-    if (pp) pp.textContent = t("gracias.lead");
+    if (pp) pp.textContent = t(GRACIAS.agotada ? "gracias.lead.fin" : "gracias.lead");
   }
 }
 
@@ -566,6 +571,9 @@ function miBruto(neto){
   return Math.ceil(((neto / 0.965 + 0.30) / 0.946) * 100) / 100;
 }
 
+/* Dólares con centavos y el decimal de cada idioma: US$13,40 y US$13.40. */
+function miNum(n, dec){ return n.toLocaleString(lang === "en" ? "en-US" : "es-CO", { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+
 function miCubre(){
   var c = document.getElementById("mif-cubre");
   return !!(c && c.checked);
@@ -598,15 +606,15 @@ function miCalcula(){
   if (miCubre()){
     out.textContent = t("mi.calc.cubre")
       .replace("{nivel}", miNivel(cargo))
-      .replace("{cargo}", "$" + cargo.toFixed(2))
-      .replace("{neto}", "$" + miNeto(cargo).toFixed(2));
+      .replace("{cargo}", "US$" + miNum(cargo, 2))
+      .replace("{neto}", "US$" + miNum(miNeto(cargo), 2));
     return;
   }
   var neto = miNeto(usd);
   out.textContent = t("mi.calc")
     .replace("{nivel}", miNivel(usd))
-    .replace("{neto}", "$" + neto.toFixed(2))
-    .replace("{pct}", ((usd - neto) / usd * 100).toFixed(1));
+    .replace("{neto}", "US$" + miNum(neto, 2))
+    .replace("{pct}", miNum((usd - neto) / usd * 100, 1));
 }
 
 function miSubmit(ev){

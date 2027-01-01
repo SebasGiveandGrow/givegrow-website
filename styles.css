@@ -301,7 +301,8 @@ h2.h-sec{font-size:var(--fs-sec);max-width:24ch;margin-bottom:14px}
    quitarle el transform ni la transición a nadie.
    Los formularios y la hoja de membresía SÍ esperan a app.js: sin él, «Enviar»
    recarga la página y borra lo escrito —una queja, por ejemplo— sin avisar.
-   `.espera-app` es para el bloque que envuelve uno (Contacto). */
+   `.espera-app` va en la columna del formulario de Contacto y no en las dos: el
+   correo y el WhatsApp de al lado sirven aunque app.js no llegue. */
 :where(.page>section:first-of-type) .rv:not(:where(.mb-hoja,form,.espera-app)){opacity:1;transform:none}
 .d1{transition-delay:.08s}.d2{transition-delay:.16s}.d3{transition-delay:.24s}
 /* LO QUE SE VE AL ABRIR NO DEPENDE DE app.js (pulido visual, 7 oct 2026).
@@ -323,6 +324,8 @@ h2.h-sec{font-size:var(--fs-sec);max-width:24ch;margin-bottom:14px}
 .hero-bg img{width:100%;height:100%;object-fit:cover;object-position:center 58%;filter:brightness(.92)}
 .hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(var(--hero-velo),.82) 0%,rgba(var(--hero-velo),.5) 48%,rgba(var(--hero-velo),.1) 100%)}
 .hero-eyebrow{font-size:var(--fs-eyebrow);letter-spacing:var(--tr-eyebrow);text-transform:uppercase;color:var(--brote);font-weight:800;margin-bottom:18px}
+/* El NIT baja entero al segundo renglón: su guion es un punto de corte. */
+.hero-nit{white-space:nowrap}
 .hero h1{font-size:var(--fs-h1);line-height:var(--lh-tight);letter-spacing:var(--tr-display);max-width:14ch;margin-bottom:22px}
 .hero h1 em{color:var(--brote)}
 .hero-lead{font-weight:400;font-size:var(--fs-lead);line-height:1.45;max-width:46ch;text-wrap:pretty;color:var(--on-dark);margin-bottom:34px}
@@ -545,7 +548,10 @@ input[type=range]{width:100%;accent-color:var(--brote);margin:8px 0 4px}
    medía 159 px (roto desde el 30 sep 2026, visto el 14 oct). */
 .faq-q .pm{color:var(--acc-2);font-size:24px;transition:transform .2s;padding:0;max-width:none}
 .faq-item.open .faq-q .pm{transform:rotate(45deg)}
-.faq-a{max-height:0;overflow:hidden;transition:max-height .3s var(--ease)}
+/* Cerrada va `hidden` para que el tabulador no entre en enlaces que no se ven. Al
+   cerrar espera a que termine el movimiento; al abrir, no espera. */
+.faq-a{max-height:0;overflow:hidden;visibility:hidden;transition:max-height .3s var(--ease),visibility 0s .3s}
+.faq-item.open .faq-a{visibility:visible;transition-delay:0s}
 .faq-a-in{padding:0 0 20px;color:var(--mu);font-size:var(--fs-15)}
 
 /* ===== ALMA — panel lateral =====
@@ -3733,6 +3739,7 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 /* ===== APADRINAMIENTO POR UNIDAD DE IMPACTO (#apadrinamiento, 0054) =====
    Solo tokens existentes: funciona de día y de noche sin reglas propias.
    La cifra del costo va en Unbounded porque es el dato que decide. */
+.apu-pend{margin:0 0 14px}
 .apu-calc{margin:20px 0 26px;max-width:420px}
 .apu-calc label{display:block;font-weight:700}
 .apu-calc .mu{font-size:var(--fs-14);margin:2px 0 8px}
@@ -4489,4 +4496,6 @@ html[data-theme="dark"] .calc.cinf-pago{background:var(--surface);border:1px sol
 /* Palabras sueltas al final de un renglón. */
 .inf-lado h2,.inf-fila dt,.hizo-q,.pry-cifra span{text-wrap:balance}
 :is(#page-transparencia,#page-proyectos,#page-origen,#page-impacto) :is(p,dd){text-wrap:pretty}
+/* `text-wrap` también decide si el renglón se parte: la línea de arriba le ganaba al `nowrap` del NIT. */
+#page-transparencia .inf-nit{text-wrap:nowrap}
 @media screen{#page-transparencia .inf-wrap{padding-bottom:32px}}

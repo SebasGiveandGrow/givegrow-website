@@ -14,9 +14,10 @@ quedar igual que uno hecho en el sitio: con guía, recibo, y sumado a su proyect
   5. Un link que no conocemos sigue en «Pagos sin aporte», como antes.
   6. El recibo dice el proyecto, cómo pedir el certificado y para qué se usan los
      datos; también al reenviarlo desde el panel. Uno del sitio queda como estaba.
+  7. La vuelta del pago (/gracias) abre en su página y no en la portada.
 Todo con datos ficticios y un Resend de mentira.
 """
-import concurrent.futures, hashlib, http.server, json, os, subprocess, sys, threading, time, urllib.error, urllib.request
+import concurrent.futures, hashlib, http.server, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request
 
 BASE = os.environ.get("BASE", "http://localhost:8797")
 PERSIST = os.environ.get("PERSIST", "/tmp/gg-link-wompi")
@@ -131,6 +132,10 @@ st, p = pide("/api/aporte/" + a.get("guia", "x"))
 linea(st == 200 and p.get("proyecto") == LINK["proyecto"] and p.get("monto_centavos") == 5000000, "el donante lo rastrea con su guía", p)
 st, p = pide("/api/gracias?id=" + A)
 linea(st == 200 and p.get("guia") == a.get("guia"), "y la página de gracias lo reconoce si Wompi lo trae de vuelta", p)
+with urllib.request.urlopen(urllib.request.Request(BASE + "/gracias?id=" + A, headers={"user-agent": "Mozilla/5.0 Chrome/140.0"}), timeout=30) as r:
+    activas = re.findall(r'<main id="page-([a-z0-9-]+)" class="page active"', r.read().decode("utf-8"))
+    linea(activas == ["gracias"] and "noindex" in (r.headers.get("x-robots-tag") or ""),
+          "/gracias llega con su página a la vista, no la portada, y sin indexar", (activas, r.headers.get("x-robots-tag")))
 
 # 2 · repetido y en paralelo
 st, r = evento(A, "APPROVED", 5000000, LINK["id"], "uno@ejemplo.test")

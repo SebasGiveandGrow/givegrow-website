@@ -391,7 +391,7 @@ var I18N = {
     "nav.g.red":"Red",
     "nav.brigada":"Brigada del sismo, agosto 2026",
     "nav.d.brigada":"El informe: qué se llevó y cómo se entregó",
-    "hero.eyebrow":"Colombia · ESAL · NIT 901.948.930-2",
+    "hero.eyebrow":"Colombia · ESAL ·",
     "hero.title":"Una alianza, muchas realidades.",
     "hero.lead":"Llevamos tu aporte a fundaciones de base verificadas en Colombia y te mostramos a dónde llegó. No las reemplazamos: las amplificamos. Y aquí, quien da también crece.",
     "hero.cta.donar":"Donar",
@@ -1271,6 +1271,7 @@ var I18N = {
     "gracias.ey":"Tu aporte",
     "gracias.t":"Estamos confirmando tu pago.",
     "gracias.lead":"Ningún medio de pago confirma al instante, así que preferimos decirte la verdad en vez de darte las gracias por algo que todavía no está confirmado. Esta página se actualiza sola.",
+    "gracias.lead.fin":"Ningún medio de pago confirma al instante, así que preferimos decirte la verdad en vez de darte las gracias por algo que todavía no está confirmado.",
     "gracias.guia":"Número de guía",
     "gracias.estado":"Estado",
     "gracias.monto":"Monto",
@@ -1733,7 +1734,7 @@ var I18N = {
     "mi.aviso":"Dos cosas de frente. El descuento del Art. 257 ET es para contribuyentes de renta en Colombia, así que probablemente no aplica en tu caso. Y la comisión internacional de PayPal se lleva cerca del 10 %: si tu aporte es grande, escríbenos y te pasamos los datos bancarios, porque así llega más.",
     "mi.monto":"Cuánto quieres aportar cada mes, en dólares",
     "mi.dest.h":"Los mismos programas de la membresía en pesos. Cada cobro de PayPal queda registrado con este destino y su propio número de guía.",
-    "mi.calc":"Nivel {nivel}. De lo que aportes llegan {neto} a la fundación: PayPal se lleva el {pct} % en comisión y conversión.",
+    "mi.calc":"Nivel {nivel}. De lo que aportes llegan {neto} a la fundación: PayPal se lleva el {pct}\u00a0% en comisión y conversión.",
     "mi.cubre":"Súmale la comisión de PayPal, para que a la fundación le llegue completo",
     "mi.cubre.h":"Opcional. Te cobran un poco más cada mes y tu aporte llega íntegro.",
     "mi.calc.cubre":"Nivel {nivel}. PayPal te cobrará {cargo} al mes para que lleguen {neto} completos a la fundación.",
@@ -1774,7 +1775,8 @@ var I18N = {
     "membres.ben.4.p":"Cada donación tiene destino y número de guía; el acta y sus fotos se suman a tu rastreo cuando la fundación entrega. Sin promesas: evidencia.",
     "membres.cta.t":"Hazte miembro.",
     "membres.cta.otro":"O escribe otro monto mensual, en pesos",
-    "membres.cta.calc2":"¿Quieres ver antes tu beneficio tributario? Usa el calculador.",
+    "membres.cta.calc2":"¿Quieres ver antes tu beneficio tributario? Usa",
+    "membres.cta.calc2.a":"la calculadora",
     "membres.cta.verif":"Mientras tu membresía esté vigente, un comercio aliado puede comprobarla en thegiveandgrowproject.org/verificar escribiendo su código o tu número de cédula, si lo registraste al pagar. Solo ve tu nombre de pila, la inicial de tu apellido, tu nivel y si está vigente.",
     "membres.cta.nivel":"Nivel {n} · {m} al mes",
     "membres.cta.rango":"El aporte mensual va de {min} a {max}.",
@@ -1869,6 +1871,7 @@ var I18N = {
     "brig.ev.familias":"familias",
     "brig.ev.con":"Con",
     "brig.ev.recibio":"Recibió",
+    "ev.sec.salud":"Salud",
     "ev.error":"No pudimos cargar las entregas en este momento.",
     "track.fuente.sitio":"Donación hecha por el sitio",
     "track.fuente.libro":"Registro del libro de donaciones",
@@ -1881,16 +1884,16 @@ var I18N = {
     "track.ev.p":"Tu aporte se suma al fondo de este destino. Estas son las entregas que ese fondo hizo posibles — no te atribuimos una en particular, porque el dinero se reúne y las jornadas se pagan entre varios aportes.",
     "brig.ey":"Brigada de atención a emergencia",
     "brig.t":"Terremoto del 10 de agosto. La brigada salió el 24 de agosto de 2026.",
-    "brig.lead":"Un sismo de magnitud 7,4 con epicentro en el Chocó golpeó el occidente del país. El 24 de agosto de 2026 la brigada salió hacia la zona afectada, para entregar junto a las fundaciones que ya trabajaban en cada territorio. Esta página es el informe de lo que se hizo y de lo que sigue: las actas firmadas de las entregas se publican aquí y en el rastreo cuando estén revisadas.",
+    "brig.lead":"Un sismo de magnitud 7,4 con epicentro en el Chocó golpeó el occidente del país. El 24 de agosto de 2026 la brigada salió hacia la zona afectada, para entregar junto a las fundaciones que ya trabajaban en cada territorio.",
     "brig.foto.alt":"Muro colapsado y escombros frente a una casa en El Águila, agosto de 2026",
     "brig.foto.pie":"El Águila, agosto de 2026. Un muro colapsado en una de las zonas que recorrió la brigada.",
     "brig.est.rango":"Del 24 al 27 de agosto de 2026",
-    /* SIN FECHA PARA LAS ACTAS (decisión de Sebas, 14 oct 2026): brig.lead,
-       brig.est.p, brig.sec.nota y calc.brigada.nota dicen «cuando estén revisadas»
+    /* SIN FECHA PARA LAS ACTAS (decisión de Sebas, 14 oct 2026): brig.est.p,
+       brig.sec.nota y calc.brigada.nota dicen «cuando estén revisadas»
        en vez de prometer un día; una fecha publicada es un compromiso que se puede
        incumplir. Las 12,5 t salen del inventario de carga (lo despachado), NO de la
        suma de actas: no escribir «entregadas con acta». */
-    "brig.est.p":"En esos días la brigada entregó ayuda humanitaria en Guática, Armenia, Cartago, Ansermanuevo y la vereda Maracaibo, en Argelia. Cuando las actas firmadas estén revisadas, la cifra pasará a ser la suma de las actas, y explicaremos cualquier diferencia. Las actas se publican aquí y en el rastreo cuando estén revisadas.",
+    "brig.est.p":"En esos días la brigada entregó ayuda humanitaria en Guática, Armenia, Cartago, Ansermanuevo y la vereda Maracaibo, en Argelia. Cuando las actas firmadas estén revisadas, la cifra pasará a ser la suma de las actas, y explicaremos cualquier diferencia. Esta página es el informe de lo que se hizo y de lo que sigue: las actas firmadas de las entregas se publican aquí y en el rastreo cuando estén revisadas.",
     "brig.est.sigue":"Desde entonces seguimos entregando y acompañando. Empezó la reconstrucción de tres viviendas: está en curso y todavía no tiene fechas de terminación. Mira Mi Casa, que nació después del sismo, ya no recibe casas nuevas.",
     "brig.hechos.cap":"El sismo",
     "brig.h1.k":"Magnitud",
@@ -2737,8 +2740,10 @@ var I18N = {
     "gracias.regalos.destino":"Regalos de diciembre",
     "foot.regalos":"Regalos de diciembre",
     "apu.ey":"Apadrinamiento",
-    "apu.h1":"Apadrina, cada mes, un impacto que se puede comprobar.",
-    "apu.lead":"Escoge una unidad concreta de una fundación del HUB —un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol— y sostenla con un aporte mensual. El costo de cada unidad lo verificamos con los soportes de la fundación, y cada mes la fundación reporta lo que entregó.",
+    "apu.pend":"Todavía no está abierto",
+    "apu.h1":"Un apoyo mensual que podrás comprobar.",
+    "apu.lead":"Podrás escoger una unidad concreta de una fundación del HUB (un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol) y sostenerla con un aporte mensual. El costo de cada unidad lo verificaremos con los soportes de la fundación, y cada mes la fundación reportará lo que entregó.",
+    "apu.ir":"Avísame cuando abra",
     "apu.como.h":"Cómo funciona",
     "apu.como.1.t":"Escoges una unidad",
     "apu.como.1.p":"Cada unidad dice qué es, cuánto cuesta al mes, qué cubre y cómo se va a evidenciar que se entregó.",
@@ -2797,7 +2802,7 @@ var I18N = {
     "foot.apadrinamiento":"Apadrinamiento",
     "odsr.ey":"La red y los ODS",
     "odsr.t":"Los Objetivos de Desarrollo Sostenible que trabaja la red",
-    "odsr.p":"Cada fundación del HUB declara a qué ODS aporta su trabajo, y cada unidad que se puede apadrinar dice los suyos. Es lo que ellas declaran, no una medición: lo que sí medimos, con su fuente, está en la teoría de cambio.",
+    "odsr.p":"Cada fundación del HUB declara a qué ODS aporta su trabajo, y cada unidad que se podrá apadrinar dice los suyos. Es lo que ellas declaran, no una medición: lo que sí medimos, con su fuente, está en la teoría de cambio.",
     "odsr.nota":"Aparecen los ODS que cada fundación ya marcó en su portal. La lista crece cuando las demás marcan los suyos. Solo se muestran fundaciones ya vinculadas al HUB.",
     "odsr.link":"Ver la teoría de cambio y sus indicadores →",
     "odsr.vacio":"Las fundaciones de la red están marcando sus ODS. Pronto los verás aquí.",
@@ -3093,7 +3098,10 @@ function mbPinta(cop){
   document.querySelectorAll(".mb-monto").forEach(function(b){ b.querySelector("b").textContent = fmtCOP(Number(b.getAttribute("data-m"))); });
   var libre = document.getElementById("mb-libre"); if (libre) libre.placeholder = cinfMiles(50000);
   if (ir){
-    ir.setAttribute("href", ok ? mbUrl(cop) : "/pago/metodo" + (lang === "en" ? "?lang=en" : ""));
+    /* Sin monto válido se queda sin `href`: el gris y `aria-disabled` no frenan
+       la tecla Enter. El `role` lo mantiene anunciado como enlace. */
+    if (ok){ ir.setAttribute("href", mbUrl(cop)); ir.removeAttribute("role"); }
+    else { ir.removeAttribute("href"); ir.setAttribute("role", "link"); }
     ir.setAttribute("aria-disabled", ok ? "false" : "true");
     ir.classList.toggle("is-off", !ok);
   }
@@ -3897,7 +3905,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "e8670fee", pago: "6445ab15", impacto: "2bdf69fa", regalos: "cc617b86", apadrinamiento: "5d38d692", proyectos: "bc13a987" };
+var MODULOS_V = { mmc: "e8670fee", pago: "90cd71cf", impacto: "2bdf69fa", regalos: "cc617b86", apadrinamiento: "e5c0c6b7", proyectos: "bc13a987" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
@@ -4446,6 +4454,16 @@ function cinfMiles(n){ return Math.floor(n + 0.001).toLocaleString(lang==="en" ?
 /* `cinfCorto` es para donde la moneda ya está dicha al lado (las columnas y los
    montos sugeridos); en el resto, en inglés, los pesos llevan «COP». */
 function cinfCorto(cop){ return calc.cur === "USD" ? "US$" + cinfMiles(cop / USD_RATE) : "$" + cinfMiles(cop); }
+/* EL AÑO Y EL NIVEL SALEN DE LA CIFRA QUE SE LEE (31 dic 2026). En dólares el
+   monto va sin centavos: US$14 al mes convivía con US$173 al año. */
+function cinfAnio(cop){ return calc.cur === "USD" ? "US$" + cinfMiles(Math.floor(cop / USD_RATE + 0.001) * 12) : cinfFmt(cop * 12); }
+/* El equivalente mensual junto al nivel. Un aporte anual partido en doce casi
+   nunca da dólares enteros: ahí sí van los centavos. */
+function cinfMesUSD(cop, anual){
+  if (!anual) return "US$" + cinfMiles(cop / USD_RATE);
+  var x = Math.round(cop / 12 / USD_RATE * 100) / 100;
+  return "US$" + x.toLocaleString(lang === "en" ? "en-US" : "es-CO", { minimumFractionDigits: x % 1 ? 2 : 0 });
+}
 function cinfMon(){ return (lang === "en" && calc.cur !== "USD") ? "COP" : ""; }
 function cinfFmt(cop){ return cinfCorto(cop) + (cinfMon() ? " " + cinfMon() : ""); }
 function cinfUnidad(u, n){
@@ -5080,7 +5098,7 @@ function cinfResultado(d, m, valido){
   if (m > CINF_UMBRAL){ r.notas.push(t("calc.grande")); return r; }
   var resto = m - ent*d.cop;
   if (resto > 0) r.notas.push(t("calc.completas").replace("{f}", cinfFmt(d.cop - resto)).replace("{n}", cinfMiles(ent+1)).replace("{u}", cinfUnidad(d.u, 2)));
-  if (calc.freq === "m") r.notas.push(t("calc.doce").replace("{n}", cinfMiles(Math.floor(u*12 + 1e-9))).replace("{u}", cinfUnidad(d.u, 2)).replace("{t}", cinfFmt(m*12)));
+  if (calc.freq === "m") r.notas.push(t("calc.doce").replace("{n}", cinfMiles(Math.floor(u*12 + 1e-9))).replace("{u}", cinfUnidad(d.u, 2)).replace("{t}", cinfAnio(m)));
   return r;
 }
 function calcUpdate(animar){
@@ -5192,9 +5210,9 @@ function calcUpdate(animar){
   var porPaypal = PAGO_VIA === "paypal";
   var leg = document.querySelector("#page-donar .cinf-legal"); if (leg) leg.hidden = porPaypal;
   if (!porPaypal) filas += '<div><dt>'+escapeHtml(t("calc.r.desc"))+'</dt><dd>'+escapeHtml(t("calc.desc.v").replace("{v}", valido ? cinfFmt(m*0.25) : "—").replace("{n}", valido ? cinfFmt(m*0.75) : "—"))+'</dd></div>';
-  if (fr === "m" && valido) filas += '<div><dt>'+escapeHtml(t("calc.r.anual"))+'</dt><dd class="cinf-num">'+escapeHtml(cinfFmt(m*12))+'</dd></div>';
-  if (fr !== "u" && !campana) filas += '<div><dt>'+escapeHtml(t("calc.r.nivel"))+'</dt><dd><span class="cinf-tier">'+tier.svg+'</span> '+escapeHtml(tier[lang] || tier.es)
-    + (TRM_INFO ? '<small>'+escapeHtml("~ " + Math.round(monthlyCop/USD_RATE) + (lang==="en" ? " USD / month" : " USD / mes"))+'</small>' : '')+'</dd></div>';
+  if (fr === "m" && valido) filas += '<div><dt>'+escapeHtml(t("calc.r.anual"))+'</dt><dd class="cinf-num">'+escapeHtml(cinfAnio(m))+'</dd></div>';
+  if (fr !== "u" && !campana) filas += '<div><dt>'+escapeHtml(t("calc.r.nivel"))+'</dt><dd>'+(valido ? '<span class="cinf-tier">'+tier.svg+'</span> '+escapeHtml(tier[lang] || tier.es)
+    + (TRM_INFO ? '<small>'+escapeHtml("~ " + cinfMesUSD(m, fr === "a") + (lang==="en" ? " / month" : " / mes"))+'</small>' : '') : '—')+'</dd></div>';
   filas += '<div><dt>'+escapeHtml(t("calc.r.evid"))+'</dt><dd>'
     + (porPaypal && fr === "u" ? escapeHtml(t("calc.evid.pp")) : escapeHtml(t(campana ? "calc.evid.brigada" : "calc.evid"))+'<small>'+escapeHtml(t("calc.guia"))+'</small>')+'</dd></div>';
   var res = document.getElementById("calc-resumen"); if (res) res.innerHTML = filas;
@@ -5381,6 +5399,17 @@ function loadPartners(){
    doctrina que ya está publicada en #medicion. */
 var BRIGADA_DESTINO = "brigada-emergencia-2026-08";
 
+/* EL SECTOR DEL ACTA lo escribe una persona en el panel, casi siempre una ciudad:
+   esas no se traducen. Aquí van los que son un tema; lo demás sale como se
+   escribió, con mayúscula inicial. */
+var ENT_SECTOR = { salud:"ev.sec.salud", alimentacion:"tema.alimentacion", educacion:"ally.sector.edu",
+                   agua:"tema.agua", emergencia:"tema.emergencias", emergencias:"tema.emergencias" };
+function entregaSector(s){
+  s = String(s || "").trim();
+  var k = ENT_SECTOR[s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")];
+  return typeof k === "string" ? t(k) : s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 function entregaHTML(e, pre){
   /* `l.map(entregaHTML)` pasa el índice como segundo argumento. */
   pre = typeof pre === "string" ? pre : "brig.ev.";
@@ -5394,8 +5423,8 @@ function entregaHTML(e, pre){
   if (e.recibido_por) meta.push(escapeHtml(t(pre + "recibio"))+": "+escapeHtml(e.recibido_por));
   return '<article class="ev-item">' +
     '<div class="ev-cab"><span class="ev-num">'+escapeHtml(e.numero)+'</span>' +
-    '<span class="ev-fecha">'+escapeHtml(e.fecha)+'</span></div>' +
-    '<h4 class="ev-sector">'+escapeHtml(e.sector)+(e.lugar?' <span class="ev-lugar">'+escapeHtml(e.lugar)+'</span>':'')+'</h4>' +
+    '<span class="ev-fecha">'+escapeHtml(fechaLarga(e.fecha))+'</span></div>' +
+    '<h4 class="ev-sector">'+escapeHtml(entregaSector(e.sector))+(e.lugar?' <span class="ev-lugar">'+escapeHtml(e.lugar)+'</span>':'')+'</h4>' +
     (meta.length?'<p class="ev-meta">'+meta.join(" · ")+'</p>':'') +
     '<p class="ev-res">'+escapeHtml(e.resumen)+'</p>' +
     (fotos?'<div class="ev-fotos">'+fotos+'</div>':'') +
@@ -6227,6 +6256,14 @@ function almaIntroPisa(el){
   }
   return false;
 }
+/* ¿Tapa lo que se está recorriendo con el teclado? Las secciones enfocadas por
+   código (tabindex -1) no cuentan: ocupan media página y no son un control. */
+function almaIntroTapaFoco(el){
+  var f = document.activeElement;
+  if (!f || f === document.body || f.tabIndex < 0 || el.contains(f) || !f.matches(":focus-visible")) return false;
+  var a = el.getBoundingClientRect(), b = f.getBoundingClientRect();
+  return b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+}
 function almaIntroOcupado(){
   var ae = document.activeElement;
   if (ae && ae.matches && ae.matches("input, select, textarea")) return true;
@@ -6259,7 +6296,7 @@ function almaIntroMirar(){
   if (almaInv.visible){
     /* Ya está a la vista: si al desplazarse cae sobre un formulario, se aparta
        sin cerrarse, y vuelve cuando el formulario sale de debajo. */
-    if (el) el.classList.toggle("aparte", almaIntroPisa(el) || almaIntroOcupado());
+    if (el) el.classList.toggle("aparte", almaIntroPisa(el) || almaIntroTapaFoco(el) || almaIntroOcupado());
     return;
   }
   if (!almaIntroElegible(r) || almaIntroOcupado()) return;
@@ -6270,7 +6307,7 @@ function almaIntroMirar(){
   el = almaIntroPintar(r);
   if (!el) return;
   el.hidden = false;
-  if (almaIntroPisa(el)){ el.hidden = true; return; }
+  if (almaIntroPisa(el) || almaIntroTapaFoco(el)){ el.hidden = true; return; }
   almaIntroMas(document.getElementById("alma-intro-qs"));
   almaInv.visible = true;
   document.body.classList.add("alma-invita");
@@ -6292,6 +6329,8 @@ function initAlmaIntro(){
     pendiente = true;
     requestAnimationFrame(function(){ pendiente = false; almaIntroMirar(); });
   }, { passive:true });
+  /* El foco puede moverse sin que la página se desplace. */
+  document.addEventListener("focusin", function(){ if (almaInv.visible) almaIntroMirar(); });
   /* Escape la cierra cuando no hay otra cosa a la que le toque: con el foco
      dentro de ella o en ningún control. */
   document.addEventListener("keydown", function(e){
@@ -8196,9 +8235,11 @@ function qjEnviar(ev, p){
     .catch(function(){ btn.disabled = false; allyMsg(note, t("qj.err"), false); });
   return false;
 }
-function qjFecha(f){
+/* «26 de agosto de 2026», en el idioma de la pantalla. El sueco y el francés solo
+   llegan desde Regalos, que enseña las mismas actas. */
+function fechaLarga(f){
   var d = new Date(f + "T12:00:00Z");
-  return isNaN(d) ? f : d.toLocaleDateString(lang === "en" ? "en-US" : "es-CO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return isNaN(d) ? String(f || "") : d.toLocaleDateString({ en:"en-US", sv:"sv-SE", fr:"fr-FR" }[lang] || "es-CO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 function qjConsultar(ev){
   ev.preventDefault();
@@ -8225,7 +8266,7 @@ function qjConsultar(ev){
       [["recibida", d.recibida], ["en_revision", d.en_revision], ["respondida", d.respondida], ["cerrada", d.cerrada]].forEach(function(f){
         if (!f[1]) return;
         var li = document.createElement("li");
-        li.textContent = t("qjq.f." + f[0]) + " " + qjFecha(f[1]);
+        li.textContent = t("qjq.f." + f[0]) + " " + fechaLarga(f[1]);
         fechas.appendChild(li);
       });
       var rt = document.getElementById("qjq-resp-t"), rp = document.getElementById("qjq-resp");

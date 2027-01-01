@@ -55,7 +55,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "3f81ff73";
+const STYLES_V = "9aaca772";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -57171,6 +57171,16 @@ function paginaIndexable(base, id, en) {
     .transform(base);
 }
 
+/* LA VUELTA DEL PAGO ABRE EN SU PÁGINA: con el archivo tal cual, quien acababa de
+   pagar veía la portada hasta que llegaba app.js, y sin JavaScript se quedaba en
+   ella. Solo cambia cuál está a la vista; el archivo sigue entero. */
+function paginaGracias(base) {
+  if (base.status !== 200 || !(base.headers.get("content-type") || "").includes("text/html")) return base;
+  return new HTMLRewriter().on("main.page", { element(el) {
+    el.setAttribute("class", el.getAttribute("id") === "page-gracias" ? "page active" : "page");
+  } }).transform(base);
+}
+
 function cascaraBaja(titulo, cuerpo, lang, tema, estilo, cabecera) {
   return '<!doctype html>\n'
 + '<html lang="' + (lang === "en" ? "en" : "es") + '"' + (tema === "dark" ? ' data-theme="dark"' : '') + '>\n<head>\n<meta charset="utf-8">\n'
@@ -59688,7 +59698,8 @@ export default {
        lo dice en `marcarCaso`. */
     if (ruta === "/gracias" || ruta === "/gracias/") {
       const base = await env.ASSETS.fetch(new Request(new URL("/", url).toString(), request));
-      const r = new Response(base.body, base);
+      const pagina = HOST_MMC.test(url.hostname) ? base : paginaGracias(base);
+      const r = new Response(pagina.body, pagina);
       r.headers.set("x-robots-tag", "noindex, nofollow");
       return r;
     }

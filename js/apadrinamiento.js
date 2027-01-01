@@ -8,7 +8,8 @@
    unidad ya elegida, y el aviso lo guarda /api/apadrinamiento/interes.
 
    EL DÍA QUE ABRA cambian juntos los textos que hoy dicen «todavía no está
-   abierto» (31 dic 2026): apu.como.2.p y apu.int.h, el resumen en
+   abierto» (31 dic 2026): apu.pend, apu.h1, apu.lead, apu.ir, apu.como.2.p,
+   apu.int.h y odsr.p (/hub), el resumen en
    data/proyectos.json, la descripción en ROUTE_META (app.js) y
    RUTAS_INDEXABLES (worker.js), y la línea de ALMA_SYS. */
 var APU = { datos: null, pidiendo: null, enviando: false, ods: null };
