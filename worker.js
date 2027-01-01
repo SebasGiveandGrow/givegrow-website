@@ -55563,7 +55563,7 @@ async function wompiCobrar(env, sub) {
      cobro del 5 de marzo y ese mes no se cobraba. */
   const reciente = await env.DB.prepare(
     "SELECT guia, estado FROM aportes WHERE suscripcion = ? " +
-    "AND creada_en >= COALESCE(?, datetime('now','-25 days')) ORDER BY creada_en DESC LIMIT 1"
+    "AND creada_en >= COALESCE(?, datetime('now','-25 days')) ORDER BY creada_en DESC, guia DESC LIMIT 1"
   ).bind(sub.id, sub.periodo_desde || null).first();
 
   /* Una tarjeta RECHAZADA si se reintenta, y con guia nueva: ahi no hay nada
@@ -55871,7 +55871,7 @@ async function cobrarSuscripcionesDelMes(env) {
         "UPDATE suscripciones SET cobrando_en = NULL, " +
         "reintento_en = CASE WHEN ? = 0 AND date(reintento_en,'-5 hours') <= date('now','-5 hours') THEN NULL ELSE reintento_en END " +
         "WHERE id = ?"
-      ).bind(r.motivo === "fuente_retirada" ? 1 : 0, sub.id).run();
+      ).bind(["fuente_retirada", "sin_respuesta"].includes(r.motivo) ? 1 : 0, sub.id).run();
     } catch (e) { console.error("soltar candado", sub.id, e && e.message); }
 
     if (r.ok) {
@@ -55941,13 +55941,35 @@ async function membresiaTrasCobro(env, fila, nuevo) {
   if (!sub) return;
   const lang = sub.idioma === "en" ? "en" : "es";
 
+  /* EL DIA DEL COBRO ES EL DE SU INTENTO, aunque al cron no le hubieran
+     contestado: si no, el correo daba una fecha y el cron decidia con otra. */
+  if (["aprobada", "rechazada", "error"].includes(nuevo) && !fila.aprobada_en && fila.creada_en) {
+    await env.DB.prepare(
+      "UPDATE suscripciones SET ultimo_cobro_en = ? WHERE id = ? AND COALESCE(ultimo_cobro_en, '') < ?"
+    ).bind(fila.creada_en, sub.id, fila.creada_en).run();
+  }
+
   if (nuevo === "aprobada") {
+    /* UNA SOLA ACTIVA POR CORREO. Si el primer cobro tarda mas de un dia en
+       confirmarse, la persona puede haber empezado otra: sin esto quedaban las
+       dos y se le cobraba dos veces cada mes. */
     const act = await env.DB.prepare(
       "UPDATE suscripciones SET estado = 'activa', reintento_en = NULL, actualizada_en = datetime('now') " +
+      "WHERE id = ? AND estado = 'pendiente' AND NOT EXISTS (SELECT 1 FROM suscripciones o " +
+      "JOIN donantes d ON d.id = o.donante_id WHERE o.proveedor = 'wompi' AND o.estado = 'activa' " +
+      "AND o.id <> suscripciones.id AND LOWER(d.email) = LOWER(?))"
+    ).bind(sub.id, sub.email || "").run();
+    const doble = act.meta && act.meta.changes ? null : await env.DB.prepare(
+      "UPDATE suscripciones SET estado = 'cancelada', cancelada_en = datetime('now'), " +
+      "cancelada_motivo = 'ya habia otra membresia activa con el mismo correo', actualizada_en = datetime('now') " +
       "WHERE id = ? AND estado = 'pendiente'"
     ).bind(sub.id).run();
     if (act.meta && act.meta.changes) {
       if (sub.token && sub.email) await correoEnlaceMembresia(env, sub, sub.email, lang);
+    } else if (doble && doble.meta && doble.meta.changes) {
+      await anotarIncidente(env, "membresia-doble", fila.guia,
+        "Se aprobo el primer cobro de una membresia cuando esa persona ya tenia otra activa. La segunda quedo " +
+        "cancelada y no se vuelve a cobrar. Falta decidir si se devuelve este cobro.");
     } else {
       /* Un reintento que salio: ya no hay nada pendiente este mes. */
       await env.DB.prepare("UPDATE suscripciones SET reintento_en = NULL WHERE id = ?").bind(sub.id).run();
@@ -55982,6 +56004,9 @@ async function membresiaTrasCobro(env, fila, nuevo) {
     ).bind(sub.id).run();
     const r = await env.DB.prepare("SELECT reintento_en FROM suscripciones WHERE id = ?").bind(sub.id).first();
     reintento = r && r.reintento_en ? fechaCO(r.reintento_en) : null;
+  } else {
+    /* El correo va a decir que no hay otro intento: que no quede uno vivo. */
+    await env.DB.prepare("UPDATE suscripciones SET reintento_en = NULL WHERE id = ?").bind(sub.id).run();
   }
   /* Se cuenta DESPUES de fijar el reintento: la cuenta se mide hasta ese dia. El
      webhook puede llegar antes de que el cron anote este cobro; por eso cuenta

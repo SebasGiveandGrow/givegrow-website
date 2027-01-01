@@ -150,14 +150,11 @@ def secreto():
     sys.exit("No encontré WOMPI_EVENTS_SECRET (ver ops/dev-vars-ejemplo.txt).")
 
 
-def rechaza(guia):
-    """El cobro de hoy, rechazado por la pasarela: llega por webhook, como de
-    verdad. Devuelve el texto del correo que le salió al donante."""
-    aporte(guia, "pendiente", 0)
-    antes = len(BUZON)
+def avisa(guia, como):
+    """El webhook de la pasarela, firmado como de verdad."""
     tx, ts = "tx-" + RUN + "-" + guia, int(time.time())
-    firma = hashlib.sha256((tx + "DECLINED" + "5000000" + str(ts) + secreto()).encode()).hexdigest()
-    t = {"id": tx, "status": "DECLINED", "amount_in_cents": 5000000, "currency": "COP", "reference": guia,
+    firma = hashlib.sha256((tx + como + "5000000" + str(ts) + secreto()).encode()).hexdigest()
+    t = {"id": tx, "status": como, "amount_in_cents": 5000000, "currency": "COP", "reference": guia,
          "payment_method_type": "CARD", "customer_email": CORREO}
     urllib.request.urlopen(urllib.request.Request(
         BASE + "/api/wompi/eventos", method="POST",
@@ -165,6 +162,14 @@ def rechaza(guia):
         data=json.dumps({"event": "transaction.updated", "data": {"transaction": t}, "timestamp": ts,
                          "environment": "test", "signature": {"checksum": firma, "properties": [
                              "transaction.id", "transaction.status", "transaction.amount_in_cents"]}}).encode()), timeout=30).read()
+
+
+def rechaza(guia):
+    """El cobro de hoy, rechazado. Devuelve el texto del correo que le salió al
+    donante."""
+    aporte(guia, "pendiente", 0)
+    antes = len(BUZON)
+    avisa(guia, "DECLINED")
     for _ in range(20):
         mios = [c for c in BUZON[antes:] if c["para"] == CORREO]
         if mios:
@@ -366,6 +371,19 @@ base()
 sql("UPDATE suscripciones SET estado='cancelada' WHERE id='%s'" % SUB)
 cron()
 linea(filas() == 0, "cero intentos sobre una membresía dada de baja (filas=%s)" % filas())
+
+print("\n== el primer cobro se confirma tarde, cuando la persona ya empezó otra ==")
+# Va de último: la aprobación emite un carnet, y con él `base` ya no puede borrar.
+base(ultimo=0)
+sql("INSERT INTO suscripciones (id,proveedor,estado,nivel,monto_centavos,moneda,frecuencia,donante_id,token,ultimo_cobro_en) "
+    "SELECT 'w-segunda',proveedor,estado,nivel,monto_centavos,moneda,frecuencia,donante_id,'%s',datetime('now') FROM suscripciones;"
+    "UPDATE suscripciones SET estado='pendiente' WHERE id='%s'" % ("d" * 32, SUB))
+aporte("GG-2026-000851", "pendiente", 2)
+avisa("GG-2026-000851", "APPROVED")
+n = sql("SELECT (SELECT COUNT(*) FROM suscripciones WHERE estado='activa') a, (SELECT estado FROM aportes WHERE guia='GG-2026-000851') e, "
+        "(SELECT COUNT(*) FROM incidentes WHERE origen='membresia-doble') i")[0]
+linea(n["a"] == 1 and estado() == "cancelada" and n["e"] == "aprobada" and n["i"] == 1,
+      "queda una sola activa y el cobro de más se avisa en el panel (%s, %s)" % (estado(), n))
 
 print("\n== resumen ==")
 print("%d ok · %d fallos" % (okc, failc))
