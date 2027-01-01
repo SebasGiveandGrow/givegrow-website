@@ -1709,15 +1709,17 @@ async function apiPing(env) {
   return json({ ok: true, version, desplegado: (vm && vm.timestamp) || null, cron_al_dia: cronAlDia });
 }
 
-function fmtPesos(centavos) {
+/* En inglés, con coma (31 dic 2026): «$50.000 COP» se lee como cincuenta pesos.
+   El sitio ya lo escribía así; los correos y las páginas del Worker, no. */
+function fmtPesos(centavos, en) {
   const pesos = Math.round(Number(centavos || 0) / 100);
-  return "$" + pesos.toLocaleString("es-CO");
+  return "$" + pesos.toLocaleString(en ? "en-US" : "es-CO");
 }
 /* Un monto con SU moneda. Desde la 0072 también entran euros, y «o es dólar o
    es peso» escribía 20 € como «$20 COP». */
-function fmtMonto(centavos, moneda) {
+function fmtMonto(centavos, moneda, en) {
   const m = String(moneda || "COP").toUpperCase();
-  if (m === "COP") return fmtPesos(centavos) + " COP";
+  if (m === "COP") return fmtPesos(centavos, en) + " COP";
   return (m === "USD" ? "US$" : m + " ") + (Number(centavos || 0) / 100).toFixed(2);
 }
 
@@ -1774,7 +1776,7 @@ async function correoAporteAprobado(env, aporte, email, nombre, carnet) {
      llega en centavos de DOLAR y este correo decia siempre «COP»: US$15 le
      llegaba al donante como «$15 COP» — su propio recibo por correo con un
      monto y una moneda que no son los que pago (auditoria del 28 sep 2026). */
-  const monto = fmtMonto(aporte.monto_centavos, aporte.moneda);
+  const monto = fmtMonto(aporte.monto_centavos, aporte.moneda, en);
 
   const asunto = en
     ? `Your gift is confirmed · ${guia}`
@@ -4092,7 +4094,7 @@ async function correoRegalosPedidoBanco(env, x) {
   ];
   const filas = [
     [en ? "Order (reference)" : "Pedido (concepto)", x.ref],
-    [en ? "Amount" : "Valor", fmtPesos(x.totalCop * 100) + " COP"],
+    [en ? "Amount" : "Valor", fmtPesos(x.totalCop * 100, en) + " COP"],
     [en ? "Bank" : "Banco", B.banco], [en ? B.tipo_en : B.tipo_es, B.numero],
     [en ? "Account holder" : "Titular", B.titular], ["NIT", B.nit], ["SWIFT", B.swift],
     [en ? "Bank address" : "Dirección del banco", B.banco_dir],
@@ -4235,8 +4237,8 @@ async function regalosTrasAporte(env, guia, nuevo, yaAprobada, autor) {
 
 /* LA BOLSA COMÚN (0072). Dos correos: al llegar el aporte («entró a la
    bolsa») y cada vez que una parte de él completa un regalo («fue para…»). */
-function fmtMonedaBolsa(moneda, n){
-  return moneda === "EUR" ? n + " €" : moneda === "USD" ? "US$" + n : fmtPesos(Number(n) * 100);
+function fmtMonedaBolsa(moneda, n, en){
+  return moneda === "EUR" ? n + " €" : moneda === "USD" ? "US$" + n : fmtPesos(Number(n) * 100, en);
 }
 async function correoRegalosBolsa(env, ref, uso) {
   const p = await env.DB.prepare(
@@ -4256,9 +4258,9 @@ async function correoRegalosBolsa(env, ref, uso) {
     titulo = (en ? "Your gift for La Guajira · " : "Tu aporte para La Guajira · ") + p.ref;
     parrafos = en ? [
       "Hi " + p.nombre + ",",
-      "Your " + fmtMonedaBolsa(mon, totalPedido(p)) + " is now part of the Christmas gifts for La Guajira, together with other people's contributions.",
+      "Your " + fmtMonedaBolsa(mon, totalPedido(p), true) + " is now part of the Christmas gifts for La Guajira, together with other people's contributions.",
       "With it we buy the Christmas gifts for Wayuu girls and boys in Uribia who still had none." +
-        (valorRegalo ? " Every " + fmtMonedaBolsa(mon, valorRegalo) + " is one gift, and it lights up a light on the Uribia tree on the campaign page." : "")
+        (valorRegalo ? " Every " + fmtMonedaBolsa(mon, valorRegalo, true) + " is one gift, and it lights up a light on the Uribia tree on the campaign page." : "")
     ] : [
       "Hola, " + p.nombre + ":",
       "Tu aporte de " + fmtMonedaBolsa(mon, totalPedido(p)) + " ya es parte de los regalos de Navidad de La Guajira, junto con el de otras personas.",
@@ -4270,7 +4272,7 @@ async function correoRegalosBolsa(env, ref, uso) {
     titulo = (en ? "Your contribution completed a gift · " : "Tu aporte completó un regalo · ") + p.ref;
     parrafos = en ? [
       "Hi " + p.nombre + ",",
-      fmtMonedaBolsa(mon, uso.monto) + " of your contribution went to " + (uso.con_datos
+      fmtMonedaBolsa(mon, uso.monto, true) + " of your contribution went to " + (uso.con_datos
         ? uso.nombre_publico + ", " + uso.edad + ", in " + uso.zona_en + ": " + (uso.deseo_en || uso.deseo_es)
         : "a gift in " + uso.zona_en + " (" + uso.codigo + "). " + regalosSinDatos(en)) + ".",
       "You can follow that gift until it is delivered, with its delivery record, from your tracking link."
@@ -12276,7 +12278,7 @@ async function correoCertificado(env, datos, email) {
   const filas = en ? [
     ["Certificate", datos.numero],
     ["Gift", datos.guia],
-    ["Amount", fmtPesos(datos.monto_centavos) + " COP"],
+    ["Amount", fmtPesos(datos.monto_centavos, true) + " COP"],
     ["Date of the gift", String(datos.fecha_donacion || "")]
   ] : [
     ["Certificado", datos.numero],
@@ -21289,7 +21291,7 @@ async function correoTransferenciaReportada(env, x) {
     "Si aún no subiste el comprobante, responder este correo con él acelera la verificación."
   ];
   const filas = en
-    ? [["Tracking number", x.guia], ["Amount", fmtPesos(x.monto * 100) + " COP"], ["Transfer date", x.fecha]]
+    ? [["Tracking number", x.guia], ["Amount", fmtPesos(x.monto * 100, true) + " COP"], ["Transfer date", x.fecha]]
     : [["Número de guía", x.guia], ["Monto", fmtPesos(x.monto * 100) + " COP"], ["Fecha de la transferencia", x.fecha]];
   return enviarCorreo(env, {
     para: x.email, asunto: titulo + " · " + x.guia,
@@ -55319,7 +55321,7 @@ function paginaMetodoPago(cfg) {
     ? '  <section class="pm-resumen" aria-labelledby="pm-res-t">\n'
       + '    <div>\n'
       + '      <span class="ey" id="pm-res-t">' + esc(T.resEy) + '</span>\n'
-      + '      <b class="pm-cifra">' + esc(fmtPesos(cfg.monto * 100)) + '</b>\n'
+      + '      <b class="pm-cifra">' + esc(fmtPesos(cfg.monto * 100, en)) + '</b>\n'
       + '      <span class="pm-cifra-u">' + esc(T.alMes) + '</span>\n'
       + '    </div>\n'
       + '    <dl class="pm-dl">\n'
@@ -55872,7 +55874,7 @@ async function correoMembresiaPausada(env, sub) {
     "La pasarela rechazó tres cobros con tu tarjeta, así que dejamos de intentarlo. No te vamos a cobrar más.",
     "Gracias por lo que aportaste. Si quieres seguir, empiézala de nuevo con otra tarjeta."
   ];
-  const filas = [[en ? "Monthly" : "Mensual", fmtPesos(sub.monto_centavos) + " COP"]];
+  const filas = [[en ? "Monthly" : "Mensual", fmtPesos(sub.monto_centavos, en) + " COP"]];
   const boton = { url: ORIGIN + "/membresias" + (en ? "?lang=en" : ""), texto: en ? "Start again" : "Empezar de nuevo" };
   return enviarCorreo(env, {
     para: d.email, asunto: titulo,
@@ -55963,7 +55965,7 @@ async function correoCobroRechazado(env, sub, guia, o) {
 
   const en = o.lang === "en";
   const pesosMes = Math.round(Number(sub.monto_centavos || 0) / 100);
-  const monto = fmtPesos(sub.monto_centavos) + " COP";
+  const monto = fmtPesos(sub.monto_centavos, en) + " COP";
   const enlaceMembresia = sub.token ? ORIGIN + "/membresia/" + sub.token + (en ? "?lang=en" : "") : null;
   let titulo, parrafos, boton;
   if (o.primero) {
@@ -56720,7 +56722,7 @@ function paginaPagoListo(url, cfg) {
     ? '  <section class="pm-resumen" aria-labelledby="pl-res-t">\n'
       + '    <div>\n'
       + '      <span class="ey" id="pl-res-t">' + esc(T.resEy) + '</span>\n'
-      + '      <b class="pm-cifra">' + esc(fmtPesos(fila.monto_centavos)) + '</b>\n'
+      + '      <b class="pm-cifra">' + esc(fmtPesos(fila.monto_centavos, en)) + '</b>\n'
       + '      <span class="pm-cifra-u">' + esc(T.alMes) + '</span>\n'
       + '    </div>\n'
       + '    <dl class="pm-dl">\n'
@@ -57293,7 +57295,7 @@ function paginaMembresia(m, lang, estado, tema) {
 
   fila(en ? "Status" : "Estado", nombreEstado);
   fila(T.nivel, en ? nivel.en : nivel.es);
-  fila(T.monto, fmtPesos(m.monto_centavos) + " COP");
+  fila(T.monto, fmtPesos(m.monto_centavos, en) + " COP");
   fila(T.programa, nombreDestinoMb(m.programa || null, en));
   /* En hora de Colombia, como el recibo y el carnet: la base guarda UTC y quien
      se inscribia despues de las 7 p. m. veia la fecha de manana (31 dic 2026). */
@@ -57598,7 +57600,7 @@ async function correoEnlaceMembresia(env, sub, email, lang) {
     } catch (e) { console.error("enlace carnet", e && e.message); }
   }
   const filasBase = en
-    ? [["Level", nivel.en], ["Monthly", fmtPesos(sub.monto_centavos) + " COP"], ["Programme", programa]]
+    ? [["Level", nivel.en], ["Monthly", fmtPesos(sub.monto_centavos, true) + " COP"], ["Programme", programa]]
     : [["Nivel", nivel.es], ["Mensual", fmtPesos(sub.monto_centavos) + " COP"], ["Programa", programa]];
   if (carnet) filasBase.push([en ? "Your member card" : "Tu carnet", carnet]);
   return await enviarCorreo(env, {

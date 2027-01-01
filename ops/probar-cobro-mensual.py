@@ -252,7 +252,7 @@ t = rechaza("GG-2026-000823")
 print("   | " + "\n   | ".join(l for l in t.split("\n")[:5] if l))
 linea("This is the third decline with this card." in t
       and re.search(r"before [A-Z][a-z]+ \d+, \d{4}, we will charge that one\.", t)
-      and "will be paused and we will not charge you again" in t and "start again at" in t and "/pago/metodo?lang=en" in t and "once more" not in t,
+      and "will be paused and we will not charge you again" in t and "start again at" in t and "/pago/metodo?lang=en" in t and "once more" not in t and "$50.000" not in t,
       "el correo en inglés dice lo mismo que el español")
 pasan(1)
 # Lo que hace /pago/metodo sin monto: guarda la fuente y le ata la membresía.
