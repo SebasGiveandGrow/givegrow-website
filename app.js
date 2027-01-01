@@ -3900,7 +3900,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "e8670fee", pago: "6445ab15", impacto: "2bdf69fa", regalos: "f0dba72c", apadrinamiento: "5d38d692", proyectos: "bc13a987" };
+var MODULOS_V = { mmc: "e8670fee", pago: "6445ab15", impacto: "2bdf69fa", regalos: "e25e3f21", apadrinamiento: "5d38d692", proyectos: "bc13a987" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",

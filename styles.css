@@ -3551,12 +3551,14 @@ section[tabindex="-1"]:focus{ outline:none }
 .pm-cifra-u{display:block;margin-top:8px;font-size:var(--fs-14);color:var(--mu)}
 .pm-dl{margin:12px 0 0;border-top:1px solid var(--bd)}
 .pm-dl dd{overflow-wrap:anywhere}
+/* El valor que no cabe al lado baja a su propia línea: todos a la izquierda. */
+@media(max-width:520px){.pm-dl dd{text-align:left}}
 .pm-cambiar{margin:0}
 .pm-form{margin-top:26px;display:flex;flex-direction:column;max-width:none}
 .pm-paso{display:grid;grid-template-columns:32px minmax(0,1fr);gap:4px 14px;align-items:start}
 .pm-paso + .pm-paso,.pm-paso-sig{margin-top:26px;padding-top:22px;border-top:1px solid var(--bd)}
-.pm-n{grid-row:span 2;width:32px;height:32px;border-radius:50%;background:var(--g);color:var(--on-dark);
-  font-family:var(--font-display);font-weight:800;font-size:var(--fs-14);display:flex;align-items:center;justify-content:center}
+/* Un numeral sin disco, como los de los demás procesos del sitio. */
+.pm-n{grid-row:span 2;margin-top:4px;font-family:var(--font-display);font-weight:600;font-size:var(--fs-17);line-height:1.3;color:var(--acc)}
 .pm-paso-t{margin:4px 0 0;font-family:"Inter",sans-serif;font-size:var(--fs-17);font-weight:700;letter-spacing:var(--tr-heading);color:var(--ink)}
 .pm-paso-p{margin:0;font-size:var(--fs-14);color:var(--mu);line-height:1.5}
 .pm-campos{grid-column:2;display:flex;flex-direction:column;gap:12px;margin-top:14px}
