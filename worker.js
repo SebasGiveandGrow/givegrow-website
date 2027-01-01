@@ -55,7 +55,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "8219bf76";
+const STYLES_V = "a448b1ce";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -19990,7 +19990,7 @@ MISIÓN: Conectar generosidad con necesidad de forma estratégica y con trazabil
 
 IMPACTOS Y ALMA: ImpactOS es el sistema operativo de Give&Grow (la plataforma digital del ecosistema). ALMA es su interfaz inteligente. Give&Grow es el ecosistema completo. ImpactOS ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción.
 
-HUB SOCIAL: Centro operativo en Medellín. 5 rutas: R1 Alianzas con Fundaciones, R2 Gestión de Donaciones, R3 Social Grow, R4 Impact Journey, R5 Conexión Laboral. Proceso operativo: visita de contexto, onboarding, gestión de necesidades y entrega con acta. El donante recibe recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en su rastreo cuando la fundación entrega, no antes.
+HUB SOCIAL: Centro operativo en Medellín. 5 rutas: R1 Alianzas con Fundaciones, R2 Gestión de Donaciones, R3 Social Grow, R4 Impact Journey, R5 Conexión Laboral. Proceso operativo: visita de contexto, onboarding, gestión de necesidades y entrega con acta. El donante tiene su número de guía desde que aporta en línea o reporta su transferencia, y el recibo cuando el pago queda confirmado; el acta firmada y sus fotos aparecen en su rastreo cuando la fundación entrega, no antes.
 
 CÓMO ENTRA UNA FUNDACIÓN, cinco pasos y en este orden: 1 aplica en el sitio, 2 revisamos la información que envió, 3 visita de contexto en su territorio, donde verificamos su trabajo, 4 convenio de cooperación, 5 vinculación al HUB SOCIAL. Aplicar NO es entrar, y hay que decirlo así. El cuestionario largo —logo, fotos, unidad de impacto con su costo documentado y las autorizaciones de imagen— llega DESPUÉS de la visita, no antes: pedirlo antes sería pedirle documentación a alguien con quien todavía no se ha hablado. Nada se cobra, nunca, en ninguna dirección.
 
@@ -25825,7 +25825,7 @@ async function apiApadrinamientoInteres(request, env) {
   const fila = await env.DB.prepare(
     "INSERT INTO apadrinamiento_interes (nombre, email, unidad_id, cantidad, idioma) VALUES (?, ?, ?, ?, ?) RETURNING id"
   ).bind(nombre, email, unidad, cantidad, c.idioma === "en" ? "en" : "es").first();
-  await anotarAutorizacion(env, fila.id, "apadrinamiento_interes", "aviso de apertura del aporte mensual", "interes");
+  await anotarAutorizacion(env, fila.id, "apadrinamiento_interes", "aviso de apertura del apadrinamiento", "interes");
   return json({ ok: true });
 }
 
@@ -27870,7 +27870,7 @@ function paginaPortal(nonce) {
       <div class="tarjeta aviso">
         <h2>Unidades que la gente puede apadrinar cada mes</h2>
         <p class="sub">Una unidad es algo concreto que tu fundación entrega y que alguien puede sostener con un aporte mensual: un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol. Nos dices cuánto cuesta al mes y cómo nos vas a mostrar cada mes que se entregó; el equipo verifica el costo con su soporte y la publica en la página de apadrinamiento.</p>
-        <p class="sub mt">Todavía no se cobra: quien quiera apadrinar deja su correo y le escribimos cuando abra el aporte mensual.</p>
+        <p class="sub mt">Todavía no se cobra: quien quiera apadrinar deja su correo y le escribimos cuando abra el apadrinamiento.</p>
       </div>
       <div class="tarjeta" id="ap-lista"></div>
       <form class="tarjeta oculto" id="f-reporte" autocomplete="off">
@@ -54141,7 +54141,7 @@ function cargarApadrinamiento(){
         : '<p class="mu">Ninguna fundación ha reportado todavía. Lo hacen cada mes desde la pestaña «Apadrinamiento» de su portal.</p>');
     var I = d.interes || [];
     h += '<p class="pn-h3">Quieren apadrinar (' + I.length + ")</p>" +
-      '<p class="mu">Dejaron su correo para cuando abra el aporte mensual. Autorizaron que se les escriba solo para eso.</p>' +
+      '<p class="mu">Dejaron su correo para cuando abra el apadrinamiento. Autorizaron que se les escriba solo para eso.</p>' +
       (I.length ? '<div class="med-tw"><table class="med-tbl"><thead><tr><th scope="col">Quién</th><th scope="col">Qué</th><th scope="col">Cuándo</th></tr></thead><tbody>' +
         I.map(function(x){ return "<tr><td>" + esc(x.nombre) + "<br><small>" + esc(x.email) + "</small></td><td>" + (x.unidad ? esc(x.unidad) + " × " + x.cantidad : '<span class="mu">sin unidad elegida</span>') +
           "</td><td>" + esc(x.creado) + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="mu">Nadie todavía.</p>');

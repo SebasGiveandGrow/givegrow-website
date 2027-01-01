@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=8219bf76">
+<link rel="stylesheet" href="/styles.css?v=a448b1ce">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=71df599a" defer></script>
+<script src="/app.js?v=2eaa29d5" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -1898,12 +1898,12 @@
     <div class="wrap">
       <h2 class="h-sec" data-i18n="apu.int.h">El apadrinamiento todavía no está abierto</h2>
       <p class="lead" data-i18n="apu.int.p">Déjanos tu correo y te escribimos cuando puedas empezar. Solo para eso: no te mandamos nada más.</p>
-      <form id="apu-form" class="ally-form apu-form" data-submit="apuInteres(event)" novalidate>
+      <form id="apu-form" class="ally-form apu-form rv" data-submit="apuInteres(event)" novalidate>
         <div class="field"><label for="apu-nombre" data-i18n="apu.f.nombre">Tu nombre</label><input id="apu-nombre" autocomplete="name" maxlength="120"></div>
         <div class="field"><label for="apu-email" data-i18n="apu.f.email">Tu correo</label><input id="apu-email" type="email" autocomplete="email" maxlength="160"></div>
         <div class="field" data-apu-con hidden><label for="apu-unidad" data-i18n="apu.f.unidad">Qué quieres apadrinar</label><select id="apu-unidad"><option value="" data-i18n="apu.f.unidad.cual">Todavía no sé</option></select></div>
         <div class="field" data-apu-con hidden><label for="apu-cant" data-i18n="apu.f.cant">Cuántas</label><input id="apu-cant" type="number" min="1" max="50" value="1"></div>
-        <label class="ally-check cf-datos"><input type="checkbox" id="apu-priv"> <span><span data-i18n="apu.f.priv">Acepto que Give&amp;Grow use mis datos para avisarme cuando abra el aporte mensual, según la</span> <a href="#privacidad" data-i18n="apu.f.priv.link">Política de Privacidad</a></span></label>
+        <label class="ally-check cf-datos"><input type="checkbox" id="apu-priv"> <span><span data-i18n="apu.f.priv">Acepto que Give&amp;Grow use mis datos para avisarme cuando abra el apadrinamiento, según la</span> <a href="#privacidad" data-i18n="apu.f.priv.link">Política de Privacidad</a></span></label>
         <input type="text" id="apu-web2" tabindex="-1" autocomplete="off" aria-hidden="true" class="apu-trampa">
         <button type="submit" class="btn btn-g" id="apu-enviar" data-i18n="apu.f.enviar">Avísame</button>
         <p class="rg-msg" id="apu-msg" role="status" aria-live="polite"></p>
@@ -3031,7 +3031,7 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="contacto.ey">Contacto</span>
       <h1 class="h-sec rv" data-i18n="contacto.t">Hablemos.</h1>
-      <div class="grid g2 rv d1" style="margin-top:26px">
+      <div class="grid g2 rv d1 espera-app" style="margin-top:26px">
         <form id="cf" data-submit="formSend(event)" novalidate>
           <div class="field"><label for="cf-name" data-i18n="form.name">Nombre</label><input type="text" id="cf-name" maxlength="120" autocomplete="name"></div>
           <div class="field"><label for="cf-email" data-i18n="form.email">Correo</label><input type="email" id="cf-email" maxlength="200" autocomplete="email" required></div>

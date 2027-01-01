@@ -2784,11 +2784,11 @@ var I18N = {
     "apu.f.unidad":"Qué quieres apadrinar",
     "apu.f.unidad.cual":"Todavía no sé",
     "apu.f.cant":"Cuántas",
-    "apu.f.priv":"Acepto que Give&Grow use mis datos para avisarme cuando abra el aporte mensual, según la",
+    "apu.f.priv":"Acepto que Give&Grow use mis datos para avisarme cuando abra el apadrinamiento, según la",
     "apu.f.priv.link":"Política de Privacidad",
     "apu.f.enviar":"Avísame",
     "apu.enviando":"Enviando…",
-    "apu.ok":"Listo. Te escribimos cuando abra el aporte mensual.",
+    "apu.ok":"Listo. Te escribimos cuando abra el apadrinamiento.",
     "apu.e.nombre":"Escribe tu nombre.",
     "apu.e.email":"Revisa tu correo: parece incompleto.",
     "apu.e.priv":"Para continuar, acepta el uso de tus datos para este aviso.",
@@ -3900,7 +3900,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "e8670fee", pago: "06a373dc", impacto: "2bdf69fa", regalos: "f0dba72c", apadrinamiento: "5d38d692", proyectos: "bc13a987" };
+var MODULOS_V = { mmc: "e8670fee", pago: "6445ab15", impacto: "2bdf69fa", regalos: "f0dba72c", apadrinamiento: "5d38d692", proyectos: "bc13a987" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",

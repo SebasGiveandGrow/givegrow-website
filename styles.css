@@ -300,8 +300,9 @@ h2.h-sec{font-size:var(--fs-sec);max-width:24ch;margin-bottom:14px}
    abajo conserva su entrada. `:where` para pesar lo mismo que `.rv` y no
    quitarle el transform ni la transición a nadie.
    Los formularios y la hoja de membresía SÍ esperan a app.js: sin él, «Enviar»
-   recarga la página y borra lo escrito —una queja, por ejemplo— sin avisar. */
-:where(.page>section:first-of-type) .rv:not(:where(.mb-hoja,form,:has(form))){opacity:1;transform:none}
+   recarga la página y borra lo escrito —una queja, por ejemplo— sin avisar.
+   `.espera-app` es para el bloque que envuelve uno (Contacto). */
+:where(.page>section:first-of-type) .rv:not(:where(.mb-hoja,form,.espera-app)){opacity:1;transform:none}
 .d1{transition-delay:.08s}.d2{transition-delay:.16s}.d3{transition-delay:.24s}
 /* LO QUE SE VE AL ABRIR NO DEPENDE DE app.js (pulido visual, 7 oct 2026).
    `.rv` arranca en opacidad 0 y solo aparece cuando app.js lo observa: en un
@@ -1755,7 +1756,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 /* EL HUECO DE LA TIRA, RESERVADO (31 dic 2026). app.js la copia a los ~3 s con
    red lenta y la calculadora bajaba 165 px bajo el dedo de quien ya escogía el
    monto. Es el alto que ocupa con su margen (`flow-root` lo deja dentro), medido
-   en español e inglés de 320 a 1280: si cambia su texto, se vuelve a medir. */
+   en español e inglés de 360 a 1280: si cambia su texto, se vuelve a medir. */
 .don-panel [data-tira]{display:flow-root;min-height:115px}
 @media (max-width:620px),(min-width:760px){.don-panel [data-tira]{min-height:136px}}
 @media (max-width:420px){.don-panel [data-tira]{min-height:165px}}

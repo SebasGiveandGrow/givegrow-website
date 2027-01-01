@@ -393,8 +393,17 @@ function graciasConsulta(){
     return r.json();
   }).then(function(d){
     if (!d){ graciasPerdida(); return; }
+    var cerrado = ["aprobada","rechazada","error","en_distribucion","entregada"].indexOf(d.estado) >= 0;
+    /* Por la guía guardada solo se enseña el número: que el pago quedó, o que no,
+       lo dice la consulta por su id. La guardada podría ser de otro aporte. */
+    if (porGuia && GRACIAS.id){
+      GRACIAS.porGuia = false;
+      if (!cerrado) graciasPinta(d);
+      graciasOtraVez();
+      return;
+    }
     graciasPinta(d);
-    if (["aprobada","rechazada","error","en_distribucion","entregada"].indexOf(d.estado) < 0){ if (porGuia) GRACIAS.porGuia = false; graciasOtraVez(); }
+    if (!cerrado) graciasOtraVez();
   }).catch(function(){ GRACIAS.porGuia = !GRACIAS.porGuia; graciasOtraVez(); });
 }
 
