@@ -3664,6 +3664,8 @@ section[tabindex="-1"]:focus{ outline:none }
 .foto-fig img{display:block;width:100%;height:auto;aspect-ratio:4/5;max-height:560px;object-fit:cover;
   object-position:var(--foco,center);border-radius:var(--rl)}
 .foto-fig figcaption{margin-top:10px;font-size:var(--fs-14);line-height:1.45;max-width:52ch}
+/* Una foto apaisada que pierde a alguien en 4:5. */
+.foto-ancha img{aspect-ratio:4/3}
 @media (max-width:860px){
   .cab-foto{grid-template-columns:1fr}
   .foto-fig img{aspect-ratio:4/3;max-height:340px;object-position:var(--foco-m,var(--foco,center))}

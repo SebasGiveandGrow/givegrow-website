@@ -55,7 +55,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "15e00784";
+const STYLES_V = "3f81ff73";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -4535,6 +4535,11 @@ async function regalosActasFondo(env, pagado) {
   } catch (e) { console.error("actas del fondo", e && e.message); return []; }
 }
 
+/* ¿El regalo se entregó un día ANTERIOR al del aporte que lo pagó? Los dos
+   días, en Colombia. Pasa solo con «misma entrega» (adminRegalosMover), y el
+   donante lo lee en su correo y en su seguimiento. */
+const entregaAntes = (entregado, aporte) => !!entregado && !!aporte && selloCO(entregado).slice(0, 10) < selloCO(aporte).slice(0, 10);
+
 /* GET /api/regalos/pedido/<RG>?t=<token> — el seguimiento del donante.
    Sin el token correcto responde lo mismo exista o no el pedido. */
 async function apiRegalosSeguimiento(env, ref, token) {
@@ -4591,7 +4596,8 @@ async function apiRegalosSeguimiento(env, ref, token) {
       comprado_en: suyo ? f(r.comprado_en) : null,
       despachado_en: suyo ? f(r.despachado_en) : null,
       entregado_en: suyo ? f(r.entregado_en) : null,
-      acta: suyo ? (r.entrega || null) : null
+      acta: suyo ? (r.entrega || null) : null,
+      entrega_antes: suyo && entregaAntes(r.entregado_en, p.creado_en)
     };
   });
   const mensaje = await regalosMensajeDe(env, ref);
@@ -4602,14 +4608,15 @@ async function apiRegalosSeguimiento(env, ref, token) {
     let usos = [];
     try {
       usos = ((await env.DB.prepare(
-        "SELECT u.monto, r.codigo, r.estado, r.financiado_en, r.comprado_en, r.despachado_en, r.entregado_en, r.entrega, " +
+        "SELECT u.monto, u.creado_en AS uso_en, r.codigo, r.estado, r.financiado_en, r.comprado_en, r.despachado_en, r.entregado_en, r.entrega, " +
         NINO_HACIA_AFUERA + ", z.nombre_es AS zona_es, z.nombre_en AS zona_en, z.departamento " +
         "FROM regalo_bolsa_usos u JOIN regalos r ON r.id = u.regalo_id JOIN regalo_ninos n ON n.id = r.nino_id " +
         "JOIN regalo_zonas z ON z.id = r.zona_id WHERE u.pedido_ref = ? ORDER BY u.id"
       ).bind(ref).all()).results || []).map((u) => ({
         monto: u.monto, codigo: u.codigo, sin_datos: !u.con_datos, nombre: u.nombre_publico, edad: u.edad, deseo_es: u.deseo_es, deseo_en: u.deseo_en || null,
         zona_es: u.zona_es, zona_en: u.zona_en, departamento: u.departamento, estado: u.estado,
-        financiado_en: f(u.financiado_en), comprado_en: f(u.comprado_en), despachado_en: f(u.despachado_en), entregado_en: f(u.entregado_en), acta: u.entrega || null
+        financiado_en: f(u.financiado_en), comprado_en: f(u.comprado_en), despachado_en: f(u.despachado_en), entregado_en: f(u.entregado_en), acta: u.entrega || null,
+        entrega_antes: entregaAntes(u.entregado_en, u.uso_en)
       }));
     } catch (e) { console.error("usos bolsa", ref, e && e.message); }
     bolsa = { usado: p.bolsa_usado || 0, usos,
@@ -4792,10 +4799,10 @@ async function regalosDatosCorreo(env, refs, paso) {
     ).bind(...trozo).all()).results || [];
     for (const p of ps) out.set(p.ref, { p, filas: [] });
     const filas = await regalosConBolsa(async (conBolsa) => (await env.DB.prepare(
-      "SELECT g.ref, r.codigo, r.entrega, " + NINO_HACIA_AFUERA + ", z.nombre_es, z.nombre_en " +
-      "FROM (SELECT id, pedido_ref AS ref FROM regalos WHERE pedido_ref IN (" + m + ")" +
-      (conBolsa ? " UNION SELECT regalo_id, pedido_ref FROM regalo_bolsa_usos WHERE pedido_ref IN (" + m + ")" : "") + ") g " +
-      "JOIN regalos r ON r.id = g.id JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_zonas z ON z.id = r.zona_id " +
+      "SELECT g.ref, r.codigo, r.entrega, r.entregado_en, COALESCE(g.uso_en, gp.creado_en) AS aporte_en, " + NINO_HACIA_AFUERA + ", z.nombre_es, z.nombre_en " +
+      "FROM (SELECT id, pedido_ref AS ref, NULL AS uso_en FROM regalos WHERE pedido_ref IN (" + m + ")" +
+      (conBolsa ? " UNION SELECT regalo_id, pedido_ref, creado_en FROM regalo_bolsa_usos WHERE pedido_ref IN (" + m + ")" : "") + ") g " +
+      "JOIN regalos r ON r.id = g.id JOIN regalo_pedidos gp ON gp.ref = g.ref JOIN regalo_ninos n ON n.id = r.nino_id JOIN regalo_zonas z ON z.id = r.zona_id " +
       "WHERE r.estado = ? ORDER BY g.ref, r.codigo"
     ).bind(...trozo, ...(conBolsa ? trozo : []), paso).all()).results || []);
     for (const f of filas) if (out.has(f.ref)) out.get(f.ref).filas.push(f);
@@ -4997,6 +5004,17 @@ async function correoRegalosEstado(env, ref, paso, pre) {
   if (paso === "financiado" && p.via === "cop") {
     parrafos.push(en ? "Your receipt and donation number (" + p.guia + ") arrive in a separate email."
                      : "Tu recibo y tu número de guía (" + p.guia + ") llegan en un correo aparte.");
+  }
+  /* Lo que ya estaba entregado cuando se pagó se dice con su código y su fecha:
+     sin esto, «ya se entregaron» se leería como «gracias a tu aporte llegó». */
+  const antes = paso === "entregado" ? filas.filter((r) => entregaAntes(r.entregado_en, r.aporte_en)) : [];
+  for (const dia of [...new Set(antes.map((r) => selloCO(r.entregado_en).slice(0, 10)))].sort()) {
+    const cods = antes.filter((r) => selloCO(r.entregado_en).slice(0, 10) === dia).map((r) => r.codigo), uno = cods.length === 1;
+    parrafos.push(en
+      ? (uno ? "One gift (" + cods[0] + ") had" : cods.length + " gifts (" + cods.join(", ") + ") had") + " already been delivered when you gave: " + (uno ? "it" : "they") +
+        " arrived on " + fechaLargaIdioma(dia, true) + ", in the general delivery. Your contribution was assigned to " + (uno ? "that gift." : "those gifts.")
+      : (uno ? "Un regalo (" + cods[0] + ") ya se había entregado" : cods.length + " regalos (" + cods.join(", ") + ") ya se habían entregado") + " cuando hiciste tu aporte: " +
+        (uno ? "llegó" : "llegaron") + " el " + fechaLargaISO(dia) + ", en la entrega general. Tu aporte quedó asignado a " + (uno ? "ese regalo." : "esos regalos."));
   }
   const nota = !algoBolsa ? "" : en
     ? "The ones marked “shared fund” were paid for by several people, and your gift was one of them."
@@ -6034,8 +6052,11 @@ async function adminRegalosMover(env, c, quien) {
        La página siguió ofreciendo a los niños de Leticia diez días después de
        su entrega, y hubo pedidos de esos días. Con el acta del 8 no pasan —el
        donante leería «entregado» de un regalo que pagó después—; con el acta de
-       una segunda entrega, sí. Se compara el día colombiano del pedido, y no
-       hay forma de saltárselo: qué se hace con cada uno lo decide el equipo. */
+       una segunda entrega, sí. Se compara el día colombiano del pedido.
+       LA EXCEPCIÓN, A PROPÓSITO (31 dic 2026, decisión de Sebas): si esos
+       regalos llegaron con los demás, `misma_entrega` los deja pasar, solo con
+       el acta del día en que figura la entrega de su zona. No se inventa una
+       fecha: el donante lee que ya se habían entregado (entregaAntes). */
     condPedido = " AND NOT EXISTS (SELECT 1 FROM regalo_pedidos dp WHERE dp.ref = r.pedido_ref AND date(dp.creado_en, '-5 hours') > ?)";
     pedidoVals = [a.fecha];
     /* Lo que pagó la bolsa común no tiene pedido propio: cuenta el día en que
@@ -6047,6 +6068,10 @@ async function adminRegalosMover(env, c, quien) {
     });
     if (conBolsa) {
       condPedido += " AND NOT EXISTS (SELECT 1 FROM regalo_bolsa_usos u WHERE u.regalo_id = r.id AND date(u.creado_en, '-5 hours') > ?)";
+      pedidoVals.push(a.fecha);
+    }
+    if (c.misma_entrega === true) {
+      condPedido = " AND ((1 = 1" + condPedido + ") OR EXISTS (SELECT 1 FROM regalo_zonas mz WHERE mz.campana_id = r.campana_id AND mz.id = r.zona_id AND mz.fecha_entrega = ?))";
       pedidoVals.push(a.fecha);
     }
   }
@@ -6076,9 +6101,9 @@ async function adminRegalosMover(env, c, quien) {
       await env.DB.batch(trozo.map((k) => env.DB.prepare(
         "INSERT INTO regalo_eventos (regalo_id, pedido_ref, tipo, detalle, autor) " +
         "SELECT id, pedido_ref, ?, ?, ? FROM regalos WHERE codigo = ?"
-      ).bind(paso, egreso || entrega || evidencia || financiadoPor || null, quien || "?", k)));
+      ).bind(paso, (c.misma_entrega === true && entrega ? entrega + " · misma entrega, aunque el aporte sea posterior" : null) || egreso || entrega || evidencia || financiadoPor || null, quien || "?", k)));
     }
-    await adminRegalosAuditar(env, quien, paso + " · " + movidos.length + " regalo(s): " + movidos.slice(0, 40).join(", ") +
+    await adminRegalosAuditar(env, quien, paso + (paso === "entregado" && c.misma_entrega === true ? " (misma entrega)" : "") + " · " + movidos.length + " regalo(s): " + movidos.slice(0, 40).join(", ") +
       (movidos.length > 40 ? "…" : ""));
   }
 
@@ -6122,7 +6147,7 @@ async function adminRegalosMover(env, c, quien) {
         else if (condPedido && (r.pedido_dia > pedidoVals[0] || r.bolsa_dia > pedidoVals[0])) m = (r.pedido_dia > pedidoVals[0]
           ? "su pedido " + r.pedido_ref + " es del " + fechaLargaISO(r.pedido_dia) : "su pago desde la bolsa común es del " + fechaLargaISO(r.bolsa_dia)) +
           ", posterior a la entrega del " + fechaLargaISO(pedidoVals[0]) + ". Si la entrega fue OTRO día, después del pedido, registra el acta de ese día y escógela. " +
-          "Si fue en la misma entrega de los demás, no registres un acta con otra fecha: pregunta antes de seguir";
+          "Si fue en la misma entrega de los demás, no registres un acta con otra fecha: escoge el acta de esa entrega y marca «Llegaron en esa misma entrega»";
         else if (paso === "publicar" && !r.autoriza_datos) m = "falta la autorización de datos del acudiente";
         else if (paso === "publicar" && r.asentimiento === 0) m = "el niño no dio su asentimiento";
         else if (paso === "publicar" && (r.valor_cop == null || r.valor_usd == null)) m = "su tipo de regalo no tiene valor en pesos y en dólares";
@@ -6585,7 +6610,8 @@ function paginaRegalosAdmin() {
       <span id="x-acta" hidden><label>Acta de entrega<select id="l-acta-sel"></select></label>
         <label id="x-acta-otro" hidden>Número del acta<input id="l-acta" placeholder="AE-2026-000000"></label>
         <a class="b chico" id="a-crear-acta" href="/admin#entregas" target="_blank" rel="noopener">Crear el acta en Entregas</a>
-        <label class="chk"><input type="checkbox" id="l-despues"> Dejar los correos para el final (falta otro lote)</label></span>
+        <label class="chk"><input type="checkbox" id="l-despues"> Dejar los correos para el final (falta otro lote)</label>
+        <label class="chk" id="x-misma" hidden><input type="checkbox" id="l-misma"> Llegaron en esa misma entrega, antes del aporte (el donante lo va a leer)</label></span>
       <button class="b full" id="b-paso">Aplicar</button>
       <div class="lote-msg"><span class="msg" id="m-lote" role="status"></span>
         <div class="res-lote" id="r-lote"></div>
@@ -6890,7 +6916,7 @@ function diaPedido(n){
    rechaza el servidor. Un acta con una fecha inventada sería un documento falso,
    y su número le llega al donante. */
 var QUE_HACER = "Si la entrega fue OTRO día, después del pedido, registra el acta de ese día y escógela. " +
-  "Si fue en la misma entrega de los demás, no registres un acta con otra fecha: pregunta antes de seguir.";
+  "Si fue en la misma entrega de los demás, no registres un acta con otra fecha: escoge el acta de esa entrega y marca «Llegaron en esa misma entrega».";
 /* «Su pedido es posterior», o la bolsa si a alguno lo pagó ella. */
 function suPedido(L){
   return "su pedido" + (L.some(function(n){ return !n.pedido_ref; }) ? " (o su pago desde la bolsa común)" : "") + " es posterior a ";
@@ -7057,6 +7083,7 @@ function limpiarDocumentos(){
   $("l-egreso-sel").value = ""; $("l-egreso").value = "";
   $("l-evid").value = ""; $("l-por").value = "";
   $("l-despues").checked = false; DESPUES_A_MANO = false;
+  $("l-misma").checked = false;
   pintarExtrasPaso();
 }
 /* ¿El sector o el lugar del acta nombran este sitio? */
@@ -7082,7 +7109,7 @@ function comunidadComun(){
 function sugerirActa(zona){
   if (!zona || $("l-acta-sel").value) return;
   var desde = "", dia = entregaPasada(zona);
-  D.ninos.forEach(function(n){ if (SEL[n.codigo] && diaPedido(n) > desde) desde = diaPedido(n); });
+  if (!$("l-misma").checked) D.ninos.forEach(function(n){ if (SEL[n.codigo] && diaPedido(n) > desde) desde = diaPedido(n); });
   var com = comunidadComun(), sitios = [];
   if (com) sitios.push(com);
   sitios.push(nombreZona(zona));
@@ -7126,6 +7153,7 @@ function pasoComun(){
     }
   }
   if (actual === "entregado") sugerirActa(zonaComun());
+  pintarExtrasPaso();
   return dicho;
 }
 function zonaComun(){
@@ -7769,6 +7797,10 @@ function pintarExtrasPaso(){
   $("x-egreso-otro").hidden = p !== "comprado" || $("l-egreso-sel").value !== "otro";
   $("x-evid").hidden = p !== "despachado";
   $("x-acta").hidden = p !== "entregado";
+  /* Solo sale con algún seleccionado cuyo aporte es posterior a su entrega. */
+  var hayTarde = p === "entregado" && ((D && D.ninos) || []).some(function(n){ return SEL[n.codigo] && posterior(n); });
+  $("x-misma").hidden = !hayTarde;
+  if (!hayTarde) $("l-misma").checked = false;
   $("x-acta-otro").hidden = p !== "entregado" || $("l-acta-sel").value !== "otro";
   $("b-paso").disabled = APLICANDO || (ENVIANDO && CON_CORREO.indexOf(p) >= 0);
 }
@@ -7827,7 +7859,12 @@ function aplicarPaso(leida){
        posterior al acta, y los que todavía no se han comprado. Sus donantes no
        cuentan en el correo. Si son todos, no hay nada que preguntar (24 dic
        2026: prometía «Correo: a 16 donantes» y movía cero). */
-    var tarde = a ? L.filter(function(n){ return diaPedido(n) > a.fecha; }) : [];
+    var misma = $("l-misma").checked;
+    var cubre = function(n){ return misma && entregaPasada(n.zona_id) === a.fecha; };
+    var tarde = a ? L.filter(function(n){ return diaPedido(n) > a.fecha && !cubre(n); }) : [];
+    var ya = a ? L.filter(function(n){ return diaPedido(n) > a.fecha && cubre(n) && DESDE.entregado.indexOf(n.estado) >= 0; }) : [];
+    if (ya.length) lineas.push(cuantos(ya.length, "regalo llegó", "regalos llegaron") + " antes de su aporte (" + ya.map(function(n){ return n.codigo; }).sort().join(", ") +
+      "): el donante va a leer que ya se había entregado el " + diaCorto(a.fecha) + ".");
     var otroEstado = L.filter(function(n){ return tarde.indexOf(n) < 0 && DESDE.entregado.indexOf(n.estado) < 0; });
     var pasan = L.filter(function(n){ return tarde.indexOf(n) < 0 && otroEstado.indexOf(n) < 0; });
     var cuales = function(X){ return X.slice(0, 40).map(function(n){ return n.codigo; }).sort().join(", ") + (X.length > 40 ? " y " + (X.length - 40) + " más" : ""); };
@@ -7886,7 +7923,7 @@ function aplicarPaso(leida){
   if (p === "financiar") { cuerpo.via = $("l-via").value; cuerpo.financiado_por = por; }
   if (p === "comprado") cuerpo.egreso = egreso;
   if (p === "despachado") cuerpo.evidencia = $("l-evid").value;
-  if (p === "entregado") cuerpo.entrega = acta;
+  if (p === "entregado") { cuerpo.entrega = acta; if ($("l-misma").checked) cuerpo.misma_entrega = true; }
   enviar("/api/admin/regalos/estado", cuerpo).then(function(d){
     resultadoLote(cods, d, "m-lote", "r-lote");
     /* «Falta: 3 regalo(s)…» del borrado ya no es cierto después de un lote. */
@@ -8275,6 +8312,8 @@ document.addEventListener("change", function(ev){
     if (t.value === "otro") $(t.id === "l-acta-sel" ? "l-acta" : "l-egreso").focus();
     return;
   }
+  /* «Llegaron en esa misma entrega»: el acta es la del día de su zona. */
+  if (t.id === "l-misma") { if (t.checked) { $("l-acta-sel").value = ""; sugerirActa(zonaComun()); } return; }
   /* Puesta o quitada a mano: se respeta, y el letrero dice lo que quedó. */
   if (t.id === "l-despues") {
     DESPUES_A_MANO = true;

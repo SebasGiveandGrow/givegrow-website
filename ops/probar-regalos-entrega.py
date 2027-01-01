@@ -136,7 +136,7 @@ const document = mudo(), oye = {}; document.getElementById = el;
 document.addEventListener = (t, f) => (oye[t] = oye[t] || []).push(f);
 let guion, frena = null, acepta = true, frescas = null;
 const fetch = (url, o) => {
-  if (url === "/api/admin/regalos/estado") { v.lotes = (v.lotes || 0) + 1; return Promise.resolve(frena).then(() => ({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ movidos: 1, correos_pendientes: 11 })) })); }
+  if (url === "/api/admin/regalos/estado") { v.cuerpo = JSON.parse(o.body); v.lotes = (v.lotes || 0) + 1; return Promise.resolve(frena).then(() => ({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ movidos: 1, correos_pendientes: 11 })) })); }
   if (url === "/api/admin/regalos" && frescas) return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ actas: frescas, egresos: [], avisos: {} })) });
   if (url !== "/api/admin/regalos/correos") return new Promise(() => {});
   v.durante.push(el("b-paso").disabled); v.saltar.push(JSON.parse(o.body).saltar);
@@ -202,6 +202,12 @@ const ronda = async (...tandas) => {
   poner([A], ["LET-0001"], AE8); o.su_fecha = (await aplica()).pregunta;
   acepta = true;
   poner([A, T1, T3], ["LET-0002", "LET-0004"], AE8); o.ninguno = await aplica();
+  /* «Llegaron en esa misma entrega»: solo sale con uno tardío, y escoge el acta del 8. */
+  poner([A, T1, T3], ["LET-0001"]); c.pintarExtrasPaso(); const sinTardios = el("x-misma").hidden;
+  poner([A, T1, T3], ["LET-0002", "LET-0004"]); c.pintarExtrasPaso(); const conTardios = el("x-misma").hidden;
+  escoge("l-misma", true); const suActa = el("l-acta-sel").value;
+  o.misma = Object.assign(await aplica(), { sinTardios, conTardios, suActa, cuerpo: v.cuerpo, despues: el("l-misma").checked });
+  poner([A, T1, T3], ["LET-0001"], AE8); await aplica(); o.normal = v.cuerpo;
   poner([A, T2], ["LET-0003"], AE20); o.sin_comprar = await aplica();
   c.D.actas.push({ numero: "AE-2026-000003", fecha: "2026-12-15", sector: "Leticia", lugar: "", regalos: 0 });
   poner([T1, T3], ["LET-0002", "LET-0004"], "AE-2026-000003"); o.parte = await aplica();
@@ -507,6 +513,33 @@ linea(st == 200 and d.get("movidos") == 0 and "correos_pendientes" not in d and 
       "volver a marcar los 29: 0 movidos y ningún correo (%s)" % d.get("movidos"))
 linea(sql("SELECT estado FROM regalos WHERE codigo = '%s'" % LET_PUB)[0]["estado"] == "publicado", "el publicado que nadie escogió sigue igual")
 
+print("\n== 10b. «misma entrega»: el tardío pasa con el acta del 8, y el donante lo lee ==")
+sql("UPDATE regalo_zonas SET fecha_entrega = '2026-12-07' WHERE id = 'leticia'")
+st, d = mover("entregado", [LET_TARDE], entrega=ACTA, misma_entrega=True)
+linea(st == 200 and d.get("movidos") == 0, "si el acta no es la del día de la entrega de su zona, ni así (%s)" % d.get("movidos"))
+sql("UPDATE regalo_zonas SET fecha_entrega = '2026-12-08' WHERE id = 'leticia'")
+st, d = mover("entregado", [LET_TARDE], entrega=ACTA, misma_entrega="si")
+linea(st == 200 and d.get("movidos") == 0 and "Llegaron en esa misma entrega" in (d.get("rechazados") or {}).get(LET_TARDE, ""), "sin la casilla de verdad no pasa, y dice cómo")
+st, d = mover("entregado", [LET_TARDE], entrega=ACTA, misma_entrega=True)
+linea(st == 200 and d.get("movidos") == 1 and terminar() == 1, "con ella sí, y sale su correo (%s %s)" % (d.get("movidos"), d.get("rechazados")))
+YA = "Un regalo (%s) ya se había entregado cuando hiciste tu aporte: llegó el 8 de diciembre de 2026, en la entrega general." % LET_TARDE
+asunto, t = texto(bitacora(), POSTERIOR)
+linea(YA in t and YA in BUZON[-1]["texto"] and "ya se había entregado" in BUZON[-1]["html"], "que dice que ya se había entregado")
+linea("ya se había" not in texto(bitacora(), R[6])[1], "los demás donantes no lo leen")
+it = pedir("/api/regalos/pedido/%s?t=%s" % (POSTERIOR, TOK[POSTERIOR]))[1]["items"][0]
+otro = pedir("/api/regalos/pedido/%s?t=%s" % (R[0], TOK[R[0]]))[1]["items"][0]
+dia = pedir("/api/regalos/pedido/%s?t=%s" % (MISMO_DIA, TOK[MISMO_DIA]))[1]["items"][0]
+linea(it.get("entrega_antes") is True and it.get("acta") == ACTA and otro.get("entrega_antes") is False and dia.get("entrega_antes") is False,
+      "y el seguimiento también; ni el normal ni el del mismo día (%s %s %s)" % (it.get("entrega_antes"), otro.get("entrega_antes"), dia.get("entrega_antes")))
+sql("UPDATE regalo_bolsa_usos SET creado_en = '2026-12-14 15:00:00' WHERE regalo_id = %d" % ID_BOLSA)
+u = pedir("/api/regalos/pedido/%s?t=%s" % (BOLSA, TOK[BOLSA]))[1]["bolsa"]["usos"][0]
+linea(u.get("entrega_antes") is True, "con la bolsa cuenta el día en que se asignó")
+sql("UPDATE regalo_bolsa_usos SET creado_en = '2026-11-25 15:00:00' WHERE regalo_id = %d" % ID_BOLSA)
+ev = sql("SELECT detalle FROM regalo_eventos e JOIN regalos r ON r.id = e.regalo_id WHERE r.codigo = '%s' AND e.tipo = 'entregado'" % LET_TARDE)
+linea(len(ev) == 1 and "misma entrega" in ev[0]["detalle"], "y la bitácora lo anota (%s)" % ev)
+sql("UPDATE regalos SET estado = 'comprado', entrega = NULL, entregado_en = NULL WHERE codigo = '%s'; "
+    "DELETE FROM correos WHERE guia = '%s' AND etiqueta = 'regalos-entregado'" % (LET_TARDE, POSTERIOR))
+
 print("\n== 11. el pedido posterior pasa con el acta de una entrega posterior ==")
 st, d = mover("entregado", [LET_TARDE], entrega="AE-2026-009793")
 linea(st == 200 and d.get("movidos") == 1 and d.get("correos_pendientes") == 1, "con el acta del 20 dic sí se mueve (%s %s)" % (d.get("movidos"), d.get("rechazados")))
@@ -771,6 +804,12 @@ linea(NEUTRA in PANTALLA.get("otra_fecha", "") and "OJO" not in PANTALLA.get("ot
 x = o("ninguno")
 linea((x.get("preguntas"), x.get("lotes")) == (0, 0) and "no van a pasar LET-0002, LET-0004" in x.get("dice", "") and "no registres un acta con otra fecha" in x.get("dice", ""),
       "si esa acta no cubre a ninguno, no pregunta ni aplica: lo dice (%s)" % x.get("dice"))
+x = o("misma")
+linea((x.get("sinTardios"), x.get("conTardios"), x.get("suActa"), x.get("despues")) == (True, False, "AE-2026-000001", False),
+      "«Llegaron en esa misma entrega» solo sale con uno tardío, escoge el acta del 8 y no queda puesta (%s)" % [x.get(k) for k in ("sinTardios", "conTardios", "suActa", "despues")])
+linea("OJO" not in x.get("pregunta", "OJO") and "2 regalos llegaron antes de su aporte (LET-0002, LET-0004): el donante va a leer que ya se había entregado el 8 dic 2026." in x.get("pregunta", "")
+      and x.get("cuerpo", {}).get("misma_entrega") is True and "misma_entrega" not in (PANTALLA.get("normal") or {"misma_entrega": 1}),
+      "la pregunta lo dice antes de aplicar, y el siguiente lote no lo arrastra")
 x = o("sin_comprar")
 linea((x.get("preguntas"), x.get("lotes")) == (0, 0) and "solo sale de «Comprado»" in x.get("dice", ""), "ni si ninguno se ha comprado (%s)" % x.get("dice"))
 x = o("parte")

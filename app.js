@@ -1124,6 +1124,10 @@ var I18N = {
     "vol.link":"Ver el programa de voluntariado",
     "fund.ey":"Para fundaciones",
     "fund.t":"Aplica al HUB SOCIAL.",
+    "fund.foto.alt":"Mujeres de la comunidad cargan la tubería para instalar filtros de agua",
+    "fund.foto.pie":"Vereda Granizal, en Bello. Foto: Fundación Entropika, publicada con su autorización.",
+    "apu.foto.alt":"Un vaso de agua cruda junto a uno de agua ya filtrada, en una casa de Granizal",
+    "apu.foto.pie":"Agua cruda y agua filtrada en una casa de Granizal, en Bello. Foto: Fundación Entropika, publicada con su autorización.",
     "fund.lead":"Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio.",
     "fund.portal":"¿Ya aceptamos tu solicitud? Entra a tu portal →",
     "fund.rec.t":"Qué recibe tu fundación",
@@ -1567,7 +1571,6 @@ var I18N = {
     "faq.q5":"¿Mi fundación puede aplicar al HUB SOCIAL?",
     "faq.a5":"Sí. Buscamos fundaciones y proyectos comunitarios de base, con trabajo verificable en campo y disposición a la trazabilidad. Cada una entra con verificación y convenio; si es un proyecto comunitario de base, lo decimos en su ficha. Algunas aliadas aportan servicios al HUB SOCIAL, además de recibir.",
     "faq.q6":"¿Qué hace único al HUB SOCIAL?",
-    "grat.cats.note":"Estamos sumando comercios aliados; estas son las categorías que priorizamos. Los beneficios concretos se anuncian a medida que se confirman.",
     "grat.biz.ey":"Comercios aliados",
     "grat.biz.t":"Los comercios que van entrando",
     "grat.biz.lead":"El programa se arma comercio a comercio. Cada ficha dice qué ofrece ese negocio y bajo qué condiciones, y los beneficios se publican a medida que cada comercio los confirma.",
@@ -1820,13 +1823,6 @@ var I18N = {
     "grat.you.mem.p":"Con tu carnet digital accedes a beneficios en comercios aliados, desde el nivel Retoño, y para los miembros de honor. El comercio lo comprueba por su cuenta, desde su propio celular.",
     "grat.you.biz.t":"Si eres comercio",
     "grat.you.biz.p":"Sumas tu negocio sin costo, ganas visibilidad como marca con propósito y llegas a una comunidad que valora a quien da.",
-    "grat.cats.ey":"Categorías",
-    "grat.cats.t":"Beneficios en lo que vives cada día.",
-    "grat.c1":"Gastronomía",
-    "grat.c2":"Moda",
-    "grat.c3":"Belleza",
-    "grat.c4":"Bienestar",
-    "grat.c5":"Odontología",
     "grat.steps.ey":"Cómo funciona",
     "grat.steps.t":"Tres pasos para empezar a recibir.",
     "grat.s1.t":"Hazte miembro",
@@ -2724,6 +2720,7 @@ var I18N = {
     "rg.seg.guia":"Guía del aporte",
     "rg.seg.aliada":"Recibe el pago",
     "rg.seg.acta":"acta {a}",
+    "rg.seg.antes":"Este regalo ya se había entregado cuando hiciste tu aporte: llegó el {f}, en la entrega general. Tu aporte quedó asignado a ese regalo.",
     "rg.seg.sust":"El regalo que escogiste ya no estaba disponible cuando llegó tu pago. Tu aporte fue para este niño de la misma zona.",
     "rg.seg.sincupo":"Este regalo ya no estaba disponible cuando llegó tu pago, y no quedaba otro niño libre en la zona. Te vamos a escribir para acordar a dónde va tu aporte.",
     "rg.seg.sindatos":"Ya no mostramos sus datos",
@@ -3900,7 +3897,7 @@ function mcArranca(){
    archivo lleva su md5 (8 caracteres) en MODULOS_V, y el check #27 del gate
    falla si no coincide. Cambiar js/x.js = cambiar su hash aquí = cambia app.js
    = cambia el `?v=` de index.html. */
-var MODULOS_V = { mmc: "e8670fee", pago: "6445ab15", impacto: "2bdf69fa", regalos: "e25e3f21", apadrinamiento: "5d38d692", proyectos: "bc13a987" };
+var MODULOS_V = { mmc: "e8670fee", pago: "6445ab15", impacto: "2bdf69fa", regalos: "cc617b86", apadrinamiento: "5d38d692", proyectos: "bc13a987" };
 var MODULOS_RUTA = { vivienda: "mmc", caso: "mmc", casas: "mmc", ingenieros: "mmc", apadrinar: "mmc",
                      donar: "pago", membresias: "pago", gracias: "pago",
                      impacto: "impacto", regalos: "regalos", apadrinamiento: "apadrinamiento",
