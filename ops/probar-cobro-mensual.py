@@ -214,12 +214,16 @@ base()
 aporte("GG-2026-000801", "rechazada", 70)
 aporte("GG-2026-000802", "rechazada", 40)
 aporte("GG-2026-000803", "rechazada", 10)
+antes = len(BUZON)
 cron()
 linea(uno("SELECT estado FROM suscripciones WHERE id='%s'" % SUB, "estado") == "suspendida",
       "la suscripción queda suspendida")
 linea(uno("SELECT cancelada_motivo FROM suscripciones WHERE id='%s'" % SUB, "cancelada_motivo")
       == "tres cobros rechazados",
       "y queda anotado por qué")
+pausa = [c["texto"] for c in BUZON[antes:] if c["para"] == CORREO]
+linea(len(pausa) == 1 and "Pausamos tu membresía" in pausa[0] and "No te vamos a cobrar más" in pausa[0]
+      and "/membresias" in pausa[0], "y se le avisa una vez, con cómo empezar de nuevo (%s)" % len(pausa))
 linea(filas() == 3, "y NO se intenta un cuarto cobro (filas=%s)" % filas())
 
 print("\n== el tercer rechazo: el correo avisa y la MISMA tarjeta no se vuelve a cobrar ==")
@@ -231,7 +235,8 @@ print("   | " + "\n   | ".join(l for l in t.split("\n")[:5] if l))
 linea("Es el tercer rechazo con esta tarjeta." in t, "el correo dice que es el tercero con esta tarjeta")
 linea(re.search(r"Si registras otra antes del \d+ de [a-z]+ de \d{4}, haremos el cobro con ella\.", t),
       "que si registra otra antes de esa fecha, se cobra con ella")
-linea("tu membresía se pausa y no te cobramos más" in t, "y que si no, se pausa y no se le cobra más")
+linea("tu membresía se pausa y no te cobramos más" in t and "empiézala de nuevo en" in t,
+      "y que si no, se pausa, no se le cobra más y cómo retomarla")
 linea("una vez más" not in t and "sigue activa" not in t, "sin prometer un intento que no va a pasar")
 pasan(3)
 cron()
@@ -247,7 +252,7 @@ t = rechaza("GG-2026-000823")
 print("   | " + "\n   | ".join(l for l in t.split("\n")[:5] if l))
 linea("This is the third decline with this card." in t
       and re.search(r"before [A-Z][a-z]+ \d+, \d{4}, we will charge that one\.", t)
-      and "will be paused and we will not charge you again" in t and "once more" not in t,
+      and "will be paused and we will not charge you again" in t and "start again at" in t and "once more" not in t,
       "el correo en inglés dice lo mismo que el español")
 pasan(1)
 # Lo que hace /pago/metodo sin monto: guarda la fuente y le ata la membresía.

@@ -55796,12 +55796,15 @@ async function cobrarSuscripcionesDelMes(env) {
        el rechazo cuenta venga de donde venga. */
     const rechazos = await rechazosDeSuTarjeta(env, sub.id);
     if (rechazos >= TOPE_RECHAZOS) {
-      await env.DB.prepare(
+      const s = await env.DB.prepare(
         "UPDATE suscripciones SET estado = 'suspendida', cancelada_motivo = 'tres cobros rechazados', " +
-        "actualizada_en = datetime('now') WHERE id = ?"
+        "actualizada_en = datetime('now') WHERE id = ? AND estado = 'activa'"
       ).bind(sub.id).run();
+      if (!s.meta || !s.meta.changes) continue;
       suspendidas++;
       console.error("suscripcion suspendida por rechazos", sub.id, rechazos);
+      try { await correoMembresiaPausada(env, sub); }
+      catch (e) { console.error("aviso de membresia pausada", sub.id, e && e.message); }
       continue;
     }
 
@@ -55849,6 +55852,33 @@ async function cobrarSuscripcionesDelMes(env) {
 
   return { ok: true, revisadas: pendientes.length, creados, yaEstaban, fallidos, suspendidas,
            tope: COBROS_POR_EJECUCION };
+}
+
+/* LA PAUSA SE AVISA (31 dic 2026). El correo del tercer rechazo la anuncia,
+   pero solo sale si el rechazo llega por webhook: cuando la pasarela dice que no
+   en el acto —una fuente que ya no existe— la membresia se suspendia al tercer
+   dia sin que la persona recibiera nada. Sale una vez: el UPDATE que la suspende
+   exige que siguiera activa. */
+async function correoMembresiaPausada(env, sub) {
+  const d = await env.DB.prepare("SELECT email FROM donantes WHERE id = ?").bind(sub.donante_id).first();
+  if (!d || !d.email) return { ok: true, sinCorreo: true };
+  const en = sub.idioma === "en";
+  const titulo = en ? "We paused your membership" : "Pausamos tu membresía";
+  const parrafos = en ? [
+    "The payment gateway declined three charges with your card, so we stopped trying. We will not charge you again.",
+    "Thank you for what you gave. If you want to continue, start it again with another card."
+  ] : [
+    "La pasarela rechazó tres cobros con tu tarjeta, así que dejamos de intentarlo. No te vamos a cobrar más.",
+    "Gracias por lo que aportaste. Si quieres seguir, empiézala de nuevo con otra tarjeta."
+  ];
+  const filas = [[en ? "Monthly" : "Mensual", fmtPesos(sub.monto_centavos) + " COP"]];
+  const boton = { url: ORIGIN + "/membresias" + (en ? "?lang=en" : ""), texto: en ? "Start again" : "Empezar de nuevo" };
+  return enviarCorreo(env, {
+    para: d.email, asunto: titulo,
+    texto: [titulo, "", ...parrafos, "", filas.map(([k, v]) => k + ": " + v).join("\n"), "", boton.texto + ": " + boton.url].join("\n"),
+    html: plantillaCorreo({ titulo, parrafos, filas, boton }),
+    etiqueta: "membresia-pausada"
+  });
 }
 
 /* LO QUE UN COBRO DE MEMBRESIA LE HACE A LA MEMBRESIA. Lo llama
@@ -55965,13 +55995,13 @@ async function correoCobroRechazado(env, sub, guia, o) {
       (o.reintento
         ? "If you register another one before " + fechaLargaIdioma(o.reintento, true) + ", we will charge that one."
         : "If you register another one before the next charge, next month, we will charge that one.") +
-        " If not, your membership will be paused and we will not charge you again."
+        " If not, your membership will be paused and we will not charge you again. To resume it later, start again at " + ORIGIN + "/membresias?lang=en"
     ] : [
       "La pasarela rechazó el cobro de este mes de tu membresía, así que no se te cobró. Es el tercer rechazo con esta tarjeta.",
       (o.reintento
         ? "Si registras otra antes del " + fechaLargaISO(o.reintento) + ", haremos el cobro con ella."
         : "Si registras otra antes del próximo cobro, el mes que viene, lo haremos con ella.") +
-        " Si no, tu membresía se pausa y no te cobramos más."
+        " Si no, tu membresía se pausa y no te cobramos más. Para retomarla después, empiézala de nuevo en " + ORIGIN + "/membresias"
     ];
     if (enlaceMembresia) parrafos.push(en
       ? "If you would rather end your membership, you can do it from your membership page: " + enlaceMembresia
@@ -56359,6 +56389,7 @@ async function apiCrearFuentePago(request, env, url) {
      Si NO viene monto, esto sigue siendo lo que era: registrar un metodo de
      pago y nada mas. Ese camino se conserva porque alguien puede querer
      cambiar de tarjeta sin tocar su membresia. */
+  let yaMiembro = false;
   if (montoTxt) {
     const sus = await crearSuscripcion(env, {
       email, monto: Number(montoTxt),
@@ -56383,6 +56414,7 @@ async function apiCrearFuentePago(request, env, url) {
          motivo viaja para que `/pago/listo` diga qué pasó y qué hacer. */
       q.set("sub", "0");
       q.set("e", String(sus.motivo || "").slice(0, 40));
+      yaMiembro = sus.motivo === "ya_suscrito";
       if (sus.token) q.set("t", sus.token);
       console.error("suscripcion tras tokenizar", sus.motivo, sus.detalle || "");
     }
@@ -56394,8 +56426,13 @@ async function apiCrearFuentePago(request, env, url) {
 
      Se re-ata SOLO la membresia viva de ese mismo correo. Quien lo hace con el
      correo de otro no gana nada: la tarjeta que queda es la SUYA, y el cobro
-     sale de su bolsillo. */
-  if (!montoTxt) {
+     sale de su bolsillo.
+
+     TAMBIEN SI ENTRO POR MEMBRESIAS (31 dic 2026). Quien ya es miembro y
+     registraba su tarjeta nueva desde alla, con un monto, leia «ya hay una
+     membresia activa» y la nueva quedaba suelta: el cobro volvia a la vieja y
+     al tercer rechazo se le suspendia. */
+  if (!montoTxt || yaMiembro) {
     try {
       const nueva = await env.DB.prepare(
         "SELECT id FROM fuentes_pago WHERE fuente_ref = ? AND LOWER(email) = LOWER(?) LIMIT 1"
@@ -56490,6 +56527,7 @@ const TXT_LISTO = Object.freeze({
     porqueOtro: "Algo falló al activar la membresía y preferimos decírtelo a dejarte creyendo que quedó.",
     lEnProceso: "No pudimos arrancar esta membresía ahora.",
     nEnProceso: "Si ya lo intentaste hace un momento, espera el correo de confirmación antes de volver a intentarlo, para no cobrarte dos veces.",
+    nReatada: "No se te cobró nada ahora. Tu membresía usará esta tarjeta desde el próximo cobro.",
     nFallo: "No se te cobró nada por la membresía. Si quieres, inténtalo de nuevo desde membresías; y si vuelve a fallar, escríbenos y lo miramos nosotros.",
     tTarjeta: "Método de pago registrado",
     lTarjeta: (tj, reatada) => "Tu método de pago quedó guardado" + (tj ? " (" + tj + ")" : "") + "."
@@ -56530,6 +56568,7 @@ const TXT_LISTO = Object.freeze({
     porqueOtro: "Something failed while starting the membership, and we would rather tell you than leave you thinking it worked.",
     lEnProceso: "We could not start this membership right now.",
     nEnProceso: "If you already tried a moment ago, wait for the confirmation email before trying again, so you are not charged twice.",
+    nReatada: "You were not charged anything now. Your membership will use this card from the next charge.",
     nFallo: "You were not charged anything for the membership. If you like, try again from memberships; and if it fails again, write to us and we will look into it.",
     tTarjeta: "Payment method registered",
     lTarjeta: (tj, reatada) => "Your payment method has been saved" + (tj ? " (" + tj + ")" : "") + "."
@@ -56636,14 +56675,16 @@ function paginaPagoListo(url, cfg) {
        fila y repetirlo arriba era decir lo mismo dos veces. */
     titulo = T.tProc; lead = T.lProc(fila ? "" : nivelTxt, tarjeta); nota = T.nProc;
   } else if (sub0) {
-    titulo = T.tFallo;
+    /* La tarjeta nueva quedo puesta en la membresia que ya tenia: no fallo nada. */
+    const enLaSuya = err === "ya_suscrito" && reatada;
+    titulo = enLaSuya ? T.tTarjeta : T.tFallo;
     lead = Object.hasOwn(T.porques, err) ? T.porques[err] : T.porqueOtro;
     /* `en_proceso`: ya hay un primer cobro de ese correo esperando respuesta.
        Se dice sin confirmar que ese correo tenga membresia —lo teclea
        cualquiera— y sobre todo sin decir «no se te cobro nada», que aqui
        podria no ser cierto. */
     if (err === "en_proceso") { lead = T.lEnProceso; nota = T.nEnProceso; }
-    else nota = T.nFallo;
+    else nota = enLaSuya ? T.nReatada : T.nFallo;
   } else {
     titulo = T.tTarjeta; lead = T.lTarjeta(tarjeta, reatada); nota = T.nTarjeta;
   }
