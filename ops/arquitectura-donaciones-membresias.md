@@ -166,7 +166,10 @@ pruebas del 20 sep: era `reference: La referencia ya ha sido usada`.
 En un cobro nuevo significa que nuestro consecutivo chocó con uno ya usado en
 Wompi, y eso tiene que sonar, no callarse.
 
-Lo que decide el camino es el último aporte de los 25 días anteriores:
+Lo que decide el camino es el último aporte **de este periodo**: desde el día en
+que le tocaba el cobro (en un reintento, o si nunca se ha cobrado, los últimos
+25 días). Con 25 días a secas, un reintento aprobado el 8 de febrero tapaba el
+cobro del 5 de marzo.
 
 | Estado del último aporte | Qué hace |
 |---|---|
@@ -174,6 +177,27 @@ Lo que decide el camino es el último aporte de los 25 días anteriores:
 | `rechazada` / `error` | cobro nuevo, guía nueva (una tarjeta caída se reintenta) |
 | `intencion` | **reintento con la misma guía** |
 | cualquier otro (`aprobada`…) | ya está cobrado: pone `ultimo_cobro_en` al día y no cobra |
+
+### En qué fecha se cobra
+
+Una vez por mes, **el día del mes en que empezó la membresía**, en hora de
+Colombia; si el mes no tiene ese día, el último (31 de enero, 28 de febrero, 31
+de marzo). La fecha sale de `creada_en` y no del último cobro, así que un cobro
+tardío o un reintento no la corren. `proximoCobroDe` (worker.js) es la única
+cuenta: con ella el cron decide a quién le toca, y las páginas y los correos
+dicen la fecha.
+
+- **Si el cron se salta un día**, se cobra al siguiente y el otro mes vuelve a su día.
+- **Entre dos cobros hay al menos 20 días.** Solo lo nota una membresía con más
+  de ocho días de atraso: su cobro espera a los 20 en vez de saltarse el mes, y a
+  más tardar en el tercero vuelve a su día.
+- **El reintento** sale el día que dijo el correo, sin importar la hora.
+- **El tope de 20 por ejecución** se aplica a las que les toca: si un día hay
+  más, las otras se cobran al siguiente, también sin correr su fecha.
+
+Hasta el 31 dic 2026 se comparaba «hace un mes» al segundo: cada cobro salía un
+día después que el anterior (once al año) y quien empezaba un 30 de enero cobraba
+dos veces en marzo.
 
 ### El rechazo que no contaba
 

@@ -25,6 +25,11 @@ el sistema creía que iba bien.
      probarla. Por eso aquí se lee el correo que sale (hacia un Resend de
      mentira) y después se corre el cobro: los dos tienen que decir lo mismo.
 
+  4. LA FECHA SE CORRÍA (31 dic 2026). «Hace un mes» se medía al segundo, así
+     que cada cobro salía un día después que el anterior, y quien empezaba un
+     30 o 31 de enero cobraba dos veces en marzo. Ahora es una vez por mes, el
+     día en que empezó, y las páginas y los correos anuncian esa misma fecha.
+
 EL MECANISMO DEL ARREGLO es la unicidad de `reference` en Wompi: reintentar con
 la MISMA guía no puede cobrar dos veces. O Wompi nunca la recibió y el cobro
 sale, o ya la tiene y responde 422, que es como nos enteramos.
@@ -42,7 +47,7 @@ falsa 999999, que Wompi rechaza con «No existe la fuente de pago». Eso es lo
 buscado: lo que se mide es cuántas FILAS se crean de nuestro lado, y esas se
 escriben antes de la llamada.
 """
-import hashlib, http.server, json, os, re, subprocess, sys, threading, time, urllib.request
+import calendar, datetime, hashlib, http.server, json, os, re, subprocess, sys, threading, time, urllib.request
 
 BASE = os.environ.get("BASE", "http://localhost:8797")
 PERSIST = os.environ.get("PERSIST", "/tmp/gg-cobro")
@@ -177,11 +182,76 @@ def pasan(dias):
         "reintento_en = datetime(reintento_en,%s)" % (m, m))
 
 
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+         "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+def dia_co(mas=0):
+    """La fecha de hoy en Colombia, más `mas` días."""
+    return (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=5)).date() + datetime.timedelta(days=mas)
+
+
+def larga(d):
+    return "%d de %s de %d" % (d.day, MESES[d.month - 1], d.year)
+
+
+def mes_de(d, k, dia):
+    """El día `dia` del mes que está `k` meses después del de `d`, o el último si no existe."""
+    a, m = divmod(d.year * 12 + d.month - 1 + k, 12)
+    return datetime.date(a, m + 1, min(dia, calendar.monthrange(a, m + 1)[1]))
+
+
+def siguiente(alta, ultimo):
+    """Cuándo toca el cobro que sigue. Escrito aparte del Worker, para compararlos."""
+    d = next(x for x in (mes_de(ultimo, 0, alta.day), mes_de(ultimo, 1, alta.day)) if x > ultimo)
+    return max(d, ultimo + datetime.timedelta(days=20))
+
+
 def estado():
     return uno("SELECT estado FROM suscripciones WHERE id='%s'" % SUB, "estado")
 
 
-print("== un intento SIN RESOLVER del día anterior ==")
+print("== cada membresía, el día del mes en que empezó ==")
+# Todas de una vez: una siembra, un cobro y una consulta. Las horas de «último
+# cobro» y de reintento son las 23:59 de Colombia, más tarde que cualquier
+# corrida: comparando segundos, a ninguna le tocaría hoy.
+hoy, TARDE = dia_co(), " 04:59:00"
+utc = lambda d: (d + datetime.timedelta(days=1)).isoformat() + TARDE   # las 23:59 de ese día en Colombia
+alta = lambda d: datetime.date(hoy.year - 1, 8, d.day)                 # agosto: tiene los 31 días
+manana = dia_co(1)
+CASOS = [  # id, alta, último cobro, reintento
+    ("w-hoy", alta(hoy), mes_de(hoy, -1, hoy.day), None),
+    ("w-manana", alta(manana), mes_de(manana, -1, manana.day), None),
+    ("w-reintento", alta(dia_co(-3)), dia_co(-3), hoy),
+    ("w-otro-mes", alta(hoy), dia_co(-24), None),
+]
+sql("INSERT INTO donantes (nombre,email) VALUES ('Prueba Cobro','%s');" % CORREO +
+    "INSERT INTO fuentes_pago (proveedor,fuente_ref,tipo,estado,email) VALUES ('wompi','999999','CARD','AVAILABLE','%s');" % CORREO +
+    "".join("INSERT INTO suscripciones (id,proveedor,estado,nivel,monto_centavos,moneda,frecuencia,donante_id,"
+            "fuente_id,token,creada_en,ultimo_cobro_en,reintento_en) VALUES ('%s','wompi','activa','retono',5000000,'COP',"
+            "'mensual',(SELECT id FROM donantes LIMIT 1),(SELECT id FROM fuentes_pago LIMIT 1),'%s','%s','%s',%s);"
+            % (i, hashlib.md5(i.encode()).hexdigest(), utc(a), utc(u), "'%s'" % utc(r) if r else "NULL") for i, a, u, r in CASOS) +
+    # Un reintento de hace 24 días, ya aprobado, es del mes pasado: no tapa el cobro de hoy.
+    "INSERT INTO aportes (guia,estado,monto_centavos,moneda,modo,frecuencia,idioma,token,proveedor,suscripcion,creada_en) "
+    "VALUES ('GG-2026-000890','aprobada',5000000,'COP','fondo','mensual','es','t-890','wompi','w-otro-mes','%s')" % utc(dia_co(-24)))
+for i, a, u, r in CASOS:
+    h = urllib.request.urlopen(urllib.request.Request(
+        BASE + "/pago/listo?ok=1&sub=1&t=" + hashlib.md5(i.encode()).hexdigest(),
+        headers={"user-agent": "Mozilla/5.0 Chrome/140.0"})).read().decode()
+    f = larga(r or siguiente(a, u))
+    linea("Hacia el " + f + "," in h, "%s: la página anuncia el %s" % (i, f))
+urllib.request.urlopen(BASE + "/cdn-cgi/handler/scheduled").read()
+for _ in range(4):
+    time.sleep(3)
+    n = {x["s"]: x["n"] for x in sql("SELECT suscripcion s, COUNT(*) n FROM aportes WHERE guia <> 'GG-2026-000890' GROUP BY 1")}
+    if len(n) >= 3:
+        break
+linea(n.get("w-hoy") == 1, "a la que le toca hoy se le cobra hoy, no mañana")
+linea("w-manana" not in n, "y a la de mañana todavía no")
+linea(n.get("w-reintento") == 1, "el reintento prometido para hoy sale hoy")
+linea(n.get("w-otro-mes") == 1, "un cobro aprobado hace 24 días no se confunde con el de este mes")
+
+print("\n== un intento SIN RESOLVER del día anterior ==")
 print("   (el fetch reventó; Wompi pudo haber creado la transacción o no)")
 base()
 aporte("GG-2026-000900", "intencion", 1, "sin_respuesta")
@@ -269,8 +339,9 @@ base(ultimo=0)
 aporte("GG-2026-000831", "rechazada", 34)
 aporte("GG-2026-000832", "rechazada", 3)
 t = rechaza("GG-2026-000833")
-linea("Es el tercer rechazo con esta tarjeta." in t and "antes del próximo cobro, el mes que viene" in t
-      and "sigue activa" not in t, "el correo habla del cobro del mes que viene y no promete de más")
+prox = larga(siguiente(dia_co(-150), dia_co()))
+linea("Es el tercer rechazo con esta tarjeta." in t and "antes del próximo cobro, el " + prox + "," in t
+      and "sigue activa" not in t, "el correo dice la fecha del próximo cobro (%s) y no promete de más" % prox)
 
 print("\n== el primer cobro rechazado: «otra tarjeta» conserva el programa y el idioma ==")
 base("en", ultimo=0)
