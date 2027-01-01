@@ -252,7 +252,7 @@ t = rechaza("GG-2026-000823")
 print("   | " + "\n   | ".join(l for l in t.split("\n")[:5] if l))
 linea("This is the third decline with this card." in t
       and re.search(r"before [A-Z][a-z]+ \d+, \d{4}, we will charge that one\.", t)
-      and "will be paused and we will not charge you again" in t and "start again at" in t and "once more" not in t,
+      and "will be paused and we will not charge you again" in t and "start again at" in t and "/pago/metodo?lang=en" in t and "once more" not in t,
       "el correo en inglés dice lo mismo que el español")
 pasan(1)
 # Lo que hace /pago/metodo sin monto: guarda la fuente y le ata la membresía.
@@ -271,6 +271,13 @@ aporte("GG-2026-000832", "rechazada", 3)
 t = rechaza("GG-2026-000833")
 linea("Es el tercer rechazo con esta tarjeta." in t and "antes del próximo cobro, el mes que viene" in t
       and "sigue activa" not in t, "el correo habla del cobro del mes que viene y no promete de más")
+
+print("\n== el primer cobro rechazado: «otra tarjeta» conserva el programa y el idioma ==")
+base("en", ultimo=0)
+sql("UPDATE suscripciones SET estado='pendiente', destino='ndf-plato'")
+t = rechaza("GG-2026-000835")
+linea("/pago/metodo?monto=50000&destino=ndf-plato&lang=en" in t and estado() == "fallida",
+      "el botón vuelve al mismo programa, en inglés (estado=%s)" % estado())
 
 print("\n== un rechazo que ya cumple cien días el día del reintento ==")
 print("   (el correo y el cobro tienen que contar igual, aunque los separen tres días)")

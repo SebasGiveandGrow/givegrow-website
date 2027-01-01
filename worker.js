@@ -1739,12 +1739,12 @@ function plantillaCorreo({ titulo, parrafos, filas, cierre, boton, lista, bloque
         `</ul>` + (lista.nota ? `<p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#5C636F">${esc(lista.nota)}</p>` : "")
       : "");
   const f = (filas || []).map(([k, v]) =>
-    `<tr><td style="padding:9px 0;border-bottom:1px solid #DAD3C3;font-size:14px;color:#5C636F">${esc(k)}</td>` +
-    `<td style="padding:9px 0;border-bottom:1px solid #DAD3C3;font-size:14px;font-weight:600;color:#1A1D21;text-align:right">${esc(v)}</td></tr>`
+    `<tr><td style="padding:9px 0;border-bottom:1px solid #DAD3C3;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;color:#5C636F">${esc(k)}</td>` +
+    `<td style="padding:9px 0;border-bottom:1px solid #DAD3C3;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;color:#1A1D21;text-align:right">${esc(v)}</td></tr>`
   ).join("");
-  return `<!doctype html><html><body style="margin:0;padding:24px;background:#F3EFE6">
+  return `<!doctype html><html><body style="margin:0;padding:24px;background:#F3EFE6;font-family:Inter,Arial,Helvetica,sans-serif">
 <table role="presentation" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#FBF8F1;border:1px solid #DAD3C3;border-radius:14px">
-<tr><td style="padding:28px 30px">
+<tr><td style="padding:28px 30px;font-family:Inter,Arial,Helvetica,sans-serif">
 <div style="font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#1F5C38;margin-bottom:10px">Give&amp;Grow International</div>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.25;color:#1A1D21">${esc(titulo)}</h1>
 ${p}
@@ -1769,7 +1769,7 @@ async function correoAporteAprobado(env, aporte, email, nombre, carnet) {
   const guia = aporte.guia;
   /* EL ENLACE LLEVA LA GUIA: `?g=` abre el rastreo con ella puesta y buscada.
      Un «/#rastrea» pelado obligaba a copiarla a mano desde este mismo correo. */
-  const enlace = ORIGIN + "/?g=" + encodeURIComponent(guia) + "#rastrea";
+  const enlace = ORIGIN + "/?g=" + encodeURIComponent(guia) + (en ? "&lang=en" : "") + "#rastrea";
   /* LA MONEDA DE VERDAD, igual que en el aviso interno. El cobro de PayPal
      llega en centavos de DOLAR y este correo decia siempre «COP»: US$15 le
      llegaba al donante como «$15 COP» — su propio recibo por correo con un
@@ -1780,7 +1780,7 @@ async function correoAporteAprobado(env, aporte, email, nombre, carnet) {
     ? `Your gift is confirmed · ${guia}`
     : `Tu aporte quedó confirmado · ${guia}`;
 
-  const titulo = en ? "Confirmado. Gracias." : "Confirmado. Gracias.";
+  const titulo = en ? "Confirmed. Thank you." : "Confirmado. Gracias.";
   const parrafos = en ? [
     "Your payment was confirmed and your gift is now recorded with its own tracking number.",
     "Keep that number: with it you can follow your gift from start to finish, and the delivery record will appear there once the partner foundation delivers.",
@@ -23788,7 +23788,7 @@ async function correoLeadEmpresa(env, a) {
   if ((a.interes || []).length) {
     filas.push([en ? "Interested in" : "Les interesa", a.interes.map(k => mapa[k] || k).join(", ")]);
   }
-  const boton = { url: ORIGIN + "/#voluntariado",
+  const boton = { url: ORIGIN + (en ? "/?lang=en" : "/") + "#voluntariado",
                   texto: en ? "See the volunteering programme" : "Ver el programa de voluntariado" };
 
   return enviarCorreo(env, {
@@ -55230,8 +55230,8 @@ const TXT_METODO = Object.freeze({
 
 /* LA FRANJA DE CONFIANZA de /pago/metodo: la version compacta de la del SPA
    (<template id="tpl-franja"> en index.html), con el texto ajustado a la
-   membresia —«cada cobro mensual»—. Los enlaces no dependen del idioma y van
-   aqui, en el mismo orden que `TXT_METODO.*.franja`. Todos abren en otra
+   membresia —«cada cobro mensual»—. Los enlaces van aqui (los que abren el
+   sitio llevan el idioma al pintarse), en el mismo orden que `TXT_METODO.*.franja`. Todos abren en otra
    pestaña: quien esta a mitad del formulario no pierde lo que escribio.
    Si cambia un hecho, cambia en los dos sitios. */
 const FRANJA_ENLACES = Object.freeze([
@@ -55328,7 +55328,7 @@ function paginaMetodoPago(cfg) {
       + fila(T.primero, T.primeroV)
       + fila(T.proximo, T.proximoV(fechaLargaIdioma(proximoCobroISO(), en)))
       + '    </dl>\n'
-      + '    <p class="pm-cambiar"><a class="card-link" href="/membresias">' + esc(T.cambiar) + '</a></p>\n'
+      + '    <p class="pm-cambiar"><a class="card-link" href="/membresias' + (en ? '?lang=en' : '') + '">' + esc(T.cambiar) + '</a></p>\n'
       + '  </section>\n'
     : '')
 /* `.ally-form` + `.field` Y NO `.et`, que no existe. La primera version de esta
@@ -55405,7 +55405,7 @@ function paginaMetodoPago(cfg) {
       + '    <ul class="franja-l">\n'
       + T.franja.map((x, i) => '      <li><span class="franja-k">' + esc(x.k) + '</span>'
           + '<span class="franja-v">' + esc(x.v) + '</span>'
-          + '<a class="franja-a" href="' + esc(FRANJA_ENLACES[i]) + '" target="_blank" rel="noopener">' + esc(x.a) + '</a></li>\n').join("")
+          + '<a class="franja-a" href="' + esc(en ? FRANJA_ENLACES[i].replace(/^\/#/, "/?lang=en#") : FRANJA_ENLACES[i]) + '" target="_blank" rel="noopener">' + esc(x.a) + '</a></li>\n').join("")
       + '    </ul>\n'
       + '  </div>\n'
     : '')
@@ -55974,13 +55974,16 @@ async function correoCobroRechazado(env, sub, guia, o) {
       "La pasarela rechazó el primer cobro de tu membresía, así que no quedó activa y no se te cobró.",
       "Puedes intentarlo de nuevo con otra tarjeta. Si vuelve a pasar, responde este correo y una persona lo revisa."
     ];
-    boton = { url: ORIGIN + "/pago/metodo?monto=" + pesosMes, texto: en ? "Try with another card" : "Intentar con otra tarjeta" };
+    /* Con su programa y su idioma (31 dic 2026): sin ellos, «otra tarjeta» abria
+       en espanol y el aporte caia callado en el fondo general. */
+    boton = { url: ORIGIN + "/pago/metodo?monto=" + pesosMes + (sub.destino ? "&destino=" + encodeURIComponent(sub.destino) : "") +
+                   (en ? "&lang=en" : ""), texto: en ? "Try with another card" : "Intentar con otra tarjeta" };
   } else {
     titulo = en ? "We could not collect this month's gift" : "No pudimos hacer el cobro de este mes";
     parrafos = en ? [
       "The payment gateway declined this month's charge for your membership, so you were not charged. Your membership is still active.",
       o.reintento
-        ? "We will try once more on " + o.reintento + ". If your card changed or expired, register the new one before then: the next charge will use it."
+        ? "We will try once more on " + fechaLargaIdioma(o.reintento, true) + ". If your card changed or expired, register the new one before then: the next charge will use it."
         : "We will not try again this month; the next charge is next month. If your card changed or expired, register the new one: the next charge will use it."
     ] : [
       "La pasarela rechazó el cobro de este mes de tu membresía, así que no se te cobró. Tu membresía sigue activa.",
@@ -56006,7 +56009,7 @@ async function correoCobroRechazado(env, sub, guia, o) {
     if (enlaceMembresia) parrafos.push(en
       ? "If you would rather end your membership, you can do it from your membership page: " + enlaceMembresia
       : "Si prefieres terminar tu membresía, puedes hacerlo desde su página: " + enlaceMembresia);
-    boton = { url: ORIGIN + "/pago/metodo", texto: en ? "Update my card" : "Actualizar mi tarjeta" };
+    boton = { url: ORIGIN + "/pago/metodo" + (en ? "?lang=en" : ""), texto: en ? "Update my card" : "Actualizar mi tarjeta" };
   }
   const filas = en ? [["Reference", guia], ["Monthly", monto]] : [["Guía", guia], ["Mensual", monto]];
   return enviarCorreo(env, {
@@ -56736,11 +56739,11 @@ function paginaPagoListo(url, cfg) {
   const volver = "/" + (en ? "?lang=en" : "") + "#membresias";
   const acciones = enlaceBaja
     ? '<a class="btn btn-g" href="' + esc(enlaceBaja) + '">' + esc(T.verMembresia) + '</a>\n'
-      + '    <a class="card-link" href="/#mi-aporte">' + esc(T.miAporte) + '</a>\n'
+      + '    <a class="card-link" href="' + (en ? '/?lang=en' : '/') + '#mi-aporte">' + esc(T.miAporte) + '</a>\n'
       + '    <a class="card-link" href="' + volver + '">' + esc(T.volver) + '</a>\n'
     : '<a class="btn btn-g" href="' + volver + '">' + esc(T.volver) + '</a>\n'
       + '    <a class="card-link" href="/membresia' + (en ? "?lang=en" : "") + '">' + esc(T.buscar) + '</a>\n'
-      + '    <a class="card-link" href="/#mi-aporte">' + esc(T.miAporte) + '</a>\n';
+      + '    <a class="card-link" href="' + (en ? '/?lang=en' : '/') + '#mi-aporte">' + esc(T.miAporte) + '</a>\n';
 
   return '<!doctype html>\n'
 + '<html lang="' + T.htmlLang + '"' + (c.tema === "dark" ? ' data-theme="dark"' : '') + '>\n<head>\n<meta charset="utf-8">\n'
@@ -57205,11 +57208,16 @@ function paginaMembresia(m, lang, estado, tema) {
   const en = lang === "en";
   const T = en ? {
     volver: "Back to memberships", titulo: "Your membership",
-    activa: "Active", cancelada: "Cancelled", suspendida: "Suspended",
+    activa: "Active", cancelada: "Cancelled", suspendida: "Paused",
     fallida: "Not started", otra: "Under review", pendiente: "Confirming the first charge",
     nivel: "Level", monto: "Monthly", programa: "Programme", desde: "Member since",
     ultimo: "Last charge", metodo: "Payment method", ninguno: "None yet",
     cabeza: "This is everything we have on your membership, and the button to end it.",
+    cabezaSin: "This is everything we have on your membership.",
+    paT: "Your membership is paused",
+    paP: "We are not charging you. The payment gateway declined the charges with your card; if you want to continue, start again with another one.",
+    faT: "Your membership did not start",
+    faP: "It is not active and we are not charging you. If you want to be a member, try again with another card.", faB: "Try again",
     bajaT: "End my membership",
     bajaP: "We stop charging you immediately and we withdraw your payment method: we keep no way of charging you again. Your past gifts and their receipts stay exactly as they are.",
     boton: "End my membership and withdraw my card",
@@ -57221,11 +57229,16 @@ function paginaMembresia(m, lang, estado, tema) {
     pie: "Fundación Give&Grow International · Colombian nonprofit · NIT 901.948.930-2"
   } : {
     volver: "Volver a membresías", titulo: "Tu membresía",
-    activa: "Activa", cancelada: "Cancelada", suspendida: "Suspendida",
+    activa: "Activa", cancelada: "Cancelada", suspendida: "En pausa",
     fallida: "No llegó a empezar", otra: "En revisión", pendiente: "Confirmando el primer cobro",
     nivel: "Nivel", monto: "Mensual", programa: "Programa", desde: "Miembro desde",
     ultimo: "Último cobro", metodo: "Método de pago", ninguno: "Todavía ninguno",
     cabeza: "Esto es todo lo que tenemos de tu membresía, y el botón para terminarla.",
+    cabezaSin: "Esto es todo lo que tenemos de tu membresía.",
+    paT: "Tu membresía está en pausa",
+    paP: "No te estamos cobrando. La pasarela rechazó los cobros con tu tarjeta; si quieres seguir, empieza de nuevo con otra.",
+    faT: "Tu membresía no llegó a empezar",
+    faP: "No está activa y no te estamos cobrando. Si quieres ser miembro, inténtalo de nuevo con otra tarjeta.", faB: "Intentarlo de nuevo",
     bajaT: "Terminar mi membresía",
     bajaP: "Dejamos de cobrarte de inmediato y retiramos tu método de pago: no nos queda con qué volver a cobrarte. Tus aportes anteriores y sus recibos se quedan tal como están.",
     boton: "Terminar mi membresía y retirar mi tarjeta",
@@ -57273,15 +57286,17 @@ function paginaMembresia(m, lang, estado, tema) {
   } else if (estado === "error") {
     cuerpo += '  <p class="lead" style="color:var(--err)">' + esc(T.error) + '</p>\n';
   } else {
-    cuerpo += '  <p class="lead">' + esc(T.cabeza) + '</p>\n';
+    cuerpo += '  <p class="lead">' + esc(viva ? T.cabeza : T.cabezaSin) + '</p>\n';
   }
 
   fila(en ? "Status" : "Estado", nombreEstado);
   fila(T.nivel, en ? nivel.en : nivel.es);
   fila(T.monto, fmtPesos(m.monto_centavos) + " COP");
   fila(T.programa, nombreDestinoMb(m.programa || null, en));
-  fila(T.desde, String(m.creada_en || "").slice(0, 10));
-  fila(T.ultimo, m.ultimo_cobro_en ? String(m.ultimo_cobro_en).slice(0, 10) : "—");
+  /* En hora de Colombia, como el recibo y el carnet: la base guarda UTC y quien
+     se inscribia despues de las 7 p. m. veia la fecha de manana (31 dic 2026). */
+  if (m.estado !== "fallida") fila(T.desde, m.creada_en ? fechaLargaIdioma(fechaCO(m.creada_en), en) : "—");
+  if (m.estado !== "fallida") fila(T.ultimo, m.ultimo_cobro_en ? fechaLargaIdioma(fechaCO(m.ultimo_cobro_en), en) : "—");
   fila(T.metodo, metodo);
 
   cuerpo += '  <div class="card" style="margin-top:22px;padding:8px 20px">\n'
@@ -57299,11 +57314,12 @@ function paginaMembresia(m, lang, estado, tema) {
       + '      <button class="btn btn-w" type="submit">' + esc(T.boton) + '</button>\n'
       + '    </form>\n'
       + '  </section>\n';
-  } else if (m.estado === "cancelada") {
+  } else if (["cancelada", "suspendida", "fallida"].includes(m.estado)) {
+    const [tit, txt] = { cancelada: [T.yaT, T.yaP], suspendida: [T.paT, T.paP], fallida: [T.faT, T.faP] }[m.estado];
     cuerpo += '  <section class="card" style="margin-top:26px;padding:20px">\n'
-      + '    <h2 style="margin-top:0">' + esc(T.yaT) + '</h2>\n'
-      + '    <p class="mu">' + esc(T.yaP) + '</p>\n'
-      + '    <p style="margin-top:16px"><a class="btn btn-g" href="/membresias' + (en ? '?lang=en' : '') + '">' + esc(T.volverM) + '</a></p>\n'
+      + '    <h2 style="margin-top:0">' + esc(tit) + '</h2>\n'
+      + '    <p class="mu">' + esc(txt) + '</p>\n'
+      + '    <p style="margin-top:16px"><a class="btn btn-g" href="/membresias' + (en ? '?lang=en' : '') + '">' + esc(m.estado === "fallida" ? T.faB : T.volverM) + '</a></p>\n'
       + '  </section>\n';
   }
 
@@ -57524,6 +57540,17 @@ async function apiBajaEnlace(request, env, url) {
             contexto: hn.distincion_contexto || "", conDoc: !!hn.doc_numero, agregada: true, reenvio: true
           }, lang);
         }
+        /* Y QUIEN ESTA EN PAUSA (31 dic 2026): pedia su enlace y no le llegaba
+           nada. Va al final: cualquier membresia viva gana. */
+        else {
+          const pa = await env.DB.prepare(
+            "SELECT s.token, s.nivel, s.monto_centavos, s.idioma, s.destino, d.nombre " +
+            "FROM suscripciones s JOIN donantes d ON d.id = s.donante_id " +
+            "WHERE s.proveedor = 'wompi' AND s.estado = 'suspendida' AND s.token IS NOT NULL " +
+            "AND LOWER(d.email) = ? ORDER BY s.creada_en DESC LIMIT 1"
+          ).bind(email).first();
+          if (pa) await correoEnlaceMembresia(env, { ...pa, enPausa: true }, email, lang);
+        }
       }
     }
   }
@@ -57566,7 +57593,10 @@ async function correoEnlaceMembresia(env, sub, email, lang) {
       (carnet ? "\n" + (en ? "Your member card: " : "Tu carnet: ") + carnet : ""),
     html: plantillaCorreo({
       titulo: en ? "Your membership" : "Tu membresía",
-      parrafos: en ? [
+      parrafos: sub.enPausa ? [en
+        ? "Here is the link to your membership. It is paused and we are not charging you. From there you can start again if you want to."
+        : "Este es el enlace a tu membresía. Está en pausa y no te estamos cobrando. Desde ahí puedes empezar de nuevo, si quieres."
+      ] : en ? [
         "Here is the link to your membership. From there you can see what we charge you and end it whenever you want, with no need to write to anyone.",
         "Keep this email: the link works for as long as your membership does."
       ] : [
