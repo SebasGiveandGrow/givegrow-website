@@ -55742,6 +55742,7 @@ const COBROS_POR_EJECUCION = 20;
      de Wompi una fuente nueva, y la cuenta arranca de cero: la puso de nuevo a
      proposito, y por los cuatro ultimos digitos no se distingue de una que el
      banco le renovo. Sin fuente o sin fecha, cuentan todos, como antes.
+   · UNA DEVOLUCION NO ES UN RECHAZO: lo que ya estuvo aprobado no cuenta.
    · LOS CIEN DIAS SE MIDEN HASTA EL PROXIMO COBRO, no hasta hoy. Medidos desde
      hoy, un rechazo viejo podia salirse de la cuenta entre el correo y el
      reintento, y se le cobraba a quien acababa de leer «no te cobramos mas». */
@@ -55751,7 +55752,7 @@ async function rechazosDeSuTarjeta(env, subId) {
   const r = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM suscripciones s JOIN aportes a ON a.suscripcion = s.id " +
     "LEFT JOIN fuentes_pago f ON f.id = s.fuente_id " +
-    "WHERE s.id = ? AND a.estado IN ('rechazada','error') " +
+    "WHERE s.id = ? AND a.estado IN ('rechazada','error') AND a.aprobada_en IS NULL " +
     "AND a.creada_en > COALESCE(f.creada_en, '') " +
     "AND a.creada_en > datetime(COALESCE(s.reintento_en, datetime(s.ultimo_cobro_en,'+1 month'), 'now'), '-100 days')"
   ).bind(subId).first();
@@ -56438,7 +56439,7 @@ async function apiCrearFuentePago(request, env, url) {
   if (!montoTxt || yaMiembro) {
     try {
       const nueva = await env.DB.prepare(
-        "SELECT id FROM fuentes_pago WHERE fuente_ref = ? AND LOWER(email) = LOWER(?) LIMIT 1"
+        "SELECT id FROM fuentes_pago WHERE fuente_ref = ? AND LOWER(email) = LOWER(?) AND estado = 'AVAILABLE' LIMIT 1"
       ).bind(String(d.id || ""), email).first();
       if (nueva) {
         const re = await env.DB.prepare(
@@ -56447,6 +56448,7 @@ async function apiCrearFuentePago(request, env, url) {
         ).bind(nueva.id, email).run();
         if (re.meta && re.meta.changes) {
           q.set("r", "1");
+          await retirarFuentesSueltas(env, email, nueva.id, "reemplazada por otra tarjeta");
           await env.DB.prepare(
             "INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES ('sistema', 'auditoria', ?)"
           ).bind("membresia re-atada a la fuente " + nueva.id + " al registrar una tarjeta nueva").run();
@@ -56530,7 +56532,7 @@ const TXT_LISTO = Object.freeze({
     porqueOtro: "Algo falló al activar la membresía y preferimos decírtelo a dejarte creyendo que quedó.",
     lEnProceso: "No pudimos arrancar esta membresía ahora.",
     nEnProceso: "Si ya lo intentaste hace un momento, espera el correo de confirmación antes de volver a intentarlo, para no cobrarte dos veces.",
-    nReatada: "No se te cobró nada ahora. Tu membresía usará esta tarjeta desde el próximo cobro.",
+    nReatada: "No se te cobró nada ahora. Tu membresía sigue con el mismo monto y programa, y usará esta tarjeta desde el próximo cobro.",
     nFallo: "No se te cobró nada por la membresía. Si quieres, inténtalo de nuevo desde membresías; y si vuelve a fallar, escríbenos y lo miramos nosotros.",
     tTarjeta: "Método de pago registrado",
     lTarjeta: (tj, reatada) => "Tu método de pago quedó guardado" + (tj ? " (" + tj + ")" : "") + "."
@@ -56571,7 +56573,7 @@ const TXT_LISTO = Object.freeze({
     porqueOtro: "Something failed while starting the membership, and we would rather tell you than leave you thinking it worked.",
     lEnProceso: "We could not start this membership right now.",
     nEnProceso: "If you already tried a moment ago, wait for the confirmation email before trying again, so you are not charged twice.",
-    nReatada: "You were not charged anything now. Your membership will use this card from the next charge.",
+    nReatada: "You were not charged anything now. Your membership keeps the same amount and programme, and will use this card from the next charge.",
     nFallo: "You were not charged anything for the membership. If you like, try again from memberships; and if it fails again, write to us and we will look into it.",
     tTarjeta: "Payment method registered",
     lTarjeta: (tj, reatada) => "Your payment method has been saved" + (tj ? " (" + tj + ")" : "") + "."
@@ -57366,6 +57368,17 @@ async function rutaMembresia(env, token, url, request) {
 
 /* POST /api/pago/baja — llega de un FORMULARIO, no de nuestro JavaScript, asi
    que responde con redirecciones y no con JSON. */
+/* LA TARJETA QUE YA NO USA NINGUNA MEMBRESIA SE RETIRA (31 dic 2026). Al cambiar
+   de tarjeta la vieja quedaba disponible: sobrevivia a la baja, cuyo correo dice
+   «ya no conservamos con qué cobrarte», y podia volver a cobrarse. */
+async function retirarFuentesSueltas(env, email, menos, motivo) {
+  await env.DB.prepare(
+    "UPDATE fuentes_pago SET retirada_en = datetime('now'), retirada_motivo = ?, actualizada_en = datetime('now') " +
+    "WHERE LOWER(email) = LOWER(?) AND id <> ? AND retirada_en IS NULL AND id NOT IN " +
+    "(SELECT fuente_id FROM suscripciones WHERE fuente_id IS NOT NULL AND estado IN ('activa','pendiente'))"
+  ).bind(motivo, email, menos || 0).run();
+}
+
 async function apiBajaMembresia(request, env, url) {
   if (request.method !== "POST") return json({ error: "metodo_no_permitido" }, 405);
   if (!env.DB) return json({ error: "base_no_configurada" }, 503);
@@ -57390,11 +57403,13 @@ async function apiBajaMembresia(request, env, url) {
   if (sub.estado !== "activa" && sub.estado !== "pendiente") return destino(true);
 
   try {
-    await env.DB.prepare(
+    const r = await env.DB.prepare(
       "UPDATE suscripciones SET estado = 'cancelada', cancelada_en = datetime('now'), " +
       "cancelada_motivo = 'baja pedida por la persona', actualizada_en = datetime('now') " +
       "WHERE token = ? AND estado IN ('activa','pendiente')"
     ).bind(token).run();
+    /* Un doble clic: la otra peticion ya la cancelo y ya le escribio. */
+    if (!r.meta || !r.meta.changes) return destino(true);
 
     /* La fuente se retira SOLO si no queda otra suscripcion viva usandola. Hoy
        el codigo impide dos activas por correo, pero esa regla vive en
@@ -57410,6 +57425,7 @@ async function apiBajaMembresia(request, env, url) {
         ).bind(sub.fuente_id).run();
       }
     }
+    if (sub.email) await retirarFuentesSueltas(env, sub.email, 0, "baja de membresia");
 
     /* Queda anotado porque es una peticion del titular sobre sus datos y sobre
        un cobro: el dia que alguien pregunte «quien paro esto y cuando», la
