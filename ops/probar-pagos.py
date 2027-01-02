@@ -365,6 +365,40 @@ st, d = checkout_crudo({"monto": 60000, "frecuencia": "unico", "modo": "fondo"})
 q = parse_qs(urlparse(d.get("url", "")).query) if st == 200 else {}
 todo.append(linea("sin correo el checkout sigue igual que antes", st == 200 and "customer-data:email" not in q, str(st)))
 
+# ---- la fecha del pago es la de Wompi, no la de cuando se procesa (31 dic 2026) --
+# Un webhook que se reintenta a las 24 h dejaba una donación del 31 de diciembre
+# certificada en el año siguiente.
+import datetime as _dt
+def _hace(guia):
+    # Directo de la base, que guarda UTC: la API la devuelve en hora de Colombia.
+    m = re.search(r'"aprobada_en": "([^"]+)"', d1(f"SELECT aprobada_en FROM aportes WHERE guia='{guia}';"))
+    if not m:
+        return None
+    t = _dt.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")
+    return (_dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None) - t).total_seconds() / 3600
+def _iso(horas):
+    return (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(hours=horas)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+def _pago(nombre, ts=None, **fechas):
+    guia = crear(70000)
+    ev = evento("tx-fecha-" + nombre + "-" + RUN, "APPROVED", 7000000, guia, ts=ts or int(time.time()))
+    ev["data"]["transaction"].update(fechas)
+    enviar(ev)
+    return _hace(guia) if aporte(guia).get("estado") == "aprobada" else None
+def _cerca(h, esperado):
+    return h is not None and abs(h - esperado) < 0.1
+
+h = _pago("tarde", ts=int(time.time()) - 26 * 3600)
+todo.append(linea("un webhook de hace 26 h sella la fecha del pago", _cerca(h, 26), f"horas={h}"))
+h = _pago("finalizada", ts=int(time.time()), finalized_at=_iso(50), created_at=_iso(51))
+todo.append(linea("si la transacción trae finalized_at, manda esa", _cerca(h, 50), f"horas={h}"))
+h = _pago("creada", created_at=_iso(30))
+todo.append(linea("sin finalized_at, manda created_at", _cerca(h, 30), f"horas={h}"))
+h = _pago("futuro", finalized_at=_iso(-72))
+todo.append(linea("una fecha en el futuro no se cree: queda la de hoy", _cerca(h, 0), f"horas={h}"))
+h = _pago("basura", finalized_at="mañana", created_at="")
+todo.append(linea("una fecha que no es fecha tampoco rompe nada", _cerca(h, 0), f"horas={h}"))
+todo.append(linea("el año abre en 001000: los números bajos son del libro de Sheets", int(g.split("-")[2]) >= 1000, g))
+
 print()
 print(f"  {sum(todo)}/{len(todo)} pruebas en verde")
 sys.exit(0 if all(todo) else 1)

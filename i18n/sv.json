@@ -156,6 +156,7 @@
   "rg.seg.guia": "Gåvonummer",
   "rg.seg.aliada": "Betalningen togs emot av",
   "rg.seg.acta": "protokoll {a}",
+  "rg.seg.antes": "Den här julklappen var redan utdelad när du gav ditt bidrag: den kom fram {f}, vid den gemensamma utdelningen. Ditt bidrag kopplades till den julklappen.",
   "rg.seg.sust": "Julklappen du valde var inte längre tillgänglig när din betalning kom in. Din gick till det här barnet i samma område.",
   "rg.seg.sincupo": "Den här julklappen var inte längre tillgänglig när din betalning kom in, och det fanns inget annat barn kvar i området. Vi skriver till dig för att komma överens om vart ditt bidrag ska gå.",
   "rg.seg.sindatos": "Vi visar inte längre barnets uppgifter",
