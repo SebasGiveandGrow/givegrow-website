@@ -55321,18 +55321,31 @@ const FRANJA_ENLACES = Object.freeze([
 const MESES_EN_LARGO = ["January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December"];
 
-/* EL PROXIMO COBRO, dicho como fecha y no como «en un mes». El cobro mensual
-   entra cuando `ultimo_cobro_en` cumple un mes (`cobrarSuscripcionesDelMes`),
-   y la tarea corre una vez al dia: por eso la pagina dice «hacia el», no
-   «el». El desborde de fin de mes —un 31 que cae en marzo— se deja igual que
-   lo normaliza SQLite, para que la pagina y el cobro digan la misma fecha. */
-/* `desde` es opcional: sin el, hoy (lo que muestra /pago/metodo antes de
-   existir la membresia); con el, su `creada_en`, para que /pago/listo diga la
-   misma fecha aunque se recargue dias despues. `enColombia` ya acepta ambos. */
-function proximoCobroISO(desde) {
-  const hoy = enColombia(desde);
-  const d = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() + 1, hoy.getUTCDate()));
-  return d.toISOString().slice(0, 10);
+/* EL DIA DE COBRO DE UNA MEMBRESIA: una vez por mes, el dia en que empezo (hora
+   de Colombia), o el ultimo del mes si ese dia no existe. Sale del ALTA y no del
+   ultimo cobro: asi un cobro tardio o un reintento no corren la fecha.
+
+   La misma cuenta decide a quien se le cobra y que fecha se le anuncia. La
+   pagina dice «hacia el» porque la tarea puede saltarse un dia.
+
+   LOS 20 DIAS son para una membresia que ya viene muy corrida. Si su dia cae
+   antes, el cobro espera a los 20 en vez de saltarse el mes, y a mas tardar en
+   el tercero esta otra vez en su dia. Hasta ocho dias de atraso no cambia nada. */
+const DIAS_ENTRE_COBROS = 20;
+function proximoCobroISO(alta, ultimo) {
+  const dia = enColombia(alta).getUTCDate();
+  const u = enColombia(ultimo || alta);
+  const a = u.getUTCFullYear(), m = u.getUTCMonth();
+  const enMes = (k) => Date.UTC(a, k, Math.min(dia, new Date(Date.UTC(a, k + 1, 0)).getUTCDate()));
+  const desde = Date.UTC(a, m, u.getUTCDate());
+  const suDia = enMes(m) > desde ? enMes(m) : enMes(m + 1);
+  return new Date(Math.max(suDia, desde + DIAS_ENTRE_COBROS * 86400000)).toISOString().slice(0, 10);
+}
+/* Lo que sigue para ESTA membresia: el reintento prometido si esta por hacerse,
+   o su dia. Uno anterior al ultimo cobro ya se hizo. */
+function proximoCobroDe(s) {
+  const r = s.reintento_en ? fechaCO(s.reintento_en) : "";
+  return r && r > fechaCO(s.ultimo_cobro_en || s.creada_en) ? r : proximoCobroISO(s.creada_en, s.ultimo_cobro_en);
 }
 function fechaLargaIdioma(iso, en) {
   if (!en) return fechaLargaISO(iso);
@@ -55618,11 +55631,15 @@ async function wompiCobrar(env, sub) {
      cobro sale, o ya la tiene y la rechaza por duplicada, que es como nos
      enteramos de que ya estaba cobrada.
 
-     Y de paso deja de quemar un consecutivo en cada reintento. */
+     Y de paso deja de quemar un consecutivo en cada reintento.
+
+     DE ESTE PERIODO = desde el dia en que le tocaba (`periodo_desde`). Con «los
+     ultimos 25 dias» a secas, un reintento aprobado el 8 de febrero tapaba el
+     cobro del 5 de marzo y ese mes no se cobraba. */
   const reciente = await env.DB.prepare(
     "SELECT guia, estado FROM aportes WHERE suscripcion = ? " +
-    "AND creada_en > datetime('now','-25 days') ORDER BY creada_en DESC LIMIT 1"
-  ).bind(sub.id).first();
+    "AND creada_en >= COALESCE(?, datetime('now','-25 days')) ORDER BY creada_en DESC, guia DESC LIMIT 1"
+  ).bind(sub.id, sub.periodo_desde || null).first();
 
   /* Una tarjeta RECHAZADA si se reintenta, y con guia nueva: ahi no hay nada
      cobrado que proteger, y el tope de tres rechazos limita la insistencia. */
@@ -55787,7 +55804,7 @@ async function wompiCobrar(env, sub) {
    suscripcion que nace sin un cobro exitoso es una promesa sin comprobar. */
 /* EL COBRO DEL MES. Lo dispara la tarea programada, una vez al dia.
    ------------------------------------------------------------------------
-   IDEMPOTENTE POR CONSTRUCCION: solo entra quien lleva un mes sin cobro, y
+   IDEMPOTENTE POR CONSTRUCCION: solo entra quien ya llego a su dia, y
    `wompiCobrar` escribe `ultimo_cobro_en` al terminar bien. Si el cron corre
    dos veces el mismo dia, la segunda no encuentra a nadie.
 
@@ -55802,11 +55819,10 @@ async function wompiCobrar(env, sub) {
    una tarjeta que ya no sirve, y suspender es honesto — la persona puede
    volver a suscribirse con otra.
 
-   OJO CON EL DIA DEL MES: `-1 month` sobre el 31 cae en un dia que no existe y
-   SQLite lo normaliza hacia adelante, asi que quien se suscriba un 31 puede
-   derivar uno o dos dias al ano. Para una donacion es tolerable; si algun dia
-   deja de serlo, hay que guardar el dia de cobro aparte y no derivarlo de la
-   fecha del ultimo. */
+   SE COMPARAN DIAS DE COLOMBIA, NO SEGUNDOS, y el dia lo da `proximoCobroDe`.
+   El cobro queda sellado segundos despues de que arranca el cron: con «hace un
+   mes» al segundo, al mes siguiente salia un dia tarde, y `-1 month` de SQLite
+   ademas cobraba dos veces en marzo a quien empezo un 30 de enero. */
 const COBROS_POR_EJECUCION = 20;
 
 /* LOS RECHAZOS DE LA TARJETA QUE LA MEMBRESIA TIENE HOY (31 dic 2026). Una sola
@@ -55825,14 +55841,14 @@ const COBROS_POR_EJECUCION = 20;
      reintento, y se le cobraba a quien acababa de leer «no te cobramos mas». */
 const TOPE_RECHAZOS = 3;
 
-async function rechazosDeSuTarjeta(env, subId) {
+async function rechazosDeSuTarjeta(env, subId, proximo) {
   const r = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM suscripciones s JOIN aportes a ON a.suscripcion = s.id " +
     "LEFT JOIN fuentes_pago f ON f.id = s.fuente_id " +
     "WHERE s.id = ? AND a.estado IN ('rechazada','error') AND a.aprobada_en IS NULL " +
     "AND a.creada_en > COALESCE(f.creada_en, '') " +
-    "AND a.creada_en > datetime(COALESCE(s.reintento_en, datetime(s.ultimo_cobro_en,'+1 month'), 'now'), '-100 days')"
-  ).bind(subId).first();
+    "AND a.creada_en > datetime(?, '-100 days')"
+  ).bind(subId, proximo).first();
   return Number((r && r.n) || 0);
 }
 
@@ -55846,18 +55862,22 @@ async function cobrarSuscripcionesDelMes(env) {
     return { ok: true, motivo: "sin_pasarela", cobrados: 0 };
   }
 
-  /* LE TOCA A QUIEN LLEVA UN MES SIN COBRO, O A QUIEN TIENE UN REINTENTO
-     VENCIDO: un cobro de este mes que la pasarela rechazo y que se repite una
-     vez, unos dias despues (ver `membresiaTrasCobro`). */
-  const TOCA = "proveedor = 'wompi' AND estado = 'activa' AND fuente_id IS NOT NULL " +
-    "AND (ultimo_cobro_en IS NULL OR ultimo_cobro_en <= datetime('now','-1 month') " +
-    "     OR (reintento_en IS NOT NULL AND reintento_en <= datetime('now')))";
+  /* LE TOCA A QUIEN LLEGO A SU DIA, O A QUIEN TIENE UN REINTENTO PARA HOY: un
+     cobro de este mes que la pasarela rechazo y que se repite una vez, unos dias
+     despues (ver `membresiaTrasCobro`). SQL solo descarta a quien es imposible
+     que le toque; el dia exacto lo decide `proximoCobroDe`, y el tope va despues
+     de esa criba o lo gastarian los que no son de hoy. */
+  const diaHoy = fechaCO();
+  const COBRABLE = "proveedor = 'wompi' AND estado = 'activa' AND fuente_id IS NOT NULL ";
   const { results } = await env.DB.prepare(
-    "SELECT id, monto_centavos, moneda, frecuencia, idioma, donante_id, fuente_id, quiere_certificado, reintento_en, destino " +
-    "FROM suscripciones WHERE " + TOCA + " ORDER BY ultimo_cobro_en ASC LIMIT ?"
-  ).bind(COBROS_POR_EJECUCION).all();
+    "SELECT id, monto_centavos, moneda, frecuencia, idioma, donante_id, fuente_id, quiere_certificado, destino, " +
+    "creada_en, ultimo_cobro_en, reintento_en FROM suscripciones WHERE " + COBRABLE +
+    "AND (ultimo_cobro_en IS NULL OR ultimo_cobro_en <= datetime('now','-" + (DIAS_ENTRE_COBROS - 1) + " days') " +
+    "     OR reintento_en < datetime('now','+1 day')) ORDER BY ultimo_cobro_en ASC"
+  ).all();
 
-  const pendientes = results || [];
+  const pendientes = (results || [])
+    .filter((s) => !s.ultimo_cobro_en || proximoCobroDe(s) <= diaHoy).slice(0, COBROS_POR_EJECUCION);
   let creados = 0, yaEstaban = 0, fallidos = 0, suspendidas = 0;
 
   for (const sub of pendientes) {
@@ -55872,7 +55892,7 @@ async function cobrarSuscripcionesDelMes(env) {
 
        Consultando el historial GRABADO —que es lo que el webhook actualiza—
        el rechazo cuenta venga de donde venga. */
-    const rechazos = await rechazosDeSuTarjeta(env, sub.id);
+    const rechazos = await rechazosDeSuTarjeta(env, sub.id, proximoCobroDe(sub));
     if (rechazos >= TOPE_RECHAZOS) {
       const s = await env.DB.prepare(
         "UPDATE suscripciones SET estado = 'suspendida', cancelada_motivo = 'tres cobros rechazados', " +
@@ -55893,14 +55913,16 @@ async function cobrarSuscripcionesDelMes(env) {
        caso del reintento con la MISMA guia; dos ejecuciones nuevas sacan dos
        guias distintas y son dos cobros de verdad.
 
-       Se toma con un UPDATE que repite la condicion de «le toca» y exige el
-       candado libre: solo una ejecucion logra cambiar la fila. Caduca a la hora
+       Se toma con un UPDATE que exige el candado libre Y que las dos fechas que
+       decidieron que le toca sigan como se leyeron: si la otra ejecucion ya cobro
+       y solto el candado, `ultimo_cobro_en` cambio y aqui no entra. Caduca a la hora
        para que una ejecucion que muere con el candado puesto no deje a nadie
        sin cobrar para siempre. */
     const toma = await env.DB.prepare(
-      "UPDATE suscripciones SET cobrando_en = datetime('now') WHERE id = ? AND " + TOCA +
-      " AND (cobrando_en IS NULL OR cobrando_en < datetime('now','-1 hour'))"
-    ).bind(sub.id).run();
+      "UPDATE suscripciones SET cobrando_en = datetime('now') WHERE id = ? AND " + COBRABLE +
+      "AND ultimo_cobro_en IS ? AND reintento_en IS ? " +
+      "AND (cobrando_en IS NULL OR cobrando_en < datetime('now','-1 hour'))"
+    ).bind(sub.id, sub.ultimo_cobro_en, sub.reintento_en).run();
     if (!toma.meta || !toma.meta.changes) { yaEstaban++; continue; }
 
     /* LA TARJETA SE RELEE con el candado puesto: la lista se leyo al empezar, y
@@ -55909,6 +55931,10 @@ async function cobrarSuscripcionesDelMes(env) {
     try {
       const hoy = await env.DB.prepare("SELECT fuente_id FROM suscripciones WHERE id = ?").bind(sub.id).first();
       if (hoy && hoy.fuente_id) sub.fuente_id = hoy.fuente_id;
+      /* Medianoche de Colombia, en UTC. En un reintento queda sin poner: ahi lo
+         que se busca es el cobro de hace tres dias. */
+      const suDia = proximoCobroISO(sub.creada_en, sub.ultimo_cobro_en);
+      if (sub.ultimo_cobro_en && suDia <= diaHoy) sub.periodo_desde = suDia + " 05:00:00";
       r = await wompiCobrar(env, sub);
     }
     catch (e) { r = { ok: false, motivo: "excepcion" }; console.error("cobro", sub.id, e && e.message); }
@@ -55918,9 +55944,9 @@ async function cobrarSuscripcionesDelMes(env) {
     try {
       await env.DB.prepare(
         "UPDATE suscripciones SET cobrando_en = NULL, " +
-        "reintento_en = CASE WHEN ? = 0 AND reintento_en IS NOT NULL AND reintento_en <= datetime('now') THEN NULL ELSE reintento_en END " +
+        "reintento_en = CASE WHEN ? = 0 AND date(reintento_en,'-5 hours') <= date('now','-5 hours') THEN NULL ELSE reintento_en END " +
         "WHERE id = ?"
-      ).bind(r.motivo === "fuente_retirada" ? 1 : 0, sub.id).run();
+      ).bind(["fuente_retirada", "sin_respuesta"].includes(r.motivo) ? 1 : 0, sub.id).run();
     } catch (e) { console.error("soltar candado", sub.id, e && e.message); }
 
     if (r.ok) {
@@ -55977,25 +56003,48 @@ async function correoMembresiaPausada(env, sub) {
      el mes siguiente y nadie le avisaba al donante. Ahora se le escribe con el
      enlace para cambiar la tarjeta y se programa UN reintento a los tres dias.
      Un segundo rechazo en el mismo ciclo no programa otro: se avisa y se
-     espera al mes siguiente. El tope de tres rechazos con la misma tarjeta
+     espera a su dia siguiente, que se dice con fecha: a quien empezo un 31 le
+     puede tocar en ese mismo mes. El tope de tres rechazos con la misma tarjeta
      sigue siendo el que suspende, y el correo del tercero lo dice antes.
    · Una reversa de un cobro que YA estaba aprobado no es un rechazo: eso lo
      atiende el guardian de certificados, no esto. */
 async function membresiaTrasCobro(env, fila, nuevo) {
   const sub = await env.DB.prepare(
-    "SELECT s.id, s.estado, s.token, s.nivel, s.monto_centavos, s.idioma, s.destino, d.email, d.nombre " +
-    "FROM suscripciones s LEFT JOIN donantes d ON d.id = s.donante_id WHERE s.id = ?"
+    "SELECT s.id, s.estado, s.token, s.nivel, s.monto_centavos, s.idioma, s.destino, s.creada_en, s.ultimo_cobro_en, " +
+    "d.email, d.nombre FROM suscripciones s LEFT JOIN donantes d ON d.id = s.donante_id WHERE s.id = ?"
   ).bind(fila.suscripcion).first();
   if (!sub) return;
   const lang = sub.idioma === "en" ? "en" : "es";
 
+  /* EL DIA DEL COBRO ES EL DE SU INTENTO, aunque al cron no le hubieran
+     contestado: si no, el correo daba una fecha y el cron decidia con otra. */
+  if (["aprobada", "rechazada", "error"].includes(nuevo) && !fila.aprobada_en && fila.creada_en) {
+    await env.DB.prepare(
+      "UPDATE suscripciones SET ultimo_cobro_en = ? WHERE id = ? AND COALESCE(ultimo_cobro_en, '') < ?"
+    ).bind(fila.creada_en, sub.id, fila.creada_en).run();
+  }
+
   if (nuevo === "aprobada") {
+    /* UNA SOLA ACTIVA POR CORREO. Si el primer cobro tarda mas de un dia en
+       confirmarse, la persona puede haber empezado otra: sin esto quedaban las
+       dos y se le cobraba dos veces cada mes. */
     const act = await env.DB.prepare(
       "UPDATE suscripciones SET estado = 'activa', reintento_en = NULL, actualizada_en = datetime('now') " +
+      "WHERE id = ? AND estado = 'pendiente' AND NOT EXISTS (SELECT 1 FROM suscripciones o " +
+      "JOIN donantes d ON d.id = o.donante_id WHERE o.proveedor = 'wompi' AND o.estado = 'activa' " +
+      "AND o.id <> suscripciones.id AND LOWER(d.email) = LOWER(?))"
+    ).bind(sub.id, sub.email || "").run();
+    const doble = act.meta && act.meta.changes ? null : await env.DB.prepare(
+      "UPDATE suscripciones SET estado = 'cancelada', cancelada_en = datetime('now'), " +
+      "cancelada_motivo = 'ya habia otra membresia activa con el mismo correo', actualizada_en = datetime('now') " +
       "WHERE id = ? AND estado = 'pendiente'"
     ).bind(sub.id).run();
     if (act.meta && act.meta.changes) {
       if (sub.token && sub.email) await correoEnlaceMembresia(env, sub, sub.email, lang);
+    } else if (doble && doble.meta && doble.meta.changes) {
+      await anotarIncidente(env, "membresia-doble", fila.guia,
+        "Se aprobo el primer cobro de una membresia cuando esa persona ya tenia otra activa. La segunda quedo " +
+        "cancelada y no se vuelve a cobrar. Falta decidir si se devuelve este cobro.");
     } else {
       /* Un reintento que salio: ya no hay nada pendiente este mes. */
       await env.DB.prepare("UPDATE suscripciones SET reintento_en = NULL WHERE id = ?").bind(sub.id).run();
@@ -56016,9 +56065,11 @@ async function membresiaTrasCobro(env, fila, nuevo) {
   }
   if (sub.estado !== "activa") return;
 
+  /* «Este ciclo» no llega a los 20 dias: con 25 entraba el rechazo del mes
+     pasado, y este se quedaba sin su reintento. */
   const otros = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM aportes WHERE suscripcion = ? AND guia <> ? " +
-    "AND estado IN ('rechazada','error') AND creada_en > datetime('now','-25 days')"
+    "AND estado IN ('rechazada','error') AND creada_en > datetime('now','-" + (DIAS_ENTRE_COBROS - 1) + " days')"
   ).bind(sub.id, fila.guia).first();
   let reintento = null;
   if (!(otros && Number(otros.n) > 0)) {
@@ -56028,10 +56079,17 @@ async function membresiaTrasCobro(env, fila, nuevo) {
     ).bind(sub.id).run();
     const r = await env.DB.prepare("SELECT reintento_en FROM suscripciones WHERE id = ?").bind(sub.id).first();
     reintento = r && r.reintento_en ? fechaCO(r.reintento_en) : null;
+  } else {
+    /* El correo va a decir que no hay otro intento: que no quede uno vivo. */
+    await env.DB.prepare("UPDATE suscripciones SET reintento_en = NULL WHERE id = ?").bind(sub.id).run();
   }
-  /* Se cuenta DESPUES de fijar el reintento: la cuenta se mide hasta ese dia. */
-  const tercero = (await rechazosDeSuTarjeta(env, sub.id)) >= TOPE_RECHAZOS;
-  await correoCobroRechazado(env, sub, fila.guia, { primero: false, reintento, tercero, lang });
+  /* Se cuenta DESPUES de fijar el reintento: la cuenta se mide hasta ese dia. El
+     webhook puede llegar antes de que el cron anote este cobro; por eso cuenta
+     desde el mas reciente de los dos. */
+  const ultimo = [sub.ultimo_cobro_en || "", fila.creada_en || ""].sort()[1];
+  const proximo = reintento || proximoCobroISO(sub.creada_en, ultimo);
+  const tercero = (await rechazosDeSuTarjeta(env, sub.id, proximo)) >= TOPE_RECHAZOS;
+  await correoCobroRechazado(env, sub, fila.guia, { primero: false, reintento, proximo, tercero, lang });
 }
 
 /* El aviso de un cobro rechazado. UNA vez por aporte: si ya salio (o se
@@ -56068,12 +56126,12 @@ async function correoCobroRechazado(env, sub, guia, o) {
       "The payment gateway declined this month's charge for your membership, so you were not charged. Your membership is still active.",
       o.reintento
         ? "We will try once more on " + fechaLargaIdioma(o.reintento, true) + ". If your card changed or expired, register the new one before then: the next charge will use it."
-        : "We will not try again this month; the next charge is next month. If your card changed or expired, register the new one: the next charge will use it."
+        : "We will not try again until the next charge, on " + fechaLargaIdioma(o.proximo, true) + ". If your card changed or expired, register the new one: the next charge will use it."
     ] : [
       "La pasarela rechazó el cobro de este mes de tu membresía, así que no se te cobró. Tu membresía sigue activa.",
       o.reintento
         ? "Lo intentaremos una vez más el " + fechaLargaISO(o.reintento) + ". Si tu tarjeta cambió o venció, registra la nueva antes: el próximo cobro saldrá de ella."
-        : "No lo volveremos a intentar este mes; el próximo cobro será el mes que viene. Si tu tarjeta cambió o venció, registra la nueva: el próximo cobro saldrá de ella."
+        : "No lo volveremos a intentar hasta el próximo cobro, el " + fechaLargaISO(o.proximo) + ". Si tu tarjeta cambió o venció, registra la nueva: el próximo cobro saldrá de ella."
     ];
     /* EL TERCERO CON ESTA TARJETA NO PROMETE OTRO INTENTO (31 dic 2026): con
        ella no lo habra. Se dice antes de suspender, que es cuando todavia sirve. */
@@ -56081,13 +56139,13 @@ async function correoCobroRechazado(env, sub, guia, o) {
       "The payment gateway declined this month's charge for your membership, so you were not charged. This is the third decline with this card.",
       (o.reintento
         ? "If you register another one before " + fechaLargaIdioma(o.reintento, true) + ", we will charge that one."
-        : "If you register another one before the next charge, next month, we will charge that one.") +
+        : "If you register another one before the next charge, on " + fechaLargaIdioma(o.proximo, true) + ", we will charge that one.") +
         " If not, your membership will be paused and we will not charge you again. To resume it later, start again at " + ORIGIN + "/membresias?lang=en"
     ] : [
       "La pasarela rechazó el cobro de este mes de tu membresía, así que no se te cobró. Es el tercer rechazo con esta tarjeta.",
       (o.reintento
         ? "Si registras otra antes del " + fechaLargaISO(o.reintento) + ", haremos el cobro con ella."
-        : "Si registras otra antes del próximo cobro, el mes que viene, lo haremos con ella.") +
+        : "Si registras otra antes del próximo cobro, el " + fechaLargaISO(o.proximo) + ", lo haremos con ella.") +
         " Si no, tu membresía se pausa y no te cobramos más. Para retomarla después, empiézala de nuevo en " + ORIGIN + "/membresias"
     ];
     if (enlaceMembresia) parrafos.push(en
@@ -56708,7 +56766,7 @@ async function rutaPagoListo(env, url, request) {
   if (url.searchParams.get("sub") === "1" && /^[a-f0-9]{32}$/.test(tok) && env.DB) {
     try {
       fila = await env.DB.prepare(
-        "SELECT estado, nivel, monto_centavos, destino, idioma, creada_en FROM suscripciones " +
+        "SELECT estado, nivel, monto_centavos, destino, idioma, creada_en, ultimo_cobro_en, reintento_en FROM suscripciones " +
         "WHERE token = ? AND proveedor = 'wompi' LIMIT 1"
       ).bind(tok).first();
     } catch (e) { console.error("pago listo: leer membresia", e && e.message); }
@@ -56832,9 +56890,10 @@ function paginaPagoListo(url, cfg) {
       + filaDl(T.nivel, nivelTxt)
       + filaDl(T.programa, nombreDestinoMb(c.programa || null, en))
       + filaDl(T.primero, activa ? T.primeroOk : (verif ? T.primeroVerif : T.primeroProc))
-      /* Contado desde que NACIO la membresia y no desde hoy: quien recarga esta
-         pagina dias despues tiene que leer la misma fecha que el primer dia. */
-      + filaDl(T.proximo, T.proximoV(fechaLargaIdioma(proximoCobroISO(fila.creada_en), en)))
+      /* De la fila y no desde hoy: quien recarga esta pagina dias despues lee la
+         fecha en que de verdad se cobra. Terminada o en pausa, no hay ninguna. */
+      + (activa || fila.estado === "pendiente"
+          ? filaDl(T.proximo, T.proximoV(fechaLargaIdioma(proximoCobroDe(fila), en))) : "")
       + '    </dl>\n'
       + '  </section>\n'
     : '';
