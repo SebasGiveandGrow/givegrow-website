@@ -5,7 +5,8 @@
 > gravable 2025. No fue un olvido de una persona: el ICA no estaba en ninguna
 > lista. Esta es la lista.
 
-Verificada el 5 de octubre de 2026 y otra vez el 24 de diciembre de 2026. Es la
+Verificada el 5 de octubre de 2026 y otra vez el 24 de diciembre de 2026 y el
+2 de enero de 2027, ya contra el calendario 2027 de la DIAN. Es la
 documentación de la constante `OBLIGACIONES` de `worker.js`, que es lo que de verdad lee el panel
 («Contabilidad › Vencimientos» y la cola de «Hoy») y el correo diario a
 contabilidad. **Si cambias una fecha aquí, cámbiala allá en el mismo PR**, y al
@@ -20,7 +21,9 @@ este periodo»**, y eso queda en la tabla `obligaciones_cumplidas` (migración
 
 - **NIT 901.948.930-2.** Último dígito **0**; dos últimos **30**. De ahí salen
   las fechas de la DIAN.
-- **UVT 2026 = $52.374** (Res. DIAN 238 de 2025).
+- **UVT 2027 = $55.673** (Res. DIAN 45 del 23 dic 2026; leída en una
+  reproducción del texto, no en dian.gov.co). La de 2026 fue $52.374 (Res. 238 de
+  2025) y es la que aplica al año gravable 2026.
 - Responsabilidades del RUT: 04 (renta, régimen especial), 07 (agente de
   retención en la fuente), 14 (informante de exógena), 42 (obligado a llevar
   contabilidad), 55 (informante de beneficiarios finales). **No** es responsable
@@ -31,50 +34,50 @@ este periodo»**, y eso queda en la tabla `obligaciones_cumplidas` (migración
 | clave | entidad | obligación | condición | vencimientos |
 |---|---|---|---|---|
 | `ica-2025` | Alcaldía de Medellín | ICA del año gravable 2025, **extemporánea**. Venció el 17 abr 2026 | **cerrada**: se declaró y se pagó el 18 dic 2026, con la sanción mínima de 10 UVT (art. 346 Acuerdo 93 de 2023) | 2026-10-09 (fecha objetivo). No se cambia: de ella cuelga la marca «Hecho» |
-| `retencion-350` | DIAN | Retención en la fuente, formulario 350, mensual | **solo si ese mes hubo retenciones** (art. 606 par. ET); si se presenta, sin pago total es ineficaz (art. 580-1 ET) | 2026-10-23 (sep), 2026-11-25 (oct), 2026-12-23 (nov), 2027-01-26 (dic 2026), 2027-02-22, 03-23, 04-22, 05-25, 06-23, 07-27, 08-24, 09-22, 10-25, 11-24, 12-23 (nov 2027); 2028-01-25 (dic 2027) |
-| `rub` | DIAN | Actualización de beneficiarios finales (Res. 164 de 2021, art. 11) | **solo si hubo cambios** en el trimestre | 2026-11-03 (jul–sep 2026), 2027-02-01, 2027-05-03, 2027-08-02, 2027-11-02 |
+| `retencion-350` | DIAN | Retención en la fuente, formulario 350, mensual | **solo si ese mes hubo retenciones** (art. 606 par. ET); si se presenta, sin pago total es ineficaz (art. 580-1 ET) | 2026-10-23 (sep), 2026-11-25 (oct), 2026-12-23 (nov), 2027-01-26 (dic 2026), 2027-02-22, 03-23, 04-23, 05-25, 06-23, 07-27, 08-24, 09-22, 10-25, 11-24, 12-23 (nov 2027); 2028-01-25 (dic 2027) |
+| `rub` | DIAN | Actualización de beneficiarios finales (Res. 164 de 2021, art. 11) | **solo si hubo cambios** en el trimestre | 2026-11-03 (jul–sep 2026), 2027-02-01, 2027-05-01, 2027-08-01, 2027-11-01 (como las imprime la DIAN, aunque caigan en sábado, domingo y festivo) |
 | `cert-donacion` | DIAN | Certificados de donación del año anterior (art. 1.2.1.4.3 DUR 1625 de 2016) | aplica | 2027-01-29 (el legal es el 31 ene, que cae domingo) |
 | `asamblea` | Fundación | Reunión del máximo órgano: estados financieros, excedentes (art. 1.2.1.5.1.27 DUR), presupuesto, informe de gestión | aplica | límite 2027-03-31 |
 | `camara` | Cámara de Comercio | Renovación anual del registro de la ESAL (Ley 1727 de 2014) | aplica | 2027-03-31 |
 | `cert-retencion` | DIAN | Certificados de retención a proveedores (art. 381 ET) | si hubo retenciones en el año | 2027-03-31 |
 | `ica-anual` | Alcaldía de Medellín | Declaración de ICA del año gravable 2026 | aplica: la beneficencia se declara como no sujeta (art. 51 num. 7 Acuerdo 93 de 2023) | 2027-04-15 (Resolución MED_2026_50_009035 del 14 dic 2026, art. 1: último dígito 0, sin contar el de verificación) |
 | `gobernacion` | Gobernación de Antioquia | Reporte anual de documentación a la entidad de vigilancia (Circular K) | aplica | 2027-04-30 **por confirmar** (la circular de 2025 decía «antes del 30 de abril») |
-| `exogena` | DIAN | Exógena del año gravable 2026, formato 1001 | aplica como agente de retención; confirmar con el contador si se reporta en un año sin retenciones | 2027-05-21 |
+| `exogena` | DIAN | Exógena del año gravable 2026, formato 1001 | aplica como agente de retención; confirmar con el contador si se reporta en un año sin retenciones | 2027-05-21 **por confirmar** (día hábil 14 de mayo, Res. 227 de 2025; la DIAN no ha publicado la tabla de 2027) |
 | `renta` | DIAN | Renta del RTE, formulario 110, y primera cuota. Activos en el exterior el mismo día si superan 2.000 UVT | aplica | 2027-05-25 |
 | `rte-actualizacion` | DIAN | Actualización anual del registro web del RTE (art. 364-5 ET); si no se hace, la Fundación sale del RTE | aplica | 2027-06-30 |
 | `renta-cuota2` | DIAN | Segunda cuota de renta | si la declaración deja impuesto a cargo | 2027-07-27 |
 | `revision-calendario` | Fundación | **Actualizar este calendario para el año siguiente** | aplica | 2026-12-01 (calendario 2027), 2027-12-01 (calendario 2028) |
 
-## Cómo se calcularon las fechas de la DIAN de 2027
+## De dónde salen las fechas de la DIAN de 2027
 
-El Decreto 2229 de 2023 fijó los plazos del calendario tributario **«a partir de
-2024 y siguientes»**: en vez de un decreto nuevo cada año, una regla por último
-dígito (o dos últimos dígitos) del NIT y día hábil del mes. Las fechas de 2026
-se cotejaron contra el calendario publicado para 2026 y coinciden con la regla.
-Las de 2027 **se calcularon con la misma regla** (corriendo los festivos de
-Colombia de 2027) y **no se han cotejado contra un calendario publicado**: el
-panel las marca **«por confirmar»**.
+Del [calendario oficial de 2027](https://www.dian.gov.co/Calendarios/Calendario_Tributario_2027.pdf),
+publicado el 31 de diciembre de 2026 y cotejado el 2 de enero de 2027, columna
+del último dígito **0**. No salió un decreto nuevo de plazos: sigue la regla del
+Decreto 2229 de 2023, «a partir de 2024 y siguientes», por último dígito del NIT
+y día hábil del mes. Las que se habían calculado con esa regla coincidieron,
+salvo la retención de marzo (23 de abril, no 22: la DIAN no cuenta el día cívico
+del 16) y las del RUB, que imprime el día 1.
 
-**Dos días que se olvidan al contar** (la cuenta de octubre no tenía el primero,
-y por eso las dos fechas de julio de 2027 estaban un día antes):
+**Tres cosas que no se ven a simple vista:**
 
-- **9 de julio**, festivo desde 2026 (Ley 2578 de 2026, art. 6). Se traslada al
-  lunes siguiente por la Ley 51 de 1983: en 2027 cae el **lunes 12 de julio**. La
-  retención de junio y la segunda cuota de renta pasan así del 26 al **27 de
-  julio**. La ley está demandada: si la Corte Constitucional tumba ese artículo,
-  vuelven al 26.
-- **Tercer viernes de abril**, día cívico y no hábil para la Rama Ejecutiva
-  nacional (Decreto 500 de 2024). En 2026 la DIAN corrió por él los plazos
-  siguientes (Comunicado 031 de 2026). En 2027 cae el **16 de abril**: la
-  retención de marzo podría vencer el **23 de abril**. Se deja en el 22, que es
-  seguro, hasta que la DIAN publique. Medellín no lo sigue: su resolución tiene
-  vencimientos ese mismo 16 de abril.
+- **La renta se declara en mayo.** El PDF rotula mayo «Pago 1a. cuota» y julio
+  «Declaración y pago 2a. cuota», al revés del decreto y del calendario de 2026.
+  Mayo es lo seguro y lo que dice la norma.
+- **Puede moverse.** El PDF avisa que la Ley 2646 de 2026 (Rescate Económico) y
+  su reglamento pueden ajustar fechas. Mirarlo otra vez antes de mayo.
+- **Lo que no está en el PDF** sale de su norma: la actualización del RTE, el 30
+  de junio (Decreto 2229), los certificados de retención, el último día hábil de
+  marzo, y la exógena, que queda «por confirmar».
+
+**Dos días que se olvidan al contar** si algún año toca calcular: el **9 de
+julio**, festivo desde 2026 (Ley 2578 de 2026), que se traslada al lunes
+siguiente, y el **tercer viernes de abril**, día cívico (Decreto 500 de 2024).
+Medellín no sigue el segundo.
 
 La marca «por confirmar» de la DIAN la decide la constante
-`DIAN_PUBLICADO_HASTA` (hoy `2027-01-26`): la lleva toda fecha posterior. Llega
-hasta el 26 de enero porque la retención de diciembre de 2026 se paga en enero y
-está en el calendario oficial de 2026. **No se sube más hasta que salga el de
-2027**: que alguien haya repasado las cuentas no es lo mismo que cotejarlas.
+`DIAN_PUBLICADO_HASTA` (hoy `2028-01-25`): la lleva toda fecha posterior. **No se
+sube más hasta que salga el de 2028**: que alguien haya repasado las cuentas no
+es lo mismo que cotejarlas.
 
 Las de Medellín y la Gobernación llevan la marca en la propia obligación
 (`porConfirmar`), porque salen de una resolución o circular nueva cada año. La

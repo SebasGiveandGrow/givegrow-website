@@ -13491,7 +13491,7 @@ async function familiasQueEsperan(env, dias) {
    parte de la llave en `obligaciones_cumplidas`, `documentos` y `tareas`:
    antes de cambiar una, se consultan las tres (ver ops/obligaciones.md).
 
-   UVT 2026 = $52.374 (Res. DIAN 238 de 2025). NIT 901.948.930-2: último
+   UVT 2027 = $55.673 (Res. DIAN 45 de 2026); la de 2026 fue $52.374. NIT 901.948.930-2: último
    dígito 0, dos últimos 30 — de ahí salen las fechas de la DIAN. */
 const OBLIGACIONES = [
   { clave: "ica-2025", corto: "ICA 2025 (extemporánea)", entidad: "Alcaldía de Medellín",
@@ -13505,7 +13505,7 @@ const OBLIGACIONES = [
   { clave: "retencion-350", corto: "Retención en la fuente (350)", entidad: "DIAN",
     titulo: "Declaración mensual de retención en la fuente, formulario 350",
     condicion: "Solo si ese mes se practicaron retenciones (art. 606 par. ET). Si se presenta, sin el pago total es ineficaz (art. 580-1 ET).",
-    fuente: "https://normograma.dian.gov.co/dian/compilacion/docs/decreto_2229_2023.htm",
+    fuente: "https://www.dian.gov.co/Calendarios/Calendario_Tributario_2027.pdf",
     porConfirmar: false,
     vencimientos: [
       { fecha: "2026-10-23", periodo: "septiembre 2026" },
@@ -13514,7 +13514,7 @@ const OBLIGACIONES = [
       { fecha: "2027-01-26", periodo: "diciembre 2026" },
       { fecha: "2027-02-22", periodo: "enero 2027" },
       { fecha: "2027-03-23", periodo: "febrero 2027" },
-      { fecha: "2027-04-22", periodo: "marzo 2027" },
+      { fecha: "2027-04-23", periodo: "marzo 2027" },
       { fecha: "2027-05-25", periodo: "abril 2027" },
       { fecha: "2027-06-23", periodo: "mayo 2027" },
       { fecha: "2027-07-27", periodo: "junio 2027" },
@@ -13528,14 +13528,14 @@ const OBLIGACIONES = [
   { clave: "rub", corto: "Beneficiarios finales (RUB)", entidad: "DIAN",
     titulo: "Actualización del Registro Único de Beneficiarios Finales",
     condicion: "Solo si en el trimestre cambió algún beneficiario final (Res. DIAN 164 de 2021, art. 11).",
-    fuente: "https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0164_2021.htm",
+    fuente: "https://www.dian.gov.co/Calendarios/Calendario_Tributario_2027.pdf",
     porConfirmar: false,
     vencimientos: [
       { fecha: "2026-11-03", periodo: "cambios de jul–sep 2026" },
       { fecha: "2027-02-01", periodo: "cambios de oct–dic 2026" },
-      { fecha: "2027-05-03", periodo: "cambios de ene–mar 2027" },
-      { fecha: "2027-08-02", periodo: "cambios de abr–jun 2027" },
-      { fecha: "2027-11-02", periodo: "cambios de jul–sep 2027" }
+      { fecha: "2027-05-01", periodo: "cambios de ene–mar 2027" },
+      { fecha: "2027-08-01", periodo: "cambios de abr–jun 2027" },
+      { fecha: "2027-11-01", periodo: "cambios de jul–sep 2027" }
     ] },
   { clave: "cert-donacion", corto: "Certificados de donación", entidad: "DIAN",
     titulo: "Certificados de donación a los donantes del año anterior (art. 1.2.1.4.3 DUR 1625 de 2016)",
@@ -13577,12 +13577,12 @@ const OBLIGACIONES = [
     titulo: "Información exógena nacional, formato 1001 (pagos y retenciones)",
     condicion: "Aplica como agente de retención. Confirmar con el contador si se reporta en un año sin retenciones.",
     fuente: "https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0227_2025.htm",
-    porConfirmar: false,
+    porConfirmar: true,
     vencimientos: [{ fecha: "2027-05-21", periodo: "año gravable 2026" }] },
   { clave: "renta", corto: "Renta RTE (110) y 1.ª cuota", entidad: "DIAN",
     titulo: "Declaración de renta del Régimen Tributario Especial (formulario 110) y primera cuota",
-    condicion: "Aplica. El mismo día, la declaración de activos en el exterior si superan 2.000 UVT (p. ej. saldo en PayPal).",
-    fuente: "https://normograma.dian.gov.co/dian/compilacion/docs/decreto_2229_2023.htm",
+    condicion: "Aplica: se declara en mayo (Decreto 2229 de 2023), aunque el calendario de la DIAN rotule mayo solo como pago. Antes de declarar, mirar si la Ley 2646 de 2026 movió la fecha. El mismo día, la declaración de activos en el exterior si superan 2.000 UVT (p. ej. saldo en PayPal).",
+    fuente: "https://www.dian.gov.co/Calendarios/Calendario_Tributario_2027.pdf",
     porConfirmar: false,
     vencimientos: [{ fecha: "2027-05-25", periodo: "año gravable 2026" }] },
   { clave: "rte-actualizacion", corto: "Actualización anual del RTE", entidad: "DIAN",
@@ -13594,7 +13594,7 @@ const OBLIGACIONES = [
   { clave: "renta-cuota2", corto: "Renta, 2.ª cuota", entidad: "DIAN",
     titulo: "Segunda cuota del impuesto de renta",
     condicion: "Solo si la declaración de renta deja impuesto a cargo.",
-    fuente: "https://normograma.dian.gov.co/dian/compilacion/docs/decreto_2229_2023.htm",
+    fuente: "https://www.dian.gov.co/Calendarios/Calendario_Tributario_2027.pdf",
     porConfirmar: false,
     vencimientos: [{ fecha: "2027-07-27", periodo: "año gravable 2026" }] },
   /* LA QUE MANTIENE VIVAS A LAS DEMÁS. Si en diciembre nadie escribe las fechas
@@ -13616,10 +13616,9 @@ const OBLIGACIONES = [
    posterior a esta se CALCULÓ con la regla del Decreto 2229 de 2023 («a partir
    de 2024 y siguientes») y no se ha cotejado contra un calendario publicado:
    sale con la marca «por confirmar». Se sube en la revisión de diciembre.
-   Va en el 26 de enero y no en el 31 de diciembre porque la retención de
-   diciembre de 2026 se paga en enero y sí está en el calendario de 2026. El de
-   2027 no había salido el 24 dic 2026. */
-const DIAN_PUBLICADO_HASTA = "2027-01-26";
+   El de 2027 salió el 31 dic 2026 y se cotejó el 2 ene 2027. Llega hasta el 25
+   de enero de 2028 porque trae la retención de diciembre de 2027. */
+const DIAN_PUBLICADO_HASTA = "2028-01-25";
 /* Cuánto antes entra un vencimiento a «Hoy», y cuándo pasa además al correo.
    Catorce días en el panel dan tiempo de pedirle al contador lo que haga falta;
    tres en el correo es la última llamada. Un correo que llega cada día con
