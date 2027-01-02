@@ -219,7 +219,9 @@ function rgPintaEntrega(){
       else if (!v.paused) v.pause();
     });
   }, { threshold: 0.6 });
-  Array.prototype.forEach.call(sec.querySelectorAll("video"), function(v){ v.preload = "metadata"; io.observe(v); });
+  /* Se quedan en preload="none", como nacen (31 dic 2026): pasarlos a "metadata"
+     bajaba más de 1 MB de vídeo a quien nunca llegaba a la galería. */
+  Array.prototype.forEach.call(sec.querySelectorAll("video"), function(v){ io.observe(v); });
 }
 
 /* LA PORTADA, TAMBIÉN CERRADA (23 dic 2026). Desde el día siguiente al cierre
@@ -855,7 +857,7 @@ function rgPagar(ev){
         allyMsg(note, t("rg.e.nodisp").replace("{n}", j.codigos.length), false);
         return;
       }
-      var clave = { campana_cerrada: "rg.e.cerrada", demasiados_regalos: "rg.e.muchos", monto_invalido: "rg.e.monto",
+      var clave = { campana_cerrada: "rg.e.cerrada", demasiados_regalos: "rg.e.muchos",
         demasiados_intentos: "rg.e.intentos", certificado_datos_invalidos: "rg.e.cert", correo_invalido: "rg.e.email",
         usd_no_disponible: "rg.e.usd", pasarela_no_configurada: "rg.e.pasarela",
         monto_invalido: RG.bolsa ? "rg.e.bolsa" : "rg.e.monto",

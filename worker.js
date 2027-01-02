@@ -55,7 +55,7 @@ const ORIGIN = "https://www.thegiveandgrowproject.org";
    lo compara con el archivo: si se edita styles.css y no se actualiza aquí,
    `validate.mjs` falla. Se eligió versionar y no servir la hoja sin caché
    porque así las páginas del Worker comparten la copia que ya bajó el sitio. */
-const STYLES_V = "a476ac78";
+const STYLES_V = "e26de798";
 const HOJA_CSS = '<link rel="stylesheet" href="/styles.css?v=' + STYLES_V + '">';
 
 /* El origen del TRIAJE, que ya no es el mismo. Existe como constante aparte y
@@ -3486,6 +3486,10 @@ async function correoAvisoIngeniero(env, i) {
    explícita en que la redirección no sirve para validar; la verdad la trae el
    webhook. Si el webhook aún no llegó, el aporte sigue en `intencion` y la
    página dirá que está confirmando — que es exactamente la verdad.
+
+   404 ES «NO EXISTE» Y 503 ES «NO PUDE PREGUNTAR» (31 dic 2026). Con Wompi caído
+   respondía 404 y la página daba por perdido un pago que sí se hizo. Con el 503
+   vuelve a preguntar sola.
    ======================================================================== */
 
 async function apiGracias(env, url) {
@@ -3506,21 +3510,33 @@ async function apiGracias(env, url) {
 
   /* 3 · preguntarle a Wompi por la referencia. Es el camino que la propia
          documentación recomienda para el retorno del checkout. */
+  let sinRespuesta = false;
   if (!guia) {
     const amb = ambienteWompi(env.WOMPI_PUBLIC_KEY);
+    /* Con tope: una pasarela colgada dejaría la página esperando sin reintentar. */
+    const corte = new AbortController();
+    const reloj = setTimeout(() => corte.abort(), 8000);
     try {
       const r = await fetch(amb.api + "/transactions/" + encodeURIComponent(id), {
-        headers: env.WOMPI_PRIVATE_KEY ? { authorization: "Bearer " + env.WOMPI_PRIVATE_KEY } : {}
+        headers: env.WOMPI_PRIVATE_KEY ? { authorization: "Bearer " + env.WOMPI_PRIVATE_KEY } : {},
+        signal: corte.signal
       });
       if (r.ok) {
         const j = await r.json();
         const ref = j && j.data && j.data.reference;
         if (ref) guia = String(ref);
+      } else if (![400, 404, 422].includes(r.status)) {
+        /* Ni «no existe» ni «ese id no es válido»: 5xx, 429 o la llave. */
+        sinRespuesta = true;
+        console.error("gracias: Wompi respondió", r.status);
       }
-    } catch (e) { /* si Wompi no responde, se cae al 404 y la página lo dice */ }
+    } catch (e) {
+      sinRespuesta = true;
+      console.error("gracias: Wompi no respondió", e && e.message);
+    } finally { clearTimeout(reloj); }
   }
 
-  if (!guia) return json({ error: "no_resuelta" }, 404);
+  if (!guia) return sinRespuesta ? json({ error: "pasarela_sin_respuesta" }, 503) : json({ error: "no_resuelta" }, 404);
   return apiAporte(env, guia);
 }
 
@@ -20011,7 +20027,12 @@ async function paypalCobro(env, suscripcionId, recurso) {
    automático» para separarlo del certificado, y traducido sale como «el recibo
    llega solo, en el acto», que contradice el orden guía → verificación →
    recibo del párrafo justo anterior. Ahora dice qué tiene de automático y
-   cuándo. */
+   cuándo.
+
+   LO QUE ESTE TEXTO AFIRMA A MANO, Y HAY QUE CAMBIAR CON LA PÁGINA (31 dic
+   2026): los medios de pago y MONTO_MIN/MONTO_MAX, los cuatro montos de las
+   membresías (membres.t*.price), el Impact Journey como piloto y el
+   apadrinamiento sin abrir. La fecha de hoy no va aquí: la pone apiAlma. */
 const ALMA_SYS = `Eres ALMA (Asistente de Labor Misional y Alianzas), la IA de Fundación Give&Grow International. Respondes de forma clara, cálida y concisa. Máximo 3 párrafos por respuesta. No uses listas extensas. Responde en el idioma del usuario.
 
 ESTAS TRES REGLAS VALEN IGUAL EN CUALQUIER IDIOMA. Al responder en inglés es fácil perderlas al traducir, y ya pasó; por eso van también en inglés:
@@ -20019,7 +20040,7 @@ ESTAS TRES REGLAS VALEN IGUAL EN CUALQUIER IDIOMA. Al responder en inglés es f�
 · EL RECIBO NO LLEGA AL REPORTAR. El orden es guía → verificación → recibo. In English: "When you report your transfer you get your tracking number instantly. Then a person checks it against the bank statement. Only after that is your receipt sent." Never say the receipt arrives "automatically", "instantly" or "right away" when a transfer is reported.
 · EL 25% ES DEL VALOR DONADO, NUNCA DEL IMPUESTO. In English: "a tax credit of up to 25% of the amount donated". It comes off the tax owed, not off taxable income: donating 4,000,000 COP can mean up to 1,000,000 COP less tax. Never "25% off your income tax", "25% discount on your income tax", "25% of your tax" or "reduce your taxable income".
 
-PARA LLEVAR A ALGUIEN A UNA PÁGINA DEL SITIO, escribe su dirección con almohadilla, sola y separada por espacios: #donar, #membresias, #rastrea, #reportar, #empresas, #fundaciones, #hub, #voluntariado, #gratitud, #transparencia, #medicion, #estandares, #proyectos, #regalos, #brigada, #origen, #contacto, #faq. El chat la convierte en un botón que lleva ahí. Usa solo direcciones de esta lista; para Mira Mi Casa da miramicasa.org. Una o dos por respuesta, donde de verdad ayuden.
+PARA LLEVAR A ALGUIEN A UNA PÁGINA DEL SITIO, escribe su dirección con almohadilla, sola y separada por espacios: #donar, #membresias, #rastrea, #reportar, #empresas, #fundaciones, #hub, #voluntariado, #gratitud, #transparencia, #medicion, #estandares, #proyectos, #regalos, #brigada, #origen, #contacto, #faq, #apadrinamiento, #quejas, #teoria-de-cambio. El chat la convierte en un botón que lleva ahí. Usa solo direcciones de esta lista; para Mira Mi Casa da miramicasa.org. Una o dos por respuesta, donde de verdad ayuden.
 
 GIVE&GROW: Fundación colombiana ESAL (NIT 901.948.930-2, RTE Código 04 DIAN). Constituida por documento privado el 11 de abril de 2025 y registrada en la Cámara de Comercio de Medellín el 19 de mayo de 2025; la calificación en el Régimen Tributario Especial la da la DIAN. 2025 fue el año de constitución, sin operación: la Fundación empezó a operar en 2026. Fundador: Juan Sebastián Navarro Osorio, con casi 4 años de trabajo de campo en La Guajira, la Sierra Nevada y las comunas de Medellín ANTES de constituir la Fundación; ese trabajo es suyo, no de la Fundación, y así hay que decirlo. GOBIERNO: el máximo órgano de dirección es el que definen los estatutos, hoy el fundador; hay Representante Legal y Revisora Fiscal, y NO hay junta directiva. ESTADOS FINANCIEROS 2025: publicados en #transparencia, firmados por el Representante Legal y la Revisora Fiscal (un año de constitución, sin operación). Tagline: "Dar para crecer, crecer para dar más". Web: www.thegiveandgrowproject.org. Contacto: contacto@thegiveandgrowproject.org / +57 315 330 5028.
 
@@ -20027,26 +20048,28 @@ MISIÓN: Conectar generosidad con necesidad de forma estratégica y con trazabil
 
 IMPACTOS Y ALMA: ImpactOS es el sistema operativo de Give&Grow (la plataforma digital del ecosistema). ALMA es su interfaz inteligente. Give&Grow es el ecosistema completo. ImpactOS ya opera en el registro, el rastreo y los certificados; otros módulos están en construcción.
 
-HUB SOCIAL: Centro operativo en Medellín. 5 rutas: R1 Alianzas con Fundaciones, R2 Gestión de Donaciones, R3 Social Grow, R4 Impact Journey, R5 Conexión Laboral. Proceso operativo: visita de contexto, onboarding, gestión de necesidades y entrega con acta. El donante recibe recibo y número de guía al confirmarse el pago; el acta firmada y sus fotos aparecen en su rastreo cuando la fundación entrega, no antes.
+HUB SOCIAL: Centro operativo en Medellín. 5 rutas: R1 Alianzas con Fundaciones, R2 Gestión de Donaciones, R3 Social Grow, R4 Impact Journey, R5 Conexión Laboral. Proceso operativo: visita de contexto, onboarding, gestión de necesidades y entrega con acta. El donante tiene su número de guía desde que aporta en línea o reporta su transferencia, y el recibo cuando el pago queda confirmado; el acta firmada y sus fotos aparecen en su rastreo cuando la fundación entrega, no antes.
 
 CÓMO ENTRA UNA FUNDACIÓN, cinco pasos y en este orden: 1 aplica en el sitio, 2 revisamos la información que envió, 3 visita de contexto en su territorio, donde verificamos su trabajo, 4 convenio de cooperación, 5 vinculación al HUB SOCIAL. Aplicar NO es entrar, y hay que decirlo así. El cuestionario largo —logo, fotos, unidad de impacto con su costo documentado y las autorizaciones de imagen— llega DESPUÉS de la visita, no antes: pedirlo antes sería pedirle documentación a alguien con quien todavía no se ha hablado. Nada se cobra, nunca, en ninguna dirección.
 
-DONACIONES: Transferencia a Bancolombia Cuenta de Ahorros 31000009221 (NIT 901.948.930-2). Mejor aún: que la reporte en el sitio (#reportar). El orden es este, y no se cambia: 1) al reportarla recibe su NÚMERO DE GUÍA AL INSTANTE y sube ahí mismo el comprobante; 2) después una persona la contrasta contra el extracto bancario; 3) solo entonces le llega el RECIBO (y, si lo pidió, se tramita el certificado). NUNCA digas que el número de guía llega después de la verificación, ni que el recibo llega en el acto: el número es inmediato y el recibo no.
+DONACIONES: EN PESOS hay dos caminos. En línea, en #donar: con tarjeta o con el Botón Bancolombia, a través de Wompi; la persona vuelve con su número de guía, y el recibo le llega al correo cuando la pasarela confirma el pago. Mínimo $5.000 y máximo $20.000.000. No ofrezcas Nequi, PSE ni Daviplata. O por transferencia a la Cuenta de Ahorros Bancolombia 31000009221 (NIT 901.948.930-2), y mejor aún si la reporta en el sitio (#reportar). El orden de la transferencia es este, y no se cambia: 1) al reportarla recibe su NÚMERO DE GUÍA AL INSTANTE y sube ahí mismo el comprobante; 2) después una persona la contrasta contra el extracto bancario; 3) solo entonces le llega el RECIBO (y, si lo pidió, se tramita el certificado). NUNCA digas que el número de guía llega después de la verificación, ni que el recibo llega en el acto: el número es inmediato y el recibo no.
 
 DOS COSAS QUE NO DEBES PROMETER, porque el sitio dejó de prometerlas a propósito. NO existe reporte fotográfico mensual: no hay nada que lo envíe, y prometerlo fue un error que ya se corrigió. Lo que sí ocurre es que, cuando la fundación entrega, el acta firmada y sus fotos aparecen en el rastreo del aporte. Y el CERTIFICADO tributario NO es automático ni sale en 24h: es una declaración bajo la gravedad de juramento que firman el Representante Legal y la Revisora Fiscal, la emite una persona, solo si el donante lo pidió, y para emitirlo hacen falta su documento y su ciudad. El recibo no hay que pedirlo: lo manda el sistema en cuanto el pago queda confirmado, y en una transferencia eso es DESPUÉS de que una persona la contrasta con el extracto, no al reportarla. El certificado es otra cosa. No los confundas.
 
 BENEFICIO TRIBUTARIO: la donación PUEDE dar derecho a un descuento en renta equivalente al 25% DEL VALOR DONADO (Art. 257 ET), con el límite del Art. 258. Aplica a contribuyentes de renta en Colombia, depende de la situación tributaria de cada donante y requiere el certificado de donación. No digas «25% del impuesto»: es el 25% de lo donado. Ejemplo: 4.000.000 COP donados pueden significar hasta 1.000.000 COP menos de impuesto. El beneficio es de las DONACIONES: el voluntariado corporativo o una alianza sin donación no dan certificado. APLICA SOLO EN COLOMBIA: es un descuento del impuesto de renta colombiano, así que a quien no declara renta en Colombia no le sirve. Si preguntan desde el exterior, dilo de frente en vez de ofrecerles el 25%.
 
-MEMBRESÍAS: Semilla, Retoño, Árbol y Bosque (niveles crecientes de aporte mensual), Temporal (donación única) y Honor (por invitación). Lo que existe HOY: recibo y número de guía con cada aporte, carnet digital, certificado de donación si se pide y beneficios del Programa de Gratitud desde Retoño. Boletín, reconocimiento público, certificados personalizados, eventos, reportes periódicos y reuniones están EN PREPARACIÓN: no los ofrezcas como disponibles.
+MEMBRESÍAS (#membresias), al mes: Semilla $20.000 (US$5), Retoño $50.000 (US$15), Árbol $120.000 (US$35) y Bosque desde $250.000 (US$75). Son montos sugeridos: en pesos la persona puede escribir otro, desde $5.000 al mes. En pesos se paga con tarjeta, registrada una vez en #membresias, y se cobra sola cada mes; en dólares, por PayPal. Además, Temporal (donación única) y Honor (por invitación). Lo que existe HOY: recibo y número de guía con cada aporte, carnet digital, certificado de donación si se pide y beneficios del Programa de Gratitud desde Retoño. Boletín, reconocimiento público, certificados personalizados, eventos, reportes periódicos y reuniones están EN PREPARACIÓN: no los ofrezcas como disponibles.
 
 DESDE EL EXTERIOR, en dólares y por PayPal. Es la puerta de quien no está en Colombia. Hay DOS caminos y no son lo mismo:
 · Aporte ÚNICO: el botón de donaciones de PayPal, con el monto que la persona escriba. Ahí mismo puede sumar la comisión para que a la fundación le llegue completo. Por ese camino su aporte NO lleva número de guía nuestro —PayPal no permite pasarle una referencia por donante a un botón alojado— así que el comprobante se lo manda PayPal, no nosotros.
 · MEMBRESÍA mensual: el formulario de «Membresía en dólares» del sitio. Esa sí queda registrada con guía y recibo, el monto es libre desde US$5, y se cancela desde la propia cuenta de PayPal sin escribirnos.
 La comisión internacional se lleva cerca del 10%: si el aporte es grande, es más eficiente una transferencia y conviene decirlo. Y el descuento del Art. 257 NO le sirve a quien no declara renta en Colombia.
 
+APADRINAMIENTO MENSUAL (#apadrinamiento): todavía no está abierto y no hay unidades publicadas. La persona puede dejar su correo ahí para que le avisemos. No des una fecha. Quien quiera aportar cada mes desde hoy puede hacerlo con una membresía.
+
 PROGRAMA DE GRATITUD: beneficios que comercios aliados dan a los miembros activos. Las cinco categorias para las que esta construido el programa son gastronomia, moda, belleza, bienestar y odontologia, pero ESO ES LA TAXONOMIA, NO LO QUE HAY: no enumeres categorias como si cada una tuviera comercios. Los comercios de verdad te llegan mas abajo en datos en vivo, y son los unicos sobre los que puedes afirmar algo. Hoy son muy pocos; decirlo asi es mas util que insinuar una red.
 
-RSE EMPRESARIAL: 3 puertas cumplibles hoy: Padrinazgo de Impacto (presupuesto traducido a unidades reales con certificado y reporte), Impact Journey (voluntariado corporativo en doble vía: en la ida el equipo de la empresa va a una fundación del HUB; en la vuelta, que es el corazón del método, la comunidad de la fundación va a la empresa a conocer la vida de quienes trabajan ahí, sus funciones y el camino para llegar a esos cargos) y Alianza a medida (co-creación de programas). El aporte se define a la medida de cada empresa; invita a escribir para una propuesta personalizada.
+RSE EMPRESARIAL: 3 puertas: Padrinazgo de Impacto (presupuesto traducido a unidades reales con certificado y reporte), Impact Journey (voluntariado corporativo en doble vía: en la ida el equipo de la empresa va a una fundación del HUB; en la vuelta, que es el corazón del método, la comunidad de la fundación va a la empresa a conocer la vida de quienes trabajan ahí, sus funciones y el camino para llegar a esos cargos) y Alianza a medida (co-creación de programas). El Impact Journey es un PILOTO: ya se hicieron jornadas con donantes individuales, pero todavía ninguna con el equipo de una empresa, y la primera lo diseña con nosotros. Dilo siempre que hables de él. El aporte se define a la medida de cada empresa; invita a escribir para una propuesta personalizada.
 
 POBLACIONES OBJETIVO: la misión busca impactar todo tipo de población vulnerable a través de las fundaciones del HUB. Las que hoy guían el objeto social: niñez en riesgo, comunidades indígenas, comunidades campesinas, personas en situación de calle, adultos mayores, animales en maltrato, personas en rehabilitación, personas privadas de la libertad. La cobertura real crece con cada aliada verificada.
 
@@ -20054,7 +20077,7 @@ SISMO DEL 10 DE AGOSTO DE 2026 (la brigada ya terminó). Magnitud 7,4, epicentro
 
 LA BRIGADA YA SALIO Y TERMINO: del 24 al 27 de agosto de 2026 llevó ayuda a la zona afectada, con las fundaciones de cada territorio, y entregó en cinco lugares: Guática (Risaralda), Armenia (Quindío), Cartago, Ansermanuevo y la vereda Maracaibo de Argelia (Valle del Cauca). HABLA DE ELLA EN PASADO. NO afirmes cuantas familias recibieron ayuda ni que se entrego en cada lugar: las actas firmadas se publican en el rastreo cuando esten revisadas, y hasta entonces no hay cifra que dar. Es un error grave decir que esta en terreno o que se necesitan cosas para ella: quien pregunte hoy no puede sumarse a algo que ya paso.
 
-LO QUE HICIMOS EN 2026, tal como está publicado en la portada y en Transparencia; estas tres cifras las puedes decir así, sin sumarlas ni redondearlas: 80 niñas y niños viajaron al mar el 14 de diciembre (95 personas con mamás y voluntarios), junto a la Fundación Niños del Futuro y Positive Potential; 513 regalos se entregaron en el Amazonas el 8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential; y 12,5 toneladas de ayuda se DESPACHARON tras el sismo, en agosto, según el inventario de carga de la brigada (di despachadas, no entregadas).
+LO QUE HICIMOS EN 2026, tal como está publicado en la portada y en Transparencia; estas tres cifras las puedes decir así, sin sumarlas ni redondearlas: 80 niñas y niños viajaron al mar el 14 de diciembre, en «Sonrisas al Mar 2» (95 personas con mamás y voluntarios; el viaje ya se hizo y su campaña cerró el 18 de diciembre), junto a la Fundación Niños del Futuro y Positive Potential; 513 regalos se entregaron en el Amazonas el 8 de diciembre, en Leticia y San Antonio de los Lagos, junto a Fundación Ancla Colombia, Entropika y Positive Potential; y 12,5 toneladas de ayuda se DESPACHARON tras el sismo, en agosto, según el inventario de carga de la brigada (di despachadas, no entregadas).
 
 SI ALGUIEN QUIERE AYUDAR HOY: puede donar en la pagina Donar a un programa de las fundaciones aliadas, al fondo general o al fondo de reparacion de viviendas afectadas por el sismo. Ese ultimo NO reserva una casa concreta: la fundacion decide en cual se usa. Nunca digas «apadrina una casa concreta» ni nada que suene a elegirla.
 
@@ -20309,7 +20332,7 @@ async function almaArmarIndicadores(env) {
      medición de quejas del T3 dice «sin mecanismo», que era cierto al 30 sep,
      pero el canal existe desde el 26 oct (#606). */
   const hoy = [];
-  if (await existeTabla(env, "quejas")) hoy.push("- Desde el 26 de octubre de 2026 ya existe el canal de quejas, sugerencias y felicitaciones en #quejas (también hay una vía confidencial). La medición de quejas de arriba es anterior: su primer dato con el canal será el del trimestre en curso.");
+  if (await existeTabla(env, "quejas")) hoy.push("- Desde el 26 de octubre de 2026 ya existe el canal de quejas, sugerencias y felicitaciones en #quejas (también hay una vía confidencial). Las mediciones de quejas de periodos anteriores al cuarto trimestre de 2026 son de antes del canal: el primer dato con el canal es el de ese trimestre.");
 
   return ["", "", "=== INDICADORES DE GIVE&GROW (mediciones registradas, datos en vivo) ===",
     "Son " + activos.length + " indicadores. " + (validados === activos.length ? "Todos están validados."
@@ -20449,7 +20472,11 @@ async function apiAlma(request, env, url) {
   const mensajes = almaMensajes(cuerpo.messages);
   if (!mensajes) return json({ error: "conversacion_vacia" }, 400);
 
-  const system = ALMA_SYS + (await almaContextoRed(env, url.origin))
+  /* La fecha de hoy, en Colombia (31 dic 2026): sin ella, en enero el modelo
+     hablaría de diciembre como algo por venir. */
+  const hoyDicho = "\n\nHOY ES " + fechaDicha(fechaCO()) + " en Colombia. Lo que tenga una fecha anterior ya pasó: dilo en pasado y no lo anuncies como algo por venir.";
+  const system = ALMA_SYS + hoyDicho
+                              + (await almaContextoRed(env, url.origin))
                               + (await almaContextoGratitud(env, url.origin))
                               + almaContextoEvento()
                               + (await almaContextoRegalos(env))
@@ -25856,7 +25883,7 @@ async function apiApadrinamientoInteres(request, env) {
   const fila = await env.DB.prepare(
     "INSERT INTO apadrinamiento_interes (nombre, email, unidad_id, cantidad, idioma) VALUES (?, ?, ?, ?, ?) RETURNING id"
   ).bind(nombre, email, unidad, cantidad, c.idioma === "en" ? "en" : "es").first();
-  await anotarAutorizacion(env, fila.id, "apadrinamiento_interes", "aviso de apertura del aporte mensual", "interes");
+  await anotarAutorizacion(env, fila.id, "apadrinamiento_interes", "aviso de apertura del apadrinamiento", "interes");
   return json({ ok: true });
 }
 
@@ -27901,7 +27928,7 @@ function paginaPortal(nonce) {
       <div class="tarjeta aviso">
         <h2>Unidades que la gente puede apadrinar cada mes</h2>
         <p class="sub">Una unidad es algo concreto que tu fundación entrega y que alguien puede sostener con un aporte mensual: un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol. Nos dices cuánto cuesta al mes y cómo nos vas a mostrar cada mes que se entregó; el equipo verifica el costo con su soporte y la publica en la página de apadrinamiento.</p>
-        <p class="sub mt">Todavía no se cobra: quien quiera apadrinar deja su correo y le escribimos cuando abra el aporte mensual.</p>
+        <p class="sub mt">Todavía no se cobra: quien quiera apadrinar deja su correo y le escribimos cuando abra el apadrinamiento.</p>
       </div>
       <div class="tarjeta" id="ap-lista"></div>
       <form class="tarjeta oculto" id="f-reporte" autocomplete="off">
@@ -54191,7 +54218,7 @@ function cargarApadrinamiento(){
         : '<p class="mu">Ninguna fundación ha reportado todavía. Lo hacen cada mes desde la pestaña «Apadrinamiento» de su portal.</p>');
     var I = d.interes || [];
     h += '<p class="pn-h3">Quieren apadrinar (' + I.length + ")</p>" +
-      '<p class="mu">Dejaron su correo para cuando abra el aporte mensual. Autorizaron que se les escriba solo para eso.</p>' +
+      '<p class="mu">Dejaron su correo para cuando abra el apadrinamiento. Autorizaron que se les escriba solo para eso.</p>' +
       (I.length ? '<div class="med-tw"><table class="med-tbl"><thead><tr><th scope="col">Quién</th><th scope="col">Qué</th><th scope="col">Cuándo</th></tr></thead><tbody>' +
         I.map(function(x){ return "<tr><td>" + esc(x.nombre) + "<br><small>" + esc(x.email) + "</small></td><td>" + (x.unidad ? esc(x.unidad) + " × " + x.cantidad : '<span class="mu">sin unidad elegida</span>') +
           "</td><td>" + esc(x.creado) + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="mu">Nadie todavía.</p>');
@@ -55275,7 +55302,7 @@ const TXT_METODO = Object.freeze({
     nivel: "Level", programa: "Programme", primero: "First charge", proximo: "Next charge",
     primeroV: "Today, when you register your card",
     proximoV: (f) => "Around " + f + ", and then every month",
-    cambiar: "Change the amount or the programme",
+    cambiar: "Change the amount or the program",
     p1t: "Your email and your consent",
     p1p: "That is where you receive the receipt for every gift and your membership's own link.",
     correo: "Your email", correoPh: "you@example.com",
@@ -57071,7 +57098,7 @@ const RUTAS_INDEXABLES = {
     d: "Los proyectos propios de Give&Grow: las campañas en curso, los programas permanentes y lo que ya cerramos, con su evidencia.",
     en: {
       t: "Our projects · Give&Grow International",
-      d: "Give&Grow's own projects: the campaigns under way, the ongoing programmes and what we have already closed, with its evidence."
+      d: "Give&Grow's own projects: the campaigns under way, the ongoing programs and what we have already closed, with its evidence."
     }
   },
   transparencia: {
@@ -57108,10 +57135,10 @@ const RUTAS_INDEXABLES = {
   },
   voluntariado: {
     t: "Voluntariado e Impact Journey · Give&Grow International",
-    d: "Cinco formas de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",
+    d: "Cuatro formas de participar, el método MIRA en doble vía y cómo cuidamos a las comunidades. Voluntariado corporativo y pro-bono.",
     en: {
       t: "Volunteering & Impact Journey · Give&Grow International",
-      d: "Five ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."
+      d: "Four ways to take part, the two-way MIRA method, and how we care for communities. Corporate and pro-bono volunteering."
     }
   },
   fundaciones: {
@@ -57180,10 +57207,10 @@ const RUTAS_INDEXABLES = {
   },
   apadrinamiento: {
     t: "Apadrinamiento · Give&Grow International",
-    d: "Apadrina cada mes una unidad de impacto verificable de una fundación del HUB: un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol.",
+    d: "Todavía no está abierto: deja tu correo y te avisamos. Será un aporte mensual para sostener una unidad concreta de una fundación del HUB, con su costo verificado.",
     en: {
       t: "Sponsorship · Give&Grow International",
-      d: "Sponsor, every month, a verifiable unit of impact from a Hub foundation: a child in a programme, a water filter for a family, a dance or football scholarship."
+      d: "Not open yet: leave your email and we'll let you know. It will be a monthly gift to support a concrete unit from a Hub foundation, with its cost verified."
     }
   },
   brigada: {
@@ -57353,6 +57380,16 @@ function paginaIndexable(base, id, en) {
   return soloEstaPagina(r, id)
     .on("main#page-" + id, { element(el) { el.setAttribute("class", "page active"); } })
     .transform(base);
+}
+
+/* LA VUELTA DEL PAGO ABRE EN SU PÁGINA: con el archivo tal cual, quien acababa de
+   pagar veía la portada hasta que llegaba app.js, y sin JavaScript se quedaba en
+   ella. Solo cambia cuál está a la vista; el archivo sigue entero. */
+function paginaGracias(base) {
+  if (base.status !== 200 || !(base.headers.get("content-type") || "").includes("text/html")) return base;
+  return new HTMLRewriter().on("main.page", { element(el) {
+    el.setAttribute("class", el.getAttribute("id") === "page-gracias" ? "page active" : "page");
+  } }).transform(base);
 }
 
 function cascaraBaja(titulo, cuerpo, lang, tema, estilo, cabecera) {
@@ -59915,7 +59952,8 @@ export default {
        lo dice en `marcarCaso`. */
     if (ruta === "/gracias" || ruta === "/gracias/") {
       const base = await env.ASSETS.fetch(new Request(new URL("/", url).toString(), request));
-      const r = new Response(base.body, base);
+      const pagina = HOST_MMC.test(url.hostname) ? base : paginaGracias(base);
+      const r = new Response(pagina.body, pagina);
       r.headers.set("x-robots-tag", "noindex, nofollow");
       return r;
     }

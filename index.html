@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=a476ac78">
+<link rel="stylesheet" href="/styles.css?v=e26de798">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=ad155765" defer></script>
+<script src="/app.js?v=4347e2ef" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -89,7 +89,7 @@
         <div class="ndrop-menu ndrop-menu-desc">
           <a href="/empresas"><span class="nd-t" data-i18n="nav.empresas">Empresas</span><span class="nd-d" data-i18n="nav.d.empresas">RSE, alianzas y empresas aliadas</span></a>
           <a href="/gratitud"><span class="nd-t" data-i18n="nav.gratitud">Programa de Gratitud</span><span class="nd-d" data-i18n="nav.d.gratitud">Beneficios de comercios para los miembros</span></a>
-          <a href="/voluntariado"><span class="nd-t" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</span><span class="nd-d" data-i18n="nav.d.voluntariado">Cinco formas de participar</span></a>
+          <a href="/voluntariado"><span class="nd-t" data-i18n="nav.voluntariado">Voluntariado e Impact Journey</span><span class="nd-d" data-i18n="nav.d.voluntariado">Cuatro formas de participar</span></a>
           <a href="#aliados"><span class="nd-t" data-i18n="ally.t">Quiero ser aliado</span><span class="nd-d" data-i18n="nav.d.aliados">El formulario para sumar tu empresa</span></a>
         </div>
       </div>
@@ -195,7 +195,7 @@
       <img src="/img/jornadas/hero_futbol_1400.webp" alt="Padre e hijo juegan con un balón entregado en jornada, en su comunidad wayuu de la Alta Guajira" fetchpriority="high" decoding="async" data-i18n="hero.imgalt" data-i18n-attr="alt">
     </picture></div>
     <div class="wrap">
-      <p class="hero-eyebrow" data-i18n="hero.eyebrow">Colombia · ESAL · NIT 901.948.930-2</p>
+      <p class="hero-eyebrow"><span data-i18n="hero.eyebrow">Colombia · ESAL ·</span> <span class="hero-nit">NIT 901.948.930-2</span></p>
       <h1 data-i18n="hero.title">Una alianza, muchas realidades.</h1>
       <p class="hero-lead" data-i18n="hero.lead">Llevamos tu aporte a fundaciones de base verificadas en Colombia y te mostramos a dónde llegó. No las reemplazamos: las amplificamos. Y aquí, quien da también crece.</p>
       <p class="hero-impact hero-impact-espera entra d1" id="hero-impact"></p>
@@ -470,7 +470,7 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="odsr.ey">La red y los ODS</span>
       <h2 class="h-sec rv" data-i18n="odsr.t">Los Objetivos de Desarrollo Sostenible que trabaja la red</h2>
-      <p class="lead rv d1" data-i18n="odsr.p">Cada fundación del HUB declara a qué ODS aporta su trabajo, y cada unidad que se puede apadrinar dice los suyos. Es lo que ellas declaran, no una medición: lo que sí medimos, con su fuente, está en la teoría de cambio.</p>
+      <p class="lead rv d1" data-i18n="odsr.p">Cada fundación del HUB declara a qué ODS aporta su trabajo, y cada unidad que se podrá apadrinar dice los suyos. Es lo que ellas declaran, no una medición: lo que sí medimos, con su fuente, está en la teoría de cambio.</p>
       <div class="odsr-grid" id="odsr-grid" aria-live="polite"></div>
       <p class="mu odsr-nota" data-i18n="odsr.nota">Aparecen los ODS que cada fundación ya marcó en su portal. La lista crece cuando las demás marcan los suyos. Solo se muestran fundaciones ya vinculadas al HUB.</p>
       <p><a class="card-link" href="/teoria-de-cambio" data-i18n="odsr.link">Ver la teoría de cambio y sus indicadores →</a></p>
@@ -1578,12 +1578,13 @@
         </div>
         <!-- LOS ALIADOS (19 nov 2026, pedido de Sebas): solo los logos, sin explicar
              qué hace cada uno, a la altura del idioma. Reemplazan la línea «En
-             alianza con {aliada}», que nombraba solo a la de EE. UU. -->
+             alianza con {aliada}», que nombraba solo a la de EE. UU.
+             `_200.webp`: copias al tamaño en que se ven (31 dic 2026). -->
         <div class="rg-aliados">
           <span class="rg-aliados-t" data-i18n="rg.alianza.h">Una alianza entre</span>
           <ul>
-            <li><a href="https://www.positivepotential.org/" target="_blank" rel="noopener"><img class="rg-aliados-pp" src="/img/positive-potential_logo.webp" alt="Positive Potential" width="384" height="400" decoding="async"></a></li>
-            <li><a href="https://www.anclacolombia.org/" target="_blank" rel="noopener"><img class="rg-aliados-ancla" src="/img/ancla_logo.png" alt="Fundación Ancla Colombia" width="769" height="390" decoding="async"></a></li>
+            <li><a href="https://www.positivepotential.org/" target="_blank" rel="noopener"><img class="rg-aliados-pp" src="/img/positive-potential_logo_200.webp" alt="Positive Potential" width="192" height="200" decoding="async"></a></li>
+            <li><a href="https://www.anclacolombia.org/" target="_blank" rel="noopener"><img class="rg-aliados-ancla" src="/img/ancla_logo_200.webp" alt="Fundación Ancla Colombia" width="201" height="102" decoding="async"></a></li>
             <li><span class="nlogo rg-aliados-gg">Give<em>&amp;</em>Grow</span></li>
           </ul>
         </div>
@@ -1851,8 +1852,10 @@
       <div class="cab-foto">
       <div>
       <span class="ey rv" data-i18n="apu.ey">Apadrinamiento</span>
-      <h1 class="h-sec rv" data-i18n="apu.h1">Apadrina, cada mes, un impacto que se puede comprobar.</h1>
-      <p class="lead rv d1" data-i18n="apu.lead">Escoge una unidad concreta de una fundación del HUB —un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol— y sostenla con un aporte mensual. El costo de cada unidad lo verificamos con los soportes de la fundación, y cada mes la fundación reporta lo que entregó.</p>
+      <p class="apu-pend rv"><span class="inf-pend" data-i18n="apu.pend">Todavía no está abierto</span></p>
+      <h1 class="h-sec rv" data-i18n="apu.h1">Un apoyo mensual que podrás comprobar.</h1>
+      <p class="lead rv d1" data-i18n="apu.lead">Podrás escoger una unidad concreta de una fundación del HUB (un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol) y sostenerla con un aporte mensual. El costo de cada unidad lo verificaremos con los soportes de la fundación, y cada mes la fundación reportará lo que entregó.</p>
+      <p class="inf-mas rv d1"><a class="btn btn-g" href="/apadrinamiento" data-act="irASeccion('apu-interes')" data-i18n="apu.ir">Avísame cuando abra</a></p>
       </div>
       <figure class="foto-fig foto-ancha rv d1">
         <picture>
@@ -1880,7 +1883,7 @@
       <h2 class="h-comp3" data-i18n="apu.como.h">Cómo funciona</h2>
       <div class="steps">
         <div class="step"><div class="step-n">1</div><div><h3 class="h-comp4" data-i18n="apu.como.1.t">Escoges una unidad</h3><p data-i18n="apu.como.1.p">Cada unidad dice qué es, cuánto cuesta al mes, qué cubre y cómo se va a evidenciar que se entregó.</p></div></div>
-        <div class="step"><div class="step-n">2</div><div><h3 class="h-comp4" data-i18n="apu.como.2.t">La sostienes cada mes</h3><p data-i18n="apu.como.2.p">Con un aporte mensual que puedes cancelar cuando quieras. El aporte abre muy pronto; mientras tanto, te avisamos.</p></div></div>
+        <div class="step"><div class="step-n">2</div><div><h3 class="h-comp4" data-i18n="apu.como.2.t">La sostienes cada mes</h3><p data-i18n="apu.como.2.p">Con un aporte mensual que puedes cancelar cuando quieras. El apadrinamiento todavía no está abierto; te avisamos cuando abra.</p></div></div>
         <div class="step"><div class="step-n">3</div><div><h3 class="h-comp4" data-i18n="apu.como.3.t">Ves lo que se entregó</h3><p data-i18n="apu.como.3.p">Cada mes la fundación reporta lo entregado con su evidencia, el equipo de Give&amp;Grow lo revisa y te llega el resumen.</p></div></div>
       </div>
     </div>
@@ -1901,14 +1904,14 @@
 
   <section id="apu-interes">
     <div class="wrap">
-      <h2 class="h-sec" data-i18n="apu.int.h">El aporte mensual abre muy pronto</h2>
+      <h2 class="h-sec" data-i18n="apu.int.h">El apadrinamiento todavía no está abierto</h2>
       <p class="lead" data-i18n="apu.int.p">Déjanos tu correo y te escribimos cuando puedas empezar. Solo para eso: no te mandamos nada más.</p>
-      <form id="apu-form" class="ally-form apu-form" data-submit="apuInteres(event)" novalidate>
+      <form id="apu-form" class="ally-form apu-form rv" data-submit="apuInteres(event)" novalidate>
         <div class="field"><label for="apu-nombre" data-i18n="apu.f.nombre">Tu nombre</label><input id="apu-nombre" autocomplete="name" maxlength="120"></div>
         <div class="field"><label for="apu-email" data-i18n="apu.f.email">Tu correo</label><input id="apu-email" type="email" autocomplete="email" maxlength="160"></div>
         <div class="field" data-apu-con hidden><label for="apu-unidad" data-i18n="apu.f.unidad">Qué quieres apadrinar</label><select id="apu-unidad"><option value="" data-i18n="apu.f.unidad.cual">Todavía no sé</option></select></div>
         <div class="field" data-apu-con hidden><label for="apu-cant" data-i18n="apu.f.cant">Cuántas</label><input id="apu-cant" type="number" min="1" max="50" value="1"></div>
-        <label class="ally-check cf-datos"><input type="checkbox" id="apu-priv"> <span><span data-i18n="apu.f.priv">Acepto que Give&amp;Grow use mis datos para avisarme cuando abra el aporte mensual, según la</span> <a href="#privacidad" data-i18n="apu.f.priv.link">Política de Privacidad</a></span></label>
+        <label class="ally-check cf-datos"><input type="checkbox" id="apu-priv"> <span><span data-i18n="apu.f.priv">Acepto que Give&amp;Grow use mis datos para avisarme cuando abra el apadrinamiento, según la</span> <a href="#privacidad" data-i18n="apu.f.priv.link">Política de Privacidad</a></span></label>
         <input type="text" id="apu-web2" tabindex="-1" autocomplete="off" aria-hidden="true" class="apu-trampa">
         <button type="submit" class="btn btn-g" id="apu-enviar" data-i18n="apu.f.enviar">Avísame</button>
         <p class="rg-msg" id="apu-msg" role="status" aria-live="polite"></p>
@@ -2222,7 +2225,7 @@
       <div>
       <span class="ey rv" data-i18n="brig.ey">Brigada de atención a emergencia</span>
       <h1 class="h-sec rv" data-i18n="brig.t">Terremoto del 10 de agosto. La brigada salió el 24 de agosto de 2026.</h1>
-      <p class="lead rv d1" data-i18n="brig.lead">Un sismo de magnitud 7,4 con epicentro en el Chocó golpeó el occidente del país. El 24 de agosto de 2026 la brigada salió hacia la zona afectada, para entregar junto a las fundaciones que ya trabajaban en cada territorio. Esta página es el informe de lo que se hizo y de lo que sigue: las actas firmadas de las entregas se publican aquí y en el rastreo cuando estén revisadas.</p>
+      <p class="lead rv d1" data-i18n="brig.lead">Un sismo de magnitud 7,4 con epicentro en el Chocó golpeó el occidente del país. El 24 de agosto de 2026 la brigada salió hacia la zona afectada, para entregar junto a las fundaciones que ya trabajaban en cada territorio.</p>
       </div>
       <!-- Foto de la brigada (12 oct 2026): sin personas. Consentimiento en
            ops/consentimientos-medios.json, «brigada-terremoto-2026-08». -->
@@ -2257,7 +2260,7 @@
         <p class="hizo-n" data-i18n="hizo.brig.n">12,5 t</p>
         <p class="hizo-q" data-i18n="hizo.brig.q">de ayuda despachadas tras el sismo</p>
         <p class="hizo-c" data-i18n="hizo.brig.c">Agosto, según el inventario de carga de la brigada.</p>
-        <p class="brig-est-p" data-i18n="brig.est.p">En esos días la brigada entregó ayuda humanitaria en Guática, Armenia, Cartago, Ansermanuevo y la vereda Maracaibo, en Argelia. Cuando las actas firmadas estén revisadas, la cifra pasará a ser la suma de las actas, y explicaremos cualquier diferencia. Las actas se publican aquí y en el rastreo cuando estén revisadas.</p>
+        <p class="brig-est-p" data-i18n="brig.est.p">En esos días la brigada entregó ayuda humanitaria en Guática, Armenia, Cartago, Ansermanuevo y la vereda Maracaibo, en Argelia. Cuando las actas firmadas estén revisadas, la cifra pasará a ser la suma de las actas, y explicaremos cualquier diferencia. Esta página es el informe de lo que se hizo y de lo que sigue: las actas firmadas de las entregas se publican aquí y en el rastreo cuando estén revisadas.</p>
         <p class="brig-est-p" data-i18n="brig.est.sigue">Desde entonces seguimos entregando y acompañando. Empezó la reconstrucción de tres viviendas: está en curso y todavía no tiene fechas de terminación. Mira Mi Casa, que nació después del sismo, ya no recibe casas nuevas.</p>
       </div>
       <div class="rv d2">
@@ -3037,8 +3040,8 @@
     <div class="wrap">
       <span class="ey rv" data-i18n="contacto.ey">Contacto</span>
       <h1 class="h-sec rv" data-i18n="contacto.t">Hablemos.</h1>
-      <div class="grid g2 rv d1" style="margin-top:26px">
-        <form id="cf" data-submit="formSend(event)" novalidate>
+      <div class="grid g2" style="margin-top:26px">
+        <form id="cf" class="rv d1 espera-app" data-submit="formSend(event)" novalidate>
           <div class="field"><label for="cf-name" data-i18n="form.name">Nombre</label><input type="text" id="cf-name" maxlength="120" autocomplete="name"></div>
           <div class="field"><label for="cf-email" data-i18n="form.email">Correo</label><input type="email" id="cf-email" maxlength="200" autocomplete="email" required></div>
           <div class="field"><label for="cf-tel" data-i18n="form.tel">Celular o WhatsApp</label><input type="tel" id="cf-tel" maxlength="40" autocomplete="tel" required></div>
@@ -3048,7 +3051,7 @@
           <button type="submit" class="btn btn-g" id="cf-btn" data-i18n="form.send">Enviar mensaje</button>
           <p id="cf-note" role="status" aria-live="polite" style="margin-top:12px;font-size:14px;display:none"></p>
         </form>
-        <div class="card">
+        <div class="card rv d1">
           <p><strong data-i18n="contacto.email">Correo</strong><br><a class="cinf-enlace" href="mailto:contacto@thegiveandgrowproject.org">contacto@<wbr>thegiveandgrowproject.org</a></p>
           <p><strong data-i18n="contacto.phone">WhatsApp</strong><br><a class="cinf-enlace" href="https://wa.me/573153305028">+57 315 330 5028</a></p>
           <p><strong data-i18n="contacto.loc">Ubicación</strong><br>Medellín, Colombia</p>
@@ -3621,7 +3624,7 @@
           </div>
           <a class="btn btn-g mb-ir" id="mb-ir" href="/pago/metodo?monto=50000" data-i18n="membres.cta.btn">Continuar a registrar tu tarjeta</a>
           <p class="mb-ayuda" data-i18n="membres.cta.verif">Mientras tu membresía esté vigente, un comercio aliado puede comprobarla en thegiveandgrowproject.org/verificar escribiendo su código o tu número de cédula, si lo registraste al pagar. Solo ve tu nombre de pila, la inicial de tu apellido, tu nivel y si está vigente.</p>
-          <p class="mb-ayuda" data-i18n="membres.cta.calc2">¿Quieres ver antes tu beneficio tributario? Usa el calculador.</p>
+          <p class="mb-ayuda"><span data-i18n="membres.cta.calc2">¿Quieres ver antes tu beneficio tributario? Usa</span> <a class="cinf-enlace" href="/donar?f=m" data-i18n="membres.cta.calc2.a">la calculadora</a>.</p>
         </div>
         <!-- La franja, al lado del botón y no debajo (27 dic 2026): en computador
              llena la columna de la izquierda; en el celular sigue al formulario. -->

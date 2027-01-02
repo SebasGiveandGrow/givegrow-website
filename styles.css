@@ -293,6 +293,17 @@ h2.h-sec{font-size:var(--fs-sec);max-width:24ch;margin-bottom:14px}
 /* reveal */
 .rv{opacity:0;transform:translateY(22px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
 .rv.in{opacity:1;transform:none}
+/* EL PRIMER BLOQUE DE CADA PÁGINA NACE VISIBLE (31 dic 2026). Lo de `.entra`,
+   aquí abajo, solo se hizo en la portada: en más de 25 páginas internas el
+   titular y los botones seguían esperando a app.js. En /donar, con red lenta,
+   la página se pintaba a los 2,1 s y el titular salía a los 3,4 s. Lo de más
+   abajo conserva su entrada. `:where` para pesar lo mismo que `.rv` y no
+   quitarle el transform ni la transición a nadie.
+   Los formularios y la hoja de membresía SÍ esperan a app.js: sin él, «Enviar»
+   recarga la página y borra lo escrito —una queja, por ejemplo— sin avisar.
+   `.espera-app` va en la columna del formulario de Contacto y no en las dos: el
+   correo y el WhatsApp de al lado sirven aunque app.js no llegue. */
+:where(.page>section:first-of-type) .rv:not(:where(.mb-hoja,form,.espera-app)){opacity:1;transform:none}
 .d1{transition-delay:.08s}.d2{transition-delay:.16s}.d3{transition-delay:.24s}
 /* LO QUE SE VE AL ABRIR NO DEPENDE DE app.js (pulido visual, 7 oct 2026).
    `.rv` arranca en opacidad 0 y solo aparece cuando app.js lo observa: en un
@@ -313,6 +324,8 @@ h2.h-sec{font-size:var(--fs-sec);max-width:24ch;margin-bottom:14px}
 .hero-bg img{width:100%;height:100%;object-fit:cover;object-position:center 58%;filter:brightness(.92)}
 .hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(var(--hero-velo),.82) 0%,rgba(var(--hero-velo),.5) 48%,rgba(var(--hero-velo),.1) 100%)}
 .hero-eyebrow{font-size:var(--fs-eyebrow);letter-spacing:var(--tr-eyebrow);text-transform:uppercase;color:var(--brote);font-weight:800;margin-bottom:18px}
+/* El NIT baja entero al segundo renglón: su guion es un punto de corte. */
+.hero-nit{white-space:nowrap}
 .hero h1{font-size:var(--fs-h1);line-height:var(--lh-tight);letter-spacing:var(--tr-display);max-width:14ch;margin-bottom:22px}
 .hero h1 em{color:var(--brote)}
 .hero-lead{font-weight:400;font-size:var(--fs-lead);line-height:1.45;max-width:46ch;text-wrap:pretty;color:var(--on-dark);margin-bottom:34px}
@@ -535,7 +548,10 @@ input[type=range]{width:100%;accent-color:var(--brote);margin:8px 0 4px}
    medía 159 px (roto desde el 30 sep 2026, visto el 14 oct). */
 .faq-q .pm{color:var(--acc-2);font-size:24px;transition:transform .2s;padding:0;max-width:none}
 .faq-item.open .faq-q .pm{transform:rotate(45deg)}
-.faq-a{max-height:0;overflow:hidden;transition:max-height .3s var(--ease)}
+/* Cerrada va `hidden` para que el tabulador no entre en enlaces que no se ven. Al
+   cerrar espera a que termine el movimiento; al abrir, no espera. */
+.faq-a{max-height:0;overflow:hidden;visibility:hidden;transition:max-height .3s var(--ease),visibility 0s .3s}
+.faq-item.open .faq-a{visibility:visible;transition-delay:0s}
 .faq-a-in{padding:0 0 20px;color:var(--mu);font-size:var(--fs-15)}
 
 /* ===== ALMA — panel lateral =====
@@ -1104,6 +1120,8 @@ html[data-marca="mmc"] .hero-cred{display:none}
 .btn-nav{display:inline-flex;align-items:center;min-height:44px;background:var(--g);color:var(--on-dark);padding:9px 20px;border-radius:999px;font-weight:700;font-size:var(--fs-14);white-space:nowrap;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
 .btn-nav:hover{background:var(--gm)}
 @media (max-width:600px){.btn-nav{padding:8px 14px;font-size:var(--fs-13)}}
+/* A 320 px la barra pedía 360 y el botón del menú quedaba cortado por el borde. */
+@media (max-width:350px){#nav .nav-in{padding:0 12px;gap:8px}#nav .nav-actions{gap:4px}#nav .btn-nav{padding:8px 10px}}
 /* SEGUNDO BOTÓN DE LA BARRA: quien necesita, al lado de quien da y con el
    mismo tamaño. Va en contorno para que «Donar» siga siendo el principal.
    Solo donde cabe: por debajo de 1240 px la barra ya va justa y el enlace
@@ -1743,6 +1761,14 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 .confianza li{display:flex;align-items:flex-start;gap:8px}
 /* El punto, a la altura de la PRIMERA línea: la del certificado se parte en dos. */
 .confianza li::before{content:"";width:5px;height:5px;margin-top:.6em;border-radius:50%;background:var(--brote);flex:0 0 auto}
+/* EL HUECO DE LA TIRA, RESERVADO (31 dic 2026). app.js la copia a los ~3 s con
+   red lenta y la calculadora bajaba 165 px bajo el dedo de quien ya escogía el
+   monto. Es el alto que ocupa con su margen (`flow-root` lo deja dentro), medido
+   en español e inglés de 360 a 1280: si cambia su texto, se vuelve a medir. */
+.don-panel [data-tira]{display:flow-root;min-height:115px}
+@media (max-width:620px),(min-width:760px){.don-panel [data-tira]{min-height:136px}}
+@media (max-width:420px){.don-panel [data-tira]{min-height:165px}}
+@media (max-width:511px){html[lang="en"] .don-panel [data-tira]{min-height:165px}}
 /* La misma tira fuera del vidrio (17 oct 2026), junto a los demás botones que
    llevan a Donar: cajas finales, brigada, Mira Mi Casa y la ficha. Sobre papel
    toma la tinta y el filete del papel. El punto va en --acc y no en --g: --acc
@@ -2455,9 +2481,9 @@ html[data-theme="dark"] .map-fchip.on{background:var(--gm);border-color:var(--gm
    decoración. */
 .ev-lista{display:flex;flex-direction:column;gap:28px;margin-top:26px}
 .ev-item{padding-top:18px;border-top:2px solid var(--g)}
-.ev-cab{display:flex;justify-content:space-between;gap:12px;font-size:var(--fs-12);font-weight:700;
+.ev-cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:var(--fs-12);font-weight:700;
   letter-spacing:.1em;text-transform:uppercase;color:var(--mu);font-variant-numeric:tabular-nums}
-.ev-num{color:var(--acc)}
+.ev-num{color:var(--acc);white-space:nowrap}
 .ev-sector{font-family:var(--font-display);font-weight:700;font-size:var(--fs-h4);
   letter-spacing:-.01em;margin:10px 0 0}
 .ev-lugar{font-family:"Inter",sans-serif;font-weight:400;font-size:var(--fs-15);color:var(--ink-soft)}
@@ -3533,12 +3559,14 @@ section[tabindex="-1"]:focus{ outline:none }
 .pm-cifra-u{display:block;margin-top:8px;font-size:var(--fs-14);color:var(--mu)}
 .pm-dl{margin:12px 0 0;border-top:1px solid var(--bd)}
 .pm-dl dd{overflow-wrap:anywhere}
+/* El valor que no cabe al lado baja a su propia línea: todos a la izquierda. */
+@media(max-width:520px){.pm-dl dd{text-align:left}}
 .pm-cambiar{margin:0}
 .pm-form{margin-top:26px;display:flex;flex-direction:column;max-width:none}
 .pm-paso{display:grid;grid-template-columns:32px minmax(0,1fr);gap:4px 14px;align-items:start}
 .pm-paso + .pm-paso,.pm-paso-sig{margin-top:26px;padding-top:22px;border-top:1px solid var(--bd)}
-.pm-n{grid-row:span 2;width:32px;height:32px;border-radius:50%;background:var(--g);color:var(--on-dark);
-  font-family:var(--font-display);font-weight:800;font-size:var(--fs-14);display:flex;align-items:center;justify-content:center}
+/* Un numeral sin disco, como los de los demás procesos del sitio. */
+.pm-n{grid-row:span 2;margin-top:4px;font-family:var(--font-display);font-weight:600;font-size:var(--fs-17);line-height:1.3;color:var(--acc)}
 .pm-paso-t{margin:4px 0 0;font-family:"Inter",sans-serif;font-size:var(--fs-17);font-weight:700;letter-spacing:var(--tr-heading);color:var(--ink)}
 .pm-paso-p{margin:0;font-size:var(--fs-14);color:var(--mu);line-height:1.5}
 .pm-campos{grid-column:2;display:flex;flex-direction:column;gap:12px;margin-top:14px}
@@ -3713,6 +3741,7 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 /* ===== APADRINAMIENTO POR UNIDAD DE IMPACTO (#apadrinamiento, 0054) =====
    Solo tokens existentes: funciona de día y de noche sin reglas propias.
    La cifra del costo va en Unbounded porque es el dato que decide. */
+.apu-pend{margin:0 0 14px}
 .apu-calc{margin:20px 0 26px;max-width:420px}
 .apu-calc label{display:block;font-weight:700}
 .apu-calc .mu{font-size:var(--fs-14);margin:2px 0 8px}
@@ -3774,7 +3803,7 @@ html[data-theme="dark"] .sf-puerta-f{background:var(--acc);color:var(--ink-deep)
 #pry-perm .pry-cab{display:none}
 .pry-vacio p{margin:0;color:var(--ink-soft)}
 @media(max-width:759px){.pry-vacio .pry-acc{margin-top:16px}}
-[data-pry-id]{scroll-margin-top:calc(var(--nav-h,72px) + 16px)}
+[data-pry-id],#apu-interes{scroll-margin-top:calc(var(--nav-h,72px) + 16px)}
 [data-pry-id]:focus{outline:none}
 .pry-p[tabindex]:focus-visible{border-radius:12px}
 .pry-nota{margin-top:20px;font-size:var(--fs-14);max-width:70ch}
@@ -4469,4 +4498,6 @@ html[data-theme="dark"] .calc.cinf-pago{background:var(--surface);border:1px sol
 /* Palabras sueltas al final de un renglón. */
 .inf-lado h2,.inf-fila dt,.hizo-q,.pry-cifra span{text-wrap:balance}
 :is(#page-transparencia,#page-proyectos,#page-origen,#page-impacto) :is(p,dd){text-wrap:pretty}
+/* `text-wrap` también decide si el renglón se parte: la línea de arriba le ganaba al `nowrap` del NIT. */
+#page-transparencia .inf-nit{text-wrap:nowrap}
 @media screen{#page-transparencia .inf-wrap{padding-bottom:32px}}

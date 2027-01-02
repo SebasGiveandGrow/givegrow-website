@@ -244,7 +244,7 @@ function irAPagar(){
 /* ---------- retorno del checkout: /gracias ----------
    Wompi vuelve con SU id, no con nuestra guía. El Worker traduce uno en otra y
    devuelve NUESTRO estado, que es el que trae el webhook. */
-var GRACIAS = { id:null, guia:null, intentos:0, timer:null, d:null };
+var GRACIAS = { id:null, guia:null, intentos:0, timer:null, d:null, perdida:false, agotada:false };
 /* La membresia de PayPal que vuelve por `?sub=`: lo que respondio el servidor
    (`d`), si ya se pidio, y cuantas veces. Se guarda para repintarla al cambiar
    de idioma sin volver a preguntar: la respuesta trae el programa en los dos. */
@@ -280,8 +280,9 @@ function graciasFijo(){
             : null;
   if (!clave){
     /* Un aporte ya pintado se repinta entero: el cambio de idioma acaba de
-       devolverle el título de «confirmando». */
-    if (GRACIAS.d) graciasPinta(GRACIAS.d);
+       devolverle el título de «confirmando». Y lo mismo si no se encontró. */
+    if (GRACIAS.perdida) graciasPerdida();
+    else if (GRACIAS.d) graciasPinta(GRACIAS.d);
     return false;
   }
 
@@ -374,24 +375,54 @@ function graciasArranca(){
 }
 
 function graciasConsulta(){
-  var url = GRACIAS.id ? ("/api/gracias?id=" + encodeURIComponent(GRACIAS.id))
-          : GRACIAS.guia ? ("/api/aporte/" + encodeURIComponent(GRACIAS.guia)) : null;
+  /* Si la pasarela no contesta y este navegador guardó la guía al salir a pagar,
+     se le pregunta a nuestra base, que sí la tiene: por turnos, una vez a cada
+     una. Así ve su número aunque el pago siga sin confirmarse. */
+  var porGuia = !!GRACIAS.guia && (!GRACIAS.id || GRACIAS.porGuia);
+  var url = porGuia ? ("/api/aporte/" + encodeURIComponent(GRACIAS.guia))
+          : GRACIAS.id ? ("/api/gracias?id=" + encodeURIComponent(GRACIAS.id)) : null;
   if (!url){ graciasPerdida(); return; }
 
-  fetch(url).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+  /* «NO EXISTE» Y «NO PUDE PREGUNTAR» NO SON LO MISMO (31 dic 2026). Un 500 o un
+     corte de señal le decía «No encontramos esa transacción» a quien acababa de
+     pagar, y ahí se quedaba. Solo un 404 o un 400 lo afirman; lo demás se vuelve
+     a preguntar. */
+  fetch(url).then(function(r){
+    if ((r.status === 404 || r.status === 400) && !(porGuia && GRACIAS.id)) return null;
+    if (!r.ok) throw 0;
+    return r.json();
+  }).then(function(d){
     if (!d){ graciasPerdida(); return; }
-    graciasPinta(d);
     var cerrado = ["aprobada","rechazada","error","en_distribucion","entregada"].indexOf(d.estado) >= 0;
-    GRACIAS.intentos++;
-    /* Diez intentos cada 3 s ≈ 30 s. Pasado eso no se insiste: se le dice al
-       donante qué hacer con su guía en vez de dejarlo mirando una rueda. */
-    if (!cerrado && GRACIAS.intentos < 10){
-      GRACIAS.timer = setTimeout(graciasConsulta, 3000);
-    } else if (!cerrado){
-      var nota = document.getElementById("gracias-nota");
-      if (nota){ nota.style.display=""; nota.textContent = t("gracias.slow"); }
+    /* Por la guía guardada solo se enseña el número: que el pago quedó, o que no,
+       lo dice la consulta por su id. La guardada podría ser de otro aporte. */
+    if (porGuia && GRACIAS.id){
+      GRACIAS.porGuia = false;
+      if (!cerrado) graciasPinta(d);
+      graciasOtraVez();
+      return;
     }
-  }).catch(function(){ graciasPerdida(); });
+    graciasPinta(d);
+    if (!cerrado) graciasOtraVez();
+  }).catch(function(){ GRACIAS.porGuia = !GRACIAS.porGuia; graciasOtraVez(); });
+}
+
+/* Diez intentos cada 3 s ≈ 30 s. Pasado eso no se insiste: se le dice al donante
+   qué hacer en vez de dejarlo mirando una rueda. «Guarda tu número de guía» solo
+   si lo tiene en pantalla. La nota lleva `data-i18n` para cambiar de idioma con
+   el resto de la página. */
+function graciasOtraVez(){
+  if (++GRACIAS.intentos < 10){ GRACIAS.timer = setTimeout(graciasConsulta, 3000); return; }
+  /* Ya no se consulta más: fuera la frase de «se actualiza sola». La clave va en
+     el elemento para que no vuelva al cambiar de idioma. */
+  GRACIAS.agotada = true;
+  var pp = document.getElementById("gracias-p");
+  if (pp){ pp.setAttribute("data-i18n", "gracias.lead.fin"); pp.textContent = t("gracias.lead.fin"); }
+  var nota = document.getElementById("gracias-nota"); if (!nota) return;
+  var clave = GRACIAS.d && GRACIAS.d.guia ? "gracias.slow" : "gracias.slow.sin";
+  nota.style.display = "";
+  nota.setAttribute("data-i18n", clave);
+  nota.textContent = t(clave);
 }
 
 /* «Intentar de nuevo»: /donar con lo que la persona había elegido, para que el
@@ -484,11 +515,12 @@ function graciasPinta(d){
     if (pp) pp.textContent = t("gracias.no.p");
   } else {
     if (tt) tt.textContent = t("gracias.t");
-    if (pp) pp.textContent = t("gracias.lead");
+    if (pp) pp.textContent = t(GRACIAS.agotada ? "gracias.lead.fin" : "gracias.lead");
   }
 }
 
 function graciasPerdida(){
+  GRACIAS.perdida = true;
   var tt = document.getElementById("gracias-t");
   var pp = document.getElementById("gracias-p");
   if (tt) tt.textContent = t("gracias.lost.t");
@@ -539,6 +571,9 @@ function miBruto(neto){
   return Math.ceil(((neto / 0.965 + 0.30) / 0.946) * 100) / 100;
 }
 
+/* Dólares con centavos y el decimal de cada idioma: US$13,40 y US$13.40. */
+function miNum(n, dec){ return n.toLocaleString(lang === "en" ? "en-US" : "es-CO", { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+
 function miCubre(){
   var c = document.getElementById("mif-cubre");
   return !!(c && c.checked);
@@ -571,15 +606,15 @@ function miCalcula(){
   if (miCubre()){
     out.textContent = t("mi.calc.cubre")
       .replace("{nivel}", miNivel(cargo))
-      .replace("{cargo}", "$" + cargo.toFixed(2))
-      .replace("{neto}", "$" + miNeto(cargo).toFixed(2));
+      .replace("{cargo}", "US$" + miNum(cargo, 2))
+      .replace("{neto}", "US$" + miNum(miNeto(cargo), 2));
     return;
   }
   var neto = miNeto(usd);
   out.textContent = t("mi.calc")
     .replace("{nivel}", miNivel(usd))
-    .replace("{neto}", "$" + neto.toFixed(2))
-    .replace("{pct}", ((usd - neto) / usd * 100).toFixed(1));
+    .replace("{neto}", "US$" + miNum(neto, 2))
+    .replace("{pct}", miNum((usd - neto) / usd * 100, 1));
 }
 
 function miSubmit(ev){
