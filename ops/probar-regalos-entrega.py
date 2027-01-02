@@ -456,7 +456,8 @@ for llamadas in (2, 2, 6):
           "%d a la vez: 14 pedidos con una fila cada uno, y ninguna reserva suelta (%d, máx %s)" % (llamadas, len(p), max(p.values() or [0])))
 linea(tanda().get("correos") == 0, "y otra llamada no manda nada")
 linea(hoy("correos_fallidos") == 0 and pedir("/api/admin/correos?estado=por_atender")[1].get("total") == 0,
-      "el fallo de antes ya no cuenta en «Hoy» ni en Sistema › Correos (%s)" % hoy("correos_fallidos"))
+      "el fallo de antes ya no cuenta en «Hoy» ni en Sistema › Correos (%s)" % (
+          sql("SELECT c.etiqueta, c.guia, c.error FROM correos c WHERE c.resultado = 'fallo' AND c.id NOT IN (SELECT correo_id FROM correos_resueltos)") or 0))
 f = bitacora()
 linea(MIXTO not in por_pedido(f) and POSTERIOR not in por_pedido(f), "ni el mixto ni el posterior recibieron «Tus regalos llegaron»")
 linea([x["para"] for x in f if x["guia"] == BOLSA] == ["bolsa@example.com"], "quien aportó a la bolsa común sí, en su correo")
