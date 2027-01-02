@@ -40431,32 +40431,50 @@ textarea { font-size: 16px }
    volver con el botón de atrás.
 
    Gramática de siempre: papel, reglas finas de 1 px, filete de color a la
-   izquierda para lo que pide atención. Sin sombras, sin píldoras de color. */
+   izquierda para lo que pide atención. Sin sombras, sin píldoras de color.
+
+   LA MESA Y EL ARCHIVADOR (2 ene 2027). Menú y trabajo eran del mismo papel y
+   no se sabía dónde terminaba uno. El menú es ahora verde tinta, y la sección
+   abierta es una PESTAÑA DE PAPEL que llega hasta el borde y se une con la
+   hoja donde se trabaja. Lo demás de la pantalla sigue una regla: un solo
+   botón lleno a la vez (ver «LOS BOTONES»). */
 .pn-body{overflow-x:hidden}
 .pn-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pn-saltar{position:absolute;left:-999px;top:8px;z-index:400;background:var(--surface);color:var(--acc);padding:8px 12px;border:1px solid var(--bd);border-radius:6px;font-size:var(--fs-14)}
 .pn-saltar:focus{left:8px}
-.pn-app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.pn-app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
 
 /* La barra lateral. Un <div> con role y no un <nav>: la hoja del sitio fija
    TODO <nav> arriba de la ventana (es la barra del sitio público). */
-.pn-lado{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--surface);
-  border-right:1px solid var(--bd);padding:18px 0 28px}
-.pn-marca{display:block;padding:0 22px 16px;margin:0 0 6px;border-bottom:1px solid var(--bds);text-decoration:none}
-.pn-marca b{display:block;font-family:var(--font-display);font-weight:700;font-size:var(--fs-16);color:var(--g);letter-spacing:-.01em}
-.pn-marca span{display:block;font-size:var(--fs-12);color:var(--mu);margin-top:2px}
-.pn-grupo{padding:10px 0 2px}
-.pn-gt{margin:0;padding:0 22px 5px;font-size:var(--fs-11);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mu)}
-.pn-it{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 22px 6px 20px;
-  border-left:2px solid transparent;font-size:var(--fs-14);color:var(--ink-soft);text-decoration:none;line-height:1.35}
-.pn-it:hover{color:var(--ink);background:var(--bg)}
-.pn-it.on{border-left-color:var(--g);color:var(--g);font-weight:600;background:var(--bg)}
-.pn-it:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.pn-it.fuera{font-size:var(--fs-13);color:var(--mu)}
+.pn-lado{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--ink-deep);padding:20px 0 28px;
+  scrollbar-width:thin;scrollbar-color:var(--on-dark-line) transparent}
+.pn-marca{display:block;padding:0 20px 18px;margin:0;text-decoration:none}
+.pn-marca b{display:block;font-family:var(--font-display);font-weight:700;font-size:var(--fs-16);color:var(--on-dark);letter-spacing:-.01em}
+.pn-marca span{display:block;font-size:var(--fs-12);color:var(--on-dark-3);margin-top:2px}
+.pn-marca:focus-visible{outline:2px solid var(--brote);outline-offset:-2px}
+.pn-grupo{padding:8px 0 2px}
+.pn-gt{margin:0;padding:0 20px 5px;font-size:var(--fs-11);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--on-dark-3)}
+/* La pestaña: redonda solo del lado del menú; por el otro se funde con el papel. */
+.pn-it{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-left:10px;padding:7px 14px 7px 10px;
+  border-radius:8px 0 0 8px;font-size:var(--fs-14);color:var(--on-dark-2);text-decoration:none;line-height:1.35;
+  transition:background-color .14s,color .14s}
+.pn-it:hover{color:var(--on-dark);background:var(--on-dark-fill-2)}
+.pn-it.on{color:var(--gd);font-weight:700;background:var(--bg)}
+.pn-it:focus-visible{outline:2px solid var(--brote);outline-offset:-2px}
+.pn-it.on:focus-visible{outline-color:var(--acc)}
+.pn-it.fuera:not(.on){font-size:var(--fs-13);color:var(--on-dark-3)}
+/* Los dibujos solo en «Diario» y en la barra de abajo del celular: son los
+   mismos, para que la mano aprenda un solo juego. Más dibujos no ayudan. */
+.pn-ic{flex:0 0 auto;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pn-it .pn-ic{margin-right:-1px;opacity:.82}
+.pn-it.on .pn-ic{opacity:1}
+.pn-diario .pn-it{justify-content:flex-start}
+.pn-diario .pn-it>.pn-n{margin-left:auto}
 /* .pn-it pone display:flex y eso le gana al [hidden] del navegador. */
 .pn-it[hidden]{display:none}
 /* «Sin usar todavía», al final y aparte: no es un grupo ni un pendiente. */
-.pn-sinusar{justify-content:flex-start;gap:0;margin-top:8px;padding-top:12px;padding-bottom:12px;border-top:1px solid var(--bds);font-size:var(--fs-13);color:var(--mu)}
+.pn-sinusar{justify-content:flex-start;gap:0;margin-top:10px;font-size:var(--fs-13)}
+.pn-sinusar:not(.on){color:var(--on-dark-3)}
 .pn-sinusar span{white-space:pre}
 .hr-lista{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--bd)}
 .hr-lista li{display:flex;gap:8px 20px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--bds)}
@@ -40466,19 +40484,22 @@ textarea { font-size: 16px }
 .hr-lista p{margin:2px 0 0;font-size:var(--fs-14);color:var(--mu);max-width:68ch}
 .hr-lista .pn-b2{flex:0 0 auto}
 /* El contador solo aparece cuando hay algo esperando: un cero dibujado es ruido. */
-.pn-n{font-size:var(--fs-11);font-weight:700;min-width:22px;text-align:center;padding:1px 7px;border-radius:999px;
-  background:var(--gl);color:var(--gd);font-variant-numeric:tabular-nums;line-height:1.5}
+.pn-n{font-size:var(--fs-12);font-weight:600;min-width:22px;text-align:center;padding:1px 7px;border-radius:999px;
+  color:var(--on-dark-3);font-variant-numeric:tabular-nums;line-height:1.5}
 .pn-n:empty{display:none}
-.pn-n.urge{background:var(--amberl);color:var(--err)}
+.pn-it.on .pn-n{color:var(--gd)}
+/* Solo lo urgente lleva fondo: con todos pintados no se veía cuál. */
+.pn-n.urge,.pn-it.on .pn-n.urge{background:var(--amberl);color:var(--err);font-weight:700}
 /* EL MENÚ CORTO (18 dic 2026). Arriba, «Diario»: lo de todos los días, siempre
    a la vista. Debajo, los grupos de siempre se pliegan con su nombre; plegado,
    el grupo muestra la suma de lo que espera dentro (sin contar lo que ya se ve
    en «Diario») y en rojo si algo es urgente, para que nada quede escondido. */
-.pn-diario{padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--bds)}
-.pn-gb{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:7px 22px 6px;border:0;background:none;
+.pn-diario{padding:0 0 12px;margin-bottom:6px;border-bottom:1px solid var(--on-dark-line)}
+.pn-diario .pn-gt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.pn-gb{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:7px 14px 6px 20px;border:0;background:none;
   font-family:inherit;text-align:left;cursor:pointer}
-.pn-gb:hover{color:var(--ink)}
-.pn-gb:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.pn-gb:hover{color:var(--on-dark)}
+.pn-gb:focus-visible{outline:2px solid var(--brote);outline-offset:-2px}
 .pn-gb>span:first-child{flex:1 1 auto;min-width:0}
 .pn-gb .pn-n{letter-spacing:0;text-transform:none}
 .pn-gb[aria-expanded="true"] .pn-n{display:none}
@@ -40486,33 +40507,44 @@ textarea { font-size: 16px }
 .pn-gb::after{content:"";flex:0 0 auto;width:6px;height:6px;margin:0 2px 2px 4px;border-right:1.5px solid currentColor;
   border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s var(--ease)}
 .pn-gb[aria-expanded="true"]::after{transform:rotate(45deg)}
-@media (pointer:coarse){ .pn-gb,.pn-lado .pn-it,.pn-barra .pn-menu,#pn-lado-x{min-height:44px} }
+@media (pointer:coarse){ .pn-gb,.pn-lado .pn-it,#pn-lado-x{min-height:44px} }
 @media (prefers-reduced-motion:reduce){ .pn-gb::after{transition:none} }
 
 .pn-cuerpo{min-width:0;display:flex;flex-direction:column}
-.pn-barra{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;padding:10px 40px;
-  background:var(--bg);border-bottom:1px solid var(--bd);min-height:58px}
+.pn-barra{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:12px;padding:10px 40px;
+  background:var(--bg);border-bottom:1px solid var(--bds);min-height:58px}
 #buscador{display:flex;gap:8px;align-items:center;flex:1 1 auto;min-width:0;max-width:560px;margin:0}
-#buscador input{flex:1 1 auto;min-width:0;padding:8px 12px;border:1px solid var(--bd);border-radius:7px;
-  font:inherit;font-size:var(--fs-16);background:var(--surface);color:var(--ink)}
+#buscador input{flex:1 1 auto;min-width:0;padding:8px 12px;border:1px solid var(--bd);border-radius:8px;
+  font:inherit;font-size:var(--fs-16);background:var(--surface);color:var(--ink);transition:border-color .14s,box-shadow .14s}
+#buscador input:hover{border-color:var(--mu)}
+#buscador input:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px var(--gl)}
 .pn-quien{margin:0 0 0 auto;font-size:var(--fs-13);color:var(--mu);white-space:nowrap}
-.pn-barra .pn-menu.copy{display:none;flex:0 0 auto;white-space:nowrap}
-.pn-cont{padding:28px 40px 96px;max-width:1240px;width:100%}
+.pn-cont{padding:26px 40px 96px;max-width:1240px;width:100%}
 .pn-cont:focus{outline:none}
 #busca-res:empty{display:none}
 #busca-res{margin:0 0 26px}
 
 /* La cabecera de cada sección: de qué área es, cómo se llama, para qué sirve
    en una línea, y su acción principal a la derecha. */
-.pn-cab{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;align-items:end;
-  padding:0 0 16px;margin:0 0 22px;border-bottom:1px solid var(--bd)}
+.pn-cab{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;align-items:end;padding:0;margin:0 0 18px}
+/* El área ya la dice la pestaña del menú. Queda para el lector de pantalla y
+   para el papel, donde no hay menú. */
 .pn-cab-ey{grid-column:1 / -1;margin:0 0 4px;font-size:var(--fs-12);font-weight:700;letter-spacing:var(--tr-eyebrow);
   text-transform:uppercase;color:var(--acc)}
+@media screen{ .pn-cab-ey{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap} }
 .pn-cab h1{grid-column:1;margin:0;font-size:var(--fs-h3);line-height:var(--lh-heading);letter-spacing:var(--tr-heading)}
 .pn-cab h1:focus{outline:none}
-.pn-cab-linea{grid-column:1;margin:6px 0 0;font-size:var(--fs-15);color:var(--ink-soft);max-width:72ch}
-.pn-cab-meta{grid-column:1;margin:6px 0 0;font-size:var(--fs-13);color:var(--mu)}
+.pn-cab-linea{grid-column:1;margin:5px 0 0;font-size:var(--fs-14);color:var(--mu);max-width:82ch}
+.pn-cab-meta{grid-column:1 / -1;margin:10px 0 0;font-size:var(--fs-13);color:var(--ink-soft)}
 .pn-cab-meta:empty{display:none}
+/* Lo que espera en esta sección: un punto por cola y el color solo en el
+   punto y en la fecha. Una frase roja entera no se lee: se esquiva. */
+.pn-cab-meta .pn-esp{display:inline-flex;align-items:baseline;gap:7px;margin-right:20px}
+.pn-cab-meta .pn-esp::before{content:"";flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--amber);transform:translateY(-1px)}
+.pn-cab-meta .pn-esp.urge{color:inherit;font-weight:400}
+.pn-cab-meta .pn-esp.urge::before{background:var(--err)}
+.pn-cab-meta .pn-esp small{font-size:inherit;color:var(--mu)}
+.pn-cab-meta .pn-esp.urge small{color:var(--err)}
 .pn-cab-meta b{color:var(--ink);font-variant-numeric:tabular-nums}
 .pn-cab-meta .urge{color:var(--err);font-weight:600}
 .pn-cab-acc{grid-column:2;grid-row:2 / span 3;align-self:end;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
@@ -40549,13 +40581,17 @@ textarea { font-size: 16px }
 .fila-mas[open]>summary::after{margin-top:2px;transform:rotate(-135deg)}
 .fila-mas>summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .fila-mas>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.pn-chips{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 14px}
-.pn-chip{appearance:none;display:inline-flex;align-items:baseline;gap:6px;padding:6px 11px;border:1px solid var(--bd);border-radius:7px;
-  background:var(--surface);color:var(--ink-soft);font:inherit;font-size:var(--fs-13);line-height:1.35;cursor:pointer;text-decoration:none}
-.pn-chip b{color:var(--ink);font-variant-numeric:tabular-nums}
-.pn-chip:hover{border-color:var(--acc)}
-.pn-chip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.pn-chip[aria-pressed="true"],.pn-chip[aria-current="page"]{border-color:var(--g);background:var(--gl);color:var(--gd);font-weight:600}
+/* Una sola línea con regla debajo y no ocho cajas: la caja decía «botón» ocho
+   veces y en el celular se partía en tres renglones. Si no caben, se corre. */
+.pn-chips{display:flex;gap:0 22px;margin:0 0 14px;border-bottom:1px solid var(--bd);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.pn-chips::-webkit-scrollbar{display:none}
+.pn-chip{appearance:none;flex:0 0 auto;display:inline-flex;align-items:baseline;gap:6px;padding:7px 0 9px;border:0;border-radius:0;
+  background:none;color:var(--ink-soft);font:inherit;font-size:var(--fs-14);line-height:1.35;white-space:nowrap;cursor:pointer;text-decoration:none;
+  box-shadow:inset 0 0 0 var(--g);transition:box-shadow .16s var(--ease),color .14s}
+.pn-chip b{font-size:var(--fs-12);font-weight:600;color:var(--mu);font-variant-numeric:tabular-nums}
+.pn-chip:hover{color:var(--ink);box-shadow:inset 0 -2px 0 var(--bd)}
+.pn-chip:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.pn-chip[aria-pressed="true"],.pn-chip[aria-current="page"]{color:var(--gd);font-weight:700;box-shadow:inset 0 -2px 0 var(--g)}
 .pn-chip[aria-pressed="true"] b,.pn-chip[aria-current="page"] b{color:inherit}
 .pn-chip.urge b{color:var(--err)}
 @media (pointer:coarse){ .fila-mas>summary,.pn-chip{min-height:44px;align-items:center} }
@@ -40565,13 +40601,23 @@ textarea { font-size: 16px }
    todo lo demás. Peligro (filete rojo): lo que destruye o no se deshace —
    Suprimir, Anular, Descartar, Quitar—. Antes «Suprimir» se veía exactamente
    igual que «Aceptar». Las clases viejas del panel (.copy, .tab, .btn) se
-   alinean aquí a estas tres, sin reescribir cada botón. */
+   alinean aquí a estas tres, sin reescribir cada botón.
+
+   UN SOLO BOTÓN LLENO A LA VEZ (2 ene 2027). «Hoy» mostraba 18 botones verdes
+   macizos: con todos gritando, ninguno era el siguiente paso. Dentro de una
+   lista el primario va teñido y se LLENA cuando la fila tiene el ratón o el
+   foco encima. En la cabecera, el cajón y la pantalla táctil al tocarlo, igual
+   que siempre. */
 .pn-app .copy,.pn-app .tab,.pn-cajon .copy,.pn-b2{appearance:none;display:inline-flex;align-items:center;gap:6px;
   padding:5px 11px;border:1px solid var(--bd);border-radius:7px;background:var(--surface);color:var(--acc);
-  font:inherit;font-size:var(--fs-13);font-weight:600;line-height:1.35;cursor:pointer;text-decoration:none;white-space:nowrap}
+  font:inherit;font-size:var(--fs-13);font-weight:600;line-height:1.35;cursor:pointer;text-decoration:none;white-space:nowrap;
+  transition:background-color .14s,border-color .14s,color .14s,transform .08s}
 .pn-app .copy:hover,.pn-app .tab:hover,.pn-cajon .copy:hover,.pn-b2:hover{border-color:var(--acc)}
 .pn-app .btn,.pn-cajon .btn,.pn-b1{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:8px;
-  font:inherit;font-size:var(--fs-14);font-weight:700;box-shadow:none;transform:none;cursor:pointer;text-decoration:none;line-height:1.3}
+  font:inherit;font-size:var(--fs-14);font-weight:700;box-shadow:none;transform:none;cursor:pointer;text-decoration:none;line-height:1.3;
+  transition:background-color .14s,border-color .14s,color .14s,transform .08s}
+/* Se hunde un punto al pulsarlo: dice «te oí» antes de que conteste el servidor. */
+.pn-b1:active:not(:disabled),.pn-b2:active:not(:disabled),.pn-app .copy:active:not(:disabled),.pn-app .btn:active:not(:disabled),.pn-cajon .btn:active:not(:disabled){transform:translateY(1px)}
 .pn-app .btn:hover,.pn-cajon .btn:hover{transform:none}
 .pn-app .btn-g,.pn-cajon .btn-g,.pn-b1{background:var(--g);color:var(--on-dark);border:1px solid var(--g);box-shadow:none}
 .pn-app .btn-g:hover,.pn-cajon .btn-g:hover,.pn-b1:hover{background:var(--gm);border-color:var(--gm)}
@@ -40581,6 +40627,10 @@ textarea { font-size: 16px }
 .pn-app .pn-peligro:hover,.pn-cajon .pn-peligro:hover{background:var(--amberl);border-color:var(--err)}
 .pn-cajon .pn-b1.pn-peligro{background:var(--err);color:var(--on-dark);border-color:var(--err)}
 .pn-cajon .pn-b1.pn-peligro:hover{background:var(--err);opacity:.92}
+:is(.hoy-it,.ta-grupo li,.tb-t tbody tr,.med-tbl tbody tr) :is(.pn-b1,.btn-g):not(.pn-peligro){background:var(--gl);border-color:transparent;color:var(--gd)}
+:is(.hoy-it,.ta-grupo li,.tb-t tbody tr,.med-tbl tbody tr):is(:hover,:focus-within) :is(.pn-b1,.btn-g):not(.pn-peligro){background:var(--g);border-color:var(--g);color:var(--on-dark)}
+:is(.hoy-it,.ta-grupo li,.tb-t tbody tr,.med-tbl tbody tr) :is(.pn-b1,.btn-g):not(.pn-peligro):hover{background:var(--gm);border-color:var(--gm);color:var(--on-dark)}
+:is(.hoy-it,.ta-grupo li,.tb-t tbody tr) .pn-b2:not(.pn-peligro):not(:hover){border-color:transparent;background:none}
 .pn-app button:disabled,.pn-cajon button:disabled{opacity:.55;cursor:default}
 .pn-app .copy:focus-visible,.pn-app .btn:focus-visible,.pn-cajon button:focus-visible,.pn-b1:focus-visible,.pn-b2:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 
@@ -40658,10 +40708,10 @@ textarea { font-size: 16px }
    Detalle y formularios se abren aquí, al lado de lo que se estaba mirando, y
    no en un window.prompt ni en una caja pintada mil píxeles más abajo («Emitir
    certificado» se abría debajo de la tabla y parecía que no pasaba nada). */
-.pn-velo{position:fixed;inset:0;z-index:300;background:var(--ink);opacity:.24}
+.pn-velo{position:fixed;inset:0;z-index:300;background:var(--ink-deep);opacity:.38;animation:pnVelo .2s ease-out}
 .pn-velo[hidden]{display:none}
 .pn-cajon{position:fixed;top:0;right:0;bottom:0;z-index:310;width:min(560px,100vw);background:var(--surface);
-  border-left:1px solid var(--bd);display:flex;flex-direction:column}
+  display:flex;flex-direction:column;animation:pnEntra .26s var(--ease)}
 .pn-cajon.ancho{width:min(820px,100vw)}
 .pn-cajon[hidden]{display:none}
 .pn-cajon-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:18px 24px 14px;border-bottom:1px solid var(--bd)}
@@ -40683,7 +40733,8 @@ textarea { font-size: 16px }
 .pn-campo>span:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px;font-size:var(--fs-14)}
 .pn-campo>span>input[type=checkbox]{display:inline-block;width:18px;height:18px;margin:0;flex:0 0 auto}
 .pn-campo input:not([type=checkbox]),.pn-campo select,.pn-campo textarea{display:block;width:100%;padding:9px 11px;border:1px solid var(--bd);
-  border-radius:8px;font:inherit;font-size:var(--fs-16);background:var(--bg);color:var(--ink)}
+  border-radius:8px;font:inherit;font-size:var(--fs-16);background:var(--bg);color:var(--ink);transition:border-color .14s,box-shadow .14s}
+.pn-campo :is(input:not([type=checkbox]),select,textarea):focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px var(--gl)}
 .pn-campo textarea{resize:vertical;min-height:90px}
 .pn-campo small{display:block;margin-top:4px;font-size:var(--fs-12);color:var(--mu)}
 .pn-campo.mal input,.pn-campo.mal textarea{border-color:var(--err)}
@@ -40716,11 +40767,14 @@ textarea { font-size: 16px }
 .pn-avisos{position:fixed;left:16px;bottom:18px;z-index:400;display:flex;flex-direction:column;gap:8px;
   align-items:stretch;width:min(480px,calc(100vw - 32px));pointer-events:none}
 .pn-aviso{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:9px;background:var(--ink);color:var(--on-dark);
-  font-size:var(--fs-14);line-height:1.45;white-space:pre-line;pointer-events:auto}
+  font-size:var(--fs-14);line-height:1.45;white-space:pre-line;pointer-events:auto;position:relative;overflow:hidden;animation:pnSube .24s var(--ease)}
 .pn-aviso.error{background:var(--err)}
+/* Cuánto queda para deshacer. Se detiene con el ratón o el foco encima. */
+.pn-aviso i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--brote);transform-origin:left;animation:pnQueda var(--pn-ms,10s) linear forwards}
+.pn-aviso:is(:hover,:focus-within) i{animation-play-state:paused}
 /* Con el menú fijo, al lado de él y no encima. Con el cajón abierto, el menú ya
    está tapado; y en una ventana angosta el aviso sube, para no tapar su pie. */
-@media (min-width:901px){ body:not(:has(#pn-cajon:not([hidden]))) .pn-avisos{left:264px} }
+@media (min-width:901px){ body:not(:has(#pn-cajon:not([hidden]))) .pn-avisos{left:252px} }
 /* --pn-pie es la altura del pie, medida al pintarlo (ver el ResizeObserver de
    #pn-cajon-pie): con tres botones en el celular mide el triple. */
 :root{--pn-pie:0px}
@@ -41073,7 +41127,7 @@ textarea { font-size: 16px }
 .tb-sep{flex:1 1 auto}
 .tb-aviso{border-left:3px solid var(--amber);padding:7px 12px;margin:0 0 10px;font-size:var(--fs-13);background:var(--amberl)}
 .tb-aviso:empty{display:none}
-.tb-caja{border:1px solid var(--bd);border-radius:10px;background:var(--surface);overflow:auto;max-height:calc(100vh - 150px)}
+.tb-caja{border:1px solid var(--bds);border-radius:10px;background:var(--surface);overflow:auto;max-height:calc(100vh - 150px)}
 .tb-t{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-14);line-height:1.4}
 .tb-t th{position:sticky;top:0;z-index:2;background:var(--surface);text-align:left;font-size:var(--fs-11);font-weight:700;
   letter-spacing:.08em;text-transform:uppercase;color:var(--mu);padding:0;border-bottom:1px solid var(--bd);white-space:nowrap}
@@ -41092,12 +41146,24 @@ textarea { font-size: 16px }
 #fin-resumen .vol-ind b{white-space:nowrap}
 .tb-t td small{display:block;font-size:var(--fs-12);color:var(--mu);margin-top:1px}
 .tb-t tbody tr[data-tb-fila]{cursor:pointer}
-.tb-t tbody tr[data-tb-fila]:hover td{background:var(--bg)}
+.tb-t tbody tr td{transition:background-color .12s}
+.tb-t tbody tr[data-tb-fila]:is(:hover,:focus-visible) td{background:var(--bg)}
+/* La fila que se va a abrir se marca a la izquierda y subraya su nombre. */
+.tb-t tbody tr[data-tb-fila]:is(:hover,:focus-visible) td:first-child{box-shadow:inset 3px 0 0 var(--g)}
+.tb-t tbody tr[data-tb-fila]:is(:hover,:focus-visible) td:not(.tb-sel):first-child strong,
+.tb-t tbody tr[data-tb-fila]:is(:hover,:focus-visible) td.tb-sel+td strong{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.tb-t tbody tr:last-child td{border-bottom-color:transparent}
 .tb-t tbody tr[data-tb-fila]:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .tb-t tbody tr.tb-gris td{color:var(--mu)}
-.tb-t tfoot td{position:sticky;bottom:0;z-index:1;background:var(--gl);color:var(--gd);font-weight:700;border-top:1px solid var(--bd);border-bottom:0}
+/* El total, como en un libro de cuentas: doble raya en tinta, sin fondo verde. */
+.tb-t tfoot td{position:sticky;bottom:0;z-index:1;background:var(--surface);color:var(--ink);font-weight:700;border-top:3px double var(--ink);border-bottom:0}
 .tb-t .tb-conf{color:var(--g);font-weight:600}
 .tb-t .tb-mal{color:var(--err);font-weight:600}
+/* EL ESTADO, CON UN PUNTO: se busca con la vista bajando por la columna. Lleno
+   si ya es un hecho, hueco si no llegó a serlo; la palabra va siempre al lado. */
+.tb-est{display:inline-flex;align-items:baseline;gap:7px}
+.tb-est::before{content:"";flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:currentColor;transform:translateY(-1px)}
+.tb-est.hueco::before{background:none;box-shadow:inset 0 0 0 1.5px currentColor}
 .tb-t .copy{font-size:var(--fs-12);padding:3px 9px}
 /* EL LOTE (18 dic 2026): la barra de lo elegido, encima de la tabla, y una
    casilla grande por fila (toda la celda es la casilla: 40 px de blanco). */
@@ -41280,7 +41346,6 @@ textarea { font-size: 16px }
   .pn-lado{position:fixed;left:0;top:0;bottom:0;height:auto;width:min(300px,86vw);z-index:320;
     transform:translateX(-102%);transition:transform .2s var(--ease)}
   .pn-lado.abierto{transform:none}
-  .pn-barra .pn-menu.copy{display:inline-flex}
   .pn-barra{padding:10px 16px;gap:10px}
   .pn-quien{display:none}
   .bus-atajo{display:none}
@@ -41332,7 +41397,7 @@ textarea { font-size: 16px }
    arreglos de CSS viven juntos aquí para que se lean como una sola idea.
 
    EL MENÚ SE PUEDE CERRAR. Abierto, el menú (z-index 320) tapaba su propio
-   botón «Menú» y solo se cerraba yendo a OTRA sección. Ahora trae «Cerrar menú»
+   botón «Menú» (que hoy vive en la barra de abajo) y solo se cerraba yendo a OTRA sección. Ahora trae «Cerrar menú»
    arriba y un velo detrás (300: encima de la barra, debajo del menú) que se
    queda con el toque de cerrar. Es un velo y no «tocar fuera» a propósito: en
    una tableta de 800 px los botones de «Hoy» asoman a la derecha y ese toque
@@ -41353,8 +41418,8 @@ textarea { font-size: 16px }
   /* Una franja pegada arriba: al abrir, el foco baja hasta la sección actual
      y «Cerrar menú» no debe irse con el scroll del menú. top y margin
      negativos compensan el padding de arriba del menú. */
-  .pn-lado .pn-lado-cab{display:block;position:sticky;top:-18px;z-index:1;margin:-18px 0 8px;padding:10px 22px;
-    background:var(--surface);border-bottom:1px solid var(--bds)}
+  .pn-lado .pn-lado-cab{display:block;position:sticky;top:-20px;z-index:1;margin:-20px 0 12px;padding:10px 20px;
+    background:var(--ink-deep);border-bottom:1px solid var(--on-dark-line)}
   .pn-velo.pn-velo-lado:not([hidden]){display:block}
 }
 /* 16 PX TAMBIÉN EN LOS FILTROS. La regla de 16 px del principio pesa poco y
@@ -41464,11 +41529,54 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   /* Un botón con una frase entera («Anotar una que llegó por WhatsApp…») se parte. */
   .pn-cont p>.pn-b1,.pn-cont p>.pn-b2{max-width:100%;white-space:normal;text-align:left}
 }
+/* ==== EL TACTO (2 ene 2027) ====
+   La pantalla contesta: la sección entra, el cajón se desliza, el aviso sube y
+   una línea arriba dice que se está pidiendo algo. Todo dura menos de un tercio
+   de segundo y nada se mueve solo. Con «reducir movimiento», nada de esto. */
+@keyframes pnEntra{from{transform:translateX(36px);opacity:0}}
+@keyframes pnVelo{from{opacity:0}}
+@keyframes pnSube{from{transform:translateY(12px);opacity:0}}
+@keyframes pnVista{from{transform:translateY(6px);opacity:0}}
+@keyframes pnQueda{to{transform:scaleX(0)}}
+@keyframes pnPide{from{transform:translateX(-100%)}to{transform:translateX(320%)}}
+@keyframes pnLate{50%{opacity:.5}}
+.pn-vista:not([hidden]){animation:pnVista .2s var(--ease)}
+.pn-pide{position:fixed;left:0;right:0;top:0;height:3px;z-index:420;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s}
+.pn-pide::after{content:"";display:block;width:32%;height:100%;background:var(--gm)}
+.pn-pidiendo .pn-pide{opacity:1}
+.pn-pidiendo .pn-pide::after{animation:pnPide 1.1s ease-in-out infinite}
+/* Mientras llega la lista se ven sus renglones, no la palabra «Cargando…» (que
+   sigue ahí para el lector de pantalla). */
+.pn-carga{color:transparent;height:232px;margin:6px 0;border-radius:10px;user-select:none;
+  background:linear-gradient(var(--bds),var(--bds)) 0 0/38% 14px no-repeat,repeating-linear-gradient(var(--bds) 0 12px,transparent 12px 40px) 0 34px/100% 198px no-repeat;
+  animation:pnLate 1.4s ease-in-out infinite}
+/* LA BARRA DE ABAJO, SOLO EN EL CELULAR. Lo de todos los días al alcance del
+   pulgar: antes cada cambio de sección era subir hasta «Menú», abrirlo y buscar. */
+.pn-abajo{display:none}
+@media (max-width:900px){
+  .pn-abajo{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+    background:var(--ink-deep);padding:0 4px env(safe-area-inset-bottom)}
+  .pn-abajo :is(a,button){appearance:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:6px 2px;
+    border:0;background:none;font:inherit;font-size:var(--fs-11);font-weight:600;line-height:1.2;color:var(--on-dark-2);text-decoration:none;cursor:pointer}
+  .pn-abajo .pn-ic{width:21px;height:21px}
+  .pn-abajo :is(a,button).on{color:var(--on-dark);box-shadow:inset 0 3px 0 var(--brote)}
+  .pn-abajo :is(a,button):focus-visible{outline:2px solid var(--brote);outline-offset:-3px}
+  .pn-abajo .pn-n{position:absolute;top:4px;left:calc(50% + 5px);min-width:18px;padding:0 5px;font-size:var(--fs-11);background:var(--ink-deep);color:var(--on-dark)}
+  .pn-abajo .pn-n.urge{background:var(--amberl);color:var(--err)}
+  .pn-cont{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  body:not(:has(#pn-cajon:not([hidden]))) .pn-avisos{bottom:calc(68px + env(safe-area-inset-bottom))}
+}
+@media (max-width:640px){ .pn-cab-meta .pn-esp{display:flex;margin:0 0 4px} }
+@media (prefers-reduced-motion:reduce){
+  .pn-vista:not([hidden]),.pn-cajon,.pn-velo,.pn-aviso,.pn-carga,.pn-pidiendo .pn-pide::after{animation:none}
+  .pn-aviso i{display:none}
+  .pn-it,.pn-chip,.pn-b1,.pn-b2,.pn-app .copy,.pn-app .btn,.pn-cajon .btn,.tb-t tbody tr td{transition:none}
+}
 /* EL PAPEL. Un reporte se imprime sin la barra lateral, sin la barra de arriba
    y sin botones, con su encabezado de fundación (solo-impresion, que la hoja
    del sitio ya enciende en papel). */
 @media print{
-  .pn-lado,.pn-barra,.pn-cab-acc,.pn-cab-meta,.pn-cab-linea,.rp-barra,.rp-chips,.pn-avisos,.pn-cajon,.pn-velo,.pn-saltar,.pn-como{display:none !important}
+  .pn-lado,.pn-abajo,.pn-pide,.pn-barra,.pn-cab-acc,.pn-cab-meta,.pn-cab-linea,.rp-barra,.rp-chips,.pn-avisos,.pn-cajon,.pn-velo,.pn-saltar,.pn-como{display:none !important}
   .pn-app{display:block !important}
   .pn-cont{padding:0 !important;max-width:none !important}
   .pn-cab{display:block !important;margin:0 0 6pt !important;padding:0 !important;border:0 !important}
@@ -41510,13 +41618,13 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
      de correos viejos siguen sirviendo. -->
 <div class="pn-grupo pn-diario">
   <p class="pn-gt">Diario</p>
-  <a class="pn-it" href="#hoy" data-pn-ir="hoy">Hoy<span class="pn-n" data-pn-n="hoy"></span></a>
-  <a class="pn-it" href="#finanzas/aportes" data-pn-ir="finanzas/aportes">Aportes<span class="pn-n" data-pn-n="finanzas/aportes"></span></a>
-  <a class="pn-it" href="#finanzas/transferencias" data-pn-ir="finanzas/transferencias">Transferencias<span class="pn-n" data-pn-n="finanzas/transferencias"></span></a>
-  <a class="pn-it" href="#personas/contactos" data-pn-ir="personas/contactos">Contactos<span class="pn-n" data-pn-n="personas/contactos"></span></a>
-  <a class="pn-it" href="#alianzas/fundaciones" data-pn-ir="alianzas/fundaciones">Fundaciones</a>
-  <a class="pn-it" href="#tareas" data-pn-ir="tareas">Tareas<span class="pn-n" data-pn-n="tareas"></span></a>
-  <a class="pn-it fuera" href="/admin/regalos" id="pn-diario-regalos" hidden title="Abre su propia pantalla, fuera de este panel">Regalos de diciembre<span class="pn-n" data-pn-n="regalos"></span></a>
+  <a class="pn-it" href="#hoy" data-pn-ir="hoy"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l1.5 3h5L16 13h4"/><path d="M6 5h12l2 8v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg>Hoy<span class="pn-n" data-pn-n="hoy"></span></a>
+  <a class="pn-it" href="#finanzas/aportes" data-pn-ir="finanzas/aportes"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><path d="M16.5 7.5C15.5 6 13.9 5.6 12 5.6c-2.4 0-4.2 1.1-4.2 3s1.7 2.7 4.2 3.3 4.5 1.4 4.5 3.4-2 3.1-4.5 3.1c-2.1 0-3.9-.6-4.9-2.2"/></svg>Aportes<span class="pn-n" data-pn-n="finanzas/aportes"></span></a>
+  <a class="pn-it" href="#finanzas/transferencias" data-pn-ir="finanzas/transferencias"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h14l-3.5-3.5"/><path d="M20 15H6l3.5 3.5"/></svg>Transferencias<span class="pn-n" data-pn-n="finanzas/transferencias"></span></a>
+  <a class="pn-it" href="#personas/contactos" data-pn-ir="personas/contactos"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.8-3.5 3.6-5 7-5s6.2 1.5 7 5"/></svg>Contactos<span class="pn-n" data-pn-n="personas/contactos"></span></a>
+  <a class="pn-it" href="#alianzas/fundaciones" data-pn-ir="alianzas/fundaciones"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10l8-5 8 5v10"/><path d="M9.5 20v-5.5h5V20"/></svg>Fundaciones</a>
+  <a class="pn-it" href="#tareas" data-pn-ir="tareas"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4 6.5l1 1 1.8-2M4 12l1 1 1.8-2M4 17.5l1 1 1.8-2"/></svg>Tareas<span class="pn-n" data-pn-n="tareas"></span></a>
+  <a class="pn-it fuera" href="/admin/regalos" id="pn-diario-regalos" hidden title="Abre su propia pantalla, fuera de este panel"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11h15v8.5h-15zM3.5 7.5h17V11h-17zM12 7.5v12"/><path d="M12 7.5c-1.5-3.5-5-3.5-5-1.5 0 1.5 2.5 1.5 5 1.5 2.5 0 5 0 5-1.5 0-2-3.5-2-5 1.5z"/></svg>Regalos de diciembre<span class="pn-n" data-pn-n="regalos"></span></a>
 </div>
 <!-- Atender: alguien de afuera espera una respuesta o una decisión del equipo. -->
 <div class="pn-grupo" data-pn-grupo="atender">
@@ -41590,7 +41698,6 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 
 <div class="pn-cuerpo">
 <header class="pn-barra">
-  <button type="button" class="copy pn-menu" id="pn-menu" aria-controls="pn-lado" aria-expanded="false">Menú</button>
   <!-- El buscador (Fase 4): busca mientras se escribe, en el servidor y sin
        tildes, y abre cada resultado en su cajón. «/» o Ctrl/Cmd+K lo enfocan. -->
   <form id="buscador" role="search">
@@ -41618,7 +41725,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 </header>
 
 <section class="pn-vista" data-vista="hoy" aria-labelledby="pn-cab-t">
-<div id="decisiones"><p class="mu">Cargando…</p></div>
+<div id="decisiones"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- TAREAS (Fase 5, 0044). Lo que hay que hacer, sea o no con alguien. Los
@@ -41631,7 +41738,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>Los <strong>próximos pasos de las fichas</strong> de contacto también salen aquí, marcados así, porque también son trabajo con fecha. Se siguen anotando en la ficha.</p>
 </div></details>
 <div id="ta-semana" aria-live="polite"></div>
-<div id="tb-tareas" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-tareas" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- ============================ FINANZAS ============================ -->
@@ -41652,7 +41759,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   <button type="button" class="pn-b2" id="fin-csv-egresos">Descargar egresos (CSV)</button>
 </div>
 <p class="fin-quieta">Cifras operativas del panel, para el día a día: no son estados financieros. Los estados financieros son los que firman el Representante Legal y la Revisora Fiscal.</p>
-<div id="fin-resumen" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="fin-resumen" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- Banco y Conciliar (Fase 3, oct 2026): el extracto de Bancolombia es la
@@ -41664,9 +41771,9 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>Volver a importar el mismo archivo, o uno que se solapa con el anterior, <strong>no duplica nada</strong>: cada movimiento tiene su huella. Una importación mal hecha se deshace desde su fila en «Importaciones», mientras nada de ella se haya conciliado.</p>
 </div></details>
 <div id="bk-cob" class="cert-estado" aria-live="polite"></div>
-<div id="tb-movs" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-movs" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 <h2 class="pn-h2">Importaciones</h2>
-<div id="tb-lotes" class="tb"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-lotes" class="tb"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="finanzas/conciliar" id="sec-conciliar" hidden>
@@ -41676,7 +41783,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>El panel sugiere; una persona acepta. Una transferencia reportada se confirma en su cajón de siempre, con el recibo a la vista. Un abono que nada explica se puede registrar como <strong>pago sin guía</strong>: no crea un aporte, no envía correos ni emite certificado. Todo se deshace.</p>
 </div></details>
 <div id="bk-conc-res" class="cert-estado" aria-live="polite"></div>
-<div id="tb-conc" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-conc" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- Aportes. La tabla pide al servidor solo la página que se ve: es la única
@@ -41695,7 +41802,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 </div>
 <div id="ap-chips" class="pn-chips" role="group" aria-label="Filtrar los aportes"></div>
 <div id="cert-urge" aria-live="polite"></div>
-<div id="tb-aportes" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-aportes" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="finanzas/transferencias" id="sec-transferencias" hidden>
@@ -41703,7 +41810,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>Que alguien diga que transfirió <strong>no es dinero en el banco</strong>: compáralo con el extracto antes de confirmar. Hasta que lo confirmes no hay recibo ni certificado, y el donante ya sabe que es así.</p>
 <p>Al confirmar se piden el número del comprobante, la fecha y el monto <strong>que aparecen en el extracto</strong>: son los que van en el recibo y en el certificado, y la fecha decide el año gravable. Confirmar le envía su recibo al donante; antes verás el correo que sale.</p>
 </div></details>
-<div id="tb-transferencias" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-transferencias" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="finanzas/pagos" id="sec-pagos" hidden>
@@ -41711,7 +41818,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>Son pagos aprobados que entraron por el <strong>enlace directo de Wompi</strong> (el QR de la brigada) y no por el sitio, y los <strong>abonos del extracto</strong> que alguien registró como pago sin guía desde «Conciliar». Es dinero que entró, pero sin guía no tiene recibo ni certificado: si alguien lo pide, hay que crearle el registro a mano.</p>
 <p>Si la lista está vacía, todo lo cobrado está trazado.</p>
 </div></details>
-<div id="tb-pagos" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-pagos" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="finanzas/membresias" id="sec-sus" hidden>
@@ -41722,7 +41829,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>«Por aprobar» es una membresía que la persona no terminó de aprobar en la pantalla de PayPal. No se activa sola: si lleva días y ningún cobro, es un abandono y no un miembro.</p>
 <p><strong>Sin correo</strong> quiere decir que el recibo mensual no tiene a dónde ir: hay que repararlo.</p>
 </div></details>
-<div id="tb-suscripciones" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-suscripciones" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 
 <h2 class="pn-h2" id="sec-miembros">Carnets de miembro y de honor</h2>
 <p class="pn-sub">Los carnets emitidos, los más nuevos primero. Los de honor van aquí mismo: no son dinero, pero viven con las membresías.</p>
@@ -41730,7 +41837,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>La columna <strong>Verificación</strong> es el código que va bajo el QR del carnet. Con él —o con la cédula del miembro, si la registró— un comercio aliado comprueba en /verificar si la membresía está vigente, viendo solo el nombre de pila y la inicial del apellido. Si un comercio llama a preguntar, es ese código el que se busca aquí.</p>
 <p>Un <strong>carnet de honor</strong> lo otorga la fundación por invitación («Emitir carnet de honor», arriba). Las distinciones de rol se renuevan y se quitan desde la ficha del carnet: toca su fila. <strong>El enlace del carnet no se comparte</strong>: es la credencial del miembro.</p>
 </div></details>
-<div id="tb-miembros" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-miembros" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- VENCIMIENTOS. El 22 sep 2026 la Alcaldía de Medellín avisó que el ICA 2025
@@ -41761,14 +41868,14 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>El archivo para el contador sale separado por punto y coma y con las columnas que pide la exógena, así que Excel en español lo abre en columnas. Lleva lo que se ve: lo acotan todos los filtros de la tabla y el buscador. La <strong>categoría</strong> es el concepto de retención que se eligió al registrar el egreso.</p>
 </div></details>
 <div id="eg-resumen" class="eco-row" style="justify-content:flex-start;margin-bottom:18px"></div>
-<div id="tb-egresos" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-egresos" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="finanzas/proveedores" id="sec-proveedores" hidden>
 <details class="pn-como"><summary>Cómo funciona</summary><div>
 <p>Van aparte porque un proveedor se repite y sus datos se corrigen, y porque el <strong>certificado anual de retención</strong> se expide por proveedor, no por factura. Un proveedor nuevo se crea desde «Registrar un egreso».</p>
 </div></details>
-<div id="tb-proveedores" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-proveedores" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="finanzas/paypal" id="sec-ipn" hidden>
@@ -41778,7 +41885,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>Al botón de PayPal no se le puede pasar una referencia por donante, así que <strong>estas donaciones no tienen guía</strong>: si alguien pide certificado o quiere rastrear su aporte, hay que crearle el registro a mano. Las membresías creadas desde el sitio no salen aquí: esas ya tienen su suscripción y su recibo.</p>
 <p><strong>Verificado</strong> quiere decir que PayPal confirmó el aviso y que la cuenta que recibió es la nuestra; si dice otra cosa, es el motivo por el que no pasó y no hay que darlo por cobrado. Los montos van en la moneda que cobró PayPal: no se convierten.</p>
 </div></details>
-<div id="tb-ipn" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-ipn" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 
 <h2 class="pn-h2" id="sec-pps">Avisos de PayPal sin registro</h2>
 <p class="pn-sub">Avisos de PayPal que no encontraron a qué membresía o aporte pertenecen. Si la lista está vacía, todo tiene dónde ir.</p>
@@ -41786,7 +41893,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>Caen aquí tres cosas. <strong>Pago sin suscripción</strong>: entró dinero con firma válida que no corresponde a ninguna membresía; puede ser una donación del botón y hay que registrarla a mano. <strong>Firma inválida</strong>: el aviso se guardó y no se procesó; puede ser una suplantación, pero la primera vez fue un ajuste mal puesto, así que conviene mirarlo antes de asumir lo peor.</p>
 <p><strong>Se quedó a medias</strong>: la firma era buena y el proceso falló, así que ese cobro puede no estar en el libro. PayPal reintenta durante días: una fila recién aparecida suele resolverse sola; una que lleve días ahí, no.</p>
 </div></details>
-<div id="tb-pps" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-pps" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- ============================ ALIANZAS ============================ -->
@@ -41820,7 +41927,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <details class="pn-como"><summary>Cómo funciona</summary><div>
 <p>Cada fila es alguien que llegó por la página del evento —empresa, fundación o profesional— con su <strong>ficha</strong>. Ábrela para anotar la conversación (llamada, WhatsApp, correo desde Gmail, reunión) y el <strong>próximo paso con fecha</strong>: ese día sale en «Hoy». Aceptar o mover su solicitud sigue siendo en Atender › Solicitudes a la red.</p>
 </div></details>
-<div id="tb-socialfest" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-socialfest" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- DAR Y RECIBIR (0059): lo que las fundaciones ofrecen y necesitan, para cruzarlo. -->
@@ -41830,7 +41937,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>Cada fundación propone en su portal cuánto cuesta una unidad de lo que hace —un plato de comida, un mes de clases—, con el soporte. Se verifica en la <strong>Bandeja de revisión</strong>: el costo contra el soporte, y el inglés, porque la calculadora es bilingüe.</p>
 <p>Lo que proponen las fundaciones en su portal. <strong>Al marcar una unidad verificada, sale en la calculadora y en la ficha de la fundación en un par de minutos</strong>, con lo que incluye. Ninguna cifra llega al sitio sin esa verificación.</p>
 </div></details>
-<div id="tb-costos" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-costos" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- TARJETAS DEL HUB (0069): lo que la fundación cambia de su ficha pública. -->
@@ -41838,7 +41945,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <details class="pn-como"><summary>Cómo funciona</summary><div>
 <p>Cada fundación puede cambiar desde su portal lo que el público ve en su ficha: la frase, quiénes son, dónde trabajan, a quién acompañan y sus programas. Lo escribe en español. Aquí se revisa que sea cierto y que no traiga datos personales, se escribe el inglés y <strong>al aprobar se publica sola en un par de minutos</strong>. Mientras una propuesta espera, el sitio sigue mostrando lo último aprobado.</p>
 </div></details>
-<div id="tb-tarjetas" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-tarjetas" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="alianzas/dar" id="sec-dar" hidden>
@@ -41846,10 +41953,10 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>Cada fundación publica en su portal (pestaña <strong>Dar y recibir</strong>) lo que puede ofrecer a otras —en especie, voluntariado, conocimiento o espacios— y lo que necesita. Aquí se ve todo junto para <strong>cruzarlo</strong>: una fundación con otra, o con una empresa de Impact Journey o un ofrecimiento en especie.</p>
 <p><strong>La nota del equipo</strong> la ve la fundación en su portal: sirve para decirle «lo cruzamos con…» o «¿sigue vigente?». Lo nuevo sale en «Hoy» hasta que se mira. <strong>Nada de esto se publica fuera de la red.</strong> Una necesidad marcada «Visible en la red» la ven las fundaciones vinculadas que aportan: el nombre y la ciudad de quien la pidió y lo que escribió, nunca su contacto. Revisa que no traiga datos de una persona.</p>
 </div></details>
-<div id="tb-dar" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-dar" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 <h3 style="margin-top:32px">Aportes entre fundaciones</h3>
 <p class="mu">Lo que una fundación registra en su portal como dado a otra de la red. Nace «por confirmar»: confírmalo cuando lo hayas cruzado con la que recibe, y márcalo entregado cuando haya llegado. Solo lo confirmado o entregado suma en el portal de las dos.</p>
-<div id="tb-apf" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-apf" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="alianzas/fundaciones" id="sec-fundaciones" hidden>
@@ -41857,7 +41964,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>Una fila por fundación con solicitud, menos las archivadas. <strong>Toca la fila</strong> (o «Abrir») para editar su contacto, el formulario con que aplicó, su vínculo con la red (que une la solicitud con sus donaciones), los correos que pueden entrar al portal y su perfil.</p>
 <p>Lo que se edita aquí no cambia el sitio público, que se actualiza aparte. Las autorizaciones de la ficha no se editan: cambian con un documento de la fundación.</p>
 </div></details>
-<div id="tb-fund"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-fund"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- LA BANDEJA DE REVISIÓN (ítem 44, paso 3): todo lo que espera una decisión,
@@ -41867,7 +41974,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p>Aquí llega todo lo que espera una decisión del equipo: unidades y reportes mensuales de apadrinamiento, mediciones de los indicadores de las fundaciones, perfiles y documentos subidos al portal, y actas en borrador. <strong>Lo más viejo va arriba</strong>, y lo que lleva 7 días o más, en rojo.</p>
 <p><strong>Abrir</strong> trae el mismo cajón de siempre, con su casilla y sus reglas: la bandeja no aprueba nada por su cuenta. Las actas se completan y se publican en «Actas de entrega».</p>
 </div></details>
-<div id="tb-revisar" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-revisar" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="alianzas/apadrinamiento" id="sec-apadrinamiento" hidden>
@@ -41876,7 +41983,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p><strong>Aprobar</strong> exige verificar el costo contra el soporte que adjuntaron, escribir el inglés y que la fundación esté vinculada a partners.json. Lo aprobado sale en <strong>/apadrinamiento</strong>. Si la fundación edita una unidad publicada, sale de la página hasta revisarla otra vez.</p>
 <p>Todavía <strong>no se cobra</strong>: quien quiere apadrinar deja su correo. El aporte mensual (fase 2) espera la conversación con el contador.</p>
 </div></details>
-<div id="tb-apad"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-apad"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="alianzas/ofrecimientos" id="sec-ofrecimientos" hidden>
@@ -41901,7 +42008,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <p><strong>Qué es «la misma» ficha.</strong> Todo lo que tiene el mismo correo es la misma ficha. Lo que solo comparte documento, teléfono o nombre completo sale como <strong>posible duplicado</strong>, y lo decides tú en la ficha: «Unir» o «No son la misma». El panel nunca une solo, y la decisión se puede deshacer.</p>
 <p><strong>Notas y contacto.</strong> En cada ficha se anota una nota o un contacto —llamada, WhatsApp, correo desde Gmail, reunión— con un próximo paso opcional. El próximo paso con fecha sale en «Hoy» ese día, y vencido sube a Urgente. Todo es interno: el panel no le escribe a nadie, y las notas no salen en ninguna pantalla pública.</p>
 </div></details>
-<div id="tb-contactos" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-contactos" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="personas/voluntariado" id="sec-jornadas" hidden>
@@ -41913,7 +42020,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 <div class="fin-barra"><label class="mu" for="vol-reg-mes">Registro de voluntarios (Decreto 4290, art. 3) del mes</label>
 <input type="month" id="vol-reg-mes"> <button type="button" class="pn-b2" id="vol-reg-csv">Descargar el registro (CSV)</button></div>
 <div id="vol-ind"></div>
-<div id="tb-jornadas" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-jornadas" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 <div id="j-dlg" style="display:none;margin-top:24px"></div>
 </section>
 
@@ -41998,10 +42105,10 @@ sabes que está mal.</p>
 <p>El archivo (PDF, JPG o PNG, hasta 10 MB) se comprueba por sus bytes, no por su nombre, se guarda <strong>privado</strong> y solo se descarga desde aquí. La casilla «Público» es solo una nota de que se puede enseñar: <strong>no publica nada</strong>. Los convenios firmados en línea se ven abajo tal como están en Atender › Solicitudes a la red, sin copiarlos.</p>
 </div></details>
 <div id="doc-esperados"></div>
-<div id="tb-docs" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-docs" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 <h2 class="pn-h2">Convenios firmados en línea</h2>
 <p class="pn-sub">Los que las fundaciones firmaron en /convenio. Viven en Atender › Solicitudes a la red: aquí solo se enlazan, no se copian.</p>
-<div id="doc-convenios"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="doc-convenios"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- LO QUE NO SE USA TODAVÍA (25 dic 2026): lo arma el JS con lo que dice VISTAS. -->
@@ -42041,7 +42148,7 @@ sabes que está mal.</p>
 <p>La batería es un <strong>borrador</strong> hasta que el fundador valide cada indicador desde «Editar el indicador». Una medición no se borra: se anula con su motivo, y se registra la buena.</p>
 </div></details>
 <div class="fin-barra"><button type="button" class="pn-b2" id="mel-csv">Descargar las mediciones (CSV)</button></div>
-<div id="tb-mel" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-mel" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- 0057. Lo que cada fundación de la red mide de su propio trabajo, con
@@ -42053,7 +42160,7 @@ sabes que está mal.</p>
 <p><strong>Alinear con el MEAL</strong> dice a cuál de los indicadores de Give&amp;Grow aporta el de la fundación. Lo decide el equipo, no la fundación.</p>
 <p><strong>Nada de esto se publica.</strong> Es el seguimiento de la alianza. Si algún día un valor va a salir al público, antes se le pregunta a la fundación.</p>
 </div></details>
-<div id="tb-indred" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-indred" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- EL BOLETÍN (0061): solo a quien autorizó noticias, por tandas, con su enlace de baja. -->
@@ -42063,7 +42170,7 @@ sabes que está mal.</p>
 <p>Se redacta, se guarda como borrador y <strong>primero se manda una prueba</strong> a tu correo. «Enviar» sale en tandas de 40 para no gastar el cupo diario que necesitan los recibos y los casos; si quedan personas, «Seguir enviando». Nadie recibe dos veces el mismo boletín.</p>
 <p><strong>Nunca datos de un niño en particular:</strong> el panel rechaza un texto con un código de la campaña.</p>
 </div></details>
-<div id="tb-boletin" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-boletin" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="meal/board" id="sec-board" hidden>
@@ -42072,7 +42179,7 @@ sabes que está mal.</p>
 <p>Cada trimestre se le manda el <strong>informe</strong> en PDF —los indicadores al corte, con su fuente, y lo que todavía no se puede afirmar— y la <strong>convocatoria</strong> a la reunión. Los dos enseñan cada correo antes de salir, salen uno por asesor activo (nadie ve el correo de los demás) y gastan cupo del correo diario: si no cabe entero, no sale ninguno.</p>
 <p>El PDF que sale se guarda <strong>privado</strong> y se vuelve a descargar desde la historia, tal como se envió.</p>
 </div></details>
-<div id="tb-board" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-board" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 <h2 class="pn-h2">Documentos para el Board</h2>
 <p class="pn-sub">El informe del último trimestre cerrado y la convocatoria a su reunión. Primero la vista previa; después, «Enviar al Board».</p>
 <div class="fin-barra">
@@ -42080,7 +42187,7 @@ sabes que está mal.</p>
   <button type="button" class="pn-b2" id="bd-convocatoria">Convocatoria a reunión…</button>
 </div>
 <h2 class="pn-h2">Lo que se le ha enviado</h2>
-<div id="tb-board-envios" class="tb"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-board-envios" class="tb"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- ============================ QUEJAS ============================ -->
@@ -42093,7 +42200,7 @@ sabes que está mal.</p>
 <p>Plazos (decididos el 27 oct 2026): <strong>acuse en 3 días hábiles</strong> a quien llegó por WhatsApp, correo o de viva voz (el formulario ya lo da con el código); <strong>respuesta de fondo en 21 días calendario</strong> (QUEJAS_PLAZO_DIAS), pasados los cuales sube a Urgente; y si la queja procede, <strong>plan de mejora en 30 días</strong> desde la respuesta: qué se cambia, quién y para cuándo, anotado en la respuesta. El formulario público no publica ningún plazo.</p>
 </div></details>
 <p class="qj-anotar"><button type="button" class="pn-b2" data-qj-anotar="ordinaria">Anotar una que llegó por WhatsApp, correo o en persona…</button></p>
-<div id="tb-qj" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-qj" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <section class="pn-vista" data-vista="quejas/confidencial" id="sec-quejas-conf" hidden>
@@ -42104,7 +42211,7 @@ sabes que está mal.</p>
 <p>Si te lo contaron por WhatsApp, por teléfono o en persona, <strong>anótalo aquí aunque no seas el punto focal</strong>: el aviso le llega a él. Después no lo vas a poder ver, y eso es a propósito.</p>
 </div></details>
 <p class="qj-anotar"><button type="button" class="pn-b2" data-qj-anotar="confidencial">Anotar un reporte que llegó por otro medio…</button></p>
-<div id="tb-qjc" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-qjc" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- ============================ SISTEMA ============================ -->
@@ -42113,7 +42220,7 @@ sabes que está mal.</p>
 <p><strong>El cero se muestra como cero</strong>: que algo no haya pasado todavía también es un dato. Y no hay porcentajes sin denominador: donde falta el dato dice «sin datos», no «0 %».</p>
 <p>Si algo de «Operación» está mal, a las 9 de la mañana llega un correo «Operación ·» al buzón de alianzas. Qué hacer con cada cosa está en ops/runbook-incidentes.md.</p>
 </div></details>
-<div id="salud"><p class="mu">Cargando…</p></div>
+<div id="salud"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 <!-- SISTEMA › CORREOS (Fase 4). La tabla «correos», que hasta aquí no tenía
@@ -42124,7 +42231,7 @@ sabes que está mal.</p>
 <p><strong>Cada correo que el sitio intenta mandar queda anotado</strong>: a quién, con qué asunto y qué pasó. «Enviado» es que Resend lo aceptó; «Falló», que respondió con un error; «Sin cupo», que se agotó el presupuesto del día; «Simulado», que falta la llave del servicio y no salió nada. Los rebotes no se registran: Resend no le avisa al sitio.</p>
 <p><strong>El cuerpo no se guarda</strong> (Ley 1581). Para reenviar, el panel arma el correo otra vez con su plantilla y los datos de hoy, te lo enseña, y solo sale si va a la misma dirección. Lo que no se puede volver a armar —avisos internos, resúmenes— se marca <strong>resuelto a mano</strong>, con una nota de cómo se resolvió.</p>
 </div></details>
-<div id="tb-correos" class="tb" data-bandeja="1"><p class="mu">Se pide al abrir la sección.</p></div>
+<div id="tb-correos" class="tb" data-bandeja="1"><p class="mu pn-carga">Cargando…</p></div>
 </section>
 
 </main>
@@ -42306,6 +42413,14 @@ sabes que está mal.</p>
   <div class="pn-cajon-pie" id="pn-cajon-pie"></div>
 </aside>
 <div class="pn-avisos" id="pn-avisos" aria-live="polite"></div>
+<div class="pn-pide" aria-hidden="true"></div>
+<div class="pn-abajo" role="navigation" aria-label="Accesos rápidos">
+  <a href="#hoy" data-pn-ir="hoy"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l1.5 3h5L16 13h4"/><path d="M6 5h12l2 8v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg>Hoy<span class="pn-n" data-pn-n="hoy"></span></a>
+  <a href="#finanzas/aportes" data-pn-ir="finanzas/aportes"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><path d="M16.5 7.5C15.5 6 13.9 5.6 12 5.6c-2.4 0-4.2 1.1-4.2 3s1.7 2.7 4.2 3.3 4.5 1.4 4.5 3.4-2 3.1-4.5 3.1c-2.1 0-3.9-.6-4.9-2.2"/></svg>Aportes<span class="pn-n" data-pn-n="finanzas/aportes"></span></a>
+  <button type="button" id="pn-ab-buscar"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/></svg>Buscar</button>
+  <a href="#tareas" data-pn-ir="tareas"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4 6.5l1 1 1.8-2M4 12l1 1 1.8-2M4 17.5l1 1 1.8-2"/></svg>Tareas<span class="pn-n" data-pn-n="tareas"></span></a>
+  <button type="button" id="pn-menu" aria-controls="pn-lado" aria-expanded="false"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menú</button>
+</div>
 <script src="/admin/app.js"></script>
 </body></html>`;
 }
@@ -42512,6 +42627,22 @@ document.addEventListener("keydown", function(e){
   else if (!e.shiftKey && document.activeElement === ult){ e.preventDefault(); pri.focus(); }
 });
 
+/* LA LÍNEA DE ARRIBA: se ve mientras hay algo pidiéndose o guardándose y tarda
+   más de un parpadeo. Un solo sitio para las setenta peticiones del panel. */
+var PIDIENDO = 0;
+(function(){
+  var deVerdad = window.fetch;
+  window.fetch = function(){
+    PIDIENDO++;
+    setTimeout(pintarPidiendo, 180);
+    function fin(){ PIDIENDO--; if (!PIDIENDO) pintarPidiendo(); }
+    var p = deVerdad.apply(window, arguments);
+    p.then(fin, fin);
+    return p;
+  };
+})();
+function pintarPidiendo(){ document.documentElement.classList.toggle("pn-pidiendo", PIDIENDO > 0); }
+
 var AVISO_N = 0, AVISOS = {};
 function avisar(texto, op){
   op = op || {};
@@ -42525,11 +42656,20 @@ function avisar(texto, op){
      que antes solo estaba en la pantalla de «Listo». */
   d.innerHTML = "<span></span>" + (op.enlace ? '<a href="' + esc(op.enlace.href) + '" target="_blank" rel="noopener">' + esc(op.enlace.texto) + "</a>" : "") +
     (op.deshacer ? '<button type="button" data-pn-deshacer="' + id + '">Deshacer</button>' : "") +
-    '<button type="button" data-pn-quitar="' + id + '">Cerrar</button>';
+    '<button type="button" data-pn-quitar="' + id + '">Cerrar</button>' + (op.deshacer ? '<i aria-hidden="true"></i>' : "");
   d.firstChild.textContent = String(texto == null ? "" : texto);
+  var queda = op.ms || (op.tono === "error" ? 15000 : op.deshacer ? 10000 : 6500), desde = 0, reloj = 0;
+  d.style.setProperty("--pn-ms", queda + "ms");
+  /* Con el ratón o el foco encima el tiempo se detiene: quien está leyendo, o
+     llegando a «Deshacer», no lo pierde a mitad de camino. */
+  function sigue(){ if (reloj || d.matches(":hover") || d.contains(document.activeElement)) return; desde = Date.now(); reloj = setTimeout(function(){ quitarAviso(id); }, queda); }
+  function para(){ if (!reloj) return; clearTimeout(reloj); reloj = 0; queda = Math.max(1500, queda - (Date.now() - desde)); }
+  ["pointerenter", "focusin"].forEach(function(t){ d.addEventListener(t, para); });
+  d.addEventListener("pointerleave", function(){ setTimeout(sigue, 0); });
+  d.addEventListener("focusout", function(){ setTimeout(sigue, 0); });
   caja.appendChild(d);
   AVISOS[id] = op.deshacer || null;
-  setTimeout(function(){ quitarAviso(id); }, op.ms || (op.tono === "error" ? 15000 : op.deshacer ? 10000 : 6500));
+  sigue();
 }
 function avisoError(t){ avisar(t, { tono: "error" }); }
 function quitarAviso(id){ var d = document.getElementById(id); if (d) d.parentNode.removeChild(d); delete AVISOS[id]; }
@@ -44556,8 +44696,13 @@ function cerrarMenu(){
   if (l) l.classList.remove("abierto");
   if (b) b.setAttribute("aria-expanded", "false");
   if (v) v.hidden = true;
-  var c = document.querySelector(".pn-cuerpo"); if (c) c.inert = false;
+  document.querySelectorAll(".pn-cuerpo,.pn-abajo").forEach(function(c){ c.inert = false; });
 }
+/* «Buscar», en la barra de abajo: sube y deja el teclado listo. */
+document.addEventListener("click", function(e){
+  if (!e.target.closest || !e.target.closest("#pn-ab-buscar")) return;
+  var q = document.getElementById("q"); if (q){ q.focus(); q.select(); }
+});
 /* Si la ventana se ensancha con el menú abierto, el menú deja de ser un cajón:
    se cierra, o lo de detrás se quedaría sin responder. */
 if (window.matchMedia) window.matchMedia("(min-width:901px)").addEventListener("change", function(){ cerrarMenu(); });
@@ -44583,6 +44728,7 @@ document.addEventListener("click", function(e){
     var vl = document.getElementById("pn-lado-velo"); if (vl) vl.hidden = !abre;
     /* Con el menú encima, Tab no se va a lo que tapa. */
     document.querySelector(".pn-cuerpo").inert = abre;
+    document.querySelector(".pn-abajo").inert = abre;
     if (abre){ var on = l.querySelector(".pn-it.on") || l.querySelector("a[href]"); if (on) on.focus(); }
     return;
   }
@@ -44755,9 +44901,9 @@ function pintarCabecera(){
     var urg = c.banda === "urgente";
     /* El nombre primero y el número después: al revés decía «1 donaciones
        dirigidas por entregar» y ponía PayPal y HUB en minúscula. */
-    return '<span class="' + (urg ? "urge" : "") + '">' + esc(COLA_ES[c.clave] || c.clave) + ": <b>" + c.n + "</b>" +
-      (c.dias != null ? " · la más vieja " + esc(antiguedad(c.dias)) : c.cuando ? " · " + esc(c.cuando) : "") + "</span>";
-  }).join(" &middot; ");
+    return '<span class="pn-esp' + (urg ? " urge" : "") + '"><span>' + esc(COLA_ES[c.clave] || c.clave) + ": <b>" + c.n + "</b>" +
+      (c.dias != null ? " <small>la más vieja " + esc(antiguedad(c.dias)) + "</small>" : c.cuando ? " <small>" + esc(c.cuando) + "</small>" : "") + "</span></span>";
+  }).join(" ");
 }
 
 /* ==== «HOY», LA BANDEJA DE ENTRADA ====
@@ -49661,9 +49807,9 @@ function destinoAporte(a){ return a.destino_nombre || (a.destino_id ? (a.proyect
 function confirmadoAporte(a){ return APROBADOS.indexOf(a.estado) >= 0; }
 function estadoAporteHTML(a){
   var t = esc(ESTADO_APORTE_ES[a.estado] || a.estado);
-  if (confirmadoAporte(a)) return '<span class="tb-conf">' + t + "</span>";
-  if (["rechazada", "error", "anulada"].indexOf(a.estado) >= 0) return '<span class="tb-mal">' + t + "</span>";
-  return '<span class="mu">' + t + "</span>";
+  if (confirmadoAporte(a)) return '<span class="tb-est tb-conf">' + t + "</span>";
+  if (["rechazada", "error", "anulada"].indexOf(a.estado) >= 0) return '<span class="tb-est tb-mal">' + t + "</span>";
+  return '<span class="tb-est hueco mu">' + t + "</span>";
 }
 /* Lo que no es dinero se ve distinto y lo dice: un intento sin pagar no está
    en la cuenta, y una transferencia reportada solo la afirma el donante. */
