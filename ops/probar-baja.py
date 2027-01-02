@@ -11,7 +11,7 @@ aquí abajo, porque una prueba que creyera estar simulando y estuviera enviando
 es exactamente el fallo que no se puede permitir en una ruta que escribe a
 personas reales.
 """
-import json, os, re, subprocess, sys, urllib.error, urllib.request
+import datetime, json, os, re, subprocess, sys, urllib.error, urllib.request
 
 BASE = os.environ.get("BASE", "http://localhost:8796")
 PERSIST = os.environ.get("PERSIST", "/tmp/gg-baja")
@@ -142,6 +142,30 @@ linea("Monthly" in h and "Mensual" not in h, "sin mezclar los dos idiomas")
 s, h, _ = pedir("/membresia/" + TOK_A + "?lang=en")
 linea("Your membership" in h, "?lang=en cambia el idioma de una suscripción en español")
 
+print("\n== último y próximo cobro ==")
+MESES = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+def larga(d):
+    return "%d de %s de %d" % (d.day, MESES[d.month - 1], d.year)
+hoy = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=5)
+en3, hace40, hace1 = (hoy + datetime.timedelta(days=n) for n in (3, -40, -1))
+s, h, _ = pedir("/membresia/" + TOK_B)
+linea("Hacia el " not in h, "con el cobro atrasado desde octubre, no anuncia una fecha que ya pasó")
+sql("UPDATE suscripciones SET ultimo_cobro_en='%s' WHERE id='w-dos'" % hace1.strftime("%Y-%m-%d 17:00:00"))
+s, h, _ = pedir("/membresia/" + TOK_B)
+linea("Hacia el " in h and "con tu tarjeta MASTERCARD \u00b7\u00b7\u00b7\u00b7 1111" in h, "activa: dice el próximo cobro y de qué tarjeta sale")
+d2 = sql("SELECT donante_id FROM suscripciones WHERE id='w-dos'")[0]["donante_id"]
+for guia, estado, d in [("GG-TEST-B1", "aprobada", hace40), ("GG-TEST-B2", "rechazada", hace1)]:
+    t = d.strftime("%Y-%m-%d 17:00:00")
+    sql("INSERT INTO aportes (guia, estado, monto_centavos, donante_id, suscripcion, proveedor, creada_en, aprobada_en) VALUES "
+        "('%s','%s',12000000,%d,'w-dos','wompi','%s',%s)" % (guia, estado, d2, t, "'%s'" % t if estado == "aprobada" else "NULL"))
+sql("UPDATE suscripciones SET ultimo_cobro_en='%s', reintento_en='%s' WHERE id='w-dos'"
+    % (hace1.strftime("%Y-%m-%d 17:00:00"), en3.strftime("%Y-%m-%d 17:00:00")))
+s, h, _ = pedir("/membresia/" + TOK_B)
+linea(larga(hace40) in h and larga(hace1) not in h, "el último cobro es el último que entró, no el rechazado de ayer")
+linea("El último no pasó. Lo intentamos de nuevo hacia el " + larga(en3) in h, "con un reintento pendiente, lo dice con su fecha")
+sql("DELETE FROM aportes WHERE suscripcion='w-dos'")
+sql("UPDATE suscripciones SET ultimo_cobro_en='2026-09-01 10:00:00', reintento_en=NULL WHERE id='w-dos'")
+
 print("\n== lo que no existe ==")
 s, _, _ = pedir("/membresia/" + NO_EXISTE)
 linea(s == 404, "un token que no existe da 404 (fue %d)" % s)
@@ -175,6 +199,7 @@ linea(all(x["resultado"] == "simulado" for x in c),
 print("\n== ya cancelada ==")
 s, h, _ = pedir("/membresia/" + TOK_A)
 linea("Cancelada" in h, "la pantalla dice que está cancelada")
+linea("Próximo cobro" not in h, "y no anuncia otro cobro")
 linea('action="/api/pago/baja"' not in h, "y ya no ofrece el botón de baja")
 s, _, cab = pedir("/api/pago/baja", {"token": TOK_A, "lang": "es"})
 linea(s == 303 and "baja=1" in cab.get("location", ""),

@@ -143,7 +143,10 @@ linea(r.get("repetido") is True and len(sql("SELECT guia FROM aportes WHERE womp
 with concurrent.futures.ThreadPoolExecutor(4) as ex:
     rs = list(ex.map(lambda _: evento(B, "APPROVED", 2000000, LINK["id"], "dos@ejemplo.test"), range(4)))
 f = sql("SELECT guia, estado FROM aportes WHERE wompi_transaction_id='%s'" % B)
-linea(all(x[0] == 200 for x in rs) and len(f) == 1 and f[0]["estado"] == "aprobada", "cuatro entregas a la vez dejan un solo aporte", (rs, f))
+# La que encuentra a otra a medias responde 503 para que Wompi vuelva: también vale.
+n = sql("SELECT COUNT(*) AS n FROM correos WHERE etiqueta='aporte-aprobado' AND para='dos@ejemplo.test'")[0]["n"]
+linea({200} <= {x[0] for x in rs} <= {200, 503} and len(f) == 1 and f[0]["estado"] == "aprobada" and n == 1,
+      "cuatro entregas a la vez dejan un solo aporte y un solo recibo", (rs, f, n))
 
 # 3 · lo que no se aprobó
 antes = sql("SELECT ultimo FROM numerador ORDER BY anio DESC LIMIT 1")

@@ -6533,9 +6533,9 @@ function caducarEvento(){
 }
 function init(){
   caducarEvento();
-  /* El año del pie: el HTML trae 2026 de respaldo, y un reloj atrasado no lo baja. */
+  /* El año del pie: el HTML trae 2027 de respaldo, y un reloj atrasado no lo baja. */
   var anio = document.getElementById("foot-anio");
-  if (anio) anio.textContent = Math.max(2026, new Date().getFullYear());
+  if (anio) anio.textContent = Math.max(2027, new Date().getFullYear());
   montarFranjas();
   // language
   /* `?lang=en` abre el sitio en inglés (auditoría para inversionistas, 12 oct

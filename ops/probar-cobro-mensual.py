@@ -372,6 +372,15 @@ sql("UPDATE suscripciones SET estado='cancelada' WHERE id='%s'" % SUB)
 cron()
 linea(filas() == 0, "cero intentos sobre una membresía dada de baja (filas=%s)" % filas())
 
+print("\n== el panel cuenta lo cobrado, no lo intentado ==")
+base(ultimo=0)
+aporte("GG-2026-000844", "aprobada", 31)
+rechaza("GG-2026-000845")
+sql("UPDATE suscripciones SET cobros = 2")
+s = [x for x in json.load(urllib.request.urlopen(BASE + "/api/admin/suscripciones"))["suscripciones"] if x["id"] == SUB][0]
+linea(s["cobros"] == 1 and s["rechazos"] == 1, "un cobro y un rechazo, aunque los intentos fueron dos (%s, %s)" % (s["cobros"], s["rechazos"]))
+linea(s["reintenta"] is True and s["proximo"] == str(dia_co(3)), "y la fecha del reintento (%s)" % s["proximo"])
+
 print("\n== el primer cobro se confirma tarde, cuando la persona ya empezó otra ==")
 # Va de último: la aprobación emite un carnet, y con él `base` ya no puede borrar.
 base(ultimo=0)
