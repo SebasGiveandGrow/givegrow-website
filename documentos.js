@@ -605,7 +605,7 @@ const T = {
 
 const METODOS = {
   CARD: "Tarjeta", BANCOLOMBIA_TRANSFER: "Botón Bancolombia", NEQUI: "Nequi",
-  PSE: "PSE", BANCOLOMBIA_COLLECT: "Corresponsal Bancolombia",
+  PSE: "PSE", PAYPAL: "PayPal", BANCOLOMBIA_COLLECT: "Corresponsal Bancolombia",
   TRANSFERENCIA: "Transferencia bancaria"
 };
 const METODOS_EN = {
@@ -733,16 +733,18 @@ async function dibujarCarnet(pdf, h, f, c) {
   const x2 = x0 + pad + mono.widthOfTextAtSize(winansi(c.numero), 8.6) + 16;
   conTracking(p, String(c.etHasta).toUpperCase(), x2, yEt, 5.2, f.normal, blanco, 0.8, 0.7);
   p.drawText(winansi(c.hasta), { x: x2, y: yVal, size: 8.6, font: mono, color: blanco });
+  /* A la derecha del renglón del nivel, como en el correo: abajo, una fecha
+     larga llega hasta el borde. */
   if (hon) {
     /* En la de honor, el nivel pagado en pequeño en lugar de la escala. */
     if (hon.nivel) {
       const tx = String(hon.nivel).toUpperCase();
       const ancho = tx.length * 0.7 + f.normal.widthOfTextAtSize(winansi(tx), 5.2);
-      conTracking(p, tx, x0 + W - pad - ancho, yVal + 1, 5.2, f.normal, blanco, 0.7, 0.75);
+      conTracking(p, tx, x0 + W - pad - ancho, yTop - 56, 5.2, f.normal, blanco, 0.7, 0.75);
     }
   } else {
     for (let i = 0; i < 4; i++) {
-      p.drawRectangle({ x: x0 + W - pad - 4 * 13 + i * 13 + 3, y: yVal + 2, width: 10, height: 2.6, color: blanco, opacity: i <= c.indice ? 0.9 : 0.25 });
+      p.drawRectangle({ x: x0 + W - pad - 4 * 13 + i * 13 + 3, y: yTop - 77, width: 10, height: 2.6, color: blanco, opacity: i <= c.indice ? 0.9 : 0.25 });
     }
   }
 

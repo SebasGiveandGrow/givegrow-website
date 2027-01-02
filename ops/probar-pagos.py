@@ -397,6 +397,50 @@ h = _pago("futuro", finalized_at=_iso(-72))
 todo.append(linea("una fecha en el futuro no se cree: queda la de hoy", _cerca(h, 0), f"horas={h}"))
 h = _pago("basura", finalized_at="mañana", created_at="")
 todo.append(linea("una fecha que no es fecha tampoco rompe nada", _cerca(h, 0), f"horas={h}"))
+# ---- dos avisos del mismo pago a la vez, y uno que se cayó a medias (1 ene 2027) --
+from concurrent.futures import ThreadPoolExecutor
+def _cuantos(etiqueta, guia):
+    m = re.search(r'"n":\s*(\d+)', d1(f"SELECT COUNT(*) AS n FROM correos WHERE etiqueta='{etiqueta}' AND guia='{guia}';"))
+    return int(m.group(1)) if m else -1
+
+g = crear(70000)
+ev = evento("tx-doble-" + RUN, "APPROVED", 7000000, g)
+with ThreadPoolExecutor(4) as ex:
+    sts = [r[0] for r in ex.map(enviar, [ev] * 4)]
+n = _cuantos("aporte-aprobado", g)
+todo.append(linea("cuatro avisos iguales a la vez: un solo recibo", aporte(g).get("estado") == "aprobada" and n == 1,
+                  f"http={sts} recibos={n}"))
+st, rb = enviar(ev)
+todo.append(linea("y el siguiente ya es repetido", st == 200 and rb.get("repetido") is True, f"http={st}"))
+
+# El que se cayó después de aprobar: sin recibo y con el evento sin procesar.
+d1(f"DELETE FROM correos WHERE guia='{g}'; UPDATE eventos_wompi SET procesado=0 WHERE guia='{g}';")
+st, _ = enviar(ev)
+todo.append(linea("recién aprobado y sin procesar: 503, que Wompi vuelva", st == 503 and _cuantos("aporte-aprobado", g) == 0, f"http={st}"))
+d1(f"UPDATE aportes SET actualizada_en=datetime('now','-31 minutes') WHERE guia='{g}';")
+st, _ = enviar(ev)
+st2, rb2 = enviar(ev)
+n = _cuantos("aporte-aprobado", g)
+todo.append(linea("el reintento de Wompi completa el recibo que faltó, una vez",
+                  st == 200 and rb2.get("repetido") is True and n == 1, f"http={st},{st2} recibos={n}"))
+st, _ = enviar(evento("tx-doble-" + RUN, "VOIDED", 7000000, g))
+todo.append(linea("y su anulación sigue entrando", aporte(g).get("estado") == "rechazada", aporte(g).get("estado")))
+
+# ---- el mismo correo con mayúsculas es la misma persona --------------------
+for i, correo in enumerate(["Mayus." + RUN + "@Example.com", "mayus." + RUN + "@example.com", "MAYUS." + RUN + "@EXAMPLE.COM"]):
+    enviar(evento("tx-mayus-%d-" % i + RUN, "APPROVED", 7000000, crear(70000), email=correo))
+fichas = re.findall(r'"email":\s*"([^"]*)"', d1(f"SELECT email FROM donantes WHERE LOWER(email)='mayus.{RUN}@example.com';"))
+todo.append(linea("tres pagos con el correo escrito distinto: una ficha, en minúsculas",
+                  fichas == ["mayus." + RUN + "@example.com"], str(fichas)))
+# Con dos fichas de antes, el pago va a la escrita igual: en ella está su carnet.
+dos = ["Dos." + RUN + "@Example.com", "dos." + RUN + "@example.com"]
+d1("INSERT INTO donantes (email) VALUES ('%s'),('%s');" % tuple(dos))
+quien = []
+for i, correo in enumerate(dos):
+    g = crear(70000)
+    enviar(evento("tx-dos-%d-" % i + RUN, "APPROVED", 7000000, g, email=correo))
+    quien += re.findall(r'"email":\s*"([^"]*)"', d1(f"SELECT d.email FROM aportes a JOIN donantes d ON d.id=a.donante_id WHERE a.guia='{g}';"))
+todo.append(linea("y si ya había dos fichas, cada pago va a la suya", quien == dos, str(quien)))
 todo.append(linea("el año abre en 001000: los números bajos son del libro de Sheets", int(g.split("-")[2]) >= 1000, g))
 
 print()

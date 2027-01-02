@@ -938,7 +938,11 @@ async function apiEventos(request, env) {
     const d = new Date(Number(ts) * 1000);
     if (!isNaN(d)) tx.finalized_at = d.toISOString();
   }
-  if (deLink || guia) await aplicarEstado(env, deLink || guia, tx, estado);
+  /* Otro aviso igual va por delante: no se marca procesado, y el 503 hace que
+     Wompi vuelva a los 30 minutos por si aquel no terminó. */
+  if ((deLink || guia) && (await aplicarEstado(env, deLink || guia, tx, estado)) === false) {
+    return json({ error: "en_curso" }, 503);
+  }
 
   /* Se marca procesado SOLO después de mover el aporte. Si algo falla arriba, el
      reintento de Wompi vuelve a entrar por la rama de "visto pero no procesado". */
@@ -1731,7 +1735,10 @@ function fmtPesos(centavos, en) {
 function fmtMonto(centavos, moneda, en) {
   const m = String(moneda || "COP").toUpperCase();
   if (m === "COP") return fmtPesos(centavos, en) + " COP";
-  return (m === "USD" ? "US$" : m + " ") + (Number(centavos || 0) / 100).toFixed(2);
+  const n = Number(centavos || 0) / 100;
+  /* En inglés, con coma de miles, como el recibo en PDF. */
+  return (m === "USD" ? "US$" : m + " ") +
+    (en ? n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : n.toFixed(2));
 }
 
 /* Envoltura sobria, sin imágenes ni columnas: un correo institucional que se lee
@@ -1823,7 +1830,7 @@ async function correoAporteAprobado(env, aporte, email, nombre, carnet) {
     ? (en ? "This message is automatic. Your receipt is not the tax certificate: if you need the donation certificate, reply to this email with " +
             (link.documento ? "your city. We already have your name and ID from the payment" : "your full name, your ID number and your city") +
             ", and we send it once it is reviewed and signed. We use your payment details for your receipt, your certificate and our accounting, " +
-            "under our Privacy Policy: " + ORIGIN + "/privacidad. To see, correct or delete them: privacidad@thegiveandgrowproject.org"
+            "under our Privacy Policy: " + ORIGIN + "/privacy. To see, correct or delete them: privacidad@thegiveandgrowproject.org"
           : "Este mensaje es automático. El recibo no es el certificado tributario: si necesitas el certificado de donación, responde este correo con " +
             (link.documento ? "tu ciudad. Tu nombre y tu documento ya los tenemos del pago" : "tu nombre completo, tu número de documento y tu ciudad") +
             ", y te lo enviamos cuando quede revisado y firmado. Usamos los datos de tu pago para tu recibo, tu certificado y nuestra contabilidad, " +
@@ -1900,7 +1907,7 @@ async function correoAvisoInterno(env, aporte, email, nombre) {
       parrafos: ["Aviso automático del sitio. El aporte ya quedó aprobado en la base."],
       filas
     }),
-    etiqueta: "aviso-interno"
+    etiqueta: "aviso-interno", guia: aporte.guia
   });
 }
 
@@ -1919,7 +1926,9 @@ function momentoDelPago(tx) {
   return null;
 }
 
-/* Traduce el estado de Wompi al del aporte y detecta manipulación del monto. */
+/* Traduce el estado de Wompi al del aporte y detecta manipulación del monto.
+   Devuelve false si otro aviso igual lo está aplicando en este momento: quien
+   llama no puede darlo por procesado. */
 async function aplicarEstado(env, guia, tx, estado) {
   const fila = await env.DB.prepare(
     "SELECT guia, monto_centavos, moneda, estado, idioma, modo, destino_id, proyecto, frecuencia, " +
@@ -1947,7 +1956,18 @@ async function aplicarEstado(env, guia, tx, estado) {
      Antes de aprobarse NO se exige el mismo id: ahi un id distinto es justo el
      reintento legitimo dentro del checkout, y rechazarlo perderia un pago. */
   const txIdEv = String(tx.id || "");
-  if (ESTADOS_CON_RECIBO.includes(fila.estado) || fila.aprobada_en) {
+  /* EL MISMO APROBADO OTRA VEZ, con su evento sin marcar: o el primero sigue
+     corriendo, o se cayó después de guardar y le faltan el recibo y la
+     activación. Wompi reintenta a los 30 minutos y a los 10 ya no corre nadie;
+     el UPDATE deja retomar a uno solo. */
+  let retoma = false;
+  if (estado === "APPROVED" && fila.estado === "aprobada" && fila.wompi_transaction_id === txIdEv) {
+    const r = await env.DB.prepare(
+      "UPDATE aportes SET actualizada_en = datetime('now') WHERE guia = ? AND actualizada_en < datetime('now','-10 minutes')"
+    ).bind(guia).run();
+    if (!(r.meta && r.meta.changes)) return false;
+    retoma = true;
+  } else if (ESTADOS_CON_RECIBO.includes(fila.estado) || fila.aprobada_en) {
     const esReversa = estado === "VOIDED" || estado === "REFUNDED";
     const mismaTx = !fila.wompi_transaction_id || fila.wompi_transaction_id === txIdEv;
     if (!esReversa || !mismaTx) {
@@ -1965,7 +1985,7 @@ async function aplicarEstado(env, guia, tx, estado) {
   /* El monto que confirma Wompi tiene que ser el que guardamos ANTES de
      redirigir. Si no coincide, alguien tocó la URL: no se aprueba. */
   const montoWompi = Number(tx.amount_in_cents);
-  if (Number.isFinite(montoWompi) && montoWompi !== Number(fila.monto_centavos)) {
+  if (!retoma && Number.isFinite(montoWompi) && montoWompi !== Number(fila.monto_centavos)) {
     await env.DB.prepare(
       "UPDATE aportes SET estado='error', wompi_estado=?, wompi_transaction_id=?, " +
       "actualizada_en=datetime('now') WHERE guia=?"
@@ -2024,16 +2044,20 @@ async function aplicarEstado(env, guia, tx, estado) {
   /* `aprobada_en` NO se pisa. Con el CASE de antes, un segundo APPROVED de otra
      transaccion le cambiaba la fecha — y con ella el año gravable del
      certificado. La primera aprobacion es la que vale. */
-  await env.DB.prepare(
+  const cambio = await env.DB.prepare(
     "UPDATE aportes SET estado=?, wompi_estado=?, wompi_transaction_id=?, metodo_pago=?, " +
     "donante_id=COALESCE(?, donante_id), " +
     "aprobada_en=CASE WHEN ?='aprobada' THEN COALESCE(aprobada_en, ?, datetime('now')) ELSE aprobada_en END, " +
     "identidad_pasarela=COALESCE(identidad_pasarela, ?), " +
-    "actualizada_en=datetime('now') WHERE guia=?"
+    "actualizada_en=datetime('now') WHERE guia=? AND aprobada_en IS ?"
   ).bind(
     nuevo, estado, txIdEv, tx.payment_method_type ? String(tx.payment_method_type) : null,
-    donanteId, nuevo, momentoDelPago(tx), identidad, guia
+    donanteId, nuevo, momentoDelPago(tx), identidad, guia, fila.aprobada_en
   ).run();
+  /* Otro aviso lo aprobó entre la lectura y este UPDATE. Se vuelve a empezar con
+     la fila de ahora: el mismo aprobado sale arriba sin repetir nada, y una
+     anulación sigue su camino. */
+  if (!(cambio.meta && cambio.meta.changes)) return aplicarEstado(env, guia, tx, estado);
 
   /* Deja constancia de QUIÉN dio la certeza. Una transferencia también acaba en
      `aprobada`, y sin esto no habría forma de distinguir lo que confirmó la
@@ -2055,8 +2079,11 @@ async function aplicarEstado(env, guia, tx, estado) {
      Va envuelto en try/catch porque el correo NO puede tumbar el cobro: si algo
      falla aquí, el aporte ya quedó aprobado arriba y eso es lo que importa. El
      fallo queda en el log del Worker. */
-  if (nuevo === "aprobada" && !fila.aprobada_en) {
+  if (nuevo === "aprobada" && (!fila.aprobada_en || retoma)) {
     try {
+      /* Al retomar, solo lo que no quedó anotado en `correos`. */
+      const yaSalio = async (etiqueta, campo, valor) => retoma && !!(await env.DB.prepare(
+        "SELECT 1 AS x FROM correos WHERE etiqueta = ? AND " + campo + " = ? LIMIT 1").bind(etiqueta, valor || "").first());
       const d = await env.DB.prepare(
         "SELECT d.email AS email, d.nombre AS nombre FROM aportes a " +
         "LEFT JOIN donantes d ON d.id = a.donante_id WHERE a.guia = ?"
@@ -2083,10 +2110,12 @@ async function aplicarEstado(env, guia, tx, estado) {
         if (carnet) tarjeta = await carnetDeAporte(env, datos, donanteId, fila.idioma);
         if (tarjeta) tarjeta.nuevo = !!carnet.nuevo;
       } catch (e) { console.error("carnet tras aprobar", guia, e && e.message); }
-      await correoAporteAprobado(env, datos, d && d.email, d && d.nombre, tarjeta);
-      await correoAvisoInterno(env, datos, d && d.email, d && d.nombre);
+      if (!(await yaSalio("aporte-aprobado", "guia", guia))) {
+        await correoAporteAprobado(env, datos, d && d.email, d && d.nombre, tarjeta);
+      }
+      if (!(await yaSalio("aviso-interno", "guia", guia))) await correoAvisoInterno(env, datos, d && d.email, d && d.nombre);
       /* Solo se avisa la primera vez: una renovación no necesita anunciarse. */
-      if (carnet && carnet.nuevo) await correoCarnet(env, d && d.email, d && d.nombre, carnet, fila.idioma);
+      if (carnet && (carnet.nuevo || (retoma && !(await yaSalio("carnet", "para", d && d.email))))) await correoCarnet(env, d && d.email, d && d.nombre, carnet, fila.idioma);
     } catch (e) {
       console.error("correo tras aprobar", guia, e && e.message);
     }
@@ -2100,7 +2129,7 @@ async function aplicarEstado(env, guia, tx, estado) {
      da por fallida. Y el cobro mensual rechazado, que antes no le decia nada a
      nadie, se le avisa al donante con un reintento. */
   if (fila.suscripcion && fila.proveedor === "wompi") {
-    try { await membresiaTrasCobro(env, fila, nuevo); }
+    try { await membresiaTrasCobro(env, retoma ? { ...fila, aprobada_en: null, retoma: true } : fila, nuevo); }
     catch (e) { console.error("membresia tras cobro", guia, e && e.message); }
   }
 }
@@ -2198,7 +2227,7 @@ async function revisarCertificadoPorReversa(env, guia, estadoWompi) {
    congela aparte, en `aportes.identidad_pasarela`, que es lo que mira el
    certificado. Corregir la ficha de verdad es un acto del panel, con motivo. */
 async function guardarDonante(env, tx) {
-  const email = tx.customer_email ? String(tx.customer_email).slice(0, 200) : null;
+  const email = tx.customer_email ? await correoDeFicha(env, String(tx.customer_email).slice(0, 200)) : null;
   if (!email) return null;
   const d = tx.customer_data || {};
   await env.DB.prepare(
@@ -2217,6 +2246,17 @@ async function guardarDonante(env, tx) {
   ).run();
   const f = await env.DB.prepare("SELECT id FROM donantes WHERE email=?").bind(email).first();
   return f ? f.id : null;
+}
+
+/* EL MISMO CORREO CON OTRAS MAYÚSCULAS ES LA MISMA PERSONA, y el UNIQUE de
+   `donantes.email` las distingue. Devuelve el correo tal como ya está guardado,
+   para caer en su ficha sin reescribirla, o en minúsculas si es nuevo. Si ya
+   hubiera dos fichas, manda la escrita igual: en ella está su carnet. */
+async function correoDeFicha(env, email) {
+  const tal = String(email || "").trim(), bajo = tal.toLowerCase();
+  const f = await env.DB.prepare(
+    "SELECT email FROM donantes WHERE LOWER(email) = ? ORDER BY email = ? DESC, id LIMIT 1").bind(bajo, tal).first();
+  return f ? f.email : bajo;
 }
 
 /* ========================================================================
@@ -2280,6 +2320,13 @@ async function apiRecibo(env, guia, token) {
     const t = await carnetDeAporte(env, a, a.donante_id, a.idioma);
     if (t) tarjeta = carnetParaDocumento(t);
   } catch (e) { console.error("recibo carnet", g, e && e.message); }
+
+  /* El recibo en inglés nombra el programa como lo nombra el sitio en inglés. */
+  if (a.idioma === "en" && a.modo === "dirigida" && !a.regalos_destino) {
+    for (const d of (await destinosMembresia(env)).mapa.values()) {
+      if (d.destino_id === a.destino_id && (d.es === a.proyecto || d.en === a.proyecto)) { a.proyecto = d.enPantalla || d.en; break; }
+    }
+  }
 
   const bytes = await recibo({
     ...a,
@@ -4223,7 +4270,7 @@ async function apiRegalosPaypalCapturar(request, env, ref, token) {
    las tres cosas que hacen que el dinero sea de ESTE pedido: el RG, la moneda
    y el monto. Si algo no cuadra, no financia nada y deja un incidente: el
    dinero existe y una persona decide. */
-async function regalosPaypalCobro(env, ref, cap) {
+async function regalosPaypalCobro(env, ref, cap, eventoEn) {
   const p = await env.DB.prepare(
     "SELECT ref, canal, via, moneda, bolsa, estado, total_usd, total_eur, idioma, email, nombre, guia FROM regalo_pedidos WHERE ref = ?"
   ).bind(ref).first();
@@ -4243,14 +4290,18 @@ async function regalosPaypalCobro(env, ref, cap) {
       "PayPal cobró " + moneda + " " + valor + " al pedido " + ref + ", que vale " + esperada + " " + totalEsp + ": no se financió nada, revísalo");
     return "monto_distinto";
   }
-  const guia = await siguienteGuia(env, anioCO());
+  const pagadoEn = momentoDelPago({ finalized_at: cap.create_time, created_at: eventoEn });
+  const guia = await siguienteGuia(env, anioCO(pagadoEn));
   const donanteId = await donantePorCorreo(env, p.email, p.nombre, null);
-  await env.DB.prepare(
+  const ins = await env.DB.prepare(
     "INSERT INTO aportes (guia, estado, monto_centavos, moneda, modo, destino_id, proyecto, frecuencia, " +
     "quiere_certificado, consent_muro, idioma, token, proveedor, proveedor_ref, donante_id, aprobada_en) " +
-    "VALUES (?, 'aprobada', ?, ?, 'fondo', NULL, ?, 'unico', 0, 'no', ?, ?, 'paypal', ?, ?, datetime('now'))"
+    "SELECT ?, 'aprobada', ?, ?, 'fondo', NULL, ?, 'unico', 0, 'no', ?, ?, 'paypal', ?, ?, COALESCE(?, datetime('now')) " +
+    "WHERE NOT EXISTS (SELECT 1 FROM aportes WHERE proveedor = 'paypal' AND proveedor_ref = ?)"
   ).bind(guia, Math.round(valor * 100), esperada, (p.idioma === "en" ? "December gifts · " : "Regalos de diciembre · ") + (p.bolsa ? (p.idioma === "en" ? "common pool · " : "bolsa común · ") : "") + ref,
-         p.idioma, tokenNuevo(), capId, donanteId).run();
+         p.idioma, tokenNuevo(), capId, donanteId, pagadoEn, capId).run();
+  /* La vuelta del donante y el webhook llegan casi juntos: uno solo financia. */
+  if (!(ins.meta && ins.meta.changes)) return "ya_pagado";
   await env.DB.prepare("UPDATE regalo_pedidos SET guia = ? WHERE ref = ?").bind(guia, ref).run();
   await regalosPedidoPagado(env, ref, "paypal");
   return "pagado";
@@ -4280,6 +4331,7 @@ async function regalosTrasAporte(env, guia, nuevo, yaAprobada, autor) {
 /* LA BOLSA COMÚN (0072). Dos correos: al llegar el aporte («entró a la
    bolsa») y cada vez que una parte de él completa un regalo («fue para…»). */
 function fmtMonedaBolsa(moneda, n, en){
+  if (en && (moneda === "EUR" || moneda === "USD")) return fmtMonto(Number(n) * 100, moneda, true);
   return moneda === "EUR" ? n + " €" : moneda === "USD" ? "US$" + n : fmtPesos(Number(n) * 100, en);
 }
 async function correoRegalosBolsa(env, ref, uso) {
@@ -5097,7 +5149,7 @@ async function correoRegalosPedidoUSD(env, x) {
   const enlace = enlaceSeguimientoRegalos(x.ref, x.token, x.idioma);
   const parrafos = en ? [
     "Hi " + x.nombre + ",",
-    "We are holding your " + x.codigos.length + " gift(s) for " + REGALOS_RESERVA_USD_H + " hours while you complete your US$" + x.totalUsd + " donation through " + x.aliada + ", our partner foundation in the United States. They receive the dollars and issue your tax receipt.",
+    "We are holding your " + x.codigos.length + " gift(s) for " + REGALOS_RESERVA_USD_H + " hours while you complete your " + fmtMonedaBolsa("USD", x.totalUsd, true) + " donation through " + x.aliada + ", our partner foundation in the United States. They receive the dollars and issue your tax receipt.",
     "Please use this same email address when you donate, so we can match your donation to your gifts. Your order number is " + x.ref + ". " + x.aliada + " is a US 501(c)(3): ask them directly for your tax receipt.",
     "As soon as " + x.aliada + " confirms it, we will email you and your gifts will show as funded."
   ] : [
@@ -5112,7 +5164,7 @@ async function correoRegalosPedidoUSD(env, x) {
     texto: [titulo, "", ...parrafos, "", (en ? "Donate: " : "Donar: ") + x.destino, (en ? "Follow: " : "Seguimiento: ") + enlace].join("\n"),
     html: plantillaCorreo({
       titulo, parrafos,
-      filas: [[en ? "Order" : "Pedido", x.ref], [en ? "Total" : "Total", "US$" + x.totalUsd]],
+      filas: [[en ? "Order" : "Pedido", x.ref], [en ? "Total" : "Total", fmtMonedaBolsa("USD", x.totalUsd, en)]],
       boton: { url: x.destino, texto: en ? "Donate through " + x.aliada : "Donar a través de " + x.aliada },
       cierre: (en ? "Follow your gifts: " : "Sigue tus regalos: ") + enlace
     }),
@@ -12350,7 +12402,7 @@ async function correoCertificado(env, datos, email) {
     ["Certificate", datos.numero],
     ["Gift", datos.guia],
     ["Amount", fmtPesos(datos.monto_centavos, true) + " COP"],
-    ["Date of the gift", String(datos.fecha_donacion || "")]
+    ["Date of the gift", fechaLargaIdioma(datos.fecha_donacion, true)]
   ] : [
     ["Certificado", datos.numero],
     ["Aporte", datos.guia],
@@ -12474,9 +12526,9 @@ async function apiReportarTransferencia(request, env, url) {
      pendiente ya anotado para /api/caso y para ALMA. */
   const recientes = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM aportes a JOIN donantes d ON d.id = a.donante_id " +
-    "WHERE d.email = ? AND a.estado = 'reportada' " +
+    "WHERE LOWER(d.email) = ? AND a.estado = 'reportada' " +
     "AND a.creada_en > datetime('now','-10 minutes')"
-  ).bind(email).first();
+  ).bind(email.toLowerCase()).first();
   if (recientes && recientes.n >= 5) {
     return json({ error: "demasiados_reportes",
                   ayuda: "Ya recibimos varios reportes desde este correo hace un momento. " +
@@ -12540,6 +12592,7 @@ async function donantePorCorreo(env, email, nombre, telefono) {
      que supiera el correo de un donante le cambiaba el nombre con el que se le
      emite el certificado. Corregirlo de verdad se hace en el panel, al emitir,
      con motivo si se aparta de lo que valido la pasarela. */
+  email = await correoDeFicha(env, email);
   await env.DB.prepare(
     "INSERT INTO donantes (email, nombre, telefono) VALUES (?,?,?) ON CONFLICT(email) DO UPDATE SET " +
     "nombre = COALESCE(NULLIF(nombre, ''), excluded.nombre), telefono = COALESCE(excluded.telefono, telefono), " +
@@ -19663,7 +19716,7 @@ async function apiPaypalWebhook(request, env) {
   let resultado = "sin_regla";
   try {
     if (tipo === "PAYMENT.SALE.COMPLETED" && suscripcionId) {
-      resultado = await paypalCobro(env, suscripcionId, recurso);
+      resultado = await paypalCobro(env, suscripcionId, recurso, ev.create_time);
     } else if (tipo === "BILLING.SUBSCRIPTION.ACTIVATED") {
       await paypalEstado(env, recurso.id, "activa");
       resultado = "activa";
@@ -19680,7 +19733,7 @@ async function apiPaypalWebhook(request, env) {
       resultado = await paypalReversa(env, tipo, recurso);
     } else if (tipo === "PAYMENT.CAPTURE.COMPLETED" && recurso && RE_PEDIDO_REGALO.test(String(recurso.custom_id || ""))) {
       /* Un pago de regalos (0070): trae su RG en `custom_id`. */
-      resultado = "regalos " + await regalosPaypalCobro(env, String(recurso.custom_id), recurso);
+      resultado = "regalos " + await regalosPaypalCobro(env, String(recurso.custom_id), recurso, ev.create_time);
     } else if (tipo === "PAYMENT.SALE.COMPLETED" || tipo === "PAYMENT.CAPTURE.COMPLETED") {
       /* UN COBRO QUE NO ES DE NINGUNA SUSCRIPCION NUESTRA. Casi seguro es una
          donacion del BOTON, que llega por webhook desde que Sebas suscribio
@@ -19857,7 +19910,8 @@ async function correoReversaPaypal(env, a, tipo, devuelto) {
   });
 }
 
-async function paypalCobro(env, suscripcionId, recurso) {
+/* `eventoEn`: la fecha del evento, por si el cobro no trae la suya. */
+async function paypalCobro(env, suscripcionId, recurso, eventoEn) {
   const sub = await env.DB.prepare(
     "SELECT id, nivel, idioma, quiere_certificado, consent_muro, donante_id, destino " +
     "FROM suscripciones WHERE id = ?"
@@ -19917,16 +19971,21 @@ async function paypalCobro(env, suscripcionId, recurso) {
   const destinoId = dest ? dest.destino_id : null;
   const proyecto = dest ? (String(sub.idioma || "es") === "en" ? dest.en : dest.es) : null;
 
-  const guia = await siguienteGuia(env, anioCO());
+  /* Con la fecha del pago, no la del proceso: PayPal reintenta durante días. */
+  const pagadoEn = momentoDelPago({ finalized_at: recurso && recurso.create_time, created_at: eventoEn });
+  const guia = await siguienteGuia(env, anioCO(pagadoEn));
   const token = tokenNuevo();
-  await env.DB.prepare(
+  const ins = await env.DB.prepare(
     "INSERT INTO aportes (guia, estado, monto_centavos, moneda, modo, destino_id, proyecto, frecuencia, " +
     "quiere_certificado, consent_muro, idioma, token, proveedor, proveedor_ref, suscripcion, " +
     "donante_id, aprobada_en) " +
-    "VALUES (?, 'aprobada', ?, ?, ?, ?, ?, 'mensual', ?, ?, ?, ?, 'paypal', ?, ?, ?, datetime('now'))"
+    "SELECT ?, 'aprobada', ?, ?, ?, ?, ?, 'mensual', ?, ?, ?, ?, 'paypal', ?, ?, ?, COALESCE(?, datetime('now')) " +
+    "WHERE ? = '' OR NOT EXISTS (SELECT 1 FROM aportes WHERE proveedor = 'paypal' AND proveedor_ref = ?)"
   ).bind(guia, centavos, moneda, modo, destinoId, proyecto,
          sub.quiere_certificado, sub.consent_muro, sub.idioma,
-         token, String((recurso && recurso.id) || ""), suscripcionId, sub.donante_id).run();
+         token, refCobro, suscripcionId, sub.donante_id, pagadoEn, refCobro, refCobro).run();
+  /* Dos avisos del mismo cobro a la vez pasaban los dos la consulta de arriba. */
+  if (!(ins.meta && ins.meta.changes)) return "cobro_ya_registrado";
 
   /* UN COBRO ES PRUEBA DE ACTIVACION, y por eso se marca aqui tambien.
 
@@ -21374,8 +21433,8 @@ async function correoTransferenciaReportada(env, x) {
     "Si aún no subiste el comprobante, responder este correo con él acelera la verificación."
   ];
   const filas = en
-    ? [["Tracking number", x.guia], ["Amount", fmtPesos(x.monto * 100, true) + " COP"], ["Transfer date", x.fecha]]
-    : [["Número de guía", x.guia], ["Monto", fmtPesos(x.monto * 100) + " COP"], ["Fecha de la transferencia", x.fecha]];
+    ? [["Tracking number", x.guia], ["Amount", fmtPesos(x.monto * 100, true) + " COP"], ["Transfer date", fechaLargaIdioma(x.fecha, en)]]
+    : [["Número de guía", x.guia], ["Monto", fmtPesos(x.monto * 100) + " COP"], ["Fecha de la transferencia", fechaLargaIdioma(x.fecha, en)]];
   return enviarCorreo(env, {
     para: x.email, asunto: titulo + " · " + x.guia,
     texto: [titulo, "", ...parrafos, "", filas.map(([k, v]) => k + ": " + v).join("\n")].join("\n"),
@@ -21710,9 +21769,13 @@ function nombreEnmascarado(nombre) {
   return pila + " " + ap.charAt(0).toUpperCase() + ".";
 }
 
-/* «2026-10-07 14:32» en hora de Colombia: la hora a la que el SERVIDOR
-   respondió. En una captura vieja, esa hora es lo que la delata. */
-function consultadoCO() { return selloCO().slice(0, 16); }
+/* «7 de octubre de 2026, 14:32» en hora de Colombia: la hora a la que el
+   SERVIDOR respondió. En una captura vieja, esa hora es lo que la delata. */
+function consultadoCO(en) {
+  const s = selloCO(), h = Number(s.slice(11, 13));
+  return fechaLargaIdioma(s, en) + ", " +
+    (en ? (h % 12 || 12) + s.slice(13, 16) + (h < 12 ? " AM" : " PM") : s.slice(11, 16));
+}
 
 /* ?lang= manda; sin él, el idioma del navegador de quien abre la página. Aquí
    sí vale la cabecera —al revés que en /f/<id>—: estas páginas no se indexan,
@@ -21750,7 +21813,7 @@ async function rutaCarnet(env, token, url, request) {
   return new Response(paginaCarnet(Object.assign(datosTarjeta(m, est, lang), {
     nombre: m.nombre || (lang === "en" ? "Member" : "Miembro"), codigo: m.codigo, verif,
     contexto: m.distincion_contexto || "",
-    consultado: consultadoCO(), lang, tema: temaPorReloj(request)
+    consultado: consultadoCO(lang === "en"), lang, tema: temaPorReloj(request)
   })), {
     headers: {
       "content-type": "text/html; charset=utf-8",
@@ -21814,7 +21877,7 @@ function resultadoVerificar(m, verif, lang) {
   return Object.assign(datosTarjeta(m, estadoCarnet(m, fechaCO()), lang), {
     verif,
     nombre: nombreEnmascarado(m.nombre),
-    consultado: consultadoCO()
+    consultado: consultadoCO(lang === "en")
   });
 }
 
@@ -21875,7 +21938,7 @@ function resultadoCertificado(r, lang) {
     jornada: d.jornada || "",
     fecha: fechaLargaIdioma(d.fecha, en) || "",
     horas: d.horas != null ? (en ? String(d.horas) : String(d.horas).replace(".", ",")) : "",
-    consultado: consultadoCO()
+    consultado: consultadoCO(en)
   };
 }
 
@@ -22056,9 +22119,9 @@ function paginaVerificar(o) {
      Programa de Gratitud, que es desde donde se llega aquí. */
   const cabecera = ''
     + '<header class="vf-cab"><div class="wrap vf-cab-in">'
-    + '<a class="nlogo" href="/" aria-label="' + esc(T.inicio) + '">Give<em>&amp;</em>Grow</a>'
+    + '<a class="nlogo" href="/' + qLang + '" aria-label="' + esc(T.inicio) + '">Give<em>&amp;</em>Grow</a>'
     + (o.certificado
-      ? '<a class="vf-volver" href="/voluntariado"><span aria-hidden="true">&larr;</span> ' + esc(T.cVolver) + '</a>'
+      ? '<a class="vf-volver" href="/voluntariado' + qLang + '"><span aria-hidden="true">&larr;</span> ' + esc(T.cVolver) + '</a>'
       : '<a class="vf-volver" href="/gratitud' + (en ? '?lang=en' : '') + '"><span aria-hidden="true">&larr;</span> ' + esc(T.volver) + '</a>')
     + '</div></header>\n';
   /* Tras una consulta por cédula, `entrada` es el código del carnet (nunca la
@@ -22418,7 +22481,7 @@ function datosTarjeta(m, est, lang) {
   const d = est.distincion && (est.honor || !pagado) ? est.distincion : null;
   const honor = !!d || !pagado;
   return {
-    vigente: est.vigente, desde: m.desde, hasta: est.hasta, permanente: est.permanente,
+    vigente: est.vigente, desde: fechaLargaIdioma(m.desde, en), hasta: fechaLargaIdioma(est.hasta, en), permanente: est.permanente,
     nivelId: pagado ? pagado.id : NIVEL_HONOR,
     nivel: pagado && (est.pagado || !honor) ? (en ? pagado.en : pagado.es) : "",
     honor, honorVigente: est.honor,
@@ -22474,10 +22537,12 @@ const CARNET_CSS = ''
   + '.cv-nombre{font-family:var(--font-display);font-weight:700;font-size:clamp(17px,6.4cqw,30px);line-height:1.12;letter-spacing:-.015em;margin:0;color:#fff;'
   + 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:balance}'
   + '.cv-base{display:flex;justify-content:space-between;align-items:flex-end;gap:3cqw}'
-  + '.cv-datos{display:flex;gap:6cqw;margin:0}'
+  + '.cv-datos{display:flex;gap:4cqw;margin:0}'
   + '.cv-datos dt{font-size:max(9px,2.5cqw);letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.66);margin:0 0 .6cqw}'
-  + '.cv-datos dd{margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;font-size:max(12px,3.7cqw);letter-spacing:.04em;font-variant-numeric:tabular-nums}'
-  + '.cv-escala{display:flex;gap:1.2cqw;padding-bottom:1cqw}'
+  + '.cv-datos dd{margin:0;white-space:nowrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;font-size:max(12px,3.7cqw);letter-spacing:.04em;font-variant-numeric:tabular-nums}'
+  /* La fecha va en letra corriente: larga y en monoespaciada no cabe a 320 px. */
+  + '.cv-datos .cv-fecha{font-family:Inter,system-ui,sans-serif;font-size:max(10px,3.5cqw);letter-spacing:0}'
+  + '.cv-escala{display:flex;gap:1.2cqw;align-self:center}'
   + '.cv-escala i{display:block;width:4.2cqw;height:1.1cqw;min-height:3px;border-radius:1px;background:rgba(255,255,255,.22)}'
   + '.cv-escala i.on{background:rgba(255,255,255,.9)}'
   /* la tarjeta de honor: un filo interior en arena y la distinción en grande */
@@ -22490,6 +22555,8 @@ const CARNET_CSS = ''
   + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
   + '.cv-honor .cv-nombre{font-size:clamp(16px,5.6cqw,26px)}'
   + '.cv-hon-ey{display:flex;justify-content:space-between;align-items:baseline;gap:3cqw}'
+  /* A 320 px sus cinco renglones no caben en la proporción de una tarjeta. */
+  + '@media (max-width:350px){.cv-card.cv-honor{aspect-ratio:auto}.cv-honor .cv-in{padding-bottom:7cqw}}'
   + '.cv-nivpeq{font-size:max(9px,2.5cqw);font-weight:600;letter-spacing:.12em;color:rgba(255,255,255,.7);white-space:nowrap}'
   /* el reverso, en papel */
   + '.cv-rev{background:var(--surface);border:1px solid var(--bd);border-radius:14px;padding:16px}'
@@ -22560,17 +22627,15 @@ function carnetTarjetaHTML(c) {
   /* EN LA DE HONOR, arriba «Miembro de honor» —y a su derecha, en pequeño,
      el nivel pagado si la persona además paga una membresía viva—, la
      distinción en grande y, si la hay, la línea de contexto (que /verificar no
-     recibe). Sin la escala de cuatro marcas: abajo, en un celular de 375 px,
-     el nivel junto a «Permanente» partía el número del carnet en dos líneas. */
+     recibe). Sin la escala de cuatro marcas, que en la pagada va en ese mismo
+     renglón: abajo no cabe junto al número del carnet y una fecha larga. */
   const medio = honor
     ? '        <p class="cv-nivel cv-hon-ey"><span>' + esc(T.honor) + '</span>'
       + (c.nivel ? '<span class="cv-nivpeq">' + esc(T.nivelPeq.replace("%s", c.nivel)) + '</span>' : '') + '</p>\n'
       + (c.distincion ? '        <p class="cv-dist"' + (c.distincionNota ? ' title="' + esc(c.distincionNota) + '"' : '') + '>' + esc(c.distincion) + '</p>\n' : '')
       + (c.contexto && !verificar ? '        <p class="cv-ctx">' + esc(c.contexto) + '</p>\n' : '')
-    : '        <p class="cv-nivel">' + esc(T.miembro) + ' · ' + esc(c.nivel) + '</p>\n';
-  const derecha = honor
-    ? ''
-    : '        <span class="cv-escala" role="img" aria-label="' + esc(T.escala.replace("%n", String(idx + 1))) + '">' + marcas + '</span>\n';
+    : '        <p class="cv-nivel cv-hon-ey"><span>' + esc(T.miembro) + ' · ' + esc(c.nivel) + '</span>'
+      + '<span class="cv-escala" role="img" aria-label="' + esc(T.escala.replace("%n", String(idx + 1))) + '">' + marcas + '</span></p>\n';
 
   return '<div class="cv-par">\n'
     + '  <article class="cv-card cv-t-' + tinte + (honor ? ' cv-honor' : '') + '" aria-labelledby="cv-nombre">\n'
@@ -22587,9 +22652,8 @@ function carnetTarjetaHTML(c) {
     + '      <div class="cv-base">\n'
     + '        <dl class="cv-datos">\n'
     + '          <div><dt>' + esc(numero[0]) + '</dt><dd>' + esc(numero[1] || "—") + '</dd></div>\n'
-    + '          <div><dt>' + esc(vence[0]) + '</dt><dd>' + esc(vence[1]) + '</dd></div>\n'
+    + '          <div><dt>' + esc(vence[0]) + '</dt><dd class="cv-fecha">' + esc(vence[1]) + '</dd></div>\n'
     + '        </dl>\n'
-    + derecha
     + '      </div>\n'
     + '    </div>\n'
     + '  </article>\n'
@@ -22632,9 +22696,10 @@ function carnetCorreoHTML(c) {
     : '';
   const vence = c.permanente ? [T.vigencia, T.permanente] : [T.hasta, c.hasta || "—"];
   const chip = c.vigente ? "#B9DEC3" : "#F0B566";
-  const celda = (k, v) => '<td style="padding:0 14px 0 0;vertical-align:bottom;white-space:nowrap">'
+  /* La fecha larga sí puede partirse: sin eso, a 320 px ensancha el correo. */
+  const celda = (k, v, fecha) => '<td style="padding:0 14px 0 0;vertical-align:top;white-space:nowrap">'
     + '<div style="font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:#C9D3CC">' + esc(k) + '</div>'
-    + '<div style="font-family:Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:#FFFFFF;margin-top:2px;white-space:nowrap">' + esc(v) + '</div></td>';
+    + '<div style="' + (fecha ? '' : 'font-family:Menlo,Consolas,monospace;') + 'font-size:12px;font-weight:700;color:#FFFFFF;margin-top:2px;white-space:' + (fecha ? 'normal' : 'nowrap') + '">' + esc(v) + '</div></td>';
   return '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:360px;margin:18px 0 6px;border-collapse:separate">'
     + '<tr><td bgcolor="' + tinte[0] + '" style="background:' + tinte[0] + ';background-image:linear-gradient(135deg,' + tinte[0] + ',' + tinte[1] + ');border-radius:14px;padding:18px 20px 16px;color:#FFFFFF'
     + (honor ? ';border:1px solid #5E594B' : '') + '">'
@@ -22648,7 +22713,7 @@ function carnetCorreoHTML(c) {
     + dist
     + '<div style="font-size:21px;line-height:1.2;font-weight:700;color:#FFFFFF;margin:' + (dist ? '10px' : '4px') + ' 0 18px">' + esc(c.nombre || "") + '</div>'
     + '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>'
-    + celda(T.carnet, c.codigo) + celda(vence[0], vence[1])
+    + celda(T.carnet, c.codigo) + celda(vence[0], vence[1], true)
     + '</tr></table>'
     + '</td></tr>'
     + (c.verif ? '<tr><td style="padding:10px 2px 0;font-size:13px;color:#5C636F">' + esc(T.codigo) + ': '
@@ -22684,7 +22749,7 @@ async function carnetDeAporte(env, aporte, donanteId, lang) {
     nombre: m.nombre || (en ? "Member" : "Miembro"), codigo: m.codigo, token: m.token,
     contexto: m.distincion_contexto || "",
     verif,
-    consultado: consultadoCO(),
+    consultado: consultadoCO(en),
     url: ORIGIN + "/carnet/" + m.token + (en ? "?lang=en" : "")
   });
 }
@@ -22757,7 +22822,7 @@ function paginaCarnet(c) {
     + 'body.cv-body{background:var(--bg);color:var(--ink);min-height:100vh;margin:0;padding:20px 16px 40px;display:flex;justify-content:center}'
     + '.cv{width:100%;max-width:440px;display:grid;gap:14px;align-content:start}'
     + '.cv-barra{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0}'
-    + '.cv-barra .ey{margin:0}.cv-barra .card-link{min-height:44px;margin:0}'
+    + '.cv-barra .ey{margin:0}.cv-barra .card-link{min-height:44px;margin:0;white-space:nowrap}'
     + '.cv-pie{font-size:var(--fs-13);line-height:1.55;color:var(--mu);margin:2px 0 0}'
     + '.cv-nit{font-size:var(--fs-11);letter-spacing:.06em;color:var(--mu);margin:0}'
     + '@media (min-width:880px){body.cv-body{align-items:center;padding:40px 32px}.cv{max-width:900px}'
@@ -23078,6 +23143,7 @@ async function correoCarnetHonor(env, email, nombre, carnet, idioma) {
   const etDist = etiquetaDistincion(dist, carnet.forma, en ? "en" : "es");
   const titulo = en ? "Your honorary member card" : "Tu carnet de miembro de honor";
   const cedula = carnet.conDoc ? (en ? " or your ID number" : " o tu número de cédula") : "";
+  const hasta = fechaLargaIdioma(carnet.hasta, en);
   const parrafos = en ? [
     carnet.reenvio
       ? "Here is the link to your honorary member card, with the distinction «" + etDist + "»."
@@ -23085,8 +23151,8 @@ async function correoCarnetHonor(env, email, nombre, carnet, idioma) {
       ? "Fundación Give&Grow has recognised you as an honorary member, with the distinction «" + etDist + "». It has been added to the member card you already have: same link, same code."
       : "Fundación Give&Grow has recognised you as an honorary member, with the distinction «" + etDist + "». This is your card.",
     "While it is valid, it gives you access to Gratitude Programme benefits at partner businesses. It is a live page, not an image: it states whether it is valid at the moment it is opened, and the business confirms it on its own by scanning its QR or typing its code" + cedula + " at thegiveandgrowproject.org/verificar.",
-    carnet.hasta
-      ? "This distinction is valid until " + carnet.hasta + ", and the foundation renews it while you remain in that role."
+    hasta
+      ? "This distinction is valid until " + hasta + ", and the foundation renews it while you remain in that role."
       : "This distinction is permanent.",
     ...(dist && dist.nota ? [dist.nota.en] : []),
     "The link is personal: please do not share it."
@@ -23097,17 +23163,17 @@ async function correoCarnetHonor(env, email, nombre, carnet, idioma) {
       ? "La Fundación Give&Grow te reconoce como miembro de honor, con la distinción «" + etDist + "». Quedó anotada en el carnet que ya tienes: es el mismo enlace y el mismo código."
       : "La Fundación Give&Grow te reconoce como miembro de honor, con la distinción «" + etDist + "». Este es tu carnet.",
     "Mientras esté vigente, te da acceso a los beneficios del Programa de Gratitud en los comercios aliados. Es una página viva, no una imagen: dice si está vigente en el momento en que se abre, y el comercio lo comprueba por su cuenta escaneando su QR o escribiendo su código" + cedula + " en thegiveandgrowproject.org/verificar.",
-    carnet.hasta
-      ? "Esta distinción tiene vigencia hasta el " + carnet.hasta + ", y la fundación la renueva mientras sigas en ese rol."
+    hasta
+      ? "Esta distinción tiene vigencia hasta el " + hasta + ", y la fundación la renueva mientras sigas en ese rol."
       : "Esta distinción es permanente.",
     ...(dist && dist.nota ? [dist.nota.es] : []),
     "El enlace es personal: no lo compartas."
   ];
   const filas = en
     ? [["Card", carnet.codigo], ["Distinction", etDist], ...(carnet.contexto ? [["Context", carnet.contexto]] : []),
-       ["Validity", carnet.hasta ? "until " + carnet.hasta : "permanent"]]
+       ["Validity", hasta ? "until " + hasta : "permanent"]]
     : [["Carnet", carnet.codigo], ["Distinción", etDist], ...(carnet.contexto ? [["Contexto", carnet.contexto]] : []),
-       ["Vigencia", carnet.hasta ? "hasta el " + carnet.hasta : "permanente"]];
+       ["Vigencia", hasta ? "hasta el " + hasta : "permanente"]];
   return enviarCorreo(env, {
     para: email, asunto: titulo + " · " + carnet.codigo,
     texto: [titulo, "", ...parrafos, "", url, "", filas.map(([k, v]) => k + ": " + v).join("\n")].join("\n"),
@@ -23146,8 +23212,8 @@ async function correoCarnet(env, email, nombre, carnet, idioma) {
     "Se renueva solo con cada aporte. Si dejas de aportar, simplemente vence."
   ];
   const filas = en
-    ? [["Card", carnet.codigo], ["Level", n.en], ["Valid until", carnet.vigente_hasta]]
-    : [["Carnet", carnet.codigo], ["Nivel", n.es], ["Vigente hasta", carnet.vigente_hasta]];
+    ? [["Card", carnet.codigo], ["Level", n.en], ["Valid until", fechaLargaIdioma(carnet.vigente_hasta, en)]]
+    : [["Carnet", carnet.codigo], ["Nivel", n.es], ["Vigente hasta", fechaLargaIdioma(carnet.vigente_hasta, en)]];
   return enviarCorreo(env, {
     para: email, asunto: titulo + " · " + carnet.codigo,
     texto: [titulo, "", ...parrafos, "", url, "", filas.map(([k, v]) => k + ": " + v).join("\n")].join("\n"),
@@ -23874,7 +23940,7 @@ async function correoLeadEmpresa(env, a) {
     filas.push([en ? "Interested in" : "Les interesa", a.interes.map(k => mapa[k] || k).join(", ")]);
   }
   const boton = { url: ORIGIN + (en ? "/?lang=en" : "/") + "#voluntariado",
-                  texto: en ? "See the volunteering programme" : "Ver el programa de voluntariado" };
+                  texto: en ? "See the volunteering program" : "Ver el programa de voluntariado" };
 
   return enviarCorreo(env, {
     para: a.email,
@@ -31251,8 +31317,8 @@ async function adminContacto(env, url) {
     ).bind(...c.donantes).all()).results || [];
     try {
       suscripciones = (await env.DB.prepare(
-        "SELECT id, estado, nivel, monto_centavos, moneda, cobros, ultimo_cobro_en, creada_en FROM suscripciones " +
-        "WHERE donante_id IN (" + huecos(c.donantes) + ") ORDER BY creada_en DESC"
+        "SELECT s.id, s.proveedor, s.estado, s.nivel, s.monto_centavos, s.moneda, " + SQL_COBROS_SUS + ", s.creada_en FROM suscripciones s " +
+        "WHERE s.donante_id IN (" + huecos(c.donantes) + ") ORDER BY s.creada_en DESC"
       ).bind(...c.donantes).all()).results || [];
     } catch (e) { /* nada */ }
   }
@@ -34170,7 +34236,12 @@ const REENVIOS = {
       "WHERE LOWER(d.email) = ? AND m.revocado_en IS NULL ORDER BY m.creado_en DESC LIMIT 1"
     ).bind(String(fila.para || "").toLowerCase()).first();
     if (!m) return "Esa persona ya no tiene un carnet activo.";
-    await correoCarnet(env, m.d_email, m.d_nombre, m, "es");
+    /* En el idioma de su membresía; sin ella, en el de su último aporte. */
+    const i = await env.DB.prepare(
+      "SELECT COALESCE((SELECT idioma FROM suscripciones WHERE donante_id = ?1 ORDER BY creada_en DESC LIMIT 1), " +
+      "(SELECT idioma FROM aportes WHERE donante_id = ?1 ORDER BY creada_en DESC LIMIT 1)) AS idioma"
+    ).bind(m.donante_id).first();
+    await correoCarnet(env, m.d_email, m.d_nombre, m, i && i.idioma === "en" ? "en" : "es");
     return null;
   },
   "ingeniero-verificado": async (env, fila) => {
@@ -39371,12 +39442,24 @@ async function adminFichaArchivo(env, clave) {
   });
 }
 
+/* LOS COBROS DE UNA MEMBRESÍA SON LOS APROBADOS (2 ene 2027). La columna
+   `suscripciones.cobros` cuenta INTENTOS —sube cuando el cobro sale hacia la
+   pasarela, y el rechazo llega después por webhook—: el panel decía 4 cobros de
+   una membresía que había pagado 3. `rechazos` son los que van desde el último
+   aprobado; una devolución no es un rechazo (estuvo aprobada). */
+const SQL_COBRADO = "('aprobada','en_distribucion','entregada')";
+const SQL_COBROS_SUS = "(SELECT COUNT(*) FROM aportes a WHERE a.suscripcion = s.id AND a.estado IN " + SQL_COBRADO + ") AS cobros";
+const SQL_RECHAZOS_SUS = "(SELECT COUNT(*) FROM aportes a WHERE a.suscripcion = s.id AND a.estado IN ('rechazada','error') " +
+  "AND a.aprobada_en IS NULL AND a.creada_en > COALESCE((SELECT MAX(b.creada_en) FROM aportes b " +
+  "WHERE b.suscripcion = s.id AND b.estado IN " + SQL_COBRADO + "), '')) AS rechazos";
+
 async function adminSuscripciones(env) {
   const r = await env.DB.prepare(
-    "SELECT s.id, s.estado, s.nivel, s.monto_centavos, s.moneda, s.cobros, s.creada_en, " +
-    "s.ultimo_cobro_en, s.cancelada_en, s.destino, d.nombre, d.email, " +
-    "CAST(julianday('now') - julianday(s.creada_en) AS INTEGER) AS dias, " +
-    "(SELECT COUNT(*) FROM aportes a WHERE a.suscripcion = s.id) AS aportes " +
+    "SELECT s.id, s.proveedor, s.estado, s.nivel, s.monto_centavos, s.moneda, s.creada_en, " +
+    SQL_COBROS_SUS + ", " + SQL_RECHAZOS_SUS + ", s.ultimo_cobro_en AS intento_en, s.reintento_en, s.fuente_id IS NOT NULL AS con_tarjeta, " +
+    "(SELECT MAX(a.aprobada_en) FROM aportes a WHERE a.suscripcion = s.id AND a.estado IN ('aprobada','en_distribucion','entregada')) AS ultimo_cobro_en, " +
+    "s.cancelada_en, s.destino, d.nombre, d.email, " +
+    "CAST(julianday('now') - julianday(s.creada_en) AS INTEGER) AS dias " +
     "FROM suscripciones s LEFT JOIN donantes d ON d.id = s.donante_id " +
     "ORDER BY CASE WHEN s.estado = 'aprobacion_pendiente' THEN 0 ELSE 1 END, s.creada_en DESC " +
     "LIMIT 200"
@@ -39393,7 +39476,12 @@ async function adminSuscripciones(env) {
       const d = await destinoMembresia(env, s.destino);
       destino_nombre = d ? nombreDestinoMb(d, false) : s.destino + " (ya no está en partners.json)";
     }
-    filas.push(Object.assign({}, s, { destino_nombre }));
+    /* La misma cuenta que usa el cobro. PayPal cobra por su lado: sin fecha. */
+    const proximo = s.proveedor === "wompi" && s.estado === "activa" && s.con_tarjeta
+      ? proximoCobroDe({ creada_en: s.creada_en, ultimo_cobro_en: s.intento_en, reintento_en: s.reintento_en }) : null;
+    const fila = Object.assign({}, s, { destino_nombre, proximo, reintenta: !!(proximo && s.reintento_en && proximo === fechaCO(s.reintento_en)) });
+    delete fila.intento_en; delete fila.reintento_en; delete fila.con_tarjeta;
+    filas.push(fila);
   }
   return json({ suscripciones: filas });
 }
@@ -41626,9 +41714,10 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
 </section>
 
 <section class="pn-vista" data-vista="finanzas/membresias" id="sec-sus" hidden>
-<h2 class="pn-h2" style="margin-top:0">Membresías internacionales</h2>
-<p class="pn-sub">Las membresías mensuales en dólares por PayPal. Las que están por aprobar salen primero.</p>
+<h2 class="pn-h2" style="margin-top:0">Membresías</h2>
+<p class="pn-sub">Las mensuales con tarjeta en pesos y las de PayPal en dólares. Las que están por aprobar salen primero.</p>
 <details class="pn-como"><summary>Cómo funciona</summary><div>
+<p>Las de tarjeta se cobran solas cada mes. Si el banco rechaza un cobro, la persona recibe un correo y se reintenta una vez; al tercer rechazo de la misma tarjeta, la membresía se suspende.</p>
 <p>«Por aprobar» es una membresía que la persona no terminó de aprobar en la pantalla de PayPal. No se activa sola: si lleva días y ningún cobro, es un abandono y no un miembro.</p>
 <p><strong>Sin correo</strong> quiere decir que el recibo mensual no tiene a dónde ir: hay que repararlo.</p>
 </div></details>
@@ -50195,10 +50284,17 @@ function cargarSueltos(){
   });
 }
 
-/* ---- Membresías (suscripciones de PayPal) ---- */
-var ESTADO_SUS_ES = { aprobacion_pendiente: "Por aprobar", activa: "Activa", suspendida: "Suspendida",
-  cancelada: "Cancelada", expirada: "Vencida" };
-var TB_SUS = tablaNueva({ id: "tb-suscripciones", titulo: "Membresías internacionales", orden: "", dir: "desc",
+/* ---- Membresías (tarjeta por Wompi y PayPal) ---- */
+var ESTADO_SUS_ES = { aprobacion_pendiente: "Por aprobar", pendiente: "Espera el primer cobro", activa: "Activa",
+  suspendida: "Suspendida", cancelada: "Cancelada", fallida: "No arrancó", expirada: "Vencida" };
+function medioSus(s){ return s.proveedor === "paypal" ? "PayPal" : "tarjeta"; }
+/* Lo que sigue: el reintento, su día de cobro, o nada (PayPal cobra por su lado). */
+function sigueSus(s){
+  if (s.estado !== "activa") return "";
+  var que = s.proximo ? (s.reintenta ? "se reintenta el " : "próximo cobro ") + esc(s.proximo) : "";
+  return s.rechazos ? '<span class="tb-mal">cobro rechazado</span>' + (que ? " · " + que : "") : que;
+}
+var TB_SUS = tablaNueva({ id: "tb-suscripciones", titulo: "Membresías", orden: "", dir: "desc",
   buscar: "Nombre, correo o nivel", tarjetas: ["miembro", "monto"],
   texto: function(s){ return [s.id, s.nombre, s.email, s.nivel, s.destino_nombre].join(" "); },
   filtros: [
@@ -50212,12 +50308,13 @@ var TB_SUS = tablaNueva({ id: "tb-suscripciones", titulo: "Membresías internaci
     { k: "estado", t: "Estado", valor: function(s){ return s.estado; }, celda: function(s){
       var t = esc(ESTADO_SUS_ES[s.estado] || s.estado || "—");
       if (s.estado === "aprobacion_pendiente") t += "<small>hace " + (s.dias || 0) + " días" + (!s.cobros && s.dias > 2 ? " · parece abandono" : "") + "</small>";
-      return t; } },
+      var sigue = sigueSus(s);
+      return t + (sigue ? "<small>" + sigue + "</small>" : ""); } },
     { k: "nivel", t: "Nivel", valor: function(s){ return s.nivel; }, celda: function(s){ return esc(s.nivel || "—"); } },
     { k: "programa", t: "Programa", valor: function(s){ return s.destino_nombre || ""; }, celda: function(s){ return esc(s.destino_nombre || "Fondo general"); } },
     { k: "cobros", t: "Cobros", num: true, valor: function(s){ return Number(s.cobros || 0); }, celda: function(s){ return String(s.cobros || 0); } },
     { k: "monto", t: "Al mes", num: true, valor: function(s){ return Number(s.monto_centavos || 0); },
-      celda: function(s){ return s.monto_centavos != null ? dinero(s.monto_centavos, s.moneda) : "—"; } }
+      celda: function(s){ return (s.monto_centavos != null ? dinero(s.monto_centavos, s.moneda) : "—") + "<small>" + medioSus(s) + "</small>"; } }
   ],
   totales: function(t){
     var act = t.vista.filter(function(s){ return s.estado === "activa"; });
@@ -50225,12 +50322,12 @@ var TB_SUS = tablaNueva({ id: "tb-suscripciones", titulo: "Membresías internaci
              celdas: { monto: dineroLista(sumaPorMoneda(act, function(s){ return s.monto_centavos; }, function(s){ return s.moneda; })) } };
   },
   nota: function(){ return "La suma es de las membresías activas: lo que se cobraría en un mes si todas se cobran. No es lo que entró; eso está en Aportes y en el Resumen."; },
-  vacio: { titulo: "Ninguna membresía todavía.", texto: "Cuando alguien se haga miembro en dólares por PayPal, su membresía aparece aquí." },
+  vacio: { titulo: "Ninguna membresía todavía.", texto: "Cuando alguien se haga miembro, con tarjeta o por PayPal, su membresía aparece aquí." },
   abrir: function(s){
-    cajonAbrir({ ey: "Membresía internacional", titulo: (s.nombre || s.email || s.id),
+    cajonAbrir({ ey: "Membresía", titulo: (s.nombre || s.email || s.id),
       cuerpo: ficha([["Suscripción", "<code>" + esc(s.id) + "</code>"], ["Estado", esc(ESTADO_SUS_ES[s.estado] || s.estado)],
-        ["Nivel", esc(s.nivel || "—")], ["Monto", s.monto_centavos != null ? dinero(s.monto_centavos, s.moneda) + " al mes" : "—"],
-        ["Programa", esc(s.destino_nombre || "Fondo general")], ["Cobros", String(s.cobros || 0) + (s.aportes ? " · " + s.aportes + " aporte(s) en el libro" : "")],
+        ["Nivel", esc(s.nivel || "—")], ["Monto", s.monto_centavos != null ? dinero(s.monto_centavos, s.moneda) + " al mes, con " + medioSus(s) : "—"],
+        ["Programa", esc(s.destino_nombre || "Fondo general")], ["Cobros", String(s.cobros || 0)], ["Lo que sigue", sigueSus(s)],
         ["Último cobro", s.ultimo_cobro_en ? esc(enCO(s.ultimo_cobro_en, 16)) : "ninguno"], ["Creada", esc(enCO(s.creada_en, 16))],
         ["Cancelada", s.cancelada_en ? esc(enCO(s.cancelada_en, 16)) : ""], ["Miembro", s.email ? celdaPersona(s.nombre, s.email) : '<span class="tb-mal">sin correo: el recibo mensual no tiene a dónde ir</span>']]) +
         (s.estado === "aprobacion_pendiente" ? '<p class="pn-nota">«Por aprobar» es una membresía que la persona no terminó de aprobar en PayPal. No se activa sola: si lleva días y ningún cobro, es un abandono.</p>' : ""),
@@ -51818,8 +51915,8 @@ function pintarContacto(d){
       }).join("") + "</ul>";
     }
     if ((d.suscripciones || []).length){
-      hd += '<p class="ct-sub">Membresía internacional (PayPal)</p><ul class="ct-lista">' + d.suscripciones.map(function(s){
-        return "<li>" + esc(s.nivel || "membresía") + " · " + dinero(s.monto_centavos, s.moneda) + " al mes · " + esc((ESTADO_SUS_ES[s.estado] || s.estado || "").toLowerCase()) + "<small>" + cuantos(s.cobros, "cobro", "cobros") + "</small></li>";
+      hd += '<p class="ct-sub">Membresía</p><ul class="ct-lista">' + d.suscripciones.map(function(s){
+        return "<li>" + esc(s.nivel || "membresía") + " · " + dinero(s.monto_centavos, s.moneda) + " al mes con " + medioSus(s) + " · " + esc((ESTADO_SUS_ES[s.estado] || s.estado || "").toLowerCase()) + "<small>" + cuantos(s.cobros, "cobro", "cobros") + "</small></li>";
       }).join("") + "</ul>";
     }
     if ((d.certificados || []).length){
@@ -56075,6 +56172,11 @@ async function membresiaTrasCobro(env, fila, nuevo) {
     } else {
       /* Un reintento que salio: ya no hay nada pendiente este mes. */
       await env.DB.prepare("UPDATE suscripciones SET reintento_en = NULL WHERE id = ?").bind(sub.id).run();
+      /* El primer aviso se cayo despues de activarla y antes de este correo. */
+      if (fila.retoma && sub.estado === "activa" && sub.token && sub.email && !(await env.DB.prepare(
+        "SELECT 1 AS x FROM aportes WHERE suscripcion = ? AND guia <> ? UNION ALL " +
+        "SELECT 1 FROM correos WHERE etiqueta = 'membresia_enlace' AND lower(para) = lower(?) AND intento_en >= ? LIMIT 1"
+      ).bind(sub.id, fila.guia, sub.email, fila.creada_en).first())) await correoEnlaceMembresia(env, sub, sub.email, lang);
     }
     return;
   }
@@ -57415,6 +57517,8 @@ function paginaMembresia(m, lang, estado, tema) {
     fallida: "Not started", otra: "Under review", pendiente: "Confirming the first charge",
     nivel: "Level", monto: "Monthly", programa: "Programme", desde: "Member since",
     ultimo: "Last charge", metodo: "Payment method", ninguno: "None yet",
+    proximo: "Next charge", proximoV: (f) => "Around " + f, conTarjeta: (m) => ", with your " + m + " card",
+    reintentoV: (f) => "The last one was declined. We will try again around " + f,
     cabeza: "This is everything we have on your membership, and the button to end it.",
     cabezaSin: "This is everything we have on your membership.",
     paT: "Your membership is paused",
@@ -57436,6 +57540,8 @@ function paginaMembresia(m, lang, estado, tema) {
     fallida: "No llegó a empezar", otra: "En revisión", pendiente: "Confirmando el primer cobro",
     nivel: "Nivel", monto: "Mensual", programa: "Programa", desde: "Miembro desde",
     ultimo: "Último cobro", metodo: "Método de pago", ninguno: "Todavía ninguno",
+    proximo: "Próximo cobro", proximoV: (f) => "Hacia el " + f, conTarjeta: (m) => ", con tu tarjeta " + m,
+    reintentoV: (f) => "El último no pasó. Lo intentamos de nuevo hacia el " + f,
     cabeza: "Esto es todo lo que tenemos de tu membresía, y el botón para terminarla.",
     cabezaSin: "Esto es todo lo que tenemos de tu membresía.",
     paT: "Tu membresía está en pausa",
@@ -57499,7 +57605,12 @@ function paginaMembresia(m, lang, estado, tema) {
   /* En hora de Colombia, como el recibo y el carnet: la base guarda UTC y quien
      se inscribia despues de las 7 p. m. veia la fecha de manana (31 dic 2026). */
   if (m.estado !== "fallida") fila(T.desde, m.creada_en ? fechaLargaIdioma(fechaCO(m.creada_en), en) : "—");
-  if (m.estado !== "fallida") fila(T.ultimo, m.ultimo_cobro_en ? fechaLargaIdioma(fechaCO(m.ultimo_cobro_en), en) : "—");
+  /* El último que ENTRÓ: `ultimo_cobro_en` es el último intento, también el rechazado. */
+  if (m.estado !== "fallida") fila(T.ultimo, m.aprobado_en ? fechaLargaIdioma(fechaCO(m.aprobado_en), en) : T.ninguno);
+  if (m.proximo) {
+    fila(T.proximo, (m.proximo.reintento ? T.reintentoV : T.proximoV)(fechaLargaIdioma(m.proximo.dia, en)) +
+      (metodo === T.ninguno ? "" : T.conTarjeta(metodo)));
+  }
   fila(T.metodo, metodo);
 
   cuerpo += '  <div class="card" style="margin-top:22px;padding:8px 20px">\n'
@@ -57536,8 +57647,11 @@ async function rutaMembresia(env, token, url, request) {
   if (!/^[a-f0-9]{32}$/.test(String(token || ""))) return new Response("No encontrado", { status: 404 });
 
   const m = await env.DB.prepare(
-    "SELECT s.id, s.token, s.estado, s.nivel, s.monto_centavos, s.creada_en, s.ultimo_cobro_en, " +
-    "s.idioma, s.destino, f.marca, f.ultimos_cuatro " +
+    "SELECT s.id, s.token, s.estado, s.nivel, s.monto_centavos, s.creada_en, s.ultimo_cobro_en, s.reintento_en, " +
+    "s.proveedor, s.idioma, s.destino, f.marca, f.ultimos_cuatro, " +
+    "f.estado = 'AVAILABLE' AND f.retirada_en IS NULL AS tarjeta_sirve, " +
+    "(SELECT MAX(a.aprobada_en) FROM aportes a WHERE a.suscripcion = s.id " +
+    " AND a.estado IN ('aprobada','en_distribucion','entregada')) AS aprobado_en " +
     "FROM suscripciones s LEFT JOIN fuentes_pago f ON f.id = s.fuente_id " +
     "WHERE s.token = ?"
   ).bind(token).first();
@@ -57553,6 +57667,15 @@ async function rutaMembresia(env, token, url, request) {
   /* El programa se resuelve aqui, que es async, y llega ya armado a la
      pagina. `paginaMembresia` sigue siendo una funcion pura de sus datos. */
   m.programa = m.destino ? await destinoMembresia(env, m.destino) : null;
+  /* El próximo cobro solo se dice si va a salir: con PayPal la fecha no la
+     sabemos, y con tres rechazos ese día se pone en pausa en vez de cobrarse.
+     Una fecha ya pasada es un cobro que Wompi no contestó: se repite cada día. */
+  if (m.estado === "activa" && m.proveedor === "wompi" && m.tarjeta_sirve) {
+    const dia = proximoCobroDe(m);
+    if (dia >= fechaCO() && (await rechazosDeSuTarjeta(env, m.id, dia)) < TOPE_RECHAZOS) {
+      m.proximo = { dia, reintento: !!m.reintento_en && fechaCO(m.reintento_en) === dia };
+    }
+  }
 
   return new Response(paginaMembresia(m, lang, estado, temaPorReloj(request)), {
     headers: {
@@ -57843,8 +57966,8 @@ async function correoEnlaceCarnetPaypal(env, m, email, lang) {
      el beneficio: no se le dice lo contrario. */
   const semilla = carnetSinGratitud(n.id, !!m.distincion && (!m.distincion_hasta || m.distincion_hasta >= fechaCO()));
   const filas = en
-    ? [["Card", m.codigo], ["Level", n.en], ["Valid until", m.vigente_hasta], ["Monthly", "US$" + (Number(m.monto_centavos || 0) / 100).toFixed(2) + " · PayPal"]]
-    : [["Carnet", m.codigo], ["Nivel", n.es], ["Vigente hasta", m.vigente_hasta], ["Mensual", "US$" + (Number(m.monto_centavos || 0) / 100).toFixed(2) + " · PayPal"]];
+    ? [["Card", m.codigo], ["Level", n.en], ["Valid until", fechaLargaIdioma(m.vigente_hasta, en)], ["Monthly", fmtMonto(m.monto_centavos, "USD", en) + " · PayPal"]]
+    : [["Carnet", m.codigo], ["Nivel", n.es], ["Vigente hasta", fechaLargaIdioma(m.vigente_hasta, en)], ["Mensual", fmtMonto(m.monto_centavos, "USD", en) + " · PayPal"]];
   return await enviarCorreo(env, {
     para: email,
     etiqueta: "carnet_enlace",
