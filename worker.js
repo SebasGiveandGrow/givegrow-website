@@ -4932,8 +4932,10 @@ async function regalosAvisarGrupo(env, paso, grupo, datos, quien) {
   if (env.__reenvio && fila) env.__reenvio.ids.push(fila);
   /* Lo que había fallado antes queda enlazado a este intento, salga como
      salga, igual que al reenviar desde Sistema › Correos: si salió, deja de
-     contar ahí y en «Hoy»; si volvió a fallar, cuenta uno solo, el nuevo. */
-  if (fila && grupo.fallos) {
+     contar ahí y en «Hoy»; si volvió a fallar, cuenta uno solo, el nuevo.
+     Sin mirar `grupo.fallos`: se contó al empezar, y otra llamada a la vez pudo
+     fallar y soltar este correo después (2 ene 2027). */
+  if (fila) {
     const con = mios.slice(0, 90).map((x) => x.ref);
     try {
       await env.DB.prepare(
