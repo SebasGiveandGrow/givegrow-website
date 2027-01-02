@@ -74,7 +74,7 @@ const PESO_OMISION = 45;
    que se dejó intacta para que esos merges no choquen. */
 const BATERIAS = [
   { nombre: "pagos", peso: 22, archivo: "ops/probar-pagos.py" },
-  { nombre: "cobro-mensual", peso: 186, archivo: "ops/probar-cobro-mensual.py", flags: ["--test-scheduled"] },
+  { nombre: "cobro-mensual", peso: 260, archivo: "ops/probar-cobro-mensual.py", banco: true, resend: true, flags: ["--test-scheduled"] },
   { nombre: "baja", peso: 89, archivo: "ops/probar-baja.py" },
   { nombre: "aviso-espera", peso: 117, archivo: "ops/probar-aviso-espera.py", flags: ["--test-scheduled"] },
   { nombre: "cupo-correo", peso: 68, archivo: "ops/probar-cupo-correo.py", flags: ["--test-scheduled",

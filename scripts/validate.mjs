@@ -2608,4 +2608,23 @@ try {
   else ok("sin marcas de conflicto de git");
 } catch (e) { err("check #32 · no se pudieron buscar marcas de conflicto: " + e.message); }
 
+/* CHECK #33 · nada se publica por accidente (31 dic 2026). `[assets] directory`
+   es la raíz del repo: todo lo que se commitee aquí y no esté en .assetsignore
+   sale a internet. Así se sirvieron las notas internas, `.git` y, por mes y medio,
+   la base local de un banco de pruebas. Lo nuevo en la raíz se decide: o se suma
+   a esta lista, porque el sitio lo sirve, o va a .assetsignore. */
+try {
+  const SERVIDO = ["index.html", "404.html", "app.js", "styles.css", "js", "img", "vendor", "docs", "data", "i18n", ".well-known",
+    "favicon.svg", "favicon-mmc.svg", "favicon.ico", "apple-touch-icon.png", "manifest.webmanifest", "robots.txt", "sitemap.xml",
+    "_headers"];
+  const r = spawnSync("git", ["ls-files"], { encoding: "utf8", maxBuffer: 1 << 26 });
+  if (r.status || r.error) throw new Error(r.error ? r.error.message : r.stderr.trim());
+  const reglas = readFileSync(".assetsignore", "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map((l) => l.replace(/^\/|\/$/g, ""));
+  const fuera = (n) => reglas.some((g) => g === n || (g.startsWith("*") && !g.slice(1).includes("*") && n.endsWith(g.slice(1))));
+  const raiz = [...new Set(r.stdout.split("\n").filter(Boolean).map((f) => f.split("/")[0]))];
+  const sueltos = raiz.filter((n) => !SERVIDO.includes(n) && !fuera(n));
+  if (sueltos.length) err("check #33 · se publicaría en internet sin que nadie lo decidiera: " + sueltos.join(", ") + ". Va a .assetsignore, o a la lista de este check si el sitio lo sirve");
+  else ok("nada en la raíz se publica por accidente (" + raiz.length + " entradas)");
+} catch (e) { err("check #33 · no se pudo revisar la raíz: " + e.message); }
+
 process.exit(fail);

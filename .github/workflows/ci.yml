@@ -61,6 +61,12 @@ jobs:
           echo "Tamaño del bundle:"
           du -sh /tmp/gg-bundle
 
+      # Lo que se publica pasa por scripts/compactar.mjs, que se niega si pierde
+      # una función o una clave. Sin este ensayo, un PR en verde podía fusionarse
+      # y dejar bloqueado el despliegue de todos los que vinieran después.
+      - name: Lo que se publica se deja compactar (ensayo, no toca el repo)
+        run: node scripts/compactar.mjs --ensayo /tmp/gg-compacto
+
       # pdf-lib dibuja en coordenadas absolutas y no tiene flujo: si el texto no
       # cabe, se sale de la hoja EN SILENCIO. No lanza, no recorta, no avisa —
       # el trozo que queda fuera no existe para quien abre el documento. Una

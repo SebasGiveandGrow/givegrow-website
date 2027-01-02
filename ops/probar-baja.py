@@ -84,6 +84,7 @@ def sembrar():
         "('Prueba Uno','uno@ejemplo.invalid'), ('Prueba Dos','dos@ejemplo.invalid'), "
         "('Prueba Tres','tres@ejemplo.invalid')")
     sql("INSERT INTO fuentes_pago (proveedor, fuente_ref, tipo, estado, email, marca, ultimos_cuatro) VALUES "
+        "('wompi','900000','CARD','AVAILABLE','uno@ejemplo.invalid','VISA','0000'), "  # la que cambió por la 900001
         "('wompi','900001','CARD','AVAILABLE','uno@ejemplo.invalid','VISA','4242'), "
         "('wompi','900002','CARD','AVAILABLE','dos@ejemplo.invalid','MASTERCARD','1111'), "
         "('wompi','900003','CARD','AVAILABLE','tres@ejemplo.invalid','VISA','9999')")
@@ -159,6 +160,8 @@ linea(bool(r["cancelada_en"]), "queda anotado CUÁNDO")
 linea(bool(r["cancelada_motivo"]), "queda anotado POR QUÉ: %s" % r["cancelada_motivo"])
 fp = sql("SELECT retirada_en, retirada_motivo FROM fuentes_pago WHERE fuente_ref = '900001'")[0]
 linea(bool(fp["retirada_en"]), "el método de pago queda retirado, que es lo que la página prometía")
+fp = sql("SELECT retirada_en FROM fuentes_pago WHERE fuente_ref = '900000'")[0]
+linea(bool(fp["retirada_en"]), "y también la tarjeta anterior, que ya no usaba ninguna membresía")
 aud = sql("SELECT detalle FROM consentimientos WHERE tipo = 'auditoria'")
 linea(any("baja de membresia" in x["detalle"] for x in aud), "queda la anotación de auditoría")
 linea(not any("@" in x["detalle"] for x in aud), "la anotación NO repite el correo de la persona")

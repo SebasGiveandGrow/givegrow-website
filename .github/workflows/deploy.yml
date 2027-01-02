@@ -160,6 +160,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      # LO QUE SE PUBLICA VA SIN COMENTARIOS (31 dic 2026). Eran la mitad de la
+      # descarga de styles.css y un tercio de la de app.js. Va justo antes de
+      # desplegar: el gate y sus md5 miran los originales. Si algo no cuadra, el
+      # paso falla y producción se queda como estaba. El porqué del `?v=` está
+      # en scripts/compactar.mjs.
+      - name: Compactar app.js, styles.css y js/ (solo en este checkout)
+        run: node scripts/compactar.mjs
+
       - name: Deploy to Cloudflare
         id: deploy
         run: |

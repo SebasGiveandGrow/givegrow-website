@@ -58,6 +58,9 @@ leer tablas con otra forma. Antes de elegir la versión, mirar la fecha de la
 y `git log -1 --format=%ci -- migrations/`). Si la versión buena es anterior a
 esa migración, **no se hace rollback**: se arregla hacia adelante con un PR.
 
+Si lo malo está en `app.js`, `styles.css` o `js/` y su `?v=` NO cambió en ese
+deploy, mirar antes la viñeta de «Compactar» en §7: el rollback no alcanza.
+
 Después del rollback, `main` sigue teniendo el código malo y el vigilante horario
 va a decir que producción está atrás: eso es correcto. Se arregla con un PR que
 revierta, no desactivando el vigilante.
@@ -129,6 +132,17 @@ en «La base está migrada», no como un sitio caído.
   `npm run deploy` se niega a correr fuera de CI.
 - **Sandbox**: Actions → «Deploy sandbox (pruebas)» → Run workflow, eligiendo la
   rama. Aplica sus migraciones pendientes antes del código.
+- Si falla en «Compactar app.js, styles.css y js/»: no subió nada y producción
+  sigue como estaba. El registro dice qué archivo y qué se perdió. Se repite en
+  local con `node scripts/compactar.mjs --ensayo /tmp/gg-compacto`. Si urge
+  desplegar, se quitan en un mismo PR ese paso de `deploy.yml` y su ensayo en
+  `ci.yml` («Lo que se publica se deja compactar»); si no, el PR sale en rojo por
+  lo mismo. El sitio sale igual, solo que con los comentarios.
+- Si «Compactar» pasó pero lo publicado salió mal: si ese deploy cambió el
+  archivo (su `?v=` es nuevo), el rollback de §3 alcanza. Si el `?v=` es el mismo
+  de antes —el primer deploy con este paso, o una subida de versión de esbuild—
+  no alcanza, porque el navegador lo guarda un año: hay que tocar también el
+  archivo (un comentario basta), actualizar su huella y desplegar.
 - Si un deploy falla en «Producción responde con la versión nueva»: el código
   SÍ subió, pero `/api/ping` no devolvió su versión en dos minutos. Mirar qué
   responde `/api/ping`; si es 503, el Worker nuevo no llega a D1 → §3.
