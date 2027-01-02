@@ -2,7 +2,7 @@
   "name": "givegrow-website",
   "private": true,
   "type": "module",
-  "description": "Sitio de Fundación Give&Grow International. La única dependencia es pdf-lib, que arma el recibo de aporte y el certificado de donación DENTRO del Worker: son documentos con datos personales y no pueden generarse en el navegador. wrangler va en devDependencies con version EXACTA: CI y el deploy usan la misma, en vez de wrangler@latest.",
+  "description": "Sitio de Fundación Give&Grow International. La única dependencia es pdf-lib, que arma el recibo de aporte y el certificado de donación DENTRO del Worker: son documentos con datos personales y no pueden generarse en el navegador. wrangler va en devDependencies con version EXACTA: CI y el deploy usan la misma, en vez de wrangler@latest. esbuild es el que ya traia wrangler, fijado aparte para que scripts/compactar.mjs no cambie de version sin avisar.",
   "scripts": {
     "validate": "node scripts/validate.mjs",
     "dev": "wrangler dev --persist-to /tmp/gg-wrangler",
@@ -12,6 +12,7 @@
     "pdf-lib": "1.17.1"
   },
   "devDependencies": {
+    "esbuild": "0.28.1",
     "wrangler": "4.143.0"
   }
 }
