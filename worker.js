@@ -40766,11 +40766,11 @@ textarea { font-size: 16px }
    aviso centrado tapaba sus botones. */
 .pn-avisos{position:fixed;left:16px;bottom:18px;z-index:400;display:flex;flex-direction:column;gap:8px;
   align-items:stretch;width:min(480px,calc(100vw - 32px));pointer-events:none}
-.pn-aviso{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:9px;background:var(--ink);color:var(--on-dark);
+.pn-aviso{--pn-ms:10s;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:9px;background:var(--ink);color:var(--on-dark);
   font-size:var(--fs-14);line-height:1.45;white-space:pre-line;pointer-events:auto;position:relative;overflow:hidden;animation:pnSube .24s var(--ease)}
 .pn-aviso.error{background:var(--err)}
 /* Cuánto queda para deshacer. Se detiene con el ratón o el foco encima. */
-.pn-aviso i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--brote);transform-origin:left;animation:pnQueda var(--pn-ms,10s) linear forwards}
+.pn-aviso i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--brote);transform-origin:left;animation:pnQueda var(--pn-ms) linear forwards}
 .pn-aviso:is(:hover,:focus-within) i{animation-play-state:paused}
 /* Con el menú fijo, al lado de él y no encima. Con el cajón abierto, el menú ya
    está tapado; y en una ventana angosta el aviso sube, para no tapar su pie. */
@@ -41083,12 +41083,15 @@ textarea { font-size: 16px }
    Fichas separadas por una regla de 1px, no tarjetas con sombra. Es el patrón
    que la auditoría señaló como el mejor del panel, y ahora lo usan también los
    aportes. */
-.vol-ind{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));background:var(--surface);
-  border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin:0 0 22px}
-.vol-ind>div{padding:12px 14px;min-width:0;border-right:1px solid var(--bd);border-bottom:1px solid var(--bd);margin:0 -1px -1px 0}
-.vol-ind b.vol-nd{font-size:var(--fs-15);color:var(--mu);font-weight:600;padding-top:5px}
-.vol-ind b{display:block;font-size:var(--fs-h3);font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.2}
-.vol-ind small{display:block;font-size:var(--fs-12);color:var(--mu);margin-top:3px;line-height:1.35}
+.vol-ind{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:16px 0;margin:0 0 20px;padding:14px 0 16px;
+  border-top:1px solid var(--ink);border-bottom:1px solid var(--bd)}
+/* Cifras de informe: letra de la casa y una regla fina entre una y otra. En
+   casillas, «$1.325.000» se salía de la suya y la última quedaba sola. */
+.vol-ind>div{padding:0 16px 0 14px;min-width:0;border-left:1px solid var(--bd);margin-left:-1px}
+.vol-ind b{display:block;font-family:var(--font-display);font-size:var(--fs-h4);font-weight:600;letter-spacing:var(--tr-heading);color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.25}
+.vol-ind b.vol-nd{font-family:inherit;font-size:var(--fs-15);color:var(--mu);font-weight:600;letter-spacing:0;padding-top:5px}
+.vol-ind small{display:block;font-size:var(--fs-12);color:var(--mu);margin-top:4px;line-height:1.4}
+@media (max-width:640px){ .vol-ind{grid-template-columns:repeat(2,minmax(0,1fr))} .vol-ind b{font-size:var(--fs-16)} .vol-ind>div{padding:0 10px 0 12px} }
 .vol-ind-t{font-size:var(--fs-12);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:0 0 8px}
 .vol-caja{margin-bottom:22px;border:1px solid var(--bd);border-radius:10px;padding:14px 16px}
 .vol-caja>summary,.vol-bloque>summary{cursor:pointer;font-weight:700;font-size:var(--fs-14)}
@@ -41456,6 +41459,7 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
      («tb-ancha»), solas. Una raya no ocupa sitio: no dice nada. */
   .tb-tarjetas td{display:block;flex:1 1 calc(50% - 6px);min-width:0;padding:0;border:0;text-align:left;overflow-wrap:anywhere}
   .tb-tarjetas td.num{text-align:left}
+  .tb-tarjetas td.nw{white-space:normal}
   .tb-tarjetas td.tb-ancha,.tb-tarjetas td[colspan]{flex-basis:100%}
   .tb-tarjetas td:empty,.tb-tarjetas td.tb-raya{display:none}
   .tb-tarjetas td[data-label]::before{content:attr(data-label);display:block;font-size:var(--fs-11);font-weight:700;
@@ -41522,9 +41526,9 @@ label.copy:focus-within,.conv-subir:focus-within{outline:2px solid var(--acc);ou
   .pn-barra .pn-mas{padding:6px 10px}
 }
 @media (max-width:480px){
-  /* «+ Tarea» salía cortado contra el borde: queda el «+», con su nombre para el lector. */
-  .pn-barra .pn-mas span{display:none}
-  .pn-barra .pn-mas{min-width:44px;min-height:44px;font-size:var(--fs-17);line-height:1;text-align:center;justify-content:center}
+  /* En el celular la barra es solo el buscador: una tarea se crea en «Tareas»
+     o desde cada ficha, y el «+» dejaba la pregunta del buscador cortada. */
+  .pn-barra .pn-mas{display:none}
   .hr-lista li{flex-direction:column;align-items:flex-start}
   /* Un botón con una frase entera («Anotar una que llegó por WhatsApp…») se parte. */
   .pn-cont p>.pn-b1,.pn-cont p>.pn-b2{max-width:100%;white-space:normal;text-align:left}
@@ -42418,7 +42422,7 @@ sabes que está mal.</p>
   <a href="#hoy" data-pn-ir="hoy"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l1.5 3h5L16 13h4"/><path d="M6 5h12l2 8v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg>Hoy<span class="pn-n" data-pn-n="hoy"></span></a>
   <a href="#finanzas/aportes" data-pn-ir="finanzas/aportes"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><path d="M16.5 7.5C15.5 6 13.9 5.6 12 5.6c-2.4 0-4.2 1.1-4.2 3s1.7 2.7 4.2 3.3 4.5 1.4 4.5 3.4-2 3.1-4.5 3.1c-2.1 0-3.9-.6-4.9-2.2"/></svg>Aportes<span class="pn-n" data-pn-n="finanzas/aportes"></span></a>
   <button type="button" id="pn-ab-buscar"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/></svg>Buscar</button>
-  <a href="#tareas" data-pn-ir="tareas"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4 6.5l1 1 1.8-2M4 12l1 1 1.8-2M4 17.5l1 1 1.8-2"/></svg>Tareas<span class="pn-n" data-pn-n="tareas"></span></a>
+  <a href="#alianzas/fundaciones" data-pn-ir="alianzas/fundaciones"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10l8-5 8 5v10"/><path d="M9.5 20v-5.5h5V20"/></svg>Fundaciones</a>
   <button type="button" id="pn-menu" aria-controls="pn-lado" aria-expanded="false"><svg class="pn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menú</button>
 </div>
 <script src="/admin/app.js"></script>
@@ -42571,7 +42575,8 @@ function cajonAbrir(o){
   cerrarMenu();
   formaDevolver();
   CASO_ABIERTO = null; CERT_EN = null;
-  if (!CAJON.abierto) CAJON.volver = document.activeElement;
+  if (!CAJON.abierto){ CAJON.volver = document.activeElement; pasoCajon(); }
+  CAJON.tocado = false;
   c.classList.toggle("ancho", !!o.ancho);
   c.classList.toggle("peligro", !!o.peligro);
   document.getElementById("pn-cajon-ey").textContent = o.ey || "";
@@ -42596,8 +42601,47 @@ function cajonPie(html){
   if (CT_VOLVER && CT_FICHA && html.indexOf("data-ct-volver") < 0) html = '<button type="button" class="pn-b2" data-ct-volver="1">Volver a la ficha</button>' + html;
   p.innerHTML = html;
 }
+/* «ATRÁS» CIERRA EL CAJÓN (2 ene 2027). Con una ficha abierta, el gesto de
+   volver del teléfono sacaba del panel o saltaba a otra sección, y se llevaba
+   lo escrito. Abrir un cajón deja UN paso en el historial con la misma
+   dirección ({cajon:1}); volver lo cierra y la lista queda donde estaba.
+
+   Cerrar con el botón NO llama a history.back(): es asíncrono, y hay sitios que
+   cierran el cajón y cambian de sección en la misma línea; el «atrás» llegaba
+   después y deshacía el cambio. El paso se marca gastado ({cajon:2}), se vuelve
+   a usar si se abre otro cajón ahí mismo, y al volver se salta solo. */
+var PASO = { c: 0, h: location.hash };
+function pasoActual(){ PASO = { c: (history.state && history.state.cajon) || 0, h: location.hash }; }
+function pasoCajon(){
+  var gastado = history.state && history.state.cajon;
+  history[gastado ? "replaceState" : "pushState"]({ cajon: 1 }, "", location.href); pasoActual();
+}
+function pasoGastar(){ if (history.state && history.state.cajon === 1) history.replaceState({ cajon: 2 }, "", location.href); pasoActual(); }
+if (history.state && history.state.cajon) pasoGastar();
+var ATRAS_AVISO = 0, ATRAS_ID = "";
+window.addEventListener("popstate", function(){
+  var antes = PASO; pasoActual();
+  if (antes.h !== PASO.h){ if (PASO.c === 1) pasoGastar(); return; }
+  if (CAJON.abierto){
+    if (PASO.c === 1) return;
+    /* Lo escrito no se pierde por un gesto: el primero avisa, el segundo sale. */
+    if (CAJON.tocado && Date.now() - ATRAS_AVISO > 6000){
+      ATRAS_AVISO = Date.now(); history.pushState({ cajon: 1 }, "", location.href); pasoActual();
+      ATRAS_ID = avisar("Hay algo escrito sin guardar. Vuelve a ir «atrás» para descartarlo.", { ms: 6000 });
+      return;
+    }
+    cajonCerrar(); return;
+  }
+  if (antes.c === 2 && !PASO.c) history.back();
+  else if (PASO.c === 1) pasoGastar();
+});
+document.addEventListener("input", function(e){
+  if (e.isTrusted && CAJON.abierto && e.target.closest && e.target.closest("#pn-cajon-cuerpo")) CAJON.tocado = true;
+});
 function cajonCerrar(){
   var c = document.getElementById("pn-cajon"); if (!c || c.hidden) return;
+  pasoGastar(); CAJON.tocado = false;
+  if (ATRAS_ID){ quitarAviso(ATRAS_ID); ATRAS_ID = ""; ATRAS_AVISO = 0; }
   c.hidden = true; document.getElementById("pn-velo").hidden = true; CAJON.abierto = false;
   document.body.style.overflow = "";
   CT_VOLVER = false; CT_FICHA = null;
@@ -42670,6 +42714,7 @@ function avisar(texto, op){
   caja.appendChild(d);
   AVISOS[id] = op.deshacer || null;
   sigue();
+  return id;
 }
 function avisoError(t){ avisar(t, { tono: "error" }); }
 function quitarAviso(id){ var d = document.getElementById(id); if (d) d.parentNode.removeChild(d); delete AVISOS[id]; }
@@ -44423,6 +44468,8 @@ function mostrar(ruta){
   /* La dirección vieja se cambia por la nueva sin dejar un paso más en el
      historial: así «atrás» no vuelve a una dirección que solo redirige. */
   if (ruta.vieja) history.replaceState(null, "", "#" + vista);
+  /* Volver con la lista del buscador abierta la dejaba encima de lo nuevo. */
+  if (VISTA) busCerrar();
   document.querySelectorAll(".pn-vista").forEach(function(s){ s.hidden = s !== sec; });
   document.querySelectorAll("[data-pn-ir]").forEach(function(a){
     /* «Informes del año» es un enlace para seis direcciones (data-pn-tambien). */
@@ -44893,7 +44940,7 @@ function pintarCabecera(){
     var tot = 0; pend.forEach(function(c){ tot += c.n; });
     meta.innerHTML = pend.length
       ? "<b>" + tot + "</b> " + (tot === 1 ? "pendiente" : "pendientes") + " en " + pend.length + (pend.length === 1 ? " cola" : " colas") +
-        " · corte " + esc(enCO(HOY.corte, 16).slice(11)) + " (hora de Colombia)"
+        " · al día a las " + esc(enCO(HOY.corte, 16).slice(11))
       : "Nada pendiente en ninguna cola.";
     return;
   }
@@ -45459,6 +45506,7 @@ var CONFIG_ES = { RESEND_API_KEY: "la llave del servicio de correo", WOMPI_PRIVA
   ANTHROPIC_API_KEY: "la llave del asistente", ACCESS_EVAL_JWK: "la llave del acceso de ingenieros",
   FIRMA_RL_EMAIL: "el correo del Representante Legal", FIRMA_RF_EMAIL: "el correo de la Revisora Fiscal" };
 function cargarSalud(){
+  HOY_PEDIDO = Date.now();
   if (PEDIDAS["tb-revisar"]) cargarRevisar();
   pedirJSON("/api/admin/salud?items=1", ["decisiones", "salud"].concat(HOY ? [] : ["hr-caja"])).then(function(d){
     /* Se pinta con los MISMOS datos y sin una petición más: «Hoy», las
@@ -55315,10 +55363,39 @@ var BANDEJAS = {
    una peticion mas, asi que el observador y el modulo pueden pisarse sin dano. */
 var PEDIDAS = {};
 function pedir(id){
-  if (PEDIDAS[id] || !BANDEJAS[id]) return;
-  PEDIDAS[id] = true;
+  if (!BANDEJAS[id] || (PEDIDAS[id] && (Date.now() - PEDIDAS[id] < VENCE_LISTA || aMedias(document.getElementById(id))))) return;
+  PEDIDAS[id] = Date.now();
   BANDEJAS[id]();
 }
+
+/* EL PANEL SE PONE AL DÍA SOLO (2 ene 2027). Cada lista se pedía una vez por
+   carga: una pestaña abierta desde ayer seguía mostrando por confirmar lo que
+   ya se había confirmado desde el teléfono. Lo que tiene más de dos minutos se
+   vuelve a pedir al entrar a su sección y al volver a la pestaña.
+   · Nunca con un cajón abierto ni con algo escrito o marcado en la lista.
+   · Al volver, primero una pregunta pequeña: sin red, o con la sesión vencida,
+     se queda lo pintado en vez de un error encima de una lista buena. */
+var VENCE_LISTA = 120000, HOY_PEDIDO = 0, VOLVIENDO = false;
+function aMedias(caja){
+  if (!caja) return false;
+  var f = document.activeElement;
+  if (f && caja.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return true;
+  return [].some.call(caja.querySelectorAll("tbody input,tbody textarea"), function(x){
+    return x.type === "checkbox" ? x.checked !== x.defaultChecked : x.value !== x.defaultValue; });
+}
+function alVolver(){
+  if (document.hidden || CAJON.abierto || VOLVIENDO || !HOY || Date.now() - HOY_PEDIDO < VENCE_LISTA) return;
+  VOLVIENDO = true;
+  fetch("/api/admin/quien").then(function(r){
+    VOLVIENDO = false;
+    if (!r.ok || r.redirected || CAJON.abierto) return;
+    cargarSalud();
+    var sec = seccionDe(VISTA);
+    if (sec) sec.querySelectorAll("tbody[id],[data-bandeja]").forEach(function(t){ pedir(t.id); });
+  }, function(){ VOLVIENDO = false; });
+}
+document.addEventListener("visibilitychange", alVolver);
+window.addEventListener("pageshow", function(e){ if (e.persisted) alVolver(); });
 
 /* LO QUE SE ABRE, SE PIDE. El observador solo dispara cuando algo ENTRA en
    pantalla al hacer scroll; al cambiar de modulo las tablas aparecen ya en su

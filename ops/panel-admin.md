@@ -249,7 +249,33 @@ falsificar.
 delgada con el buscador y la sesión. Se ve **una sección a la vez**, con su
 cabecera —área, título, una línea de para qué sirve, lo que espera en ella y su
 acción principal— y su propia dirección, que se puede guardar y que respeta el
-botón de atrás. En el teléfono la barra lateral se abre con «Menú».
+botón de atrás. En el teléfono hay una barra fija abajo —Hoy, Aportes, Buscar,
+Fundaciones y Menú— y la barra lateral completa se abre con «Menú».
+
+**Cómo se ve, desde el 2 ene 2027.** Reglas para no volver a llenarlo de botones:
+
+- **El menú es verde tinta y la hoja de trabajo es papel.** La sección abierta es
+  una pestaña de papel que se une a la hoja. Solo llevan dibujo las de «Diario».
+- **Un solo botón lleno a la vez.** En las filas de una lista el botón principal
+  va teñido y se llena cuando el ratón o el foco llegan a esa fila; los demás no
+  tienen borde hasta entonces. En la cabecera y en el pie del cajón sí va lleno.
+- **El rojo es solo para lo vencido.** Un número del menú va relleno únicamente
+  cuando hay algo pasado de plazo; si no, es un número a secas.
+- **Los estados de una tabla son un punto con su palabra**, no una pastilla:
+  lleno si ya está, hueco si falta.
+- **El movimiento confirma, no adorna:** el cajón entra de lado, el aviso trae la
+  línea del tiempo que queda para «Deshacer» (se detiene con el ratón encima) y
+  una línea fina arriba dice que el panel está pidiendo algo. Con «reducir
+  movimiento» en el equipo, nada de eso se mueve.
+
+**«Atrás» cierra la ficha** (botón del navegador o gesto del teléfono) y deja la
+lista donde estaba; antes sacaba del panel. Si hay algo escrito sin guardar, el
+primero avisa y el segundo la cierra. Detalle en el comentario de `PASO`.
+
+**El panel se pone al día solo.** Lo que tiene más de dos minutos se vuelve a
+pedir al entrar a la sección o al volver a la pestaña, sin mover la página. No lo
+hace con una ficha abierta ni con algo escrito o marcado en la lista
+(`VENCE_LISTA`, `alVolver`). La hora del último dato está en «Hoy».
 
 > **Menú por tareas desde el 29 oct 2026** (#645–#647). Los grupos dejaron de
 > ser áreas (Finanzas, Alianzas, Personas…) y pasaron a ser lo que se hace con
@@ -1051,7 +1077,7 @@ entera; el panel no escribe correos a mano. Las tablas viven en
 
 ### Tareas
 
-**«+ Tarea»** en la barra de arriba, desde cualquier sección, o **«Crear
+**«+ Tarea»** en la barra de arriba (en el teléfono, en la sección Tareas), o **«Crear
 tarea»** desde lo que la origina: la ficha de un contacto, un aporte, un caso,
 un movimiento del banco, un vencimiento (Vencimientos) o un documento. Cada
 tarea lleva título, detalle, fecha límite, prioridad (alta o normal), área
