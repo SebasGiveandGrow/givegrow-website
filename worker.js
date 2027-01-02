@@ -1720,15 +1720,17 @@ async function apiPing(env) {
   return json({ ok: true, version, desplegado: (vm && vm.timestamp) || null, cron_al_dia: cronAlDia });
 }
 
-function fmtPesos(centavos) {
+/* En inglés, con coma (31 dic 2026): «$50.000 COP» se lee como cincuenta pesos.
+   El sitio ya lo escribía así; los correos y las páginas del Worker, no. */
+function fmtPesos(centavos, en) {
   const pesos = Math.round(Number(centavos || 0) / 100);
-  return "$" + pesos.toLocaleString("es-CO");
+  return "$" + pesos.toLocaleString(en ? "en-US" : "es-CO");
 }
 /* Un monto con SU moneda. Desde la 0072 también entran euros, y «o es dólar o
    es peso» escribía 20 € como «$20 COP». */
-function fmtMonto(centavos, moneda) {
+function fmtMonto(centavos, moneda, en) {
   const m = String(moneda || "COP").toUpperCase();
-  if (m === "COP") return fmtPesos(centavos) + " COP";
+  if (m === "COP") return fmtPesos(centavos, en) + " COP";
   return (m === "USD" ? "US$" : m + " ") + (Number(centavos || 0) / 100).toFixed(2);
 }
 
@@ -1750,12 +1752,12 @@ function plantillaCorreo({ titulo, parrafos, filas, cierre, boton, lista, bloque
         `</ul>` + (lista.nota ? `<p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#5C636F">${esc(lista.nota)}</p>` : "")
       : "");
   const f = (filas || []).map(([k, v]) =>
-    `<tr><td style="padding:9px 0;border-bottom:1px solid #DAD3C3;font-size:14px;color:#5C636F">${esc(k)}</td>` +
-    `<td style="padding:9px 0;border-bottom:1px solid #DAD3C3;font-size:14px;font-weight:600;color:#1A1D21;text-align:right">${esc(v)}</td></tr>`
+    `<tr><td style="padding:9px 0;border-bottom:1px solid #DAD3C3;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;color:#5C636F">${esc(k)}</td>` +
+    `<td style="padding:9px 0;border-bottom:1px solid #DAD3C3;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;color:#1A1D21;text-align:right">${esc(v)}</td></tr>`
   ).join("");
-  return `<!doctype html><html><body style="margin:0;padding:24px;background:#F3EFE6">
+  return `<!doctype html><html><body style="margin:0;padding:24px;background:#F3EFE6;font-family:Inter,Arial,Helvetica,sans-serif">
 <table role="presentation" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#FBF8F1;border:1px solid #DAD3C3;border-radius:14px">
-<tr><td style="padding:28px 30px">
+<tr><td style="padding:28px 30px;font-family:Inter,Arial,Helvetica,sans-serif">
 <div style="font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#1F5C38;margin-bottom:10px">Give&amp;Grow International</div>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.25;color:#1A1D21">${esc(titulo)}</h1>
 ${p}
@@ -1780,18 +1782,18 @@ async function correoAporteAprobado(env, aporte, email, nombre, carnet) {
   const guia = aporte.guia;
   /* EL ENLACE LLEVA LA GUIA: `?g=` abre el rastreo con ella puesta y buscada.
      Un «/#rastrea» pelado obligaba a copiarla a mano desde este mismo correo. */
-  const enlace = ORIGIN + "/?g=" + encodeURIComponent(guia) + "#rastrea";
+  const enlace = ORIGIN + "/?g=" + encodeURIComponent(guia) + (en ? "&lang=en" : "") + "#rastrea";
   /* LA MONEDA DE VERDAD, igual que en el aviso interno. El cobro de PayPal
      llega en centavos de DOLAR y este correo decia siempre «COP»: US$15 le
      llegaba al donante como «$15 COP» — su propio recibo por correo con un
      monto y una moneda que no son los que pago (auditoria del 28 sep 2026). */
-  const monto = fmtMonto(aporte.monto_centavos, aporte.moneda);
+  const monto = fmtMonto(aporte.monto_centavos, aporte.moneda, en);
 
   const asunto = en
     ? `Your gift is confirmed · ${guia}`
     : `Tu aporte quedó confirmado · ${guia}`;
 
-  const titulo = en ? "Confirmado. Gracias." : "Confirmado. Gracias.";
+  const titulo = en ? "Confirmed. Thank you." : "Confirmado. Gracias.";
   const parrafos = en ? [
     "Your payment was confirmed and your gift is now recorded with its own tracking number.",
     "Keep that number: with it you can follow your gift from start to finish, and the delivery record will appear there once the partner foundation delivers.",
@@ -4118,7 +4120,7 @@ async function correoRegalosPedidoBanco(env, x) {
   ];
   const filas = [
     [en ? "Order (reference)" : "Pedido (concepto)", x.ref],
-    [en ? "Amount" : "Valor", fmtPesos(x.totalCop * 100) + " COP"],
+    [en ? "Amount" : "Valor", fmtPesos(x.totalCop * 100, en) + " COP"],
     [en ? "Bank" : "Banco", B.banco], [en ? B.tipo_en : B.tipo_es, B.numero],
     [en ? "Account holder" : "Titular", B.titular], ["NIT", B.nit], ["SWIFT", B.swift],
     [en ? "Bank address" : "Dirección del banco", B.banco_dir],
@@ -4261,8 +4263,8 @@ async function regalosTrasAporte(env, guia, nuevo, yaAprobada, autor) {
 
 /* LA BOLSA COMÚN (0072). Dos correos: al llegar el aporte («entró a la
    bolsa») y cada vez que una parte de él completa un regalo («fue para…»). */
-function fmtMonedaBolsa(moneda, n){
-  return moneda === "EUR" ? n + " €" : moneda === "USD" ? "US$" + n : fmtPesos(Number(n) * 100);
+function fmtMonedaBolsa(moneda, n, en){
+  return moneda === "EUR" ? n + " €" : moneda === "USD" ? "US$" + n : fmtPesos(Number(n) * 100, en);
 }
 async function correoRegalosBolsa(env, ref, uso) {
   const p = await env.DB.prepare(
@@ -4282,9 +4284,9 @@ async function correoRegalosBolsa(env, ref, uso) {
     titulo = (en ? "Your gift for La Guajira · " : "Tu aporte para La Guajira · ") + p.ref;
     parrafos = en ? [
       "Hi " + p.nombre + ",",
-      "Your " + fmtMonedaBolsa(mon, totalPedido(p)) + " is now part of the Christmas gifts for La Guajira, together with other people's contributions.",
+      "Your " + fmtMonedaBolsa(mon, totalPedido(p), true) + " is now part of the Christmas gifts for La Guajira, together with other people's contributions.",
       "With it we buy the Christmas gifts for Wayuu girls and boys in Uribia who still had none." +
-        (valorRegalo ? " Every " + fmtMonedaBolsa(mon, valorRegalo) + " is one gift, and it lights up a light on the Uribia tree on the campaign page." : "")
+        (valorRegalo ? " Every " + fmtMonedaBolsa(mon, valorRegalo, true) + " is one gift, and it lights up a light on the Uribia tree on the campaign page." : "")
     ] : [
       "Hola, " + p.nombre + ":",
       "Tu aporte de " + fmtMonedaBolsa(mon, totalPedido(p)) + " ya es parte de los regalos de Navidad de La Guajira, junto con el de otras personas.",
@@ -4296,7 +4298,7 @@ async function correoRegalosBolsa(env, ref, uso) {
     titulo = (en ? "Your contribution completed a gift · " : "Tu aporte completó un regalo · ") + p.ref;
     parrafos = en ? [
       "Hi " + p.nombre + ",",
-      fmtMonedaBolsa(mon, uso.monto) + " of your contribution went to " + (uso.con_datos
+      fmtMonedaBolsa(mon, uso.monto, true) + " of your contribution went to " + (uso.con_datos
         ? uso.nombre_publico + ", " + uso.edad + ", in " + uso.zona_en + ": " + (uso.deseo_en || uso.deseo_es)
         : "a gift in " + uso.zona_en + " (" + uso.codigo + "). " + regalosSinDatos(en)) + ".",
       "You can follow that gift until it is delivered, with its delivery record, from your tracking link."
@@ -12331,7 +12333,7 @@ async function correoCertificado(env, datos, email) {
   const filas = en ? [
     ["Certificate", datos.numero],
     ["Gift", datos.guia],
-    ["Amount", fmtPesos(datos.monto_centavos) + " COP"],
+    ["Amount", fmtPesos(datos.monto_centavos, true) + " COP"],
     ["Date of the gift", String(datos.fecha_donacion || "")]
   ] : [
     ["Certificado", datos.numero],
@@ -21345,7 +21347,7 @@ async function correoTransferenciaReportada(env, x) {
     "Si aún no subiste el comprobante, responder este correo con él acelera la verificación."
   ];
   const filas = en
-    ? [["Tracking number", x.guia], ["Amount", fmtPesos(x.monto * 100) + " COP"], ["Transfer date", x.fecha]]
+    ? [["Tracking number", x.guia], ["Amount", fmtPesos(x.monto * 100, true) + " COP"], ["Transfer date", x.fecha]]
     : [["Número de guía", x.guia], ["Monto", fmtPesos(x.monto * 100) + " COP"], ["Fecha de la transferencia", x.fecha]];
   return enviarCorreo(env, {
     para: x.email, asunto: titulo + " · " + x.guia,
@@ -23844,7 +23846,7 @@ async function correoLeadEmpresa(env, a) {
   if ((a.interes || []).length) {
     filas.push([en ? "Interested in" : "Les interesa", a.interes.map(k => mapa[k] || k).join(", ")]);
   }
-  const boton = { url: ORIGIN + "/#voluntariado",
+  const boton = { url: ORIGIN + (en ? "/?lang=en" : "/") + "#voluntariado",
                   texto: en ? "See the volunteering programme" : "Ver el programa de voluntariado" };
 
   return enviarCorreo(env, {
@@ -55305,8 +55307,8 @@ const TXT_METODO = Object.freeze({
 
 /* LA FRANJA DE CONFIANZA de /pago/metodo: la version compacta de la del SPA
    (<template id="tpl-franja"> en index.html), con el texto ajustado a la
-   membresia —«cada cobro mensual»—. Los enlaces no dependen del idioma y van
-   aqui, en el mismo orden que `TXT_METODO.*.franja`. Todos abren en otra
+   membresia —«cada cobro mensual»—. Los enlaces van aqui (los que abren el
+   sitio llevan el idioma al pintarse), en el mismo orden que `TXT_METODO.*.franja`. Todos abren en otra
    pestaña: quien esta a mitad del formulario no pierde lo que escribio.
    Si cambia un hecho, cambia en los dos sitios. */
 const FRANJA_ENLACES = Object.freeze([
@@ -55394,7 +55396,7 @@ function paginaMetodoPago(cfg) {
     ? '  <section class="pm-resumen" aria-labelledby="pm-res-t">\n'
       + '    <div>\n'
       + '      <span class="ey" id="pm-res-t">' + esc(T.resEy) + '</span>\n'
-      + '      <b class="pm-cifra">' + esc(fmtPesos(cfg.monto * 100)) + '</b>\n'
+      + '      <b class="pm-cifra">' + esc(fmtPesos(cfg.monto * 100, en)) + '</b>\n'
       + '      <span class="pm-cifra-u">' + esc(T.alMes) + '</span>\n'
       + '    </div>\n'
       + '    <dl class="pm-dl">\n'
@@ -55403,7 +55405,7 @@ function paginaMetodoPago(cfg) {
       + fila(T.primero, T.primeroV)
       + fila(T.proximo, T.proximoV(fechaLargaIdioma(proximoCobroISO(), en)))
       + '    </dl>\n'
-      + '    <p class="pm-cambiar"><a class="card-link" href="/membresias">' + esc(T.cambiar) + '</a></p>\n'
+      + '    <p class="pm-cambiar"><a class="card-link" href="/membresias' + (en ? '?lang=en' : '') + '">' + esc(T.cambiar) + '</a></p>\n'
       + '  </section>\n'
     : '')
 /* `.ally-form` + `.field` Y NO `.et`, que no existe. La primera version de esta
@@ -55480,7 +55482,7 @@ function paginaMetodoPago(cfg) {
       + '    <ul class="franja-l">\n'
       + T.franja.map((x, i) => '      <li><span class="franja-k">' + esc(x.k) + '</span>'
           + '<span class="franja-v">' + esc(x.v) + '</span>'
-          + '<a class="franja-a" href="' + esc(FRANJA_ENLACES[i]) + '" target="_blank" rel="noopener">' + esc(x.a) + '</a></li>\n').join("")
+          + '<a class="franja-a" href="' + esc(en ? FRANJA_ENLACES[i].replace(/^\/#/, "/?lang=en#") : FRANJA_ENLACES[i]) + '" target="_blank" rel="noopener">' + esc(x.a) + '</a></li>\n').join("")
       + '    </ul>\n'
       + '  </div>\n'
     : '')
@@ -55807,6 +55809,33 @@ async function wompiCobrar(env, sub) {
    fecha del ultimo. */
 const COBROS_POR_EJECUCION = 20;
 
+/* LOS RECHAZOS DE LA TARJETA QUE LA MEMBRESIA TIENE HOY (31 dic 2026). Una sola
+   cuenta para el cobro, que suspende al tercero, y para el correo, que lo
+   avisa. Antes entraban tambien los de la tarjeta anterior: el correo pedia
+   registrar otra, la persona la registraba, y el dia del reintento se le
+   suspendia la membresia sin probarla.
+
+   · DESDE EL ALTA DE SU FUENTE. Quien registra otra vez la MISMA tarjeta recibe
+     de Wompi una fuente nueva, y la cuenta arranca de cero: la puso de nuevo a
+     proposito, y por los cuatro ultimos digitos no se distingue de una que el
+     banco le renovo. Sin fuente o sin fecha, cuentan todos, como antes.
+   · UNA DEVOLUCION NO ES UN RECHAZO: lo que ya estuvo aprobado no cuenta.
+   · LOS CIEN DIAS SE MIDEN HASTA EL PROXIMO COBRO, no hasta hoy. Medidos desde
+     hoy, un rechazo viejo podia salirse de la cuenta entre el correo y el
+     reintento, y se le cobraba a quien acababa de leer «no te cobramos mas». */
+const TOPE_RECHAZOS = 3;
+
+async function rechazosDeSuTarjeta(env, subId) {
+  const r = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM suscripciones s JOIN aportes a ON a.suscripcion = s.id " +
+    "LEFT JOIN fuentes_pago f ON f.id = s.fuente_id " +
+    "WHERE s.id = ? AND a.estado IN ('rechazada','error') AND a.aprobada_en IS NULL " +
+    "AND a.creada_en > COALESCE(f.creada_en, '') " +
+    "AND a.creada_en > datetime(COALESCE(s.reintento_en, datetime(s.ultimo_cobro_en,'+1 month'), 'now'), '-100 days')"
+  ).bind(subId).first();
+  return Number((r && r.n) || 0);
+}
+
 async function cobrarSuscripcionesDelMes(env) {
   if (!env.DB || !env.WOMPI_PRIVATE_KEY) {
     /* Sin la llave privada el cobro mensual NO cobra a nadie, y hasta hoy eso
@@ -55843,17 +55872,17 @@ async function cobrarSuscripcionesDelMes(env) {
 
        Consultando el historial GRABADO —que es lo que el webhook actualiza—
        el rechazo cuenta venga de donde venga. */
-    const rechazos = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM aportes WHERE suscripcion = ? AND estado IN ('rechazada','error') " +
-      "AND creada_en > datetime('now','-100 days')"
-    ).bind(sub.id).first();
-    if (rechazos && Number(rechazos.n) >= 3) {
-      await env.DB.prepare(
+    const rechazos = await rechazosDeSuTarjeta(env, sub.id);
+    if (rechazos >= TOPE_RECHAZOS) {
+      const s = await env.DB.prepare(
         "UPDATE suscripciones SET estado = 'suspendida', cancelada_motivo = 'tres cobros rechazados', " +
-        "actualizada_en = datetime('now') WHERE id = ?"
+        "actualizada_en = datetime('now') WHERE id = ? AND estado = 'activa'"
       ).bind(sub.id).run();
+      if (!s.meta || !s.meta.changes) continue;
       suspendidas++;
-      console.error("suscripcion suspendida por rechazos", sub.id, rechazos.n);
+      console.error("suscripcion suspendida por rechazos", sub.id, rechazos);
+      try { await correoMembresiaPausada(env, sub); }
+      catch (e) { console.error("aviso de membresia pausada", sub.id, e && e.message); }
       continue;
     }
 
@@ -55874,8 +55903,14 @@ async function cobrarSuscripcionesDelMes(env) {
     ).bind(sub.id).run();
     if (!toma.meta || !toma.meta.changes) { yaEstaban++; continue; }
 
+    /* LA TARJETA SE RELEE con el candado puesto: la lista se leyo al empezar, y
+       quien la cambio mientras tanto perdia el reintento prometido. */
     let r;
-    try { r = await wompiCobrar(env, sub); }
+    try {
+      const hoy = await env.DB.prepare("SELECT fuente_id FROM suscripciones WHERE id = ?").bind(sub.id).first();
+      if (hoy && hoy.fuente_id) sub.fuente_id = hoy.fuente_id;
+      r = await wompiCobrar(env, sub);
+    }
     catch (e) { r = { ok: false, motivo: "excepcion" }; console.error("cobro", sub.id, e && e.message); }
 
     /* Se suelta el candado y, si esto era el reintento, se consume: hay UN
@@ -55883,9 +55918,9 @@ async function cobrarSuscripcionesDelMes(env) {
     try {
       await env.DB.prepare(
         "UPDATE suscripciones SET cobrando_en = NULL, " +
-        "reintento_en = CASE WHEN reintento_en IS NOT NULL AND reintento_en <= datetime('now') THEN NULL ELSE reintento_en END " +
+        "reintento_en = CASE WHEN ? = 0 AND reintento_en IS NOT NULL AND reintento_en <= datetime('now') THEN NULL ELSE reintento_en END " +
         "WHERE id = ?"
-      ).bind(sub.id).run();
+      ).bind(r.motivo === "fuente_retirada" ? 1 : 0, sub.id).run();
     } catch (e) { console.error("soltar candado", sub.id, e && e.message); }
 
     if (r.ok) {
@@ -55903,6 +55938,33 @@ async function cobrarSuscripcionesDelMes(env) {
            tope: COBROS_POR_EJECUCION };
 }
 
+/* LA PAUSA SE AVISA (31 dic 2026). El correo del tercer rechazo la anuncia,
+   pero solo sale si el rechazo llega por webhook: cuando la pasarela dice que no
+   en el acto —una fuente que ya no existe— la membresia se suspendia al tercer
+   dia sin que la persona recibiera nada. Sale una vez: el UPDATE que la suspende
+   exige que siguiera activa. */
+async function correoMembresiaPausada(env, sub) {
+  const d = await env.DB.prepare("SELECT email FROM donantes WHERE id = ?").bind(sub.donante_id).first();
+  if (!d || !d.email) return { ok: true, sinCorreo: true };
+  const en = sub.idioma === "en";
+  const titulo = en ? "We paused your membership" : "Pausamos tu membresía";
+  const parrafos = en ? [
+    "The payment gateway declined three charges with your card, so we stopped trying. We will not charge you again.",
+    "Thank you for what you gave. If you want to continue, start it again with another card."
+  ] : [
+    "La pasarela rechazó tres cobros con tu tarjeta, así que dejamos de intentarlo. No te vamos a cobrar más.",
+    "Gracias por lo que aportaste. Si quieres seguir, empiézala de nuevo con otra tarjeta."
+  ];
+  const filas = [[en ? "Monthly" : "Mensual", fmtPesos(sub.monto_centavos, en) + " COP"]];
+  const boton = { url: ORIGIN + "/membresias" + (en ? "?lang=en" : ""), texto: en ? "Start again" : "Empezar de nuevo" };
+  return enviarCorreo(env, {
+    para: d.email, asunto: titulo,
+    texto: [titulo, "", ...parrafos, "", filas.map(([k, v]) => k + ": " + v).join("\n"), "", boton.texto + ": " + boton.url].join("\n"),
+    html: plantillaCorreo({ titulo, parrafos, filas, boton }),
+    etiqueta: "membresia-pausada"
+  });
+}
+
 /* LO QUE UN COBRO DE MEMBRESIA LE HACE A LA MEMBRESIA. Lo llama
    `aplicarEstado` —webhook o conciliacion— con el aporte ANTES de moverlo
    (`fila`) y el estado nuevo. Auditoria del 28 sep 2026:
@@ -55915,8 +55977,8 @@ async function cobrarSuscripcionesDelMes(env) {
      el mes siguiente y nadie le avisaba al donante. Ahora se le escribe con el
      enlace para cambiar la tarjeta y se programa UN reintento a los tres dias.
      Un segundo rechazo en el mismo ciclo no programa otro: se avisa y se
-     espera al mes siguiente. El tope de tres rechazos en cien dias sigue
-     siendo el que suspende.
+     espera al mes siguiente. El tope de tres rechazos con la misma tarjeta
+     sigue siendo el que suspende, y el correo del tercero lo dice antes.
    · Una reversa de un cobro que YA estaba aprobado no es un rechazo: eso lo
      atiende el guardian de certificados, no esto. */
 async function membresiaTrasCobro(env, fila, nuevo) {
@@ -55967,7 +56029,9 @@ async function membresiaTrasCobro(env, fila, nuevo) {
     const r = await env.DB.prepare("SELECT reintento_en FROM suscripciones WHERE id = ?").bind(sub.id).first();
     reintento = r && r.reintento_en ? fechaCO(r.reintento_en) : null;
   }
-  await correoCobroRechazado(env, sub, fila.guia, { primero: false, reintento, lang });
+  /* Se cuenta DESPUES de fijar el reintento: la cuenta se mide hasta ese dia. */
+  const tercero = (await rechazosDeSuTarjeta(env, sub.id)) >= TOPE_RECHAZOS;
+  await correoCobroRechazado(env, sub, fila.guia, { primero: false, reintento, tercero, lang });
 }
 
 /* El aviso de un cobro rechazado. UNA vez por aporte: si ya salio (o se
@@ -55982,7 +56046,7 @@ async function correoCobroRechazado(env, sub, guia, o) {
 
   const en = o.lang === "en";
   const pesosMes = Math.round(Number(sub.monto_centavos || 0) / 100);
-  const monto = fmtPesos(sub.monto_centavos) + " COP";
+  const monto = fmtPesos(sub.monto_centavos, en) + " COP";
   const enlaceMembresia = sub.token ? ORIGIN + "/membresia/" + sub.token + (en ? "?lang=en" : "") : null;
   let titulo, parrafos, boton;
   if (o.primero) {
@@ -55994,13 +56058,16 @@ async function correoCobroRechazado(env, sub, guia, o) {
       "La pasarela rechazó el primer cobro de tu membresía, así que no quedó activa y no se te cobró.",
       "Puedes intentarlo de nuevo con otra tarjeta. Si vuelve a pasar, responde este correo y una persona lo revisa."
     ];
-    boton = { url: ORIGIN + "/pago/metodo?monto=" + pesosMes, texto: en ? "Try with another card" : "Intentar con otra tarjeta" };
+    /* Con su programa y su idioma (31 dic 2026): sin ellos, «otra tarjeta» abria
+       en espanol y el aporte caia callado en el fondo general. */
+    boton = { url: ORIGIN + "/pago/metodo?monto=" + pesosMes + (sub.destino ? "&destino=" + encodeURIComponent(sub.destino) : "") +
+                   (en ? "&lang=en" : ""), texto: en ? "Try with another card" : "Intentar con otra tarjeta" };
   } else {
     titulo = en ? "We could not collect this month's gift" : "No pudimos hacer el cobro de este mes";
     parrafos = en ? [
       "The payment gateway declined this month's charge for your membership, so you were not charged. Your membership is still active.",
       o.reintento
-        ? "We will try once more on " + o.reintento + ". If your card changed or expired, register the new one before then: the next charge will use it."
+        ? "We will try once more on " + fechaLargaIdioma(o.reintento, true) + ". If your card changed or expired, register the new one before then: the next charge will use it."
         : "We will not try again this month; the next charge is next month. If your card changed or expired, register the new one: the next charge will use it."
     ] : [
       "La pasarela rechazó el cobro de este mes de tu membresía, así que no se te cobró. Tu membresía sigue activa.",
@@ -56008,10 +56075,25 @@ async function correoCobroRechazado(env, sub, guia, o) {
         ? "Lo intentaremos una vez más el " + fechaLargaISO(o.reintento) + ". Si tu tarjeta cambió o venció, registra la nueva antes: el próximo cobro saldrá de ella."
         : "No lo volveremos a intentar este mes; el próximo cobro será el mes que viene. Si tu tarjeta cambió o venció, registra la nueva: el próximo cobro saldrá de ella."
     ];
+    /* EL TERCERO CON ESTA TARJETA NO PROMETE OTRO INTENTO (31 dic 2026): con
+       ella no lo habra. Se dice antes de suspender, que es cuando todavia sirve. */
+    if (o.tercero) parrafos = en ? [
+      "The payment gateway declined this month's charge for your membership, so you were not charged. This is the third decline with this card.",
+      (o.reintento
+        ? "If you register another one before " + fechaLargaIdioma(o.reintento, true) + ", we will charge that one."
+        : "If you register another one before the next charge, next month, we will charge that one.") +
+        " If not, your membership will be paused and we will not charge you again. To resume it later, start again at " + ORIGIN + "/membresias?lang=en"
+    ] : [
+      "La pasarela rechazó el cobro de este mes de tu membresía, así que no se te cobró. Es el tercer rechazo con esta tarjeta.",
+      (o.reintento
+        ? "Si registras otra antes del " + fechaLargaISO(o.reintento) + ", haremos el cobro con ella."
+        : "Si registras otra antes del próximo cobro, el mes que viene, lo haremos con ella.") +
+        " Si no, tu membresía se pausa y no te cobramos más. Para retomarla después, empiézala de nuevo en " + ORIGIN + "/membresias"
+    ];
     if (enlaceMembresia) parrafos.push(en
       ? "If you would rather end your membership, you can do it from your membership page: " + enlaceMembresia
       : "Si prefieres terminar tu membresía, puedes hacerlo desde su página: " + enlaceMembresia);
-    boton = { url: ORIGIN + "/pago/metodo", texto: en ? "Update my card" : "Actualizar mi tarjeta" };
+    boton = { url: ORIGIN + "/pago/metodo" + (en ? "?lang=en" : ""), texto: en ? "Update my card" : "Actualizar mi tarjeta" };
   }
   const filas = en ? [["Reference", guia], ["Monthly", monto]] : [["Guía", guia], ["Mensual", monto]];
   return enviarCorreo(env, {
@@ -56394,6 +56476,7 @@ async function apiCrearFuentePago(request, env, url) {
      Si NO viene monto, esto sigue siendo lo que era: registrar un metodo de
      pago y nada mas. Ese camino se conserva porque alguien puede querer
      cambiar de tarjeta sin tocar su membresia. */
+  let yaMiembro = false;
   if (montoTxt) {
     const sus = await crearSuscripcion(env, {
       email, monto: Number(montoTxt),
@@ -56418,6 +56501,7 @@ async function apiCrearFuentePago(request, env, url) {
          motivo viaja para que `/pago/listo` diga qué pasó y qué hacer. */
       q.set("sub", "0");
       q.set("e", String(sus.motivo || "").slice(0, 40));
+      yaMiembro = sus.motivo === "ya_suscrito";
       if (sus.token) q.set("t", sus.token);
       console.error("suscripcion tras tokenizar", sus.motivo, sus.detalle || "");
     }
@@ -56429,23 +56513,41 @@ async function apiCrearFuentePago(request, env, url) {
 
      Se re-ata SOLO la membresia viva de ese mismo correo. Quien lo hace con el
      correo de otro no gana nada: la tarjeta que queda es la SUYA, y el cobro
-     sale de su bolsillo. */
-  if (!montoTxt) {
+     sale de su bolsillo.
+
+     TAMBIEN SI ENTRO POR MEMBRESIAS (31 dic 2026). Quien ya es miembro y
+     registraba su tarjeta nueva desde alla, con un monto, leia «ya hay una
+     membresia activa» y la nueva quedaba suelta: el cobro volvia a la vieja y
+     al tercer rechazo se le suspendia. */
+  if (!montoTxt || yaMiembro) {
     try {
+      let puesta = false;
       const nueva = await env.DB.prepare(
-        "SELECT id FROM fuentes_pago WHERE fuente_ref = ? AND LOWER(email) = LOWER(?) LIMIT 1"
+        "SELECT id FROM fuentes_pago WHERE fuente_ref = ? AND LOWER(email) = LOWER(?) AND estado = 'AVAILABLE' LIMIT 1"
       ).bind(String(d.id || ""), email).first();
       if (nueva) {
         const re = await env.DB.prepare(
           "UPDATE suscripciones SET fuente_id = ?, actualizada_en = datetime('now') WHERE proveedor = 'wompi' " +
-          "AND estado = 'activa' AND donante_id IN (SELECT id FROM donantes WHERE LOWER(email) = LOWER(?))"
-        ).bind(nueva.id, email).run();
+          "AND estado = 'activa' AND donante_id IN (SELECT id FROM donantes WHERE LOWER(email) = LOWER(?)) " +
+          "AND EXISTS (SELECT 1 FROM fuentes_pago WHERE id = ? AND retirada_en IS NULL)"
+        ).bind(nueva.id, email, nueva.id).run();
         if (re.meta && re.meta.changes) {
+          puesta = true;
           q.set("r", "1");
+          await retirarFuentesSueltas(env, email, nueva.id, "reemplazada por otra tarjeta");
           await env.DB.prepare(
             "INSERT INTO consentimientos (sujeto, tipo, detalle) VALUES ('sistema', 'auditoria', ?)"
           ).bind("membresia re-atada a la fuente " + nueva.id + " al registrar una tarjeta nueva").run();
         }
+      }
+      /* La tarjeta no quedo disponible (o ya entro otra mas nueva): la membresia
+         sigue con la que tenia, y /pago/listo lo dice. */
+      if (!puesta) {
+        const viva = await env.DB.prepare(
+          "SELECT 1 FROM suscripciones WHERE proveedor = 'wompi' AND estado = 'activa' " +
+          "AND donante_id IN (SELECT id FROM donantes WHERE LOWER(email) = LOWER(?)) LIMIT 1"
+        ).bind(email).first();
+        if (viva) q.set("r", "2");
       }
     } catch (e) { console.error("re-atar fuente", e && e.message); }
   }
@@ -56525,7 +56627,11 @@ const TXT_LISTO = Object.freeze({
     porqueOtro: "Algo falló al activar la membresía y preferimos decírtelo a dejarte creyendo que quedó.",
     lEnProceso: "No pudimos arrancar esta membresía ahora.",
     nEnProceso: "Si ya lo intentaste hace un momento, espera el correo de confirmación antes de volver a intentarlo, para no cobrarte dos veces.",
+    nReatada: "No se te cobró nada ahora. Tu membresía sigue con el mismo monto y programa, y usará esta tarjeta desde el próximo cobro.",
     nFallo: "No se te cobró nada por la membresía. Si quieres, inténtalo de nuevo desde membresías; y si vuelve a fallar, escríbenos y lo miramos nosotros.",
+    tSigue: "Tu membresía sigue con la tarjeta de antes",
+    lSigue: "La tarjeta que acabas de registrar todavía no quedó disponible.",
+    nSigue: "No se te cobró nada ahora. El próximo cobro saldrá de la tarjeta que ya tenías. Si quieres cambiarla, inténtalo de nuevo o con otra.",
     tTarjeta: "Método de pago registrado",
     lTarjeta: (tj, reatada) => "Tu método de pago quedó guardado" + (tj ? " (" + tj + ")" : "") + "."
       + (reatada ? " Tu membresía usará esta tarjeta desde el próximo cobro." : ""),
@@ -56565,7 +56671,11 @@ const TXT_LISTO = Object.freeze({
     porqueOtro: "Something failed while starting the membership, and we would rather tell you than leave you thinking it worked.",
     lEnProceso: "We could not start this membership right now.",
     nEnProceso: "If you already tried a moment ago, wait for the confirmation email before trying again, so you are not charged twice.",
+    nReatada: "You were not charged anything now. Your membership keeps the same amount and programme, and will use this card from the next charge.",
     nFallo: "You were not charged anything for the membership. If you like, try again from memberships; and if it fails again, write to us and we will look into it.",
+    tSigue: "Your membership keeps the card it had",
+    lSigue: "The card you have just registered is not available yet.",
+    nSigue: "You were not charged anything now. The next charge will use the card you already had. If you want to change it, try again or use another one.",
     tTarjeta: "Payment method registered",
     lTarjeta: (tj, reatada) => "Your payment method has been saved" + (tj ? " (" + tj + ")" : "") + "."
       + (reatada ? " Your membership will use this card from the next charge." : ""),
@@ -56638,6 +56748,7 @@ function paginaPagoListo(url, cfg) {
   const sub1 = sub === "1", sub0 = sub === "0";
   const verif = sub1 && url.searchParams.get("v") === "1";
   const reatada = url.searchParams.get("r") === "1";
+  const sigue = url.searchParams.get("r") === "2";
   const tok = String(url.searchParams.get("t") || "");
   const tokOk = /^[a-f0-9]{32}$/.test(tok);
   const enlaceBaja = tokOk ? "/membresia/" + tok + (en ? "?lang=en" : "") : "";
@@ -56671,14 +56782,19 @@ function paginaPagoListo(url, cfg) {
        fila y repetirlo arriba era decir lo mismo dos veces. */
     titulo = T.tProc; lead = T.lProc(fila ? "" : nivelTxt, tarjeta); nota = T.nProc;
   } else if (sub0) {
-    titulo = T.tFallo;
+    /* La tarjeta nueva quedo puesta en la membresia que ya tenia: no fallo nada. */
+    const enLaSuya = err === "ya_suscrito" && reatada;
+    titulo = enLaSuya ? T.tTarjeta : T.tFallo;
     lead = Object.hasOwn(T.porques, err) ? T.porques[err] : T.porqueOtro;
     /* `en_proceso`: ya hay un primer cobro de ese correo esperando respuesta.
        Se dice sin confirmar que ese correo tenga membresia —lo teclea
        cualquiera— y sobre todo sin decir «no se te cobro nada», que aqui
        podria no ser cierto. */
     if (err === "en_proceso") { lead = T.lEnProceso; nota = T.nEnProceso; }
-    else nota = T.nFallo;
+    else nota = enLaSuya ? T.nReatada : T.nFallo;
+    if (err === "ya_suscrito" && sigue) { titulo = T.tSigue; nota = T.nSigue; }
+  } else if (sigue) {
+    titulo = T.tSigue; lead = T.lSigue; nota = T.nSigue;
   } else {
     titulo = T.tTarjeta; lead = T.lTarjeta(tarjeta, reatada); nota = T.nTarjeta;
   }
@@ -56695,7 +56811,7 @@ function paginaPagoListo(url, cfg) {
   if (nivelObj && !fila) qOtro.set("n", nivelObj.id);
   if (tokOk) qOtro.set("t", tok);
   if (verif) qOtro.set("v", "1");
-  if (reatada) qOtro.set("r", "1");
+  if (reatada || sigue) qOtro.set("r", reatada ? "1" : "2");
   if (sub0 && err) qOtro.set("e", err);
   qOtro.set("lang", T.otroLang);
   const otro = "/pago/listo?" + qOtro.toString();
@@ -56709,7 +56825,7 @@ function paginaPagoListo(url, cfg) {
     ? '  <section class="pm-resumen" aria-labelledby="pl-res-t">\n'
       + '    <div>\n'
       + '      <span class="ey" id="pl-res-t">' + esc(T.resEy) + '</span>\n'
-      + '      <b class="pm-cifra">' + esc(fmtPesos(fila.monto_centavos)) + '</b>\n'
+      + '      <b class="pm-cifra">' + esc(fmtPesos(fila.monto_centavos, en)) + '</b>\n'
       + '      <span class="pm-cifra-u">' + esc(T.alMes) + '</span>\n'
       + '    </div>\n'
       + '    <dl class="pm-dl">\n'
@@ -56730,11 +56846,11 @@ function paginaPagoListo(url, cfg) {
   const volver = "/" + (en ? "?lang=en" : "") + "#membresias";
   const acciones = enlaceBaja
     ? '<a class="btn btn-g" href="' + esc(enlaceBaja) + '">' + esc(T.verMembresia) + '</a>\n'
-      + '    <a class="card-link" href="/#mi-aporte">' + esc(T.miAporte) + '</a>\n'
+      + '    <a class="card-link" href="' + (en ? '/?lang=en' : '/') + '#mi-aporte">' + esc(T.miAporte) + '</a>\n'
       + '    <a class="card-link" href="' + volver + '">' + esc(T.volver) + '</a>\n'
     : '<a class="btn btn-g" href="' + volver + '">' + esc(T.volver) + '</a>\n'
       + '    <a class="card-link" href="/membresia' + (en ? "?lang=en" : "") + '">' + esc(T.buscar) + '</a>\n'
-      + '    <a class="card-link" href="/#mi-aporte">' + esc(T.miAporte) + '</a>\n';
+      + '    <a class="card-link" href="' + (en ? '/?lang=en' : '/') + '#mi-aporte">' + esc(T.miAporte) + '</a>\n';
 
   return '<!doctype html>\n'
 + '<html lang="' + T.htmlLang + '"' + (c.tema === "dark" ? ' data-theme="dark"' : '') + '>\n<head>\n<meta charset="utf-8">\n'
@@ -57199,11 +57315,16 @@ function paginaMembresia(m, lang, estado, tema) {
   const en = lang === "en";
   const T = en ? {
     volver: "Back to memberships", titulo: "Your membership",
-    activa: "Active", cancelada: "Cancelled", suspendida: "Suspended",
+    activa: "Active", cancelada: "Cancelled", suspendida: "Paused",
     fallida: "Not started", otra: "Under review", pendiente: "Confirming the first charge",
     nivel: "Level", monto: "Monthly", programa: "Programme", desde: "Member since",
     ultimo: "Last charge", metodo: "Payment method", ninguno: "None yet",
     cabeza: "This is everything we have on your membership, and the button to end it.",
+    cabezaSin: "This is everything we have on your membership.",
+    paT: "Your membership is paused",
+    paP: "We are not charging you. The payment gateway declined the charges with your card; if you want to continue, start again with another one.",
+    faT: "Your membership did not start",
+    faP: "It is not active and we are not charging you. If you want to be a member, try again with another card.", faB: "Try again",
     bajaT: "End my membership",
     bajaP: "We stop charging you immediately and we withdraw your payment method: we keep no way of charging you again. Your past gifts and their receipts stay exactly as they are.",
     boton: "End my membership and withdraw my card",
@@ -57215,11 +57336,16 @@ function paginaMembresia(m, lang, estado, tema) {
     pie: "Fundación Give&Grow International · Colombian nonprofit · NIT 901.948.930-2"
   } : {
     volver: "Volver a membresías", titulo: "Tu membresía",
-    activa: "Activa", cancelada: "Cancelada", suspendida: "Suspendida",
+    activa: "Activa", cancelada: "Cancelada", suspendida: "En pausa",
     fallida: "No llegó a empezar", otra: "En revisión", pendiente: "Confirmando el primer cobro",
     nivel: "Nivel", monto: "Mensual", programa: "Programa", desde: "Miembro desde",
     ultimo: "Último cobro", metodo: "Método de pago", ninguno: "Todavía ninguno",
     cabeza: "Esto es todo lo que tenemos de tu membresía, y el botón para terminarla.",
+    cabezaSin: "Esto es todo lo que tenemos de tu membresía.",
+    paT: "Tu membresía está en pausa",
+    paP: "No te estamos cobrando. La pasarela rechazó los cobros con tu tarjeta; si quieres seguir, empieza de nuevo con otra.",
+    faT: "Tu membresía no llegó a empezar",
+    faP: "No está activa y no te estamos cobrando. Si quieres ser miembro, inténtalo de nuevo con otra tarjeta.", faB: "Intentarlo de nuevo",
     bajaT: "Terminar mi membresía",
     bajaP: "Dejamos de cobrarte de inmediato y retiramos tu método de pago: no nos queda con qué volver a cobrarte. Tus aportes anteriores y sus recibos se quedan tal como están.",
     boton: "Terminar mi membresía y retirar mi tarjeta",
@@ -57267,15 +57393,17 @@ function paginaMembresia(m, lang, estado, tema) {
   } else if (estado === "error") {
     cuerpo += '  <p class="lead" style="color:var(--err)">' + esc(T.error) + '</p>\n';
   } else {
-    cuerpo += '  <p class="lead">' + esc(T.cabeza) + '</p>\n';
+    cuerpo += '  <p class="lead">' + esc(viva ? T.cabeza : T.cabezaSin) + '</p>\n';
   }
 
   fila(en ? "Status" : "Estado", nombreEstado);
   fila(T.nivel, en ? nivel.en : nivel.es);
-  fila(T.monto, fmtPesos(m.monto_centavos) + " COP");
+  fila(T.monto, fmtPesos(m.monto_centavos, en) + " COP");
   fila(T.programa, nombreDestinoMb(m.programa || null, en));
-  fila(T.desde, String(m.creada_en || "").slice(0, 10));
-  fila(T.ultimo, m.ultimo_cobro_en ? String(m.ultimo_cobro_en).slice(0, 10) : "—");
+  /* En hora de Colombia, como el recibo y el carnet: la base guarda UTC y quien
+     se inscribia despues de las 7 p. m. veia la fecha de manana (31 dic 2026). */
+  if (m.estado !== "fallida") fila(T.desde, m.creada_en ? fechaLargaIdioma(fechaCO(m.creada_en), en) : "—");
+  if (m.estado !== "fallida") fila(T.ultimo, m.ultimo_cobro_en ? fechaLargaIdioma(fechaCO(m.ultimo_cobro_en), en) : "—");
   fila(T.metodo, metodo);
 
   cuerpo += '  <div class="card" style="margin-top:22px;padding:8px 20px">\n'
@@ -57293,11 +57421,12 @@ function paginaMembresia(m, lang, estado, tema) {
       + '      <button class="btn btn-w" type="submit">' + esc(T.boton) + '</button>\n'
       + '    </form>\n'
       + '  </section>\n';
-  } else if (m.estado === "cancelada") {
+  } else if (["cancelada", "suspendida", "fallida"].includes(m.estado)) {
+    const [tit, txt] = { cancelada: [T.yaT, T.yaP], suspendida: [T.paT, T.paP], fallida: [T.faT, T.faP] }[m.estado];
     cuerpo += '  <section class="card" style="margin-top:26px;padding:20px">\n'
-      + '    <h2 style="margin-top:0">' + esc(T.yaT) + '</h2>\n'
-      + '    <p class="mu">' + esc(T.yaP) + '</p>\n'
-      + '    <p style="margin-top:16px"><a class="btn btn-g" href="/membresias' + (en ? '?lang=en' : '') + '">' + esc(T.volverM) + '</a></p>\n'
+      + '    <h2 style="margin-top:0">' + esc(tit) + '</h2>\n'
+      + '    <p class="mu">' + esc(txt) + '</p>\n'
+      + '    <p style="margin-top:16px"><a class="btn btn-g" href="/membresias' + (en ? '?lang=en' : '') + '">' + esc(m.estado === "fallida" ? T.faB : T.volverM) + '</a></p>\n'
       + '  </section>\n';
   }
 
@@ -57344,6 +57473,19 @@ async function rutaMembresia(env, token, url, request) {
 
 /* POST /api/pago/baja — llega de un FORMULARIO, no de nuestro JavaScript, asi
    que responde con redirecciones y no con JSON. */
+/* LA TARJETA QUE YA NO USA NINGUNA MEMBRESIA SE RETIRA (31 dic 2026). Al cambiar
+   de tarjeta la vieja quedaba disponible: sobrevivia a la baja, cuyo correo dice
+   «ya no conservamos con qué cobrarte», y podia volver a cobrarse.
+   `antesDe`: solo las registradas ANTES de esa. Con «todas menos esta», dos
+   registros casi a la vez se retiraban la tarjeta el uno al otro. */
+async function retirarFuentesSueltas(env, email, antesDe, motivo) {
+  await env.DB.prepare(
+    "UPDATE fuentes_pago SET retirada_en = datetime('now'), retirada_motivo = ?, actualizada_en = datetime('now') " +
+    "WHERE LOWER(email) = LOWER(?) AND id < ? AND retirada_en IS NULL AND id NOT IN " +
+    "(SELECT fuente_id FROM suscripciones WHERE fuente_id IS NOT NULL AND estado IN ('activa','pendiente'))"
+  ).bind(motivo, email, antesDe || Number.MAX_SAFE_INTEGER).run();
+}
+
 async function apiBajaMembresia(request, env, url) {
   if (request.method !== "POST") return json({ error: "metodo_no_permitido" }, 405);
   if (!env.DB) return json({ error: "base_no_configurada" }, 503);
@@ -57368,11 +57510,13 @@ async function apiBajaMembresia(request, env, url) {
   if (sub.estado !== "activa" && sub.estado !== "pendiente") return destino(true);
 
   try {
-    await env.DB.prepare(
+    const r = await env.DB.prepare(
       "UPDATE suscripciones SET estado = 'cancelada', cancelada_en = datetime('now'), " +
       "cancelada_motivo = 'baja pedida por la persona', actualizada_en = datetime('now') " +
       "WHERE token = ? AND estado IN ('activa','pendiente')"
     ).bind(token).run();
+    /* Un doble clic: la otra peticion ya la cancelo y ya le escribio. */
+    if (!r.meta || !r.meta.changes) return destino(true);
 
     /* La fuente se retira SOLO si no queda otra suscripcion viva usandola. Hoy
        el codigo impide dos activas por correo, pero esa regla vive en
@@ -57388,6 +57532,7 @@ async function apiBajaMembresia(request, env, url) {
         ).bind(sub.fuente_id).run();
       }
     }
+    if (sub.email) await retirarFuentesSueltas(env, sub.email, null, "baja de membresia");
 
     /* Queda anotado porque es una peticion del titular sobre sus datos y sobre
        un cobro: el dia que alguien pregunte «quien paro esto y cuando», la
@@ -57518,6 +57663,17 @@ async function apiBajaEnlace(request, env, url) {
             contexto: hn.distincion_contexto || "", conDoc: !!hn.doc_numero, agregada: true, reenvio: true
           }, lang);
         }
+        /* Y QUIEN ESTA EN PAUSA (31 dic 2026): pedia su enlace y no le llegaba
+           nada. Va al final: cualquier membresia viva gana. */
+        else {
+          const pa = await env.DB.prepare(
+            "SELECT s.token, s.nivel, s.monto_centavos, s.idioma, s.destino, d.nombre " +
+            "FROM suscripciones s JOIN donantes d ON d.id = s.donante_id " +
+            "WHERE s.proveedor = 'wompi' AND s.estado = 'suspendida' AND s.token IS NOT NULL " +
+            "AND LOWER(d.email) = ? ORDER BY s.creada_en DESC LIMIT 1"
+          ).bind(email).first();
+          if (pa) await correoEnlaceMembresia(env, { ...pa, enPausa: true }, email, lang);
+        }
       }
     }
   }
@@ -57549,7 +57705,7 @@ async function correoEnlaceMembresia(env, sub, email, lang) {
     } catch (e) { console.error("enlace carnet", e && e.message); }
   }
   const filasBase = en
-    ? [["Level", nivel.en], ["Monthly", fmtPesos(sub.monto_centavos) + " COP"], ["Programme", programa]]
+    ? [["Level", nivel.en], ["Monthly", fmtPesos(sub.monto_centavos, true) + " COP"], ["Programme", programa]]
     : [["Nivel", nivel.es], ["Mensual", fmtPesos(sub.monto_centavos) + " COP"], ["Programa", programa]];
   if (carnet) filasBase.push([en ? "Your member card" : "Tu carnet", carnet]);
   return await enviarCorreo(env, {
@@ -57560,7 +57716,10 @@ async function correoEnlaceMembresia(env, sub, email, lang) {
       (carnet ? "\n" + (en ? "Your member card: " : "Tu carnet: ") + carnet : ""),
     html: plantillaCorreo({
       titulo: en ? "Your membership" : "Tu membresía",
-      parrafos: en ? [
+      parrafos: sub.enPausa ? [en
+        ? "Here is the link to your membership. It is paused and we are not charging you. From there you can start again if you want to."
+        : "Este es el enlace a tu membresía. Está en pausa y no te estamos cobrando. Desde ahí puedes empezar de nuevo, si quieres."
+      ] : en ? [
         "Here is the link to your membership. From there you can see what we charge you and end it whenever you want, with no need to write to anyone.",
         "Keep this email: the link works for as long as your membership does."
       ] : [

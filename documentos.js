@@ -199,14 +199,14 @@ export function fechaLarga(iso) {
 
    La etiqueta va DENTRO: en dolares «US$16,75» ya se explica solo y agregarle
    « USD» daba «US$16.75 USD». */
-export function pesos(centavos, moneda) {
+export function pesos(centavos, moneda, en) {
   const n = Number(centavos || 0) / 100;
   const m = String(moneda || "COP").toUpperCase();
   if (m !== "COP") {
     /* También los euros: sin esto, un pago de 20 € decía «$20 COP». */
     return (m === "USD" ? "US$" : m + " ") + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
-  return "$" + Math.round(n).toLocaleString("es-CO") + (moneda ? " COP" : "");
+  return "$" + Math.round(n).toLocaleString(en ? "en-US" : "es-CO") + (moneda ? " COP" : "");
 }
 
 /* ---------------------------------------------------------------------------
@@ -497,7 +497,7 @@ class Hoja {
   /* Pie institucional repetido en todas las páginas, con foliación. Se dibuja
      al cerrar, cuando ya se sabe cuántas páginas hay: un documento tributario
      sin "página 1 de 2" invita a que le falte una hoja y nadie lo note. */
-  cerrarPie(referencia) {
+  cerrarPie(referencia, en) {
     const total = this.paginas.length;
     this.paginas.forEach((p, i) => {
       const y = MG.abajo - 26;
@@ -512,7 +512,7 @@ class Hoja {
          llevándose también la foliación. La foliación es justo lo que no puede
          faltar en un documento tributario, así que si algo se recorta es la
          referencia. */
-      const folio = "  ·  Página " + (i + 1) + " de " + total;
+      const folio = "  ·  " + (en ? "Page " : "Página ") + (i + 1) + (en ? " of " : " de ") + total;
       const cabe = ANCHO - this.f.normal.widthOfTextAtSize(winansi(folio), 7.5);
       let ref = winansi(String(referencia == null ? "" : referencia));
       if (this.f.normal.widthOfTextAtSize(ref, 7.5) > cabe) {
@@ -607,6 +607,10 @@ const METODOS = {
   CARD: "Tarjeta", BANCOLOMBIA_TRANSFER: "Botón Bancolombia", NEQUI: "Nequi",
   PSE: "PSE", BANCOLOMBIA_COLLECT: "Corresponsal Bancolombia",
   TRANSFERENCIA: "Transferencia bancaria"
+};
+const METODOS_EN = {
+  CARD: "Card", BANCOLOMBIA_TRANSFER: "Bancolombia button",
+  BANCOLOMBIA_COLLECT: "Bancolombia agent", TRANSFERENCIA: "Bank transfer"
 };
 
 /* ===========================================================================
@@ -786,17 +790,17 @@ export async function recibo(a, hoyISO, carnet) {
   h.texto(t.aviso, { tam: 9, color: GRIS, interlinea: 13.5, despues: 20, ancho: ANCHO - 60 });
 
   h.regla({ despues: 16 });
-  h.fila(t.fecha, fechaLarga(a.aprobada_en || a.creada_en));
+  h.fila(t.fecha, fechaDoc(a.aprobada_en || a.creada_en, en));
   /* EL DIA DEL MOVIMIENTO, aparte del de la confirmacion. En una transferencia
      son dos fechas distintas y la que cuenta para el donante —y la que dice su
      certificado— es la del extracto (auditoria del 28 sep 2026). */
-  if (a.fecha_pago) h.fila(t.fechaPago, fechaLarga(a.fecha_pago));
-  h.fila(t.monto, pesos(a.monto_centavos, a.moneda || "COP"));
+  if (a.fecha_pago) h.fila(t.fechaPago, fechaDoc(a.fecha_pago, en));
+  h.fila(t.monto, pesos(a.monto_centavos, a.moneda || "COP", en));
   h.fila(t.frecuencia, t.freq[a.frecuencia] || a.frecuencia);
   /* `destinacion` solo llega en los aportes de Regalos: la misma frase del
      certificado, en español en los dos idiomas (es el nombre de la campaña). */
   h.fila(t.destino, a.destinacion ? a.destinacion[0].toUpperCase() + a.destinacion.slice(1) : a.modo === "dirigida" ? (a.proyecto || a.destino_id || "-") : t.fondo);
-  if (a.metodo_pago) h.fila(t.medio, METODOS[a.metodo_pago] || a.metodo_pago);
+  if (a.metodo_pago) h.fila(t.medio, (en && METODOS_EN[a.metodo_pago]) || METODOS[a.metodo_pago] || a.metodo_pago);
 
   if (a.nota) {
     h.salto(14);
@@ -825,9 +829,9 @@ export async function recibo(a, hoyISO, carnet) {
   h.texto(ENTIDAD.nombreCorto, { tam: 9, fuente: f.negrita, color: TINTA, despues: 2 });
   h.texto("NIT " + ENTIDAD.nit + "  ·  " + ENTIDAD.domicilio, { tam: 8.5, color: GRIS, interlinea: 12 });
   h.texto(t.esal, { tam: 8.5, color: GRIS, interlinea: 12, despues: 6 });
-  h.texto(t.generado + fechaLarga(hoyISO) + ".", { tam: 8, color: GRIS });
+  h.texto(t.generado + fechaDoc(hoyISO, en) + ".", { tam: 8, color: GRIS });
 
-  h.cerrarPie(a.guia);
+  h.cerrarPie(a.guia, en);
   return pdf.save();
 }
 
@@ -1985,7 +1989,7 @@ export async function certificadoVoluntariado(c) {
 
   /* Solo el numero en el pie: con «Certificado de voluntariado …» delante, en
      español se montaba sobre el nombre de la entidad (medido en el PDF). */
-  h.cerrarPie(c.numero);
+  h.cerrarPie(c.numero, en);
   return pdf.save();
 }
 
