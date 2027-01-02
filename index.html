@@ -39,7 +39,7 @@
 </script>
 <link rel="preload" href="/vendor/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=7023542c">
+<link rel="stylesheet" href="/styles.css?v=a476ac78">
 <!-- DEFER Y EN <head>, no al final del body. El navegador tenia que parsear
      257 KB de HTML antes de EMPEZAR a pedir este archivo; asi la descarga
      arranca tras 12,5 KB y corre en paralelo con el resto del parseo. Son
@@ -47,7 +47,7 @@
      conexion de una familia en zona de desastre.
      `defer` conserva el comportamiento: se ejecuta tras parsear el documento,
      igual que al final del body, y app.js ya se protege con `readyState`. -->
-<script src="/app.js?v=a9bb30e4" defer></script>
+<script src="/app.js?v=ad155765" defer></script>
 <!-- `logo` es el ícono cuadrado de 512 px y no og.jpg (auditoría 28 sep 2026): Google pide para
      el logo de una organización una imagen cuadrada o casi; la de compartir es 1200 × 630. -->
 <script type="application/ld+json">
@@ -669,16 +669,24 @@
 <!-- ============ FUNDACIONES ============ -->
 <main id="page-fundaciones" class="page">
   <section>
-    <!-- Sin foto desde el 12 oct 2026 (decisión de Sebas): la única disponible
-         era de una jornada en un hogar de adultos mayores ANTERIOR a la
-         Fundación, y esta página habla de las fundaciones del HUB. Vuelve a
-         tener portada con foto cuando haya una de una aliada con consentimiento.
-         Las tres tarjetas con icono pasaron a reglas finas (.caminos). -->
+    <!-- Portada con foto de una aliada del HUB (31 dic 2026, decisión de Sebas).
+         Sin menores; consentimiento en ops/consentimientos-medios.json, «aliada-entropika». -->
     <div class="wrap">
+      <div class="cab-foto">
+      <div>
       <span class="ey rv" data-i18n="fund.ey">Para fundaciones</span>
       <h1 class="h-sec rv" data-i18n="fund.t">Aplica al HUB SOCIAL.</h1>
       <p class="lead rv d1" data-i18n="fund.lead">Hoy la red reúne fundaciones aliadas y otras en proceso de vinculación. Cada una entra una a una, con verificación y convenio.</p>
       <div class="rv d2" style="margin-top:22px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px"><a class="btn btn-g" href="/fundaciones" data-act="irAFormFund()" data-i18n="fund.btn">Quiero aplicar</a><a class="card-link" style="margin-top:0" href="/portal" hreflang="es" data-i18n="fund.portal">¿Ya aceptamos tu solicitud? Entra a tu portal →</a></div>
+      </div>
+      <figure class="foto-fig foto-ancha rv d1">
+        <picture>
+          <source type="image/webp" srcset="/img/jornadas/m/entropika_tuberia.webp 800w, /img/jornadas/entropika_tuberia.webp 1040w" sizes="(max-width:860px) calc(100vw - 48px), 460px">
+          <img src="/img/jornadas/m/entropika_tuberia.webp" alt="Mujeres de la comunidad cargan la tubería para instalar filtros de agua" data-i18n="fund.foto.alt" data-i18n-attr="alt" width="800" height="450" loading="lazy" decoding="async">
+        </picture>
+        <figcaption class="mu" data-i18n="fund.foto.pie">Vereda Granizal, en Bello. Foto: Fundación Entropika, publicada con su autorización.</figcaption>
+      </figure>
+      </div>
       <div class="caminos rv d2">
         <div class="camino camino-sin"><h2 class="camino-t" data-i18n="fund.rec.t">Qué recibe tu fundación</h2><div><p data-i18n="fund.rec.p">Donaciones dirigidas a tus programas, con número de guía. Una ficha pública en este sitio, que se publica cuando la autorizas. Y, desde que aceptamos tu solicitud, un portal propio: ahí sigues el proceso, subes tus documentos y, después de la visita, actualizas tu perfil.</p><a class="card-link" href="#fundacion/ndf" data-i18n="fund.rec.link">Ver una ficha publicada →</a></div></div>
         <div class="camino camino-sin"><h2 class="camino-t" data-i18n="fund.cost.t">Cuánto cuesta</h2><p data-i18n="fund.cost.p">Nada: ni la vinculación ni el convenio tienen costo.</p></div>
@@ -878,20 +886,6 @@
         <div class="camino camino-sin"><h3 class="camino-t" data-i18n="grat.you.mem.t">Si eres miembro</h3><p data-i18n="grat.you.mem.p">Con tu carnet digital accedes a beneficios en comercios aliados, desde el nivel Retoño, y para los miembros de honor. El comercio lo comprueba por su cuenta, desde su propio celular.</p></div>
         <div class="camino camino-sin"><h3 class="camino-t" data-i18n="grat.you.biz.t">Si eres comercio</h3><p data-i18n="grat.you.biz.p">Sumas tu negocio sin costo, ganas visibilidad como marca con propósito y llegas a una comunidad que valora a quien da.</p></div>
       </div>
-    </div>
-  </section>
-  <section>
-    <div class="wrap">
-      <span class="ey rv" data-i18n="grat.cats.ey">Categorías</span>
-      <h2 class="h-sec rv" data-i18n="grat.cats.t">Beneficios en lo que vives cada día.</h2>
-      <div class="eco-row rv d1" style="justify-content:flex-start;margin-top:24px">
-        <span class="eco-chip"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v7a2 2 0 0 0 2 2 2 2 0 0 0 2-2V2M6 11v11M19 2c-1.7 0-3 2-3 5s1.3 4 3 4v11"/></svg><span data-i18n="grat.c1">Gastronomía</span></span>
-        <span class="eco-chip"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3 12 6 8 3 3.5 6 6 9.2 8 8v11h8V8l2 1.2L20.5 6z"/></svg><span data-i18n="grat.c2">Moda</span></span>
-        <span class="eco-chip"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18 9l-4.2 1.3L12 15l-1.8-4.7L6 9l4.2-1.3z"/><path d="M19 14l.8 1.9L22 17l-2.2.7L19 20l-.8-2.3L16 17l2.2-1.1z"/></svg><span data-i18n="grat.c3">Belleza</span></span>
-        <span class="eco-chip"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.5 4.04 3 5.5l7 7Z"/></svg><span data-i18n="grat.c4">Bienestar</span></span>
-        <span class="eco-chip"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5c-2 0-4 1.3-4 5 0 3 1 5 1.2 9 .1 2 .8 5 1.8 5s1.4-2.8 1.8-4.6c.2-1 .6-1.6 2.2-1.6s2 .6 2.2 1.6c.4 1.8.8 4.6 1.8 4.6s1.7-3 1.8-5c.2-4 1.2-6 1.2-9 0-3.7-2-5-4-5-1.4 0-2.3 1-3 1s-1.6-1-3-1z"/></svg><span data-i18n="grat.c5">Odontología</span></span>
-      </div>
-      <p class="mu rv d2" style="margin-top:16px;font-size:14px" data-i18n="grat.cats.note">Estamos sumando comercios aliados; estas son las categorías que priorizamos. Los beneficios concretos se anuncian a medida que se confirman.</p>
     </div>
   </section>
   <section id="grat-comercios-sec">
@@ -1853,9 +1847,21 @@
 <main id="page-apadrinamiento" class="page">
   <section>
     <div class="wrap">
+      <!-- Foto sin personas identificables; consentimiento: «aliada-entropika». -->
+      <div class="cab-foto">
+      <div>
       <span class="ey rv" data-i18n="apu.ey">Apadrinamiento</span>
       <h1 class="h-sec rv" data-i18n="apu.h1">Apadrina, cada mes, un impacto que se puede comprobar.</h1>
       <p class="lead rv d1" data-i18n="apu.lead">Escoge una unidad concreta de una fundación del HUB —un niño en un programa, un filtro de agua para una familia, una beca de baile o de fútbol— y sostenla con un aporte mensual. El costo de cada unidad lo verificamos con los soportes de la fundación, y cada mes la fundación reporta lo que entregó.</p>
+      </div>
+      <figure class="foto-fig foto-ancha rv d1">
+        <picture>
+          <source type="image/webp" srcset="/img/jornadas/m/entropika_agua_filtrada.webp 800w, /img/jornadas/entropika_agua_filtrada.webp 1600w" sizes="(max-width:860px) calc(100vw - 48px), 460px">
+          <img src="/img/jornadas/m/entropika_agua_filtrada.webp" alt="Un vaso de agua cruda junto a uno de agua ya filtrada, en una casa de Granizal" data-i18n="apu.foto.alt" data-i18n-attr="alt" width="800" height="600" loading="lazy" decoding="async">
+        </picture>
+        <figcaption class="mu" data-i18n="apu.foto.pie">Agua cruda y agua filtrada en una casa de Granizal, en Bello. Foto: Fundación Entropika, publicada con su autorización.</figcaption>
+      </figure>
+      </div>
     </div>
   </section>
 
@@ -2365,20 +2371,21 @@
        APORTES CERRADOS (1 dic 2026, decisión de Sebas: «ya no recibo más»): la brigada
        NO se reabre desde aquí. El enlace de Wompi del QR impreso se desactiva en el
        panel de Wompi.
-       Un solo botón lleno: el de las reparaciones, que es lo que sigue de esta historia. -->
+       Un solo botón lleno: «Donar a un programa» (31 dic 2026, decisión de Sebas;
+       antes era el de las reparaciones, que sigue abierto al lado). -->
   <section>
     <div class="wrap brig-cierre">
       <div class="brig-fin rv">
         <span class="ey" data-i18n="brig.cerr.ey">Aportes cerrados</span>
         <h2 class="h-sec" data-i18n="brig.cerr.t">La brigada ya no recibe aportes.</h2>
         <p class="brig-fin-p" data-i18n="brig.cerr.p">Gracias a quienes aportaron. Lo recibido se sigue entregando y reportando: quien aportó con número de guía ve en el rastreo el acta firmada cuando está revisada. Si quieres ayudar ahora, dona a un programa de la red.</p>
-        <div class="cta-actions"><a class="btn btn-o" href="/donar" data-i18n="brig.cerr.donar">Donar a un programa</a><a class="btn btn-o" href="/proyectos" data-i18n="brig.cerr.btn">Ver nuestros proyectos</a></div>
+        <div class="cta-actions"><a class="btn btn-g" href="/donar" data-i18n="brig.cerr.donar">Donar a un programa</a><a class="btn btn-o" href="/proyectos" data-i18n="brig.cerr.btn">Ver nuestros proyectos</a></div>
       </div>
       <div class="brig-fin rv d1">
         <span class="ey" data-i18n="brig.mmc.ey">Qué sigue</span>
         <h2 class="h-sec" data-i18n="brig.mmc.t">Todavía puedes ayudar a reparar viviendas.</h2>
         <p class="brig-fin-p" data-i18n="brig.mmc.p">Tu aporte va al fondo de reparación de viviendas, con su número de guía y su recibo. No reserva una casa concreta: la fundación decide en cuál se usa.</p>
-        <div class="cta-actions"><a class="btn btn-g" href="/donar?d=miramicasa-reparacion" data-i18n="mmc.donar.btn">Aportar a las reparaciones</a></div>
+        <div class="cta-actions"><a class="btn btn-o" href="/donar?d=miramicasa-reparacion" data-i18n="mmc.donar.btn">Aportar a las reparaciones</a></div>
       </div>
     </div>
   </section>
@@ -2407,7 +2414,7 @@
         <div class="field"><label for="rep-dest" data-i18n="rep.dest">¿A dónde va?</label>
           <select id="rep-dest">
             <option value="general" data-partner="" data-i18n="membres.cta.dest.general">Donde más se necesite (fondo general)</option>
-            <option value="sonrisas-al-mar-2" data-evento-hasta="2026-12-31" data-i18n="rep.dest.sonrisas">Sonrisas al Mar 2 · 80 niños al mar</option>
+            <option value="sonrisas-al-mar-2" data-evento-hasta="2027-01-31" data-i18n="rep.dest.sonrisas">Sonrisas al Mar 2 · 80 niños al mar</option>
             <option value="miramicasa-reparacion" data-partner="" data-i18n="mmc.donar.opcion">Mira Mi Casa · reparación de viviendas</option>
           </select></div>
         <div class="field"><label for="rep-nombre" data-i18n="rep.nombre">Nombre o razón social</label>
